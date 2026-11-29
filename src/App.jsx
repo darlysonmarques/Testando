@@ -54,11 +54,16 @@ import {
   History,
   ShieldCheck,
   ExternalLink,
-  Share2
+  Share2,
+  Wallet,
+  ArrowUpRight,
+  ArrowDownRight,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v50_state';
+const STORAGE_KEY = 'apexpulse_v52_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -491,6 +496,10 @@ const DEFAULT_STATE = {
   selectedRoutineId: null,
   currentRotationWeek: 'A',
   alarms: DEFAULT_ALARMS,
+  finances: {
+    totalBalance: 0,
+    entries: []
+  },
   profile: {
     name: 'Atleta',
     age: 21,
@@ -894,6 +903,17 @@ export default function App() {
   const [showPermissionsDrawer, setShowPermissionsDrawer] = useState(false);
   const [refreshingPerms, setRefreshingPerms] = useState(false);
   const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
+  const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
+  const [financePrivacy, setFinancePrivacy] = useState(false);
+  const [financeMonthFilter, setFinanceMonthFilter] = useState(() => getTodayKey().slice(0, 7));
+  const [financeTypeFilter, setFinanceTypeFilter] = useState('all'); // 'all' | 'expense' | 'income'
+  const [financePriorityFilter, setFinancePriorityFilter] = useState('all'); // 'all' | 'high' | 'medium' | 'low'
+  const [financeKind, setFinanceKind] = useState('expense'); // 'expense' | 'income'
+  const [financeAmount, setFinanceAmount] = useState('');
+  const [financeTitle, setFinanceTitle] = useState('');
+  const [financeExpenseType, setFinanceExpenseType] = useState('essencial'); // 'essencial' | 'rotina' | 'objetivo'
+  const [financePriority, setFinancePriority] = useState('high'); // 'high' | 'medium' | 'low'
+  const [financeRecurring, setFinanceRecurring] = useState(false);
   const [permStatus, setPermStatus] = useState({
     notifications: false,
     exactAlarm: false,
@@ -1838,6 +1858,125 @@ export default function App() {
     } finally {
       setSharingWorkoutId(null);
     }
+  };
+
+  const FINANCE_EXPENSE_TYPES = [
+    { id: 'essencial', label: 'Essencial / Fixa', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30', dot: '#38BDF8' },
+    { id: 'rotina', label: 'Rotina / Lazer', badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30', dot: '#E879F9' },
+    { id: 'objetivo', label: 'Projetos / Metas', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' }
+  ];
+
+  const FINANCE_PRIORITIES = [
+    { id: 'high', label: 'Alta', hint: 'Urgente / Não pode faltar', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30', bar: '#FB7185' },
+    { id: 'medium', label: 'Média', hint: 'Planejada / Ajustável', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: '#FBBF24' },
+    { id: 'low', label: 'Baixa', hint: 'Opcional / Pode esperar', badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40', bar: '#A1A1AA' }
+  ];
+
+  const formatBRL = (val) => {
+    if (financePrivacy) return 'R$ •••••';
+    const num = Number(val) || 0;
+    return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  };
+
+  const handleUpdateFinanceTotal = (rawVal) => {
+    const cleaned = String(rawVal || '').replace(',', '.').replace(/[^0-9.-]/g, '');
+    const parsed = parseFloat(cleaned);
+    const nextTotal = Number.isFinite(parsed) ? Math.max(0, Number(parsed.toFixed(2))) : 0;
+    setState((prev) => ({
+      ...prev,
+      finances: {
+        totalBalance: nextTotal,
+        entries: Array.isArray(prev.finances?.entries) ? prev.finances.entries : []
+      }
+    }));
+  };
+
+  const handleAddFinanceEntry = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const cleaned = String(financeAmount || '').replace(',', '.').replace(/[^0-9.]/g, '');
+    const amount = parseFloat(cleaned);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      triggerToast('Informe um valor válido maior que zero');
+      return;
+    }
+    const cleanTitle = (financeTitle || '').trim() || (
+      financeKind === 'income'
+        ? 'Entrada'
+        : FINANCE_EXPENSE_TYPES.find((t) => t.id === financeExpenseType)?.label || 'Despesa'
+    );
+    const now = new Date();
+    const dateKey = getTodayKey(now);
+    const newEntry = {
+      id: 'fin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      kind: financeKind,
+      amount: Number(amount.toFixed(2)),
+      title: cleanTitle,
+      expenseType: financeKind === 'expense' ? financeExpenseType : 'entrada',
+      priority: financeKind === 'expense' ? financePriority : 'medium',
+      recurring: Boolean(financeRecurring),
+      paid: true,
+      date: dateKey,
+      monthKey: dateKey.slice(0, 7)
+    };
+
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [] };
+      const prevTotal = Number(currentFin.totalBalance) || 0;
+      const nextTotal = financeKind === 'income'
+        ? Number((prevTotal + newEntry.amount).toFixed(2))
+        : Number((prevTotal - newEntry.amount).toFixed(2));
+      return {
+        ...prev,
+        finances: {
+          totalBalance: nextTotal,
+          entries: [newEntry, ...(Array.isArray(currentFin.entries) ? currentFin.entries : [])]
+        }
+      };
+    });
+
+    setFinanceAmount('');
+    setFinanceTitle('');
+    setFinanceRecurring(false);
+    triggerToast(financeKind === 'income' ? 'Entrada adicionada' : 'Despesa adicionada');
+  };
+
+  const handleToggleFinancePaid = (entryId) => {
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [] };
+      const list = Array.isArray(currentFin.entries) ? currentFin.entries : [];
+      const nextList = list.map((item) =>
+        item.id === entryId ? { ...item, paid: !item.paid } : item
+      );
+      return {
+        ...prev,
+        finances: {
+          ...currentFin,
+          entries: nextList
+        }
+      };
+    });
+  };
+
+  const handleDeleteFinanceEntry = (entryId) => {
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [] };
+      const list = Array.isArray(currentFin.entries) ? currentFin.entries : [];
+      const target = list.find((item) => item.id === entryId);
+      let nextTotal = Number(currentFin.totalBalance) || 0;
+      if (target) {
+        nextTotal = target.kind === 'income'
+          ? Number((nextTotal - (Number(target.amount) || 0)).toFixed(2))
+          : Number((nextTotal + (Number(target.amount) || 0)).toFixed(2));
+      }
+      return {
+        ...prev,
+        finances: {
+          totalBalance: nextTotal,
+          entries: list.filter((item) => item.id !== entryId)
+        }
+      };
+    });
+    triggerToast('Lançamento removido');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -4007,7 +4146,39 @@ export default function App() {
 
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && (
-          <>
+          <div className="space-y-5">
+            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2.5">
+              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('overview')}
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                    todaySubTab === 'overview'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Flame className="w-4 h-4" />
+                  <span>Hoje</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('finance')}
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                    todaySubTab === 'finance'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Wallet className="w-4 h-4" />
+                  <span>Finanças</span>
+                </button>
+              </div>
+            </section>
+
+            {todaySubTab === 'overview' && (
+              <>
             <section className="grid grid-cols-3 gap-2.5">
               <div className="bg-zinc-900/60 border border-zinc-800/70 rounded-2xl p-3">
                 <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1">
@@ -4184,7 +4355,373 @@ export default function App() {
                 <ChevronRight className="w-4 h-4" />
               </button>
             </section>
-          </>
+              </>
+            )}
+
+            {todaySubTab === 'finance' && (() => {
+              const finData = state.finances || { totalBalance: 0, entries: [] };
+              const allEntries = Array.isArray(finData.entries) ? finData.entries : [];
+              const monthEntries = allEntries.filter((it) => (it.monthKey || String(it.date || '').slice(0, 7)) === financeMonthFilter);
+              const totalIncomeMonth = monthEntries
+                .filter((it) => it.kind === 'income')
+                .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+              const totalExpenseMonth = monthEntries
+                .filter((it) => it.kind === 'expense')
+                .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+              const netMonth = totalIncomeMonth - totalExpenseMonth;
+
+              const expenseByType = FINANCE_EXPENSE_TYPES.map((t) => ({
+                ...t,
+                sum: monthEntries
+                  .filter((it) => it.kind === 'expense' && it.expenseType === t.id)
+                  .reduce((acc, it) => acc + (Number(it.amount) || 0), 0)
+              }));
+
+              const expenseByPriority = FINANCE_PRIORITIES.map((p) => ({
+                ...p,
+                sum: monthEntries
+                  .filter((it) => it.kind === 'expense' && it.priority === p.id)
+                  .reduce((acc, it) => acc + (Number(it.amount) || 0), 0)
+              }));
+
+              const filteredEntries = monthEntries.filter((it) => {
+                if (financeTypeFilter !== 'all' && it.kind !== financeTypeFilter) return false;
+                if (financePriorityFilter !== 'all' && it.priority !== financePriorityFilter) return false;
+                return true;
+              });
+
+              return (
+                <div className="space-y-4">
+                  {/* Resumo geral: Valor Total, Entradas, Despesas e Privacidade */}
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
+                          Valor Total Disponível
+                        </span>
+                        <strong className="text-2xl font-extrabold tabular-nums text-zinc-100">
+                          {formatBRL(finData.totalBalance)}
+                        </strong>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="month"
+                          value={financeMonthFilter}
+                          onChange={(e) => setFinanceMonthFilter(e.target.value || getTodayKey().slice(0, 7))}
+                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setFinancePrivacy((prev) => !prev)}
+                          title={financePrivacy ? 'Mostrar valores' : 'Ocultar valores'}
+                          className="p-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-zinc-100 transition"
+                        >
+                          {financePrivacy ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2">
+                      <span className="text-[11px] text-zinc-400 shrink-0">Ajustar saldo total (R$):</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        defaultValue={finData.totalBalance || ''}
+                        key={'bal_' + String(finData.totalBalance)}
+                        onBlur={(e) => handleUpdateFinanceTotal(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-transparent text-xs font-semibold text-zinc-100 tabular-nums focus:outline-none text-right"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+                      <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                          <ArrowUpRight className="w-3 h-3 text-emerald-400" />
+                          Entradas
+                        </span>
+                        <strong className="text-emerald-300 font-bold block mt-0.5 truncate">
+                          {formatBRL(totalIncomeMonth)}
+                        </strong>
+                      </div>
+                      <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                          <ArrowDownRight className="w-3 h-3 text-rose-400" />
+                          Despesas
+                        </span>
+                        <strong className="text-rose-300 font-bold block mt-0.5 truncate">
+                          {formatBRL(totalExpenseMonth)}
+                        </strong>
+                      </div>
+                      <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-zinc-400 block">Balanço mês</span>
+                        <strong className={'font-bold block mt-0.5 truncate ' + (netMonth >= 0 ? 'text-zinc-100' : 'text-rose-300')}>
+                          {formatBRL(netMonth)}
+                        </strong>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Novo lançamento rápido */}
+                  <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-zinc-100">Novo lançamento</h3>
+                      <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                        <button
+                          type="button"
+                          onClick={() => setFinanceKind('expense')}
+                          className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
+                            financeKind === 'expense'
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                              : 'text-zinc-400'
+                          )}
+                        >
+                          Despesa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFinanceKind('income')}
+                          className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
+                            financeKind === 'income'
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                              : 'text-zinc-400'
+                          )}
+                        >
+                          Entrada
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={financeAmount}
+                        onChange={(e) => setFinanceAmount(e.target.value)}
+                        placeholder="Valor (R$)"
+                        className="bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                      />
+                      <input
+                        type="text"
+                        value={financeTitle}
+                        onChange={(e) => setFinanceTitle(e.target.value)}
+                        placeholder="Descrição (ex: Mercado, Luz)"
+                        className="bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                      />
+                    </div>
+
+                    {financeKind === 'expense' && (
+                      <>
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            Tipo de despesa
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {FINANCE_EXPENSE_TYPES.map((t) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => setFinanceExpenseType(t.id)}
+                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                  financeExpenseType === t.id
+                                    ? t.badge + ' ring-1 ring-white/15'
+                                    : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                                )}
+                              >
+                                {t.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            Nível de prioridade
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {FINANCE_PRIORITIES.map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => setFinancePriority(p.id)}
+                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold transition ' + (
+                                  financePriority === p.id
+                                    ? p.badge + ' ring-1 ring-white/15'
+                                    : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                                )}
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex items-center justify-between pt-1">
+                      <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={financeRecurring}
+                          onChange={(e) => setFinanceRecurring(e.target.checked)}
+                          className="rounded accent-emerald-400"
+                        />
+                        <span>Mensal recorrente</span>
+                      </label>
+
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition"
+                      >
+                        Registrar
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Resumo por Tipo de Despesa e Prioridade */}
+                  <section className="grid grid-cols-1 gap-3">
+                    <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        Despesas por tipo no mês
+                      </h3>
+                      <div className="space-y-2">
+                        {expenseByType.map((row) => {
+                          const pct = totalExpenseMonth > 0 ? Math.min(100, Math.round((row.sum / totalExpenseMonth) * 100)) : 0;
+                          return (
+                            <div key={row.id} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs tabular-nums">
+                                <span className="text-zinc-200 font-medium">{row.label}</span>
+                                <span className="text-zinc-300 font-bold">{formatBRL(row.sum)} ({pct}%)</span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-zinc-950 overflow-hidden">
+                                <div className="h-full rounded-full transition-all" style={{ width: pct + '%', backgroundColor: row.dot }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        Despesas por prioridade no mês
+                      </h3>
+                      <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+                        {expenseByPriority.map((p) => (
+                          <div key={p.id} className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
+                            <span className={'inline-block px-2 py-0.5 rounded-md border text-[10px] font-bold ' + p.badge}>
+                              {p.label}
+                            </span>
+                            <strong className="block text-zinc-100 font-bold mt-1.5 truncate">
+                              {formatBRL(p.sum)}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Filtros e lista de lançamentos */}
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-zinc-100">Lançamentos do mês</h3>
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        <select
+                          value={financeTypeFilter}
+                          onChange={(e) => setFinanceTypeFilter(e.target.value)}
+                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
+                        >
+                          <option value="all">Todos</option>
+                          <option value="expense">Despesas</option>
+                          <option value="income">Entradas</option>
+                        </select>
+                        <select
+                          value={financePriorityFilter}
+                          onChange={(e) => setFinancePriorityFilter(e.target.value)}
+                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
+                        >
+                          <option value="all">Prioridade: Todas</option>
+                          <option value="high">Alta</option>
+                          <option value="medium">Média</option>
+                          <option value="low">Baixa</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {filteredEntries.length > 0 ? (
+                      <div className="space-y-2">
+                        {filteredEntries.map((item) => {
+                          const tObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === item.expenseType);
+                          const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
+                          const isInc = item.kind === 'income';
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2.5"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={'text-xs font-bold truncate ' + (item.paid ? 'text-zinc-100' : 'text-zinc-400')}>
+                                    {item.title}
+                                  </span>
+                                  {!isInc && tObj && (
+                                    <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + tObj.badge}>
+                                      {tObj.label}
+                                    </span>
+                                  )}
+                                  {!isInc && pObj && (
+                                    <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + pObj.badge}>
+                                      Prio {pObj.label}
+                                    </span>
+                                  )}
+                                  {item.recurring && (
+                                    <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-semibold">
+                                      Fixa
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-zinc-500 tabular-nums">{item.date}</span>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <strong className={'text-xs font-extrabold tabular-nums ' + (isInc ? 'text-emerald-300' : 'text-rose-300')}>
+                                  {isInc ? '+' : '-'} {formatBRL(item.amount)}
+                                </strong>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleFinancePaid(item.id)}
+                                  className={'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' + (
+                                    item.paid
+                                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                      : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                  )}
+                                >
+                                  {item.paid ? 'Pago' : 'Pendente'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteFinanceEntry(item.id)}
+                                  className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
+                                  title="Excluir"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-zinc-400 text-center py-4">
+                        Nenhum lançamento registrado neste mês com os filtros atuais.
+                      </p>
+                    )}
+                  </section>
+                </div>
+              );
+            })()}
+          </div>
         )}
 
         {activeTab === 'nutrition' && (
