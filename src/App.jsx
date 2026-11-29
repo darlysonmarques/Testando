@@ -40,7 +40,12 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v7_state';
+const STORAGE_KEY = 'apexpulse_v8_state';
+
+const MIN_WATER_GOAL_ML = 250;
+const MAX_WATER_GOAL_ML = 7000;
+const MIN_WEIGHT_KG = 25;
+const MAX_WEIGHT_KG = 350;
 
 const DRINK_ICONS = [
   { id: 'water', label: 'Água' },
@@ -79,6 +84,18 @@ const DEFAULT_DRINK_PRESETS = [
 
 const DEFAULT_REST_PRESETS = [45, 60, 90, 120];
 const REMINDER_FIXED_INTERVALS = [30, 45, 60, 90, 120];
+
+const clampWaterGoal = (val) => {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return MIN_WATER_GOAL_ML;
+  return Math.min(MAX_WATER_GOAL_ML, Math.max(MIN_WATER_GOAL_ML, Math.round(num)));
+};
+
+const clampWeightKg = (val) => {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return MIN_WEIGHT_KG;
+  return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, Number(num.toFixed(1))));
+};
 
 const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
   const style = color ? { color } : undefined;
@@ -419,6 +436,7 @@ export default function App() {
         return {
           ...DEFAULT_STATE,
           ...parsed,
+          waterGoal: clampWaterGoal(parsed.waterGoal ?? DEFAULT_STATE.waterGoal),
           waterDate: todayKey,
           waterLogs: isNewWaterDay ? [] : Array.isArray(parsed.waterLogs) ? parsed.waterLogs : [],
           drinkPresets:
@@ -444,7 +462,12 @@ export default function App() {
             notiId: a.notiId || 1000 + idx + 1,
             scheduleMode: a.scheduleMode || 'weekly',
             specificDates: Array.isArray(a.specificDates) ? a.specificDates : []
-          }))
+          })),
+          profile: {
+            ...DEFAULT_STATE.profile,
+            ...(parsed.profile || {}),
+            weight: clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight)
+          }
         };
       }
     } catch (e) {
@@ -458,6 +481,10 @@ export default function App() {
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
+
+  // Buffers de edição direta para Peso e Meta de Água no Perfil
+  const [weightInput, setWeightInput] = useState(() => String(state.profile.weight));
+  const [waterGoalInput, setWaterGoalInput] = useState(() => String(state.waterGoal));
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
@@ -519,6 +546,43 @@ export default function App() {
   const alarmIntervalRef = useRef(null);
   const lastAccelPeakRef = useRef(0);
   const lastHydrationPopupKeyRef = useRef('');
+
+  useEffect(() => {
+    setWeightInput(String(state.profile.weight));
+  }, [state.profile.weight]);
+
+  useEffect(() => {
+    setWaterGoalInput(String(state.waterGoal));
+  }, [state.waterGoal]);
+
+  const commitWeightInput = (rawValue) => {
+    const normalized = String(rawValue ?? '').replace(',', '.').trim();
+    const parsed = parseFloat(normalized);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setWeightInput(String(state.profile.weight));
+      return;
+    }
+    const clamped = clampWeightKg(parsed);
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, weight: clamped }
+    }));
+    setWeightInput(String(clamped));
+  };
+
+  const commitWaterGoalInput = (rawValue) => {
+    const normalized = String(rawValue ?? '').replace(',', '.').trim();
+    const parsed = parseFloat(normalized);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setWaterGoalInput(String(state.waterGoal));
+      return;
+    }
+    // Aceita tanto ml (ex: 3500) quanto litros decimais (ex: 3.5 -> 3500 ml) quando menor que 15
+    const mlCandidate = parsed < 15 ? Math.round(parsed * 1000) : Math.round(parsed);
+    const clamped = clampWaterGoal(mlCandidate);
+    setState((prev) => ({ ...prev, waterGoal: clamped }));
+    setWaterGoalInput(String(clamped));
+  };
 
   const isNativeAndroid = () => {
     try {
@@ -832,7 +896,6 @@ export default function App() {
     };
   }, []);
 
-  // Verifica no relógio interno se chegou a hora do lembrete de água para exibir o pop-up
   useEffect(() => {
     const checkHydrationPopupTrigger = () => {
       const hr = state.hydrationReminder;
@@ -874,7 +937,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, [state.hydrationReminder]);
 
-  // Sincroniza notificações flutuantes (heads-up + AlarmManager nativo) para tela inicial e outros apps
   useEffect(() => {
     const syncHydrationNotifications = async () => {
       try {
@@ -1022,7 +1084,7 @@ export default function App() {
 
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
-  const recommendedWater = Math.round((state.profile.weight || 70) * 35);
+  const recommendedWater = clampWaterGoal(Math.round((state.profile.weight || 70) * 35));
 
   const getBmiLabel = (val) => {
     const n = parseFloat(val);
@@ -2193,7 +2255,7 @@ export default function App() {
                     onClick={() =>
                       setState((prev) => ({
                         ...prev,
-                        waterGoal: Math.max(500, prev.waterGoal - 250)
+                        waterGoal: clampWaterGoal(prev.waterGoal - 250)
                       }))
                     }
                     className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
@@ -2205,7 +2267,7 @@ export default function App() {
                     onClick={() =>
                       setState((prev) => ({
                         ...prev,
-                        waterGoal: prev.waterGoal + 250
+                        waterGoal: clampWaterGoal(prev.waterGoal + 250)
                       }))
                     }
                     className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
@@ -3740,71 +3802,177 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] text-zinc-400 block">Peso Corporal (kg)</span>
-                  <span className="text-2xl font-bold tabular-nums text-zinc-100">
-                    {Number(state.profile.weight).toFixed(1)} kg
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        profile: {
-                          ...prev.profile,
-                          weight: Math.max(30, Number((prev.profile.weight - 0.1).toFixed(1)))
-                        }
-                      }))
-                    }
-                    className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        profile: {
-                          ...prev.profile,
-                          weight: Number((prev.profile.weight + 0.1).toFixed(1))
-                        }
-                      }))
-                    }
-                    className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
+              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex-1">
+                    <label
+                      htmlFor="profile-weight-input"
+                      className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1"
+                    >
+                      <Scale className="w-3 h-3 text-emerald-400" />
+                      <span>Peso Corporal (kg)</span>
+                    </label>
+                    <div className="flex items-baseline gap-1.5">
+                      <input
+                        id="profile-weight-input"
+                        type="text"
+                        inputMode="decimal"
+                        value={weightInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setWeightInput(val);
+                          const parsed = parseFloat(val.replace(',', '.'));
+                          if (Number.isFinite(parsed) && parsed > 0) {
+                            setState((prev) => ({
+                              ...prev,
+                              profile: {
+                                ...prev.profile,
+                                weight: clampWeightKg(parsed)
+                              }
+                            }));
+                          }
+                        }}
+                        onBlur={(e) => commitWeightInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            commitWeightInput(e.currentTarget.value);
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="w-28 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-1.5 text-xl font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-xs font-semibold text-zinc-400">kg</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          profile: {
+                            ...prev.profile,
+                            weight: clampWeightKg(prev.profile.weight - 0.1)
+                          }
+                        }))
+                      }
+                      className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          profile: {
+                            ...prev.profile,
+                            weight: clampWeightKg(prev.profile.weight + 0.1)
+                          }
+                        }))
+                      }
+                      className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5">
-                  <span className="text-[11px] text-zinc-400 block">IMC Calculado</span>
-                  <span className="text-lg font-bold tabular-nums text-zinc-100">{bmi}</span>
-                  <span className={'text-[11px] block mt-0.5 ' + getBmiLabel(bmi).color}>
-                    {getBmiLabel(bmi).text}
-                  </span>
-                </div>
-
-                <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 flex flex-col justify-between">
+              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] text-zinc-400 block">Água Ideal (35ml/kg)</span>
-                    <span className="text-lg font-bold tabular-nums text-sky-400">
-                      {recommendedWater} ml
+                    <label
+                      htmlFor="profile-water-goal-input"
+                      className="text-[11px] text-zinc-400 flex items-center gap-1"
+                    >
+                      <Droplets className="w-3 h-3 text-sky-400" />
+                      <span>Meta Diária de Água (máx. 7 L)</span>
+                    </label>
+                    <span className="text-[10px] text-zinc-500 block">
+                      {formatVolumeLabel(state.waterGoal)} • {MIN_WATER_GOAL_ML} ml a {formatVolumeLabel(MAX_WATER_GOAL_ML)}
                     </span>
                   </div>
+
                   <button
+                    type="button"
                     onClick={() => {
                       setState((prev) => ({ ...prev, waterGoal: recommendedWater }));
+                      setWaterGoalInput(String(recommendedWater));
                       triggerToast('Meta de água ajustada para ' + recommendedWater + ' ml');
                     }}
-                    className="mt-2 text-[11px] font-semibold text-emerald-400 hover:underline text-left"
+                    className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300"
                   >
-                    Aplicar meta →
+                    IMC ({recommendedWater} ml)
                   </button>
                 </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    id="profile-water-goal-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={waterGoalInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setWaterGoalInput(val);
+                      const parsed = parseFloat(val.replace(',', '.'));
+                      if (Number.isFinite(parsed) && parsed > 0) {
+                        const mlCandidate = parsed < 15 ? Math.round(parsed * 1000) : Math.round(parsed);
+                        setState((prev) => ({
+                          ...prev,
+                          waterGoal: clampWaterGoal(mlCandidate)
+                        }));
+                      }
+                    }}
+                    onBlur={(e) => commitWaterGoalInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        commitWaterGoalInput(e.currentTarget.value);
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-28 bg-zinc-900 border border-zinc-800 focus:border-sky-500 rounded-xl px-3 py-1.5 text-lg font-bold tabular-nums text-sky-300 focus:outline-none"
+                  />
+                  <span className="text-xs font-semibold text-zinc-400">ml</span>
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          waterGoal: clampWaterGoal(prev.waterGoal - 250)
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
+                    >
+                      -250
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          waterGoal: clampWaterGoal(prev.waterGoal + 250)
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
+                    >
+                      +250
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] text-zinc-400 block">IMC Calculado</span>
+                  <span className="text-lg font-bold tabular-nums text-zinc-100">{bmi}</span>
+                </div>
+                <span className={'text-xs font-semibold ' + getBmiLabel(bmi).color}>
+                  {getBmiLabel(bmi).text}
+                </span>
               </div>
             </section>
           </>
