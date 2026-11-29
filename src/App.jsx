@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v14_state';
+const STORAGE_KEY = 'apexpulse_v15_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -74,7 +74,7 @@ const MAX_DRINK_ML = 5000;
 const METABOLISM_RATE_OPTIONS = [
   { id: 'slow', label: 'Lento', desc: 'Gasto menor (-15%)', factor: 0.85 },
   { id: 'normal', label: 'Normal', desc: 'Padrão médio', factor: 1.0 },
-  { id: 'fast', label: 'Acelerado', desc: 'Gasto maior (+10%)', factor: 1.1 }
+  { id: 'fast', label: 'Acelerado', desc: 'Gasto maior (+5%)', factor: 1.05 }
 ];
 
 const WORKOUT_FREQUENCY_OPTIONS = [
@@ -258,7 +258,7 @@ const clampHeightCm = (val, fallback = 170) => {
   return Math.min(MAX_HEIGHT_CM, Math.max(MIN_HEIGHT_CM, num));
 };
 
-// Calcula TMB (Mifflin-St Jeor) + frequência de treino + cárdio + ritmo metabólico (Lento, Normal, Acelerado)
+// Calcula TMB (Mifflin-St Jeor) + frequência de treino + cárdio + ritmo metabólico
 const computeCalculatedPhaseTargets = ({
   weightKg = 68,
   heightCm = 171,
@@ -944,11 +944,13 @@ export default function App() {
     setCalorieGoalDraft(String(state.calorieGoal));
   }, [state.calorieGoal]);
 
+  // Sincroniza rascunhos de Cutting/Manutenção/Bulking apenas quando não está editando no momento
   useEffect(() => {
+    if (editingPhaseTargets) return;
     setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
     setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
     setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
-  }, [state.phaseCalorieTargets]);
+  }, [state.phaseCalorieTargets, editingPhaseTargets]);
 
   useEffect(() => {
     setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
@@ -1078,6 +1080,13 @@ export default function App() {
       };
     });
     triggerToast('Médias recalculadas pela fórmula');
+  };
+
+  const openPhaseEditor = () => {
+    setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
+    setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
+    setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
+    setEditingPhaseTargets(true);
   };
 
   const saveCustomPhaseTargetsDrafts = () => {
@@ -2617,11 +2626,11 @@ export default function App() {
         <button
           type="button"
           onClick={() => setShowActivityCalibrator(!showActivityCalibrator)}
-          className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1"
+          className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1 min-w-0"
         >
           <SlidersHorizontal className="w-3 h-3 text-orange-400 shrink-0" />
           <span className="truncate">
-            Metab. {activeMetabolismObj.label} • Treino {activeWorkoutFreqObj.label}
+            {activeMetabolismObj.label} • {activeWorkoutFreqObj.label}
           </span>
         </button>
 
@@ -2631,7 +2640,7 @@ export default function App() {
             if (editingPhaseTargets) {
               saveCustomPhaseTargetsDrafts();
             } else {
-              setEditingPhaseTargets(true);
+              openPhaseEditor();
             }
           }}
           className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 ' + (
@@ -2644,6 +2653,80 @@ export default function App() {
           <span>{editingPhaseTargets ? 'Salvar médias' : 'Editar médias'}</span>
         </button>
       </div>
+
+      {/* Edição direta dos valores médios de Cutting, Manutenção e Bulking */}
+      {editingPhaseTargets && (
+        <div className="bg-zinc-950 border border-orange-500/40 rounded-2xl p-3 space-y-2.5">
+          <span className="text-[10px] font-semibold text-zinc-400 block">
+            Editar valores de Cutting, Manutenção e Bulking (kcal):
+          </span>
+          <div className="grid grid-cols-3 gap-1.5">
+            <div>
+              <span className="text-[10px] font-bold text-sky-300 block mb-1">Cutting</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={cuttingTargetDraft}
+                onChange={(e) => setCuttingTargetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
+                }}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-sky-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold text-emerald-300 block mb-1">Manutenção</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={maintenanceTargetDraft}
+                onChange={(e) => setMaintenanceTargetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
+                }}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold text-orange-300 block mb-1">Bulking</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={bulkingTargetDraft}
+                onChange={(e) => setBulkingTargetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
+                }}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-orange-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
+                setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
+                setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
+                setEditingPhaseTargets(false);
+              }}
+              className="text-[11px] text-zinc-400 hover:text-zinc-200 px-2 py-1"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={saveCustomPhaseTargetsDrafts}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+            >
+              Salvar valores
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Calibrador de ritmo metabólico, frequência de treino e cárdio */}
       {showActivityCalibrator && (
@@ -2741,103 +2824,32 @@ export default function App() {
         </div>
       )}
 
-      {/* Edição direta dos valores médios de Cutting, Manutenção e Bulking */}
-      {editingPhaseTargets ? (
-        <div className="bg-zinc-950 border border-orange-500/35 rounded-2xl p-3 space-y-2.5">
-          <div className="grid grid-cols-3 gap-1.5">
-            <div>
-              <span className="text-[10px] font-bold text-sky-300 block mb-1">Cutting</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={cuttingTargetDraft}
-                onChange={(e) => setCuttingTargetDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
-                }}
-                className="w-full bg-zinc-900 border border-zinc-800 focus:border-sky-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <span className="text-[10px] font-bold text-emerald-300 block mb-1">Manutenção</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={maintenanceTargetDraft}
-                onChange={(e) => setMaintenanceTargetDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
-                }}
-                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <span className="text-[10px] font-bold text-orange-300 block mb-1">Bulking</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={bulkingTargetDraft}
-                onChange={(e) => setBulkingTargetDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
-                }}
-                className="w-full bg-zinc-900 border border-zinc-800 focus:border-orange-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
+        {CALORIE_PHASES.map((phase) => {
+          const selected = state.caloriePhase === phase.id;
+          const phaseKcal = state.phaseCalorieTargets[phase.id];
+          return (
             <button
+              key={phase.id}
               type="button"
-              onClick={() => {
-                setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
-                setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
-                setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
-                setEditingPhaseTargets(false);
-              }}
-              className="text-[11px] text-zinc-400 hover:text-zinc-200 px-2 py-1"
+              onClick={() => selectCaloriePhase(phase.id)}
+              className={'p-2 rounded-2xl border text-center transition ' + (
+                selected
+                  ? phase.activeBtnClass
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+              )}
             >
-              Cancelar
+              <span className="text-[10px] font-bold block">{phase.label}</span>
+              <span className={'text-xs font-extrabold tabular-nums block mt-0.5 ' + (selected ? 'text-zinc-950' : 'text-zinc-100')}>
+                {Number(phaseKcal).toLocaleString('pt-BR')}
+              </span>
+              <span className={'text-[9px] block ' + (selected ? 'text-zinc-900 font-semibold' : 'text-zinc-500')}>
+                {phase.shortDesc}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={saveCustomPhaseTargetsDrafts}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
-            >
-              Salvar valores
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 gap-1.5">
-          {CALORIE_PHASES.map((phase) => {
-            const selected = state.caloriePhase === phase.id;
-            const phaseKcal = state.phaseCalorieTargets[phase.id];
-            return (
-              <button
-                key={phase.id}
-                type="button"
-                onClick={() => selectCaloriePhase(phase.id)}
-                className={'p-2 rounded-2xl border text-center transition ' + (
-                  selected
-                    ? phase.activeBtnClass
-                    : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                )}
-              >
-                <span className="text-[10px] font-bold block">{phase.label}</span>
-                <span className={'text-xs font-extrabold tabular-nums block mt-0.5 ' + (selected ? 'text-zinc-950' : 'text-zinc-100')}>
-                  {Number(phaseKcal).toLocaleString('pt-BR')}
-                </span>
-                <span className={'text-[9px] block ' + (selected ? 'text-zinc-900 font-semibold' : 'text-zinc-500')}>
-                  {phase.shortDesc}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </div>
   );
 
@@ -3902,7 +3914,6 @@ export default function App() {
 
         {activeTab === 'calories' && (
           <>
-            {/* Painel de fase calórica editável + calibrador de metabolismo/treino/cárdio + sugestão IMC */}
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -3925,7 +3936,6 @@ export default function App() {
               {renderPhaseTargetsAndActivityBlock()}
             </section>
 
-            {/* Gráfico circular principal de Calorias */}
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-6 flex flex-col items-center">
               <div className="w-full flex items-center justify-between mb-3">
                 <button
@@ -4033,7 +4043,6 @@ export default function App() {
               </button>
             </section>
 
-            {/* Lançamento rápido de alimento / calorias avulsas */}
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-xs text-zinc-200 flex items-center gap-1.5">
@@ -4077,7 +4086,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Criador de refeição personalizada */}
             {showCustomMealForm && (
               <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
                 <div className="flex items-center justify-between">
@@ -4193,7 +4201,6 @@ export default function App() {
               </section>
             )}
 
-            {/* Editor de atalho de refeição */}
             {editingMealPresetId && (
               <section className="bg-zinc-900 border border-orange-500/40 rounded-3xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -4321,7 +4328,6 @@ export default function App() {
               </section>
             )}
 
-            {/* Grade de refeições prontas editáveis */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm text-zinc-100">Refeições rápidas</h3>
@@ -4409,7 +4415,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Histórico de refeições de hoje */}
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm text-zinc-100">Refeições de hoje</h3>
@@ -5889,7 +5894,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Meta de Calorias com Cutting / Manutenção / Bulking editáveis + metabolismo + frequência de treino/cárdio */}
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -5964,7 +5968,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Card IMC com classificação de peso + direção média calórica */}
               <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div>
