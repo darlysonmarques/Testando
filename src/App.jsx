@@ -45,12 +45,14 @@ import {
   Utensils,
   Apple,
   Egg,
-  Soup,
-  Cookie
+  Cookie,
+  TrendingUp,
+  TrendingDown,
+  Target
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v11_state';
+const STORAGE_KEY = 'apexpulse_v12_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -70,6 +72,33 @@ const MIN_REMINDER_MIN = 5;
 const MAX_REMINDER_MIN = 360;
 const MIN_DRINK_ML = 25;
 const MAX_DRINK_ML = 5000;
+
+const CALORIE_PHASES = [
+  {
+    id: 'cutting',
+    label: 'Cutting',
+    shortDesc: 'Déficit (-15%)',
+    factor: 26.5,
+    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+    activeBtnClass: 'bg-sky-500 text-zinc-950 border-sky-400'
+  },
+  {
+    id: 'maintenance',
+    label: 'Manutenção',
+    shortDesc: 'Equilíbrio',
+    factor: 31.0,
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+    activeBtnClass: 'bg-emerald-500 text-zinc-950 border-emerald-400'
+  },
+  {
+    id: 'bulking',
+    label: 'Bulking',
+    shortDesc: 'Superávit (+12%)',
+    factor: 35.0,
+    badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
+    activeBtnClass: 'bg-orange-500 text-zinc-950 border-orange-400'
+  }
+];
 
 const AMBIENT_SOUNDS = [
   {
@@ -214,6 +243,52 @@ const clampHeightCm = (val, fallback = 170) => {
   return Math.min(MAX_HEIGHT_CM, Math.max(MIN_HEIGHT_CM, num));
 };
 
+// Calcula calorias estimadas por peso + fase (Cutting, Manutenção, Bulking)
+const computeCaloriesForPhase = (weightKg, phaseId = 'maintenance') => {
+  const w = Number(weightKg) || 70;
+  const phase = CALORIE_PHASES.find((p) => p.id === phaseId) || CALORIE_PHASES[1];
+  return clampCalorieGoal(Math.round((w * phase.factor) / 10) * 10);
+};
+
+// Sugestão média baseada no IMC + comparação da meta atual frente à manutenção estimada
+const getBmiCalorieGuidance = (bmiVal, weightKg, currentGoal) => {
+  const bmiNum = parseFloat(bmiVal) || 22;
+  const maintKcal = computeCaloriesForPhase(weightKg, 'maintenance');
+  const bulkKcal = computeCaloriesForPhase(weightKg, 'bulking');
+  const cutKcal = computeCaloriesForPhase(weightKg, 'cutting');
+
+  let suggestedPhaseId = 'maintenance';
+  let suggestedLabel = 'Manutenção';
+  let reason = 'IMC na faixa média ideal: manutenção ou ajuste leve conforme treino.';
+
+  if (bmiNum < 18.5) {
+    suggestedPhaseId = 'bulking';
+    suggestedLabel = 'Bulking';
+    reason = 'IMC abaixo de 18,5 sugere superávit calórico médio para ganho de peso.';
+  } else if (bmiNum >= 25.0) {
+    suggestedPhaseId = 'cutting';
+    suggestedLabel = 'Cutting';
+    reason = 'IMC a partir de 25,0 sugere déficit calórico médio para redução de gordura.';
+  }
+
+  let currentGoalClassification = 'Manutenção';
+  if (currentGoal >= Math.round(maintKcal * 1.07)) {
+    currentGoalClassification = 'Bulking';
+  } else if (currentGoal <= Math.round(maintKcal * 0.92)) {
+    currentGoalClassification = 'Cutting';
+  }
+
+  return {
+    suggestedPhaseId,
+    suggestedLabel,
+    reason,
+    currentGoalClassification,
+    maintKcal,
+    bulkKcal,
+    cutKcal
+  };
+};
+
 const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
   const style = color ? { color } : undefined;
   if (iconId === 'coffee') return <Coffee className={className} style={style} />;
@@ -321,6 +396,7 @@ const DEFAULT_STATE = {
   drinkPresets: DEFAULT_DRINK_PRESETS,
   ringColorMode: 'segments',
   calorieGoal: 2200,
+  caloriePhase: 'maintenance',
   calorieDate: getTodayKey(),
   calorieLogs: [],
   mealPresets: DEFAULT_MEAL_PRESETS,
@@ -590,6 +666,7 @@ export default function App() {
               ? parsed.drinkPresets
               : DEFAULT_DRINK_PRESETS,
           calorieGoal: clampCalorieGoal(parsed.calorieGoal ?? DEFAULT_STATE.calorieGoal),
+          caloriePhase: parsed.caloriePhase || 'maintenance',
           calorieDate: todayKey,
           calorieLogs: isNewCalorieDay
             ? []
@@ -657,7 +734,6 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
-  // Rascunhos livres de digitação
   const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
@@ -670,7 +746,6 @@ export default function App() {
   const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
   const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
-  // Estados da aba Calorias (registro avulso + atalhos editáveis)
   const [quickFoodName, setQuickFoodName] = useState('');
   const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
   const [showCustomMealForm, setShowCustomMealForm] = useState(false);
@@ -830,6 +905,18 @@ export default function App() {
     const clamped = clampCalorieGoal(trimmed);
     setState((prev) => ({ ...prev, calorieGoal: clamped }));
     setCalorieGoalDraft(String(clamped));
+  };
+
+  const applyCaloriePhaseFromWeight = (phaseId) => {
+    const phase = CALORIE_PHASES.find((p) => p.id === phaseId) || CALORIE_PHASES[1];
+    const targetKcal = computeCaloriesForPhase(state.profile.weight, phase.id);
+    setState((prev) => ({
+      ...prev,
+      caloriePhase: phase.id,
+      calorieGoal: targetKcal
+    }));
+    setCalorieGoalDraft(String(targetKcal));
+    triggerToast(phase.label + ': ' + targetKcal.toLocaleString('pt-BR') + ' kcal/dia');
   };
 
   const saveCustomIntervalDraft = (rawValue) => {
@@ -1471,7 +1558,7 @@ export default function App() {
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
   const recommendedWater = clampWaterGoal(Math.round((state.profile.weight || 70) * 35));
-  const recommendedCalories = clampCalorieGoal(Math.round((state.profile.weight || 70) * 31));
+  const bmiGuidance = getBmiCalorieGuidance(bmi, state.profile.weight, state.calorieGoal);
 
   const getBmiLabel = (val) => {
     const n = parseFloat(val);
@@ -2266,6 +2353,9 @@ export default function App() {
   const activeAmbientObj =
     AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound?.soundId) || AMBIENT_SOUNDS[0];
 
+  const activePhaseObj =
+    CALORIE_PHASES.find((p) => p.id === state.caloriePhase) || CALORIE_PHASES[1];
+
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md mx-auto relative border-x border-zinc-900 select-none">
       {toast && (
@@ -2528,8 +2618,13 @@ export default function App() {
                   <Utensils className="w-5 h-5" style={{ color: lastMealColor }} />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
-                  <p className="text-xs text-zinc-400 tabular-nums">
+                  <div className="flex items-center gap-1.5">
+                    <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
+                    <span className={'text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + activePhaseObj.badgeClass}>
+                      {activePhaseObj.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
                     {totalCaloriesToday.toLocaleString('pt-BR')} de {formatKcalLabel(state.calorieGoal)} ({caloriePercent}%)
                   </p>
                 </div>
@@ -3322,6 +3417,58 @@ export default function App() {
 
         {activeTab === 'calories' && (
           <>
+            {/* Painel de fase calórica por peso + sugestão média pelo IMC */}
+            <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block">
+                    Objetivo Calórico ({state.profile.weight} kg)
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="text-xs font-bold text-zinc-100">
+                      IMC {bmi}: média sugere{' '}
+                      <span className="text-orange-300">{bmiGuidance.suggestedLabel}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <span className={'text-[10px] font-bold px-2.5 py-1 rounded-full border ' + activePhaseObj.badgeClass}>
+                  Meta atual ≈ {bmiGuidance.currentGoalClassification}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {CALORIE_PHASES.map((phase) => {
+                  const selected = state.caloriePhase === phase.id;
+                  const phaseKcal = computeCaloriesForPhase(state.profile.weight, phase.id);
+                  return (
+                    <button
+                      key={phase.id}
+                      type="button"
+                      onClick={() => applyCaloriePhaseFromWeight(phase.id)}
+                      className={'p-2.5 rounded-2xl border text-center transition ' + (
+                        selected
+                          ? phase.activeBtnClass
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                      )}
+                    >
+                      <span className="text-[11px] font-bold block">{phase.label}</span>
+                      <span className={'text-xs font-extrabold tabular-nums block mt-0.5 ' + (selected ? 'text-zinc-950' : 'text-zinc-100')}>
+                        {phaseKcal.toLocaleString('pt-BR')} kcal
+                      </span>
+                      <span className={'text-[9px] block mt-0.5 ' + (selected ? 'text-zinc-900 font-semibold' : 'text-zinc-500')}>
+                        {phase.shortDesc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-[10px] text-zinc-500 leading-relaxed">
+                {bmiGuidance.reason} (Estimativa média; ajuste livremente no Perfil ou nos botões abaixo).
+              </p>
+            </section>
+
             {/* Gráfico circular principal de Calorias */}
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-6 flex flex-col items-center">
               <div className="w-full flex items-center justify-between mb-3">
@@ -5276,7 +5423,8 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
+              {/* Meta de Calorias com Cutting / Manutenção / Bulking por peso + indicação média IMC */}
+              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <label
@@ -5287,21 +5435,38 @@ export default function App() {
                       <span>Meta Diária de Calorias (kcal)</span>
                     </label>
                     <span className="text-[10px] text-zinc-500 block">
-                      {formatKcalLabel(state.calorieGoal)} • {MIN_CALORIE_GOAL} a {MAX_CALORIE_GOAL} kcal
+                      {formatKcalLabel(state.calorieGoal)} • Fase: {activePhaseObj.label}
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setState((prev) => ({ ...prev, calorieGoal: recommendedCalories }));
-                      setCalorieGoalDraft(String(recommendedCalories));
-                      triggerToast('Meta calórica ajustada para ' + recommendedCalories + ' kcal');
-                    }}
-                    className="px-2.5 py-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-[11px] font-semibold text-orange-300"
-                  >
-                    Peso ({recommendedCalories} kcal)
-                  </button>
+                  <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-orange-300">
+                    Média IMC: {bmiGuidance.suggestedLabel}
+                  </span>
+                </div>
+
+                {/* Botões de fase por peso: Cutting, Manutenção, Bulking */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {CALORIE_PHASES.map((phase) => {
+                    const selected = state.caloriePhase === phase.id;
+                    const phaseKcal = computeCaloriesForPhase(state.profile.weight, phase.id);
+                    return (
+                      <button
+                        key={phase.id}
+                        type="button"
+                        onClick={() => applyCaloriePhaseFromWeight(phase.id)}
+                        className={'py-2 px-1.5 rounded-xl border text-center transition ' + (
+                          selected
+                            ? phase.activeBtnClass
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                        )}
+                      >
+                        <span className="text-[10px] font-bold block">{phase.label}</span>
+                        <span className={'text-[11px] font-extrabold tabular-nums block ' + (selected ? 'text-zinc-950' : 'text-zinc-200')}>
+                          {phaseKcal}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -5356,14 +5521,26 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] text-zinc-400 block">IMC Calculado</span>
-                  <span className="text-lg font-bold tabular-nums text-zinc-100">{bmi}</span>
+              {/* Card IMC com classificação de peso + direção média calórica */}
+              <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-zinc-400 block">IMC Calculado</span>
+                    <span className="text-lg font-bold tabular-nums text-zinc-100">{bmi}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className={'text-xs font-semibold block ' + getBmiLabel(bmi).color}>
+                      {getBmiLabel(bmi).text}
+                    </span>
+                    <span className="text-[11px] text-orange-300 font-medium block mt-0.5">
+                      Direção média: {bmiGuidance.suggestedLabel}
+                    </span>
+                  </div>
                 </div>
-                <span className={'text-xs font-semibold ' + getBmiLabel(bmi).color}>
-                  {getBmiLabel(bmi).text}
-                </span>
+                <p className="text-[10px] text-zinc-500">
+                  Meta atual ({formatKcalLabel(state.calorieGoal)}) equivale a uma faixa de{' '}
+                  <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para {state.profile.weight} kg.
+                </p>
               </div>
             </section>
           </>
