@@ -1450,8 +1450,8 @@ public class MainActivity extends BridgeActivity {
     '    <activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTop" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />',
     '    <receiver android:name=".AlarmReceiver" android:exported="false" />',
     '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />',
-    '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
+    '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
+    '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
   ].join("\n");
 
   if (!xml.includes("AlarmActivity") && xml.includes("</application>")) {
