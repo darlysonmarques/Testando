@@ -60,10 +60,13 @@ import {
   ArrowDownRight,
   Eye,
   EyeOff,
+  CheckSquare,
+  ListChecks,
+  Search,
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v58_state';
+const STORAGE_KEY = 'apexpulse_v59_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -497,6 +500,7 @@ const DEFAULT_STATE = {
   currentRotationWeek: 'A',
   alarms: DEFAULT_ALARMS,
   onboardingCompleted: false,
+  todos: [],
   finances: {
     totalBalance: 0,
     entries: []
@@ -907,6 +911,20 @@ export default function App() {
   const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
   const [financePrivacy, setFinancePrivacy] = useState(false);
   const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
+  const [todoTitle, setTodoTitle] = useState('');
+  const [todoCategory, setTodoCategory] = useState('estudos'); // 'estudos' | 'treino' | 'pessoal' | 'projetos'
+  const [todoPriority, setTodoPriority] = useState('high'); // 'high' | 'medium' | 'low'
+  const [todoDueMode, setTodoDueMode] = useState('today'); // 'today' | 'tomorrow' | 'custom' | 'none'
+  const [todoCustomDate, setTodoCustomDate] = useState(() => getTodayKey());
+  const [todoRepeat, setTodoRepeat] = useState('none'); // 'none' | 'daily' | 'weekdays' | 'weekly'
+  const [todoSubtaskDraft, setTodoSubtaskDraft] = useState('');
+  const [todoDraftSubtasks, setTodoDraftSubtasks] = useState([]);
+  const [todoViewFilter, setTodoViewFilter] = useState('today'); // 'today' | 'all' | 'pending' | 'done'
+  const [todoAreaFilter, setTodoAreaFilter] = useState('all');
+  const [todoPriorityFilter, setTodoPriorityFilter] = useState('all');
+  const [todoSearchQuery, setTodoSearchQuery] = useState('');
+  const [expandedTodoId, setExpandedTodoId] = useState(null);
+  const [inlineSubtaskInput, setInlineSubtaskInput] = useState('');
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -2065,6 +2083,242 @@ export default function App() {
       }
     }));
     triggerToast('Configuração inicial concluída');
+  };
+
+  const TODO_AREAS = [
+    { id: 'estudos', label: 'Estudos', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+    { id: 'treino', label: 'Treino', badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+    { id: 'pessoal', label: 'Pessoal', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+    { id: 'projetos', label: 'Projetos', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }
+  ];
+
+  const TODO_PRIORITIES = [
+    { id: 'high', label: 'Alta', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+    { id: 'medium', label: 'Média', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+    { id: 'low', label: 'Baixa', badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40' }
+  ];
+
+  const TODO_REPEAT_OPTIONS = [
+    { id: 'none', label: 'Não repetir' },
+    { id: 'daily', label: 'Diária' },
+    { id: 'weekdays', label: 'Seg–Sex' },
+    { id: 'weekly', label: 'Semanal' }
+  ];
+
+  const getTomorrowKey = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return getTodayKey(d);
+  };
+
+  const getNextRecurringDateKey = (baseDateKey, repeatMode) => {
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseDateKey || ''))
+      ? new Date(Number(baseDateKey.slice(0, 4)), Number(baseDateKey.slice(5, 7)) - 1, Number(baseDateKey.slice(8, 10)))
+      : new Date();
+    if (repeatMode === 'daily') {
+      base.setDate(base.getDate() + 1);
+      return getTodayKey(base);
+    }
+    if (repeatMode === 'weekdays') {
+      base.setDate(base.getDate() + 1);
+      while (base.getDay() === 0 || base.getDay() === 6) {
+        base.setDate(base.getDate() + 1);
+      }
+      return getTodayKey(base);
+    }
+    if (repeatMode === 'weekly') {
+      base.setDate(base.getDate() + 7);
+      return getTodayKey(base);
+    }
+    return '';
+  };
+
+  const handleAddDraftSubtask = () => {
+    const text = (todoSubtaskDraft || '').trim();
+    if (!text) return;
+    setTodoDraftSubtasks((prev) => [
+      ...prev,
+      { id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), text, done: false }
+    ]);
+    setTodoSubtaskDraft('');
+  };
+
+  const handleAddTodo = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const clean = (todoTitle || '').trim();
+    if (!clean) {
+      triggerToast('Digite o nome da tarefa');
+      return;
+    }
+    const todayKey = getTodayKey();
+    let dueDate = '';
+    if (todoDueMode === 'today') dueDate = todayKey;
+    else if (todoDueMode === 'tomorrow') dueDate = getTomorrowKey();
+    else if (todoDueMode === 'custom') dueDate = todoCustomDate || todayKey;
+
+    const newTodo = {
+      id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      title: clean,
+      area: todoCategory,
+      priority: todoPriority,
+      dueDate,
+      myDay: todoDueMode === 'today' || dueDate === todayKey,
+      repeat: todoRepeat,
+      completed: false,
+      completedDate: '',
+      subtasks: todoDraftSubtasks,
+      createdAt: Date.now()
+    };
+
+    setState((prev) => ({
+      ...prev,
+      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
+    }));
+
+    setTodoTitle('');
+    setTodoDraftSubtasks([]);
+    setTodoSubtaskDraft('');
+    setTodoRepeat('none');
+    triggerToast('Tarefa adicionada');
+  };
+
+  const handleToggleTodo = (todoId) => {
+    const todayKey = getTodayKey();
+    let xpEarned = 0;
+    let spawnedNext = false;
+
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      const target = list.find((t) => t.id === todoId);
+      if (!target) return prev;
+
+      const nextCompleted = !target.completed;
+      if (nextCompleted && !target.xpAwarded) {
+        xpEarned = 15;
+      }
+
+      let updatedList = list.map((t) =>
+        t.id === todoId
+          ? {
+              ...t,
+              completed: nextCompleted,
+              completedDate: nextCompleted ? todayKey : '',
+              xpAwarded: nextCompleted ? true : t.xpAwarded
+            }
+          : t
+      );
+
+      if (nextCompleted && target.repeat && target.repeat !== 'none') {
+        const nextDue = getNextRecurringDateKey(target.dueDate || todayKey, target.repeat);
+        const alreadyExists = updatedList.some(
+          (item) => !item.completed && item.title === target.title && item.dueDate === nextDue
+        );
+        if (!alreadyExists && nextDue) {
+          spawnedNext = true;
+          updatedList = [
+            {
+              ...target,
+              id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              dueDate: nextDue,
+              myDay: nextDue === todayKey,
+              completed: false,
+              completedDate: '',
+              xpAwarded: false,
+              subtasks: Array.isArray(target.subtasks)
+                ? target.subtasks.map((s) => ({ ...s, done: false }))
+                : [],
+              createdAt: Date.now()
+            },
+            ...updatedList
+          ];
+        }
+      }
+
+      return {
+        ...prev,
+        xp: (Number(prev.xp) || 0) + xpEarned,
+        todos: updatedList
+      };
+    });
+
+    if (xpEarned > 0) {
+      triggerToast(spawnedNext ? `+${xpEarned} XP • Próxima recorrência agendada` : `+${xpEarned} XP • Tarefa concluída`);
+    }
+  };
+
+  const handleToggleTodoMyDay = (todoId) => {
+    const todayKey = getTodayKey();
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      return {
+        ...prev,
+        todos: list.map((t) => {
+          if (t.id !== todoId) return t;
+          const nextMyDay = !t.myDay;
+          return {
+            ...t,
+            myDay: nextMyDay,
+            dueDate: nextMyDay && !t.dueDate ? todayKey : t.dueDate
+          };
+        })
+      };
+    });
+  };
+
+  const handleToggleSubtask = (todoId, subId) => {
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      return {
+        ...prev,
+        todos: list.map((t) => {
+          if (t.id !== todoId) return t;
+          const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
+          return {
+            ...t,
+            subtasks: subs.map((s) => (s.id === subId ? { ...s, done: !s.done } : s))
+          };
+        })
+      };
+    });
+  };
+
+  const handleAddSubtaskToTodo = (todoId) => {
+    const text = (inlineSubtaskInput || '').trim();
+    if (!text) return;
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      return {
+        ...prev,
+        todos: list.map((t) => {
+          if (t.id !== todoId) return t;
+          const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
+          return {
+            ...t,
+            subtasks: [
+              ...subs,
+              { id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), text, done: false }
+            ]
+          };
+        })
+      };
+    });
+    setInlineSubtaskInput('');
+  };
+
+  const handleDeleteTodo = (todoId) => {
+    setState((prev) => ({
+      ...prev,
+      todos: (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => t.id !== todoId)
+    }));
+    triggerToast('Tarefa removida');
+  };
+
+  const handleClearCompletedTodos = () => {
+    setState((prev) => ({
+      ...prev,
+      todos: (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => !t.completed)
+    }));
+    triggerToast('Concluídas limpas');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -4439,31 +4693,44 @@ export default function App() {
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && (
           <div className="space-y-5">
-            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2.5">
-              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
+            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2">
+              <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
                   onClick={() => setTodaySubTab('overview')}
-                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
                     todaySubTab === 'overview'
                       ? 'bg-emerald-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Flame className="w-4 h-4" />
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
                   <span>Hoje</span>
                 </button>
 
                 <button
                   type="button"
+                  onClick={() => setTodaySubTab('tasks')}
+                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'tasks'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tarefas</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setTodaySubTab('finance')}
-                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
                     todaySubTab === 'finance'
                       ? 'bg-emerald-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Wallet className="w-4 h-4" />
+                  <Wallet className="w-3.5 h-3.5 shrink-0" />
                   <span>Finanças</span>
                 </button>
               </div>
@@ -4649,6 +4916,470 @@ export default function App() {
             </section>
               </>
             )}
+
+            {todaySubTab === 'tasks' && (() => {
+              const allTodos = Array.isArray(state.todos) ? state.todos : [];
+              const todayKey = getTodayKey();
+              const isTaskForToday = (t) => Boolean(t.myDay) || t.dueDate === todayKey || (t.dueDate && t.dueDate < todayKey && !t.completed);
+
+              const todayTodos = allTodos.filter(isTaskForToday);
+              const todayDoneCount = todayTodos.filter((t) => t.completed).length;
+              const todayTotalCount = todayTodos.length;
+              const todayPct = todayTotalCount > 0 ? Math.round((todayDoneCount / todayTotalCount) * 100) : 0;
+              const totalDoneCount = allTodos.filter((t) => t.completed).length;
+
+              const priorityWeight = { high: 0, medium: 1, low: 2 };
+              const filteredTodos = allTodos
+                .filter((t) => {
+                  if (todoViewFilter === 'today' && !isTaskForToday(t)) return false;
+                  if (todoViewFilter === 'pending' && t.completed) return false;
+                  if (todoViewFilter === 'done' && !t.completed) return false;
+                  if (todoAreaFilter !== 'all' && t.area !== todoAreaFilter) return false;
+                  if (todoPriorityFilter !== 'all' && t.priority !== todoPriorityFilter) return false;
+                  if (todoSearchQuery.trim()) {
+                    const q = todoSearchQuery.trim().toLowerCase();
+                    const inTitle = String(t.title || '').toLowerCase().includes(q);
+                    const inSub = Array.isArray(t.subtasks) && t.subtasks.some((s) => String(s.text || '').toLowerCase().includes(q));
+                    if (!inTitle && !inSub) return false;
+                  }
+                  return true;
+                })
+                .sort((a, b) => {
+                  if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                  const pa = priorityWeight[a.priority] ?? 1;
+                  const pb = priorityWeight[b.priority] ?? 1;
+                  if (pa !== pb) return pa - pb;
+                  return (b.createdAt || 0) - (a.createdAt || 0);
+                });
+
+              const formatDueBadge = (t) => {
+                if (!t.dueDate) return t.myDay ? 'Meu Dia' : '';
+                if (t.dueDate === todayKey) return 'Hoje';
+                if (t.dueDate === getTomorrowKey()) return 'Amanhã';
+                if (t.dueDate < todayKey && !t.completed) return 'Atrasada (' + t.dueDate.slice(8, 10) + '/' + t.dueDate.slice(5, 7) + ')';
+                return t.dueDate.slice(8, 10) + '/' + t.dueDate.slice(5, 7);
+              };
+
+              return (
+                <div className="space-y-4">
+                  {/* Resumo do dia */}
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
+                          Foco de hoje
+                        </span>
+                        <strong className="text-xl font-extrabold tabular-nums text-zinc-100">
+                          {todayDoneCount} de {todayTotalCount} concluídas
+                        </strong>
+                      </div>
+                      <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                        {todayPct}%
+                      </span>
+                    </div>
+
+                    <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-400 transition-all"
+                        style={{ width: todayPct + '%' }}
+                      />
+                    </div>
+                  </section>
+
+                  {/* Nova tarefa */}
+                  <form onSubmit={handleAddTodo} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-zinc-100">Nova tarefa</h3>
+                      <span className="text-[11px] text-emerald-300 font-semibold">+15 XP ao concluir</span>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={todoTitle}
+                      onChange={(e) => setTodoTitle(e.target.value)}
+                      placeholder="O que precisa ser feito?"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                    />
+
+                    {/* Área */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                        Área
+                      </span>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {TODO_AREAS.map((area) => (
+                          <button
+                            key={area.id}
+                            type="button"
+                            onClick={() => setTodoCategory(area.id)}
+                            className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                              todoCategory === area.id
+                                ? area.badge + ' ring-1 ring-white/15'
+                                : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                            )}
+                          >
+                            {area.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Prioridade */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                        Prioridade
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {TODO_PRIORITIES.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setTodoPriority(p.id)}
+                            className={'py-2 px-2 rounded-xl border text-[11px] font-bold transition ' + (
+                              todoPriority === p.id
+                                ? p.badge + ' ring-1 ring-white/15'
+                                : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                            )}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Prazo e Recorrência */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                          Prazo
+                        </span>
+                        <select
+                          value={todoDueMode}
+                          onChange={(e) => setTodoDueMode(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200"
+                        >
+                          <option value="today">Hoje</option>
+                          <option value="tomorrow">Amanhã</option>
+                          <option value="custom">Escolher data</option>
+                          <option value="none">Sem prazo</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                          Repetir
+                        </span>
+                        <select
+                          value={todoRepeat}
+                          onChange={(e) => setTodoRepeat(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200"
+                        >
+                          {TODO_REPEAT_OPTIONS.map((r) => (
+                            <option key={r.id} value={r.id}>{r.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {todoDueMode === 'custom' && (
+                      <input
+                        type="date"
+                        value={todoCustomDate}
+                        onChange={(e) => setTodoCustomDate(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 tabular-nums"
+                      />
+                    )}
+
+                    {/* Subtarefas opcionais na criação */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                        Passos / Subtarefas (opcional)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={todoSubtaskDraft}
+                          onChange={(e) => setTodoSubtaskDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddDraftSubtask();
+                            }
+                          }}
+                          placeholder="Adicionar passo..."
+                          className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddDraftSubtask}
+                          className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 transition"
+                        >
+                          + Passo
+                        </button>
+                      </div>
+                      {todoDraftSubtasks.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {todoDraftSubtasks.map((s) => (
+                            <span
+                              key={s.id}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-300"
+                            >
+                              <span>{s.text}</span>
+                              <button
+                                type="button"
+                                onClick={() => setTodoDraftSubtasks((prev) => prev.filter((it) => it.id !== s.id))}
+                                className="text-zinc-500 hover:text-rose-300"
+                              >
+                                ✕
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition"
+                      >
+                        Salvar tarefa
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Filtros e Lista */}
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-zinc-100">Suas tarefas</h3>
+                      {totalDoneCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearCompletedTodos}
+                          className="text-[11px] font-semibold text-zinc-400 hover:text-rose-300 transition"
+                        >
+                          Limpar concluídas ({totalDoneCount})
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Abas rápidas de visão */}
+                    <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 text-[11px] font-bold">
+                      {[
+                        { id: 'today', label: 'Hoje' },
+                        { id: 'pending', label: 'Pendentes' },
+                        { id: 'all', label: 'Todas' },
+                        { id: 'done', label: 'Feitas' }
+                      ].map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setTodoViewFilter(v.id)}
+                          className={'py-1.5 rounded-lg transition ' + (
+                            todoViewFilter === v.id
+                              ? 'bg-emerald-400 text-zinc-950'
+                              : 'text-zinc-400 hover:text-zinc-200'
+                          )}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Busca + filtros por Área e Prioridade */}
+                    <div className="space-y-2">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={todoSearchQuery}
+                          onChange={(e) => setTodoSearchQuery(e.target.value)}
+                          placeholder="Buscar tarefa..."
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <select
+                          value={todoAreaFilter}
+                          onChange={(e) => setTodoAreaFilter(e.target.value)}
+                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-zinc-200"
+                        >
+                          <option value="all">Área: Todas</option>
+                          {TODO_AREAS.map((a) => (
+                            <option key={a.id} value={a.id}>{a.label}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={todoPriorityFilter}
+                          onChange={(e) => setTodoPriorityFilter(e.target.value)}
+                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-zinc-200"
+                        >
+                          <option value="all">Prioridade: Todas</option>
+                          <option value="high">Alta</option>
+                          <option value="medium">Média</option>
+                          <option value="low">Baixa</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {filteredTodos.length > 0 ? (
+                      <div className="space-y-2">
+                        {filteredTodos.map((item) => {
+                          const areaObj = TODO_AREAS.find((a) => a.id === item.area);
+                          const prioObj = TODO_PRIORITIES.find((p) => p.id === item.priority);
+                          const subs = Array.isArray(item.subtasks) ? item.subtasks : [];
+                          const subsDone = subs.filter((s) => s.done).length;
+                          const dueText = formatDueBadge(item);
+                          const isExpanded = expandedTodoId === item.id;
+                          const isOverdue = item.dueDate && item.dueDate < todayKey && !item.completed;
+
+                          return (
+                            <div
+                              key={item.id}
+                              className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleTodo(item.id)}
+                                  className={'mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' + (
+                                    item.completed
+                                      ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                                      : 'border-zinc-600 bg-zinc-900 text-transparent hover:border-emerald-400'
+                                  )}
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+
+                                <div
+                                  onClick={() => setExpandedTodoId(isExpanded ? null : item.id)}
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className={'text-xs font-bold leading-snug ' + (item.completed ? 'line-through text-zinc-500' : 'text-zinc-100')}>
+                                    {item.title}
+                                  </p>
+                                  <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                    {areaObj && (
+                                      <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + areaObj.badge}>
+                                        {areaObj.label}
+                                      </span>
+                                    )}
+                                    {prioObj && (
+                                      <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + prioObj.badge}>
+                                        {prioObj.label}
+                                      </span>
+                                    )}
+                                    {dueText && (
+                                      <span className={'px-1.5 py-0.5 rounded text-[10px] font-semibold ' + (
+                                        isOverdue
+                                          ? 'bg-rose-500/15 text-rose-300'
+                                          : 'bg-zinc-800 text-zinc-300'
+                                      )}>
+                                        {dueText}
+                                      </span>
+                                    )}
+                                    {item.repeat && item.repeat !== 'none' && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-semibold">
+                                        <Repeat className="w-2.5 h-2.5" />
+                                        {TODO_REPEAT_OPTIONS.find((r) => r.id === item.repeat)?.label}
+                                      </span>
+                                    )}
+                                    {subs.length > 0 && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-800 text-emerald-300 text-[10px] font-bold tabular-nums">
+                                        <ListChecks className="w-2.5 h-2.5" />
+                                        {subsDone}/{subs.length}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleTodoMyDay(item.id)}
+                                    title={item.myDay ? 'Remover de Hoje' : 'Colocar em Hoje'}
+                                    className={'px-1.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (
+                                      item.myDay
+                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                        : 'bg-zinc-900 border-zinc-800 text-zinc-500'
+                                    )}
+                                  >
+                                    Hoje
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteTodo(item.id)}
+                                    title="Excluir tarefa"
+                                    className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Checklist de subtarefas expandido */}
+                              {(isExpanded || subs.length > 0) && (
+                                <div className="pl-7 space-y-1.5 pt-1 border-t border-zinc-800/70">
+                                  {subs.map((sub) => (
+                                    <button
+                                      key={sub.id}
+                                      type="button"
+                                      onClick={() => handleToggleSubtask(item.id, sub.id)}
+                                      className="w-full flex items-center gap-2 text-left py-0.5"
+                                    >
+                                      <span className={'w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ' + (
+                                        sub.done
+                                          ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                                          : 'border-zinc-600 text-transparent'
+                                      )}>
+                                        <Check className="w-2.5 h-2.5" />
+                                      </span>
+                                      <span className={'text-[11px] ' + (sub.done ? 'line-through text-zinc-500' : 'text-zinc-300')}>
+                                        {sub.text}
+                                      </span>
+                                    </button>
+                                  ))}
+
+                                  {isExpanded && (
+                                    <div className="flex items-center gap-1.5 pt-1">
+                                      <input
+                                        type="text"
+                                        value={inlineSubtaskInput}
+                                        onChange={(e) => setInlineSubtaskInput(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleAddSubtaskToTodo(item.id);
+                                          }
+                                        }}
+                                        placeholder="Novo passo..."
+                                        className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px] text-zinc-100 focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAddSubtaskToTodo(item.id)}
+                                        className="px-2 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-200"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-zinc-400 text-center py-4">
+                        Nenhuma tarefa encontrada com os filtros atuais.
+                      </p>
+                    )}
+                  </section>
+                </div>
+              );
+            })()}
 
             {todaySubTab === 'finance' && (() => {
               const finData = state.finances || { totalBalance: 0, entries: [] };
