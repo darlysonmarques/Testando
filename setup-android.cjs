@@ -52,7 +52,76 @@ public class AlarmReceiver extends BroadcastReceiver {
 }
 `;
 
-    const alarmActivityCode = `package com.apexpulse.app;
+  const hydrationReceiverCode = `package com.apexpulse.app;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+
+public class HydrationFloatingReceiver extends BroadcastReceiver {
+    public static final String CHANNEL_ID = "apexpulse_hydration_floating";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        String title = intent != null && intent.getStringExtra("title") != null
+            ? intent.getStringExtra("title")
+            : "ApexPulse • Hora de se hidratar";
+        String body = intent != null && intent.getStringExtra("body") != null
+            ? intent.getStringExtra("body")
+            : "Notificação flutuante ativa: beba água e registre no app.";
+        int notifId = intent != null ? intent.getIntExtra("notif_id", 8001) : 8001;
+
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                CHANNEL_ID,
+                "Notificação Flutuante de Água",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            ch.setDescription("Exibe notificação flutuante (heads-up) sobre outros apps e tela inicial");
+            ch.enableVibration(true);
+            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(ch);
+        }
+
+        Intent openAppIntent = new Intent(context, MainActivity.class);
+        openAppIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK |
+            Intent.FLAG_ACTIVITY_CLEAR_TOP |
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        );
+        PendingIntent contentPi = PendingIntent.getActivity(
+            context,
+            notifId,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setContentIntent(contentPi)
+            .setFullScreenIntent(contentPi, true);
+
+        nm.notify(notifId, builder.build());
+    }
+}
+`;
+
+  const alarmActivityCode = `package com.apexpulse.app;
 
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -97,7 +166,6 @@ public class AlarmActivity extends Activity {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
             WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
         );
-
 
         Intent src = getIntent();
         if (src != null) {
@@ -482,7 +550,9 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -559,6 +629,101 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void syncHydrationAlarms(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            SharedPreferences prefs = ctx.getSharedPreferences("apexpulse_hydration_ids", Context.MODE_PRIVATE);
+            String oldIds = prefs.getString("ids", "");
+            if (!oldIds.isEmpty() && am != null) {
+                for (String s : oldIds.split(",")) {
+                    if (s.isEmpty()) continue;
+                    int oldReq = Integer.parseInt(s);
+                    Intent cancelIntent = new Intent(ctx, HydrationFloatingReceiver.class);
+                    PendingIntent cancelPi = PendingIntent.getBroadcast(
+                        ctx,
+                        oldReq,
+                        cancelIntent,
+                        PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    if (cancelPi != null) {
+                        am.cancel(cancelPi);
+                        cancelPi.cancel();
+                    }
+                }
+            }
+
+            JSArray triggers = call.getArray("triggers");
+            StringBuilder savedIds = new StringBuilder();
+            if (triggers != null && am != null) {
+                for (int i = 0; i < triggers.length(); i++) {
+                    JSONObject obj = triggers.getJSONObject(i);
+                    int reqCode = obj.optInt("id", 8000 + i);
+                    long triggerAt = obj.optLong("triggerAtMillis", 0);
+                    String title = obj.optString("title", "ApexPulse • Hora de se hidratar");
+                    String body = obj.optString("body", "Notificação flutuante ativa: beba água e registre no app.");
+                    if (triggerAt <= System.currentTimeMillis()) continue;
+
+                    Intent intent = new Intent(ctx, HydrationFloatingReceiver.class);
+                    intent.putExtra("notif_id", reqCode);
+                    intent.putExtra("title", title);
+                    intent.putExtra("body", body);
+
+                    PendingIntent pi = PendingIntent.getBroadcast(
+                        ctx,
+                        reqCode,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    } else {
+                        am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    }
+
+                    if (savedIds.length() > 0) savedIds.append(",");
+                    savedIds.append(reqCode);
+                }
+            }
+            prefs.edit().putString("ids", savedIds.toString()).apply();
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void showHydrationFloatingNow(PluginCall call) {
+        Context ctx = getContext();
+        Intent intent = new Intent(ctx, HydrationFloatingReceiver.class);
+        intent.putExtra("notif_id", 8099);
+        intent.putExtra("title", call.getString("title", "ApexPulse • Hora de se hidratar"));
+        intent.putExtra("body", call.getString("body", "Notificação flutuante ativa: beba água e registre no app."));
+        ctx.sendBroadcast(intent);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestOverlayPermissionIfNeeded(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Activity act = getActivity();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && act != null) {
+                if (!Settings.canDrawOverlays(ctx)) {
+                    Intent intent = new Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + ctx.getPackageName())
+                    );
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(intent);
+                }
+            }
+        } catch (Exception ignored) {}
+        call.resolve();
     }
 
     @PluginMethod
@@ -680,6 +845,7 @@ public class MainActivity extends BridgeActivity {
 `;
 
   fs.writeFileSync(path.join(javaDir, "AlarmReceiver.java"), receiverCode, "utf8");
+  fs.writeFileSync(path.join(javaDir, "HydrationFloatingReceiver.java"), hydrationReceiverCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AlarmActivity.java"), alarmActivityCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AlarmForegroundService.java"), serviceCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "NativeAlarmPlugin.java"), pluginCode, "utf8");
@@ -688,11 +854,17 @@ public class MainActivity extends BridgeActivity {
   const components = [
     '    <activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTop" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />',
     '    <receiver android:name=".AlarmReceiver" android:exported="false" />',
+    '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />',
     '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
   ].join("\n");
 
   if (!xml.includes("AlarmActivity") && xml.includes("</application>")) {
     xml = xml.replace("</application>", `${components}\n    </application>`);
+  } else if (!xml.includes("HydrationFloatingReceiver") && xml.includes("</application>")) {
+    xml = xml.replace(
+      "</application>",
+      '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />\n    </application>'
+    );
   }
 
   if (xml.includes("<activity") && !xml.includes("android:showWhenLocked")) {
@@ -703,5 +875,5 @@ public class MainActivity extends BridgeActivity {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("Configuracao nativa v8 aplicada com sucesso!");
+  console.log("Configuracao nativa v12 aplicada com sucesso!");
 }
