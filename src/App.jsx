@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v22_state';
+const STORAGE_KEY = 'apexpulse_v23_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -895,7 +895,23 @@ export default function App() {
       : themeMode;
 
   const isDayTheme = effectiveTheme === 'day';
+  const isSoftTheme = effectiveTheme === 'soft';
   const nightMode = effectiveTheme === 'oled';
+
+  const cardSurface = isDayTheme
+    ? 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+    : isSoftTheme
+    ? 'bg-slate-900/75 border-slate-800 text-zinc-100'
+    : 'bg-zinc-900/60 border-zinc-800 text-zinc-100';
+
+  const subSurface = isDayTheme
+    ? 'bg-slate-100 border-slate-200/80 text-slate-800'
+    : isSoftTheme
+    ? 'bg-slate-950/80 border-slate-800/80 text-zinc-100'
+    : 'bg-zinc-950 border-zinc-800 text-zinc-100';
+
+  const mutedText = isDayTheme ? 'text-slate-600' : 'text-zinc-400';
+  const strongText = isDayTheme ? 'text-slate-900' : 'text-zinc-100';
 
   const THEME_OPTIONS = [
     { id: 'oled', badge: 'OLED', label: 'OLED', desc: 'Escuro profundo (#09090B)' },
@@ -3076,7 +3092,7 @@ export default function App() {
 
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-semibold text-base text-zinc-100">
+                <h1 className={'font-semibold text-base text-zinc-100 ' + strongText}>
                   {state.profile.name || 'Atleta'}
                 </h1>
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
@@ -5939,7 +5955,7 @@ export default function App() {
               </section>
             )}
 
-            <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
+            <section className={'border rounded-3xl p-5 space-y-4 transition-colors ' + cardSurface}>
               <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
 
               <div className="grid grid-cols-2 gap-3">
@@ -6268,7 +6284,11 @@ export default function App() {
                 onClick={() => setActiveTab(tab.id)}
                 className={'flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl transition ' + (
                   active
-                    ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/35'
+                    ? isDayTheme
+                      ? 'text-emerald-800 bg-emerald-500/20 border border-emerald-600/35'
+                      : 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/35'
+                    : isDayTheme
+                    ? 'text-slate-600 hover:text-slate-900 border border-transparent'
                     : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                 )}
               >
