@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v6_state';
+const STORAGE_KEY = 'apexpulse_v7_state';
 
 const DRINK_ICONS = [
   { id: 'water', label: 'Água' },
@@ -253,6 +253,48 @@ const getNextAlarmOccurrence = (alarm, currentRotationWeek) => {
   return null;
 };
 
+const buildHydrationTriggerTimestamps = (hr, nowMillis = Date.now()) => {
+  if (!hr || !hr.enabled) return [];
+  const baseNow = new Date(nowMillis);
+  const results = [];
+
+  if (hr.mode === 'customTimes') {
+    const times = Array.isArray(hr.customTimes) ? hr.customTimes : [];
+    times.slice(0, 30).forEach((tStr) => {
+      if (!/^\d{2}:\d{2}$/.test(tStr)) return;
+      const [hh, mm] = tStr.split(':').map(Number);
+      const candidate = new Date(baseNow);
+      candidate.setHours(hh, mm, 0, 0);
+      if (candidate.getTime() <= nowMillis) {
+        candidate.setDate(candidate.getDate() + 1);
+      }
+      if (!hr.snoozeUntilMillis || candidate.getTime() >= hr.snoozeUntilMillis) {
+        results.push(candidate.getTime());
+      }
+    });
+    return results.sort((a, b) => a - b);
+  }
+
+  const [sh, sm] = (hr.startTime || '07:00').split(':').map(Number);
+  const [eh, em] = (hr.endTime || '21:50').split(':').map(Number);
+  const stepMinutes = Math.max(5, Number(hr.intervalMinutes) || 60);
+  const startMins = sh * 60 + sm;
+  const endMins = eh * 60 + em;
+  if (endMins < startMins) return [];
+
+  for (let m = startMins; m <= endMins && results.length < 30; m += stepMinutes) {
+    const candidate = new Date(baseNow);
+    candidate.setHours(Math.floor(m / 60), m % 60, 0, 0);
+    if (candidate.getTime() <= nowMillis) {
+      candidate.setDate(candidate.getDate() + 1);
+    }
+    if (hr.snoozeUntilMillis && candidate.getTime() < hr.snoozeUntilMillis) continue;
+    results.push(candidate.getTime());
+  }
+
+  return results.sort((a, b) => a - b);
+};
+
 const AlarmCalendarPicker = ({ selectedDates = [], onToggleDate }) => {
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
@@ -415,8 +457,6 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [soundMuted, setSoundMuted] = useState(false);
-
-  // Pop-up modal de lembrete de água dentro do app
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
@@ -589,17 +629,10 @@ export default function App() {
 
     if (isNativeAndroid()) {
       try {
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              id: 5099,
-              title: 'ApexPulse • Hidratação (Adiado)',
-              body: 'Hora de beber água e manter a meta do dia.',
-              schedule: { at: new Date(snoozeUntil) },
-              channelId: 'apexpulse_hydration',
-              extra: { type: 'hydration', popup: true }
-            }
-          ]
+        await NativeAlarm.scheduleHydrationFloating({
+          triggerAtMillis: snoozeUntil,
+          title: 'ApexPulse • Hidratação (Adiado)',
+          body: 'Hora de beber água e manter a meta do dia.'
         });
       } catch (e) {}
     }
@@ -750,8 +783,8 @@ export default function App() {
         });
         await LocalNotifications.createChannel({
           id: 'apexpulse_hydration',
-          name: 'Lembretes de Hidratação',
-          description: 'Pop-up e lembretes periódicos para beber água ao longo do dia',
+          name: 'Notificação Flutuante de Água',
+          description: 'Notificação flutuante heads-up para beber água na tela inicial ou em outros apps',
           importance: 5,
           visibility: 1,
           vibration: true
@@ -760,6 +793,7 @@ export default function App() {
         if (perm.display !== 'granted') {
           await LocalNotifications.requestPermissions();
         }
+        await NativeAlarm.requestOverlayPermissionIfNeeded().catch(() => {});
       } catch (e) {
         console.error('Erro ao configurar notificações nativas:', e);
       }
@@ -840,6 +874,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [state.hydrationReminder]);
 
+  // Sincroniza notificações flutuantes (heads-up + AlarmManager nativo) para tela inicial e outros apps
   useEffect(() => {
     const syncHydrationNotifications = async () => {
       try {
@@ -847,60 +882,47 @@ export default function App() {
         const hr = state.hydrationReminder;
         const baseIds = Array.from({ length: 30 }, (_, idx) => ({ id: 5000 + idx }));
         await LocalNotifications.cancel({ notifications: baseIds }).catch(() => {});
-        if (!hr.enabled) return;
 
-        const now = new Date();
-        const notifications = [];
-
-        if (hr.mode === 'customTimes') {
-          const times = Array.isArray(hr.customTimes) ? hr.customTimes : [];
-          times.slice(0, 30).forEach((tStr, idx) => {
-            if (!/^\d{2}:\d{2}$/.test(tStr)) return;
-            const [hh, mm] = tStr.split(':').map(Number);
-            const candidate = new Date(now);
-            candidate.setHours(hh, mm, 0, 0);
-            if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
-            notifications.push({
-              id: 5000 + idx,
-              title: 'ApexPulse • Hora de se hidratar',
-              body: `Lembrete das ${tStr}: toque para abrir o pop-up e registrar sua bebida.`,
-              schedule: { at: candidate },
-              channelId: 'apexpulse_hydration',
-              extra: { type: 'hydration', time: tStr, popup: true }
-            });
-          });
-        } else {
-          const [sh, sm] = (hr.startTime || '07:00').split(':').map(Number);
-          const [eh, em] = (hr.endTime || '21:50').split(':').map(Number);
-          const stepMinutes = Math.max(5, Number(hr.intervalMinutes) || 60);
-          const startMins = sh * 60 + sm;
-          const endMins = eh * 60 + em;
-          if (endMins < startMins) return;
-
-          let index = 0;
-          for (let m = startMins; m <= endMins && index < 30; m += stepMinutes) {
-            const candidate = new Date(now);
-            const tLabel =
-              String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-            candidate.setHours(Math.floor(m / 60), m % 60, 0, 0);
-            if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
-            notifications.push({
-              id: 5000 + index,
-              title: 'ApexPulse • Hora de se hidratar',
-              body: `Lembrete das ${tLabel}: toque para abrir o pop-up e registrar sua bebida.`,
-              schedule: { at: candidate },
-              channelId: 'apexpulse_hydration',
-              extra: { type: 'hydration', time: tLabel, popup: true }
-            });
-            index += 1;
-          }
+        if (!hr.enabled) {
+          await NativeAlarm.syncHydrationAlarms({ triggers: [] }).catch(() => {});
+          return;
         }
+
+        const triggerTimestamps = buildHydrationTriggerTimestamps(hr, Date.now());
+
+        const notifications = triggerTimestamps.map((ts, idx) => {
+          const d = new Date(ts);
+          const tLabel =
+            String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+          return {
+            id: 5000 + idx,
+            title: 'ApexPulse • Hora de se hidratar',
+            body: `Lembrete das ${tLabel}: beba água e registre na aba Água.`,
+            schedule: { at: d },
+            channelId: 'apexpulse_hydration',
+            extra: { type: 'hydration', time: tLabel, popup: true }
+          };
+        });
 
         if (notifications.length > 0) {
           await LocalNotifications.schedule({ notifications });
         }
+
+        await NativeAlarm.syncHydrationAlarms({
+          triggers: triggerTimestamps.map((ts, idx) => {
+            const d = new Date(ts);
+            const tLabel =
+              String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+            return {
+              id: 8000 + idx,
+              triggerAtMillis: ts,
+              title: 'ApexPulse • Hora de se hidratar',
+              body: `Lembrete das ${tLabel}: beba água e registre no app.`
+            };
+          })
+        });
       } catch (e) {
-        console.error('Erro ao agendar lembretes de hidratação:', e);
+        console.error('Erro ao agendar notificações flutuantes de hidratação:', e);
       }
     };
 
@@ -1546,6 +1568,18 @@ export default function App() {
     }
   };
 
+  const testFloatingHydrationNotification = async () => {
+    openHydrationPopup('');
+    if (isNativeAndroid()) {
+      try {
+        await NativeAlarm.showHydrationFloatingNow({
+          title: 'ApexPulse • Hora de se hidratar',
+          body: 'Notificação flutuante ativa: beba água e registre no app.'
+        });
+      } catch (e) {}
+    }
+  };
+
   const stepsPercent = Math.min(100, Math.round((state.steps / state.stepsGoal) * 100));
   const totalSets = activeRoutine
     ? activeRoutine.exercises.reduce((acc, ex) => acc + ex.sets.length, 0)
@@ -1593,7 +1627,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Pop-up de lembrete de hidratação */}
       {hydrationPopup && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-5">
           <div className="w-full max-w-sm bg-zinc-900 border border-sky-500/40 rounded-3xl p-5 shadow-2xl space-y-4">
@@ -1604,7 +1637,7 @@ export default function App() {
                 </div>
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 block">
-                    Lembrete de Água • {hydrationPopup.time}
+                    Notificação Flutuante • {hydrationPopup.time}
                   </span>
                   <h3 className="font-bold text-base text-zinc-100">Hora de se hidratar!</h3>
                 </div>
@@ -1933,10 +1966,10 @@ export default function App() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => openHydrationPopup('')}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-sky-500/40"
+                    onClick={testFloatingHydrationNotification}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-950 text-sky-300 border border-sky-500/30 hover:bg-sky-500/10"
                   >
-                    Pop-up
+                    Flutuante
                   </button>
                   <button
                     type="button"
