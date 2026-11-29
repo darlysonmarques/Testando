@@ -46,13 +46,11 @@ import {
   Apple,
   Egg,
   Cookie,
-  TrendingUp,
-  TrendingDown,
-  Target
+  SlidersHorizontal
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v12_state';
+const STORAGE_KEY = 'apexpulse_v13_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -73,12 +71,25 @@ const MAX_REMINDER_MIN = 360;
 const MIN_DRINK_ML = 25;
 const MAX_DRINK_ML = 5000;
 
+const WORKOUT_FREQUENCY_OPTIONS = [
+  { id: 'low', label: '0–2x / sem', desc: 'Leve / ocasional', multiplier: 1.38 },
+  { id: 'moderate', label: '3–4x / sem', desc: 'Musculação regular', multiplier: 1.58 },
+  { id: 'high', label: '5–6x / sem', desc: 'Treino intenso', multiplier: 1.72 },
+  { id: 'athlete', label: 'Diário / Pesado', desc: 'Alta demanda', multiplier: 1.85 }
+];
+
+const CARDIO_FREQUENCY_OPTIONS = [
+  { id: 'none', label: 'Sem cárdio', desc: '0x / sem', extraKcal: 0 },
+  { id: 'light', label: 'Leve (1–2x)', desc: 'Caminhada / leve', extraKcal: 120 },
+  { id: 'moderate', label: 'Moderado (3–4x)', desc: '20–30 min / sessão', extraKcal: 240 },
+  { id: 'intense', label: 'Frequente (5x+)', desc: 'Corrida / HIIT', extraKcal: 380 }
+];
+
 const CALORIE_PHASES = [
   {
     id: 'cutting',
     label: 'Cutting',
-    shortDesc: 'Déficit (-15%)',
-    factor: 26.5,
+    shortDesc: 'Déficit',
     badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
     activeBtnClass: 'bg-sky-500 text-zinc-950 border-sky-400'
   },
@@ -86,15 +97,13 @@ const CALORIE_PHASES = [
     id: 'maintenance',
     label: 'Manutenção',
     shortDesc: 'Equilíbrio',
-    factor: 31.0,
     badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
     activeBtnClass: 'bg-emerald-500 text-zinc-950 border-emerald-400'
   },
   {
     id: 'bulking',
     label: 'Bulking',
-    shortDesc: 'Superávit (+12%)',
-    factor: 35.0,
+    shortDesc: 'Superávit',
     badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
     activeBtnClass: 'bg-orange-500 text-zinc-950 border-orange-400'
   }
@@ -243,23 +252,42 @@ const clampHeightCm = (val, fallback = 170) => {
   return Math.min(MAX_HEIGHT_CM, Math.max(MIN_HEIGHT_CM, num));
 };
 
-// Calcula calorias estimadas por peso + fase (Cutting, Manutenção, Bulking)
-const computeCaloriesForPhase = (weightKg, phaseId = 'maintenance') => {
-  const w = Number(weightKg) || 70;
-  const phase = CALORIE_PHASES.find((p) => p.id === phaseId) || CALORIE_PHASES[1];
-  return clampCalorieGoal(Math.round((w * phase.factor) / 10) * 10);
+// Calcula TMB (Mifflin-St Jeor) + frequência de treino + cárdio para Cutting, Manutenção e Bulking
+const computeCalculatedPhaseTargets = ({
+  weightKg = 68,
+  heightCm = 171,
+  age = 21,
+  workoutFreq = 'moderate',
+  cardioFreq = 'none'
+}) => {
+  const w = Number(weightKg) || 68;
+  const h = Number(heightCm) || 171;
+  const a = Number(age) || 21;
+
+  // TMB base (Mifflin-St Jeor)
+  const bmr = 10 * w + 6.25 * h - 5 * a + 5;
+  const workoutOpt =
+    WORKOUT_FREQUENCY_OPTIONS.find((o) => o.id === workoutFreq) || WORKOUT_FREQUENCY_OPTIONS[1];
+  const cardioOpt =
+    CARDIO_FREQUENCY_OPTIONS.find((o) => o.id === cardioFreq) || CARDIO_FREQUENCY_OPTIONS[0];
+
+  const tdee = bmr * workoutOpt.multiplier + cardioOpt.extraKcal;
+  const round10 = (v) => clampCalorieGoal(Math.round(v / 10) * 10);
+
+  return {
+    cutting: round10(tdee * 0.85),
+    maintenance: round10(tdee),
+    bulking: round10(tdee * 1.15)
+  };
 };
 
-// Sugestão média baseada no IMC + comparação da meta atual frente à manutenção estimada
-const getBmiCalorieGuidance = (bmiVal, weightKg, currentGoal) => {
+const getBmiCalorieGuidance = (bmiVal, currentGoal, phaseTargets) => {
   const bmiNum = parseFloat(bmiVal) || 22;
-  const maintKcal = computeCaloriesForPhase(weightKg, 'maintenance');
-  const bulkKcal = computeCaloriesForPhase(weightKg, 'bulking');
-  const cutKcal = computeCaloriesForPhase(weightKg, 'cutting');
+  const maintKcal = phaseTargets.maintenance || 2500;
 
   let suggestedPhaseId = 'maintenance';
   let suggestedLabel = 'Manutenção';
-  let reason = 'IMC na faixa média ideal: manutenção ou ajuste leve conforme treino.';
+  let reason = 'IMC na faixa média ideal: manutenção ou ajuste conforme seu objetivo.';
 
   if (bmiNum < 18.5) {
     suggestedPhaseId = 'bulking';
@@ -282,10 +310,7 @@ const getBmiCalorieGuidance = (bmiVal, weightKg, currentGoal) => {
     suggestedPhaseId,
     suggestedLabel,
     reason,
-    currentGoalClassification,
-    maintKcal,
-    bulkKcal,
-    cutKcal
+    currentGoalClassification
   };
 };
 
@@ -387,16 +412,32 @@ const DEFAULT_ALARMS = [
   }
 ];
 
+const INITIAL_PHASE_TARGETS = computeCalculatedPhaseTargets({
+  weightKg: 68.0,
+  heightCm: 171,
+  age: 21,
+  workoutFreq: 'high',
+  cardioFreq: 'light'
+});
+
 const DEFAULT_STATE = {
   xp: 420,
   streak: 5,
-  waterGoal: 2500,
+  waterGoal: 2380,
   waterDate: getTodayKey(),
   waterLogs: [],
   drinkPresets: DEFAULT_DRINK_PRESETS,
   ringColorMode: 'segments',
-  calorieGoal: 2200,
+  calorieGoal: INITIAL_PHASE_TARGETS.maintenance,
   caloriePhase: 'maintenance',
+  workoutFreq: 'high',
+  cardioFreq: 'light',
+  phaseCalorieTargets: INITIAL_PHASE_TARGETS,
+  customPhaseOverrides: {
+    cutting: false,
+    maintenance: false,
+    bulking: false
+  },
   calorieDate: getTodayKey(),
   calorieLogs: [],
   mealPresets: DEFAULT_MEAL_PRESETS,
@@ -430,9 +471,9 @@ const DEFAULT_STATE = {
   alarms: DEFAULT_ALARMS,
   profile: {
     name: 'Atleta',
-    age: 24,
-    height: 170,
-    weight: 71.0,
+    age: 21,
+    height: 171,
+    weight: 68.0,
     avatarUrl: '',
     avatarGradient: 'from-emerald-500 to-teal-700'
   }
@@ -655,6 +696,36 @@ export default function App() {
           restPresets[2] || 90
         );
 
+        const cleanAge = clampAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age);
+        const cleanHeight = clampHeightCm(parsed.profile?.height ?? DEFAULT_STATE.profile.height, 171);
+        const cleanWeight = clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight);
+        const wFreq = parsed.workoutFreq || DEFAULT_STATE.workoutFreq;
+        const cFreq = parsed.cardioFreq || DEFAULT_STATE.cardioFreq;
+        const computedTargets = computeCalculatedPhaseTargets({
+          weightKg: cleanWeight,
+          heightCm: cleanHeight,
+          age: cleanAge,
+          workoutFreq: wFreq,
+          cardioFreq: cFreq
+        });
+        const overrides = {
+          cutting: Boolean(parsed.customPhaseOverrides?.cutting),
+          maintenance: Boolean(parsed.customPhaseOverrides?.maintenance),
+          bulking: Boolean(parsed.customPhaseOverrides?.bulking)
+        };
+        const savedTargets = parsed.phaseCalorieTargets || {};
+        const mergedTargets = {
+          cutting: overrides.cutting
+            ? clampCalorieGoal(savedTargets.cutting ?? computedTargets.cutting)
+            : computedTargets.cutting,
+          maintenance: overrides.maintenance
+            ? clampCalorieGoal(savedTargets.maintenance ?? computedTargets.maintenance)
+            : computedTargets.maintenance,
+          bulking: overrides.bulking
+            ? clampCalorieGoal(savedTargets.bulking ?? computedTargets.bulking)
+            : computedTargets.bulking
+        };
+
         return {
           ...DEFAULT_STATE,
           ...parsed,
@@ -667,6 +738,10 @@ export default function App() {
               : DEFAULT_DRINK_PRESETS,
           calorieGoal: clampCalorieGoal(parsed.calorieGoal ?? DEFAULT_STATE.calorieGoal),
           caloriePhase: parsed.caloriePhase || 'maintenance',
+          workoutFreq: wFreq,
+          cardioFreq: cFreq,
+          phaseCalorieTargets: mergedTargets,
+          customPhaseOverrides: overrides,
           calorieDate: todayKey,
           calorieLogs: isNewCalorieDay
             ? []
@@ -716,9 +791,9 @@ export default function App() {
           profile: {
             ...DEFAULT_STATE.profile,
             ...(parsed.profile || {}),
-            age: clampAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age),
-            height: clampHeightCm(parsed.profile?.height ?? DEFAULT_STATE.profile.height, 170),
-            weight: clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight)
+            age: cleanAge,
+            height: cleanHeight,
+            weight: cleanWeight
           }
         };
       }
@@ -734,6 +809,7 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
+  // Rascunhos livres de digitação
   const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
@@ -746,6 +822,20 @@ export default function App() {
   const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
   const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
+  // Rascunhos editáveis para as médias de Cutting, Manutenção e Bulking
+  const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
+  const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
+  const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
+    String(state.phaseCalorieTargets.cutting)
+  );
+  const [maintenanceTargetDraft, setMaintenanceTargetDraft] = useState(() =>
+    String(state.phaseCalorieTargets.maintenance)
+  );
+  const [bulkingTargetDraft, setBulkingTargetDraft] = useState(() =>
+    String(state.phaseCalorieTargets.bulking)
+  );
+
+  // Estados da aba Calorias
   const [quickFoodName, setQuickFoodName] = useState('');
   const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
   const [showCustomMealForm, setShowCustomMealForm] = useState(false);
@@ -845,15 +935,51 @@ export default function App() {
   }, [state.calorieGoal]);
 
   useEffect(() => {
+    setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
+    setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
+    setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
+  }, [state.phaseCalorieTargets]);
+
+  useEffect(() => {
     setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
   }, [state.hydrationReminder.intervalMinutes]);
 
+  const recalcAutomaticPhaseTargets = (prevState, nextParams = {}) => {
+    const w = nextParams.weight ?? prevState.profile.weight;
+    const h = nextParams.height ?? prevState.profile.height;
+    const a = nextParams.age ?? prevState.profile.age;
+    const wf = nextParams.workoutFreq ?? prevState.workoutFreq;
+    const cf = nextParams.cardioFreq ?? prevState.cardioFreq;
+
+    const auto = computeCalculatedPhaseTargets({
+      weightKg: w,
+      heightCm: h,
+      age: a,
+      workoutFreq: wf,
+      cardioFreq: cf
+    });
+
+    const ov = prevState.customPhaseOverrides || {};
+    return {
+      cutting: ov.cutting ? prevState.phaseCalorieTargets.cutting : auto.cutting,
+      maintenance: ov.maintenance ? prevState.phaseCalorieTargets.maintenance : auto.maintenance,
+      bulking: ov.bulking ? prevState.phaseCalorieTargets.bulking : auto.bulking
+    };
+  };
+
   const saveAgeDraft = (rawValue) => {
     const clamped = clampAge(rawValue);
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, age: clamped }
-    }));
+    setState((prev) => {
+      const nextTargets = recalcAutomaticPhaseTargets(prev, { age: clamped });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
+      return {
+        ...prev,
+        profile: { ...prev.profile, age: clamped },
+        phaseCalorieTargets: nextTargets,
+        calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+      };
+    });
     setAgeDraft(String(clamped));
   };
 
@@ -864,10 +990,17 @@ export default function App() {
       return;
     }
     const clamped = clampHeightCm(trimmed, state.profile.height || 170);
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, height: clamped }
-    }));
+    setState((prev) => {
+      const nextTargets = recalcAutomaticPhaseTargets(prev, { height: clamped });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
+      return {
+        ...prev,
+        profile: { ...prev.profile, height: clamped },
+        phaseCalorieTargets: nextTargets,
+        calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+      };
+    });
     setHeightDraft(String(clamped));
   };
 
@@ -878,11 +1011,96 @@ export default function App() {
       return;
     }
     const clamped = clampWeightKg(trimmed);
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, weight: clamped }
-    }));
+    setState((prev) => {
+      const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: clamped });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
+      return {
+        ...prev,
+        profile: { ...prev.profile, weight: clamped },
+        phaseCalorieTargets: nextTargets,
+        calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+      };
+    });
     setWeightDraft(String(clamped));
+  };
+
+  const updateActivityFrequencies = ({ workoutFreq, cardioFreq }) => {
+    setState((prev) => {
+      const nextWf = workoutFreq ?? prev.workoutFreq;
+      const nextCf = cardioFreq ?? prev.cardioFreq;
+      const nextTargets = recalcAutomaticPhaseTargets(prev, {
+        workoutFreq: nextWf,
+        cardioFreq: nextCf
+      });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      return {
+        ...prev,
+        workoutFreq: nextWf,
+        cardioFreq: nextCf,
+        phaseCalorieTargets: nextTargets,
+        calorieGoal: nextTargets[activePhase]
+      };
+    });
+  };
+
+  const resetPhaseOverridesToFormula = () => {
+    setState((prev) => {
+      const auto = computeCalculatedPhaseTargets({
+        weightKg: prev.profile.weight,
+        heightCm: prev.profile.height,
+        age: prev.profile.age,
+        workoutFreq: prev.workoutFreq,
+        cardioFreq: prev.cardioFreq
+      });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      return {
+        ...prev,
+        phaseCalorieTargets: auto,
+        customPhaseOverrides: { cutting: false, maintenance: false, bulking: false },
+        calorieGoal: auto[activePhase]
+      };
+    });
+    triggerToast('Médias recalculadas pela fórmula');
+  };
+
+  const saveCustomPhaseTargetsDrafts = () => {
+    const parseDraft = (draft, fallback) => {
+      const t = String(draft ?? '').trim();
+      if (!t) return fallback;
+      return clampCalorieGoal(t);
+    };
+
+    setState((prev) => {
+      const nextCutting = parseDraft(cuttingTargetDraft, prev.phaseCalorieTargets.cutting);
+      const nextMaint = parseDraft(maintenanceTargetDraft, prev.phaseCalorieTargets.maintenance);
+      const nextBulk = parseDraft(bulkingTargetDraft, prev.phaseCalorieTargets.bulking);
+
+      const nextTargets = {
+        cutting: nextCutting,
+        maintenance: nextMaint,
+        bulking: nextBulk
+      };
+      const nextOverrides = {
+        cutting:
+          prev.customPhaseOverrides.cutting || nextCutting !== prev.phaseCalorieTargets.cutting,
+        maintenance:
+          prev.customPhaseOverrides.maintenance ||
+          nextMaint !== prev.phaseCalorieTargets.maintenance,
+        bulking:
+          prev.customPhaseOverrides.bulking || nextBulk !== prev.phaseCalorieTargets.bulking
+      };
+      const activePhase = prev.caloriePhase || 'maintenance';
+      return {
+        ...prev,
+        phaseCalorieTargets: nextTargets,
+        customPhaseOverrides: nextOverrides,
+        calorieGoal: nextTargets[activePhase]
+      };
+    });
+
+    setEditingPhaseTargets(false);
+    triggerToast('Valores de Cutting, Manutenção e Bulking salvos');
   };
 
   const saveWaterGoalDraft = (rawValue) => {
@@ -903,13 +1121,24 @@ export default function App() {
       return;
     }
     const clamped = clampCalorieGoal(trimmed);
-    setState((prev) => ({ ...prev, calorieGoal: clamped }));
+    setState((prev) => ({
+      ...prev,
+      calorieGoal: clamped,
+      phaseCalorieTargets: {
+        ...prev.phaseCalorieTargets,
+        [prev.caloriePhase || 'maintenance']: clamped
+      },
+      customPhaseOverrides: {
+        ...prev.customPhaseOverrides,
+        [prev.caloriePhase || 'maintenance']: true
+      }
+    }));
     setCalorieGoalDraft(String(clamped));
   };
 
-  const applyCaloriePhaseFromWeight = (phaseId) => {
+  const selectCaloriePhase = (phaseId) => {
     const phase = CALORIE_PHASES.find((p) => p.id === phaseId) || CALORIE_PHASES[1];
-    const targetKcal = computeCaloriesForPhase(state.profile.weight, phase.id);
+    const targetKcal = clampCalorieGoal(state.phaseCalorieTargets[phase.id]);
     setState((prev) => ({
       ...prev,
       caloriePhase: phase.id,
@@ -1558,7 +1787,7 @@ export default function App() {
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
   const recommendedWater = clampWaterGoal(Math.round((state.profile.weight || 70) * 35));
-  const bmiGuidance = getBmiCalorieGuidance(bmi, state.profile.weight, state.calorieGoal);
+  const bmiGuidance = getBmiCalorieGuidance(bmi, state.calorieGoal, state.phaseCalorieTargets);
 
   const getBmiLabel = (val) => {
     const n = parseFloat(val);
@@ -2355,6 +2584,215 @@ export default function App() {
 
   const activePhaseObj =
     CALORIE_PHASES.find((p) => p.id === state.caloriePhase) || CALORIE_PHASES[1];
+
+  const activeWorkoutFreqObj =
+    WORKOUT_FREQUENCY_OPTIONS.find((w) => w.id === state.workoutFreq) ||
+    WORKOUT_FREQUENCY_OPTIONS[1];
+  const activeCardioFreqObj =
+    CARDIO_FREQUENCY_OPTIONS.find((c) => c.id === state.cardioFreq) ||
+    CARDIO_FREQUENCY_OPTIONS[0];
+
+  const renderPhaseTargetsAndActivityBlock = () => (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setShowActivityCalibrator(!showActivityCalibrator)}
+          className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1"
+        >
+          <SlidersHorizontal className="w-3 h-3 text-orange-400" />
+          <span>Treino ({activeWorkoutFreqObj.label}) • Cárdio ({activeCardioFreqObj.label})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (editingPhaseTargets) {
+              saveCustomPhaseTargetsDrafts();
+            } else {
+              setEditingPhaseTargets(true);
+            }
+          }}
+          className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ' + (
+            editingPhaseTargets
+              ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+              : 'bg-zinc-900 text-orange-300 border-zinc-800'
+          )}
+        >
+          <Pencil className="w-3 h-3" />
+          <span>{editingPhaseTargets ? 'Salvar médias' : 'Editar médias'}</span>
+        </button>
+      </div>
+
+      {/* Calibrador de frequência de treino e cárdio */}
+      {showActivityCalibrator && (
+        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-3">
+          <div>
+            <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
+              Frequência de exercícios / musculação:
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {WORKOUT_FREQUENCY_OPTIONS.map((opt) => {
+                const selected = state.workoutFreq === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateActivityFrequencies({ workoutFreq: opt.id })}
+                    className={'p-2 rounded-xl border text-left transition ' + (
+                      selected
+                        ? 'bg-emerald-500/15 border-emerald-500/45 text-zinc-100'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                    )}
+                  >
+                    <span className="text-[11px] font-bold block text-zinc-100">{opt.label}</span>
+                    <span className="text-[9px] text-zinc-400 block">{opt.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
+              Cárdio semanal:
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {CARDIO_FREQUENCY_OPTIONS.map((opt) => {
+                const selected = state.cardioFreq === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateActivityFrequencies({ cardioFreq: opt.id })}
+                    className={'p-2 rounded-xl border text-left transition ' + (
+                      selected
+                        ? 'bg-orange-500/15 border-orange-500/45 text-zinc-100'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                    )}
+                  >
+                    <span className="text-[11px] font-bold block text-zinc-100">{opt.label}</span>
+                    <span className="text-[9px] text-zinc-400 block">{opt.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-1 border-t border-zinc-800/70">
+            <span className="text-[10px] text-zinc-500">
+              Base: {state.profile.weight}kg • {state.profile.height}cm • {state.profile.age} anos
+            </span>
+            <button
+              type="button"
+              onClick={resetPhaseOverridesToFormula}
+              className="text-[10px] font-semibold text-orange-300 hover:underline"
+            >
+              Recalcular tudo pela fórmula
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Edição direta dos valores médios de Cutting, Manutenção e Bulking */}
+      {editingPhaseTargets ? (
+        <div className="bg-zinc-950 border border-orange-500/35 rounded-2xl p-3 space-y-2.5">
+          <div className="grid grid-cols-3 gap-1.5">
+            <div>
+              <span className="text-[10px] font-bold text-sky-300 block mb-1">Cutting</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={cuttingTargetDraft}
+                onChange={(e) => setCuttingTargetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
+                }}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-sky-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold text-emerald-300 block mb-1">Manutenção</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={maintenanceTargetDraft}
+                onChange={(e) => setMaintenanceTargetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
+                }}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold text-orange-300 block mb-1">Bulking</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={bulkingTargetDraft}
+                onChange={(e) => setBulkingTargetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
+                }}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-orange-400 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
+                setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
+                setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
+                setEditingPhaseTargets(false);
+              }}
+              className="text-[11px] text-zinc-400 hover:text-zinc-200 px-2 py-1"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={saveCustomPhaseTargetsDrafts}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+            >
+              Salvar valores
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-1.5">
+          {CALORIE_PHASES.map((phase) => {
+            const selected = state.caloriePhase === phase.id;
+            const phaseKcal = state.phaseCalorieTargets[phase.id];
+            return (
+              <button
+                key={phase.id}
+                type="button"
+                onClick={() => selectCaloriePhase(phase.id)}
+                className={'p-2 rounded-2xl border text-center transition ' + (
+                  selected
+                    ? phase.activeBtnClass
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                )}
+              >
+                <span className="text-[10px] font-bold block">{phase.label}</span>
+                <span className={'text-xs font-extrabold tabular-nums block mt-0.5 ' + (selected ? 'text-zinc-950' : 'text-zinc-100')}>
+                  {Number(phaseKcal).toLocaleString('pt-BR')}
+                </span>
+                <span className={'text-[9px] block ' + (selected ? 'text-zinc-900 font-semibold' : 'text-zinc-500')}>
+                  {phase.shortDesc}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md mx-auto relative border-x border-zinc-900 select-none">
@@ -3417,7 +3855,7 @@ export default function App() {
 
         {activeTab === 'calories' && (
           <>
-            {/* Painel de fase calórica por peso + sugestão média pelo IMC */}
+            {/* Painel de fase calórica editável + calibrador de treino/cárdio + sugestão IMC */}
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -3433,40 +3871,11 @@ export default function App() {
                 </div>
 
                 <span className={'text-[10px] font-bold px-2.5 py-1 rounded-full border ' + activePhaseObj.badgeClass}>
-                  Meta atual ≈ {bmiGuidance.currentGoalClassification}
+                  Meta ≈ {bmiGuidance.currentGoalClassification}
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
-                {CALORIE_PHASES.map((phase) => {
-                  const selected = state.caloriePhase === phase.id;
-                  const phaseKcal = computeCaloriesForPhase(state.profile.weight, phase.id);
-                  return (
-                    <button
-                      key={phase.id}
-                      type="button"
-                      onClick={() => applyCaloriePhaseFromWeight(phase.id)}
-                      className={'p-2.5 rounded-2xl border text-center transition ' + (
-                        selected
-                          ? phase.activeBtnClass
-                          : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                      )}
-                    >
-                      <span className="text-[11px] font-bold block">{phase.label}</span>
-                      <span className={'text-xs font-extrabold tabular-nums block mt-0.5 ' + (selected ? 'text-zinc-950' : 'text-zinc-100')}>
-                        {phaseKcal.toLocaleString('pt-BR')} kcal
-                      </span>
-                      <span className={'text-[9px] block mt-0.5 ' + (selected ? 'text-zinc-900 font-semibold' : 'text-zinc-500')}>
-                        {phase.shortDesc}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <p className="text-[10px] text-zinc-500 leading-relaxed">
-                {bmiGuidance.reason} (Estimativa média; ajuste livremente no Perfil ou nos botões abaixo).
-              </p>
+              {renderPhaseTargetsAndActivityBlock()}
             </section>
 
             {/* Gráfico circular principal de Calorias */}
@@ -5312,13 +5721,18 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          profile: {
-                            ...prev.profile,
-                            weight: clampWeightKg(prev.profile.weight - 0.1)
-                          }
-                        }))
+                        setState((prev) => {
+                          const nextW = clampWeightKg(prev.profile.weight - 0.1);
+                          const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
+                          const activePhase = prev.caloriePhase || 'maintenance';
+                          const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
+                          return {
+                            ...prev,
+                            profile: { ...prev.profile, weight: nextW },
+                            phaseCalorieTargets: nextTargets,
+                            calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+                          };
+                        })
                       }
                       className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
                     >
@@ -5327,13 +5741,18 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          profile: {
-                            ...prev.profile,
-                            weight: clampWeightKg(prev.profile.weight + 0.1)
-                          }
-                        }))
+                        setState((prev) => {
+                          const nextW = clampWeightKg(prev.profile.weight + 0.1);
+                          const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
+                          const activePhase = prev.caloriePhase || 'maintenance';
+                          const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
+                          return {
+                            ...prev,
+                            profile: { ...prev.profile, weight: nextW },
+                            phaseCalorieTargets: nextTargets,
+                            calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+                          };
+                        })
                       }
                       className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
                     >
@@ -5423,7 +5842,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Meta de Calorias com Cutting / Manutenção / Bulking por peso + indicação média IMC */}
+              {/* Meta de Calorias com Cutting / Manutenção / Bulking editáveis + frequência de treino/cárdio */}
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -5444,30 +5863,7 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* Botões de fase por peso: Cutting, Manutenção, Bulking */}
-                <div className="grid grid-cols-3 gap-1.5">
-                  {CALORIE_PHASES.map((phase) => {
-                    const selected = state.caloriePhase === phase.id;
-                    const phaseKcal = computeCaloriesForPhase(state.profile.weight, phase.id);
-                    return (
-                      <button
-                        key={phase.id}
-                        type="button"
-                        onClick={() => applyCaloriePhaseFromWeight(phase.id)}
-                        className={'py-2 px-1.5 rounded-xl border text-center transition ' + (
-                          selected
-                            ? phase.activeBtnClass
-                            : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                        )}
-                      >
-                        <span className="text-[10px] font-bold block">{phase.label}</span>
-                        <span className={'text-[11px] font-extrabold tabular-nums block ' + (selected ? 'text-zinc-950' : 'text-zinc-200')}>
-                          {phaseKcal}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {renderPhaseTargetsAndActivityBlock()}
 
                 <div className="flex items-center gap-2">
                   <input
