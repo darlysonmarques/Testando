@@ -63,7 +63,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v55_state';
+const STORAGE_KEY = 'apexpulse_v56_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -496,7 +496,6 @@ const DEFAULT_STATE = {
   selectedRoutineId: null,
   currentRotationWeek: 'A',
   alarms: DEFAULT_ALARMS,
-  onboardingCompleted: false,
   finances: {
     totalBalance: 0,
     entries: []
@@ -907,12 +906,6 @@ export default function App() {
   const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
   const [financePrivacy, setFinancePrivacy] = useState(false);
   const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
-  const [onboardingWeight, setOnboardingWeight] = useState(() => String(state.profile?.weight ?? 68));
-  const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
-  const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
-  const [onboardingMetabolism, setOnboardingMetabolism] = useState(() => state.metabolismRate || 'normal');
-  const [onboardingWorkoutFreq, setOnboardingWorkoutFreq] = useState(() => state.workoutFreq || 'moderate');
-  const [onboardingCardioFreq, setOnboardingCardioFreq] = useState(() => state.cardioFreq || 'none');
   const [financeMonthFilter, setFinanceMonthFilter] = useState(() => getTodayKey().slice(0, 7));
   const [financeTypeFilter, setFinanceTypeFilter] = useState('all'); // 'all' | 'expense' | 'income'
   const [financePriorityFilter, setFinancePriorityFilter] = useState('all'); // 'all' | 'high' | 'medium' | 'low'
@@ -2006,57 +1999,6 @@ export default function App() {
       };
     });
     triggerToast('Movimentação removida');
-  };
-
-  const handleCompleteOnboarding = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    const cleanWeight = clampWeight(parseFloat(String(onboardingWeight || '').replace(',', '.')));
-    const cleanHeight = clampHeight(parseFloat(String(onboardingHeight || '').replace(',', '.')));
-    const cleanAge = clampAge(parseInt(String(onboardingAge || ''), 10));
-    const metabId = METABOLISM_RATE_OPTIONS.some((o) => o.id === onboardingMetabolism)
-      ? onboardingMetabolism
-      : 'normal';
-    const workoutId = WORKOUT_FREQUENCY_OPTIONS.some((o) => o.id === onboardingWorkoutFreq)
-      ? onboardingWorkoutFreq
-      : 'moderate';
-    const cardioId = CARDIO_FREQUENCY_OPTIONS.some((o) => o.id === onboardingCardioFreq)
-      ? onboardingCardioFreq
-      : 'none';
-
-    const calculatedTargets = computeCalculatedPhaseTargets({
-      weightKg: cleanWeight,
-      heightCm: cleanHeight,
-      age: cleanAge,
-      workoutFreq: workoutId,
-      cardioFreq: cardioId,
-      metabolismRate: metabId
-    });
-
-    const activePhase = state.caloriePhase && calculatedTargets[state.caloriePhase]
-      ? state.caloriePhase
-      : 'maintenance';
-
-    setState((prev) => ({
-      ...prev,
-      onboardingCompleted: true,
-      metabolismRate: metabId,
-      workoutFreq: workoutId,
-      cardioFreq: cardioId,
-      phaseCalorieTargets: calculatedTargets,
-      calorieGoal: calculatedTargets[activePhase],
-      customPhaseOverrides: {
-        cutting: false,
-        maintenance: false,
-        bulking: false
-      },
-      profile: {
-        ...prev.profile,
-        weight: cleanWeight,
-        height: cleanHeight,
-        age: cleanAge
-      }
-    }));
-    triggerToast('Perfil inicial salvo');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -4035,166 +3977,6 @@ export default function App() {
     </div>
   );
 
-  if (!state.onboardingCompleted) {
-    const wNum = parseFloat(String(onboardingWeight || '').replace(',', '.'));
-    const hNum = parseFloat(String(onboardingHeight || '').replace(',', '.'));
-    const previewWeight = Number.isFinite(wNum) && wNum > 0 ? clampWeight(wNum) : 68;
-    const previewHeight = Number.isFinite(hNum) && hNum > 0 ? clampHeight(hNum) : 171;
-    const previewAge = clampAge(parseInt(String(onboardingAge || ''), 10) || 21);
-    const heightMeters = previewHeight / 100;
-    const previewBmi = (previewWeight / (heightMeters * heightMeters)).toFixed(1);
-    const previewTargets = computeCalculatedPhaseTargets({
-      weightKg: previewWeight,
-      heightCm: previewHeight,
-      age: previewAge,
-      workoutFreq: onboardingWorkoutFreq,
-      cardioFreq: onboardingCardioFreq,
-      metabolismRate: onboardingMetabolism
-    });
-
-    return (
-      <div className="min-h-screen bg-[#09090B] text-zinc-100 px-4 py-6 max-w-md mx-auto flex flex-col justify-between select-none">
-        <form onSubmit={handleCompleteOnboarding} className="space-y-4">
-          <div className="space-y-1">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
-              ApexPulse
-            </span>
-            <h1 className="text-2xl font-extrabold text-zinc-100">
-              Configuração inicial
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Preencha uma única vez para calcular seu IMC e ajustar suas metas.
-            </p>
-          </div>
-
-          <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-200">Dados para IMC</span>
-              <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                IMC {previewBmi}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                  Peso (kg)
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={onboardingWeight}
-                  onChange={(e) => setOnboardingWeight(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                  Altura (cm)
-                </label>
-                <input
-                  type="number"
-                  step="1"
-                  value={onboardingHeight}
-                  onChange={(e) => setOnboardingHeight(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                  Idade
-                </label>
-                <input
-                  type="number"
-                  step="1"
-                  value={onboardingAge}
-                  onChange={(e) => setOnboardingAge(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
-            <span className="text-xs font-bold text-zinc-200 block">Metabolismo</span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {METABOLISM_RATE_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setOnboardingMetabolism(m.id)}
-                  className={'py-2.5 px-2 rounded-2xl border text-xs font-bold transition ' + (
-                    onboardingMetabolism === m.id
-                      ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
-                  )}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
-            <span className="text-xs font-bold text-zinc-200 block">Nível de atividade física</span>
-            <div className="grid grid-cols-2 gap-1.5">
-              {WORKOUT_FREQUENCY_OPTIONS.map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  onClick={() => setOnboardingWorkoutFreq(w.id)}
-                  className={'py-2.5 px-3 rounded-2xl border text-xs font-bold text-left transition ' + (
-                    onboardingWorkoutFreq === w.id
-                      ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
-                  )}
-                >
-                  {w.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
-            <span className="text-xs font-bold text-zinc-200 block">Cárdio</span>
-            <div className="grid grid-cols-2 gap-1.5">
-              {CARDIO_FREQUENCY_OPTIONS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setOnboardingCardioFreq(c.id)}
-                  className={'py-2.5 px-3 rounded-2xl border text-xs font-bold text-left transition ' + (
-                    onboardingCardioFreq === c.id
-                      ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
-                  )}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
-            <span className="text-zinc-400">Manutenção estimada</span>
-            <strong className="text-emerald-300 font-extrabold">
-              {Number(previewTargets.maintenance || 0).toLocaleString('pt-BR')} kcal
-            </strong>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-sm transition active:scale-[0.99]"
-          >
-            Continuar
-          </button>
-        </form>
-      </div>
-    );
-  }
-
   return (
     <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
       {toast && (
@@ -4634,8 +4416,8 @@ export default function App() {
                 <div className="space-y-4">
                   {/* Resumo geral: Saldo total, seletor de mês limpo e privacidade */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
                         <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
                           Saldo total
                         </span>
