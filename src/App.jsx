@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v13_state';
+const STORAGE_KEY = 'apexpulse_v14_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -71,17 +71,23 @@ const MAX_REMINDER_MIN = 360;
 const MIN_DRINK_ML = 25;
 const MAX_DRINK_ML = 5000;
 
+const METABOLISM_RATE_OPTIONS = [
+  { id: 'slow', label: 'Lento', desc: 'Gasto menor (-15%)', factor: 0.85 },
+  { id: 'normal', label: 'Normal', desc: 'Padrão médio', factor: 1.0 },
+  { id: 'fast', label: 'Acelerado', desc: 'Gasto maior (+10%)', factor: 1.1 }
+];
+
 const WORKOUT_FREQUENCY_OPTIONS = [
-  { id: 'low', label: '0–2x / sem', desc: 'Leve / ocasional', multiplier: 1.38 },
-  { id: 'moderate', label: '3–4x / sem', desc: 'Musculação regular', multiplier: 1.58 },
-  { id: 'high', label: '5–6x / sem', desc: 'Treino intenso', multiplier: 1.72 },
-  { id: 'athlete', label: 'Diário / Pesado', desc: 'Alta demanda', multiplier: 1.85 }
+  { id: 'low', label: '0–2x na semana', desc: 'Leve / ocasional', multiplier: 1.38 },
+  { id: 'moderate', label: '3–4x na semana', desc: 'Musculação regular', multiplier: 1.58 },
+  { id: 'high', label: '5–6x na semana', desc: 'Treino intenso', multiplier: 1.72 },
+  { id: 'athlete', label: 'Todo dia', desc: 'Alta demanda', multiplier: 1.85 }
 ];
 
 const CARDIO_FREQUENCY_OPTIONS = [
-  { id: 'none', label: 'Sem cárdio', desc: '0x / sem', extraKcal: 0 },
+  { id: 'none', label: 'Sem cárdio', desc: 'Nenhuma sessão', extraKcal: 0 },
   { id: 'light', label: 'Leve (1–2x)', desc: 'Caminhada / leve', extraKcal: 120 },
-  { id: 'moderate', label: 'Moderado (3–4x)', desc: '20–30 min / sessão', extraKcal: 240 },
+  { id: 'moderate', label: 'Moderado (3–4x)', desc: '20–30 min por sessão', extraKcal: 240 },
   { id: 'intense', label: 'Frequente (5x+)', desc: 'Corrida / HIIT', extraKcal: 380 }
 ];
 
@@ -252,30 +258,32 @@ const clampHeightCm = (val, fallback = 170) => {
   return Math.min(MAX_HEIGHT_CM, Math.max(MIN_HEIGHT_CM, num));
 };
 
-// Calcula TMB (Mifflin-St Jeor) + frequência de treino + cárdio para Cutting, Manutenção e Bulking
+// Calcula TMB (Mifflin-St Jeor) + frequência de treino + cárdio + ritmo metabólico (Lento, Normal, Acelerado)
 const computeCalculatedPhaseTargets = ({
   weightKg = 68,
   heightCm = 171,
   age = 21,
   workoutFreq = 'moderate',
-  cardioFreq = 'none'
+  cardioFreq = 'none',
+  metabolismRate = 'normal'
 }) => {
   const w = Number(weightKg) || 68;
   const h = Number(heightCm) || 171;
   const a = Number(age) || 21;
 
-  // TMB base (Mifflin-St Jeor)
   const bmr = 10 * w + 6.25 * h - 5 * a + 5;
   const workoutOpt =
     WORKOUT_FREQUENCY_OPTIONS.find((o) => o.id === workoutFreq) || WORKOUT_FREQUENCY_OPTIONS[1];
   const cardioOpt =
     CARDIO_FREQUENCY_OPTIONS.find((o) => o.id === cardioFreq) || CARDIO_FREQUENCY_OPTIONS[0];
+  const metabOpt =
+    METABOLISM_RATE_OPTIONS.find((o) => o.id === metabolismRate) || METABOLISM_RATE_OPTIONS[1];
 
-  const tdee = bmr * workoutOpt.multiplier + cardioOpt.extraKcal;
+  const tdee = (bmr * workoutOpt.multiplier + cardioOpt.extraKcal) * metabOpt.factor;
   const round10 = (v) => clampCalorieGoal(Math.round(v / 10) * 10);
 
   return {
-    cutting: round10(tdee * 0.85),
+    cutting: round10(tdee * 0.86),
     maintenance: round10(tdee),
     bulking: round10(tdee * 1.15)
   };
@@ -417,7 +425,8 @@ const INITIAL_PHASE_TARGETS = computeCalculatedPhaseTargets({
   heightCm: 171,
   age: 21,
   workoutFreq: 'high',
-  cardioFreq: 'light'
+  cardioFreq: 'light',
+  metabolismRate: 'normal'
 });
 
 const DEFAULT_STATE = {
@@ -432,6 +441,7 @@ const DEFAULT_STATE = {
   caloriePhase: 'maintenance',
   workoutFreq: 'high',
   cardioFreq: 'light',
+  metabolismRate: 'normal',
   phaseCalorieTargets: INITIAL_PHASE_TARGETS,
   customPhaseOverrides: {
     cutting: false,
@@ -701,12 +711,14 @@ export default function App() {
         const cleanWeight = clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight);
         const wFreq = parsed.workoutFreq || DEFAULT_STATE.workoutFreq;
         const cFreq = parsed.cardioFreq || DEFAULT_STATE.cardioFreq;
+        const mRate = parsed.metabolismRate || DEFAULT_STATE.metabolismRate;
         const computedTargets = computeCalculatedPhaseTargets({
           weightKg: cleanWeight,
           heightCm: cleanHeight,
           age: cleanAge,
           workoutFreq: wFreq,
-          cardioFreq: cFreq
+          cardioFreq: cFreq,
+          metabolismRate: mRate
         });
         const overrides = {
           cutting: Boolean(parsed.customPhaseOverrides?.cutting),
@@ -740,6 +752,7 @@ export default function App() {
           caloriePhase: parsed.caloriePhase || 'maintenance',
           workoutFreq: wFreq,
           cardioFreq: cFreq,
+          metabolismRate: mRate,
           phaseCalorieTargets: mergedTargets,
           customPhaseOverrides: overrides,
           calorieDate: todayKey,
@@ -809,7 +822,6 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
-  // Rascunhos livres de digitação
   const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
@@ -822,7 +834,6 @@ export default function App() {
   const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
   const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
-  // Rascunhos editáveis para as médias de Cutting, Manutenção e Bulking
   const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
   const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
   const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
@@ -835,7 +846,6 @@ export default function App() {
     String(state.phaseCalorieTargets.bulking)
   );
 
-  // Estados da aba Calorias
   const [quickFoodName, setQuickFoodName] = useState('');
   const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
   const [showCustomMealForm, setShowCustomMealForm] = useState(false);
@@ -950,13 +960,15 @@ export default function App() {
     const a = nextParams.age ?? prevState.profile.age;
     const wf = nextParams.workoutFreq ?? prevState.workoutFreq;
     const cf = nextParams.cardioFreq ?? prevState.cardioFreq;
+    const mr = nextParams.metabolismRate ?? prevState.metabolismRate;
 
     const auto = computeCalculatedPhaseTargets({
       weightKg: w,
       heightCm: h,
       age: a,
       workoutFreq: wf,
-      cardioFreq: cf
+      cardioFreq: cf,
+      metabolismRate: mr
     });
 
     const ov = prevState.customPhaseOverrides || {};
@@ -1025,19 +1037,22 @@ export default function App() {
     setWeightDraft(String(clamped));
   };
 
-  const updateActivityFrequencies = ({ workoutFreq, cardioFreq }) => {
+  const updateActivityAndMetabolism = ({ workoutFreq, cardioFreq, metabolismRate }) => {
     setState((prev) => {
       const nextWf = workoutFreq ?? prev.workoutFreq;
       const nextCf = cardioFreq ?? prev.cardioFreq;
+      const nextMr = metabolismRate ?? prev.metabolismRate;
       const nextTargets = recalcAutomaticPhaseTargets(prev, {
         workoutFreq: nextWf,
-        cardioFreq: nextCf
+        cardioFreq: nextCf,
+        metabolismRate: nextMr
       });
       const activePhase = prev.caloriePhase || 'maintenance';
       return {
         ...prev,
         workoutFreq: nextWf,
         cardioFreq: nextCf,
+        metabolismRate: nextMr,
         phaseCalorieTargets: nextTargets,
         calorieGoal: nextTargets[activePhase]
       };
@@ -1051,7 +1066,8 @@ export default function App() {
         heightCm: prev.profile.height,
         age: prev.profile.age,
         workoutFreq: prev.workoutFreq,
-        cardioFreq: prev.cardioFreq
+        cardioFreq: prev.cardioFreq,
+        metabolismRate: prev.metabolismRate
       });
       const activePhase = prev.caloriePhase || 'maintenance';
       return {
@@ -2591,6 +2607,9 @@ export default function App() {
   const activeCardioFreqObj =
     CARDIO_FREQUENCY_OPTIONS.find((c) => c.id === state.cardioFreq) ||
     CARDIO_FREQUENCY_OPTIONS[0];
+  const activeMetabolismObj =
+    METABOLISM_RATE_OPTIONS.find((m) => m.id === state.metabolismRate) ||
+    METABOLISM_RATE_OPTIONS[1];
 
   const renderPhaseTargetsAndActivityBlock = () => (
     <div className="space-y-2.5">
@@ -2600,8 +2619,10 @@ export default function App() {
           onClick={() => setShowActivityCalibrator(!showActivityCalibrator)}
           className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1"
         >
-          <SlidersHorizontal className="w-3 h-3 text-orange-400" />
-          <span>Treino ({activeWorkoutFreqObj.label}) • Cárdio ({activeCardioFreqObj.label})</span>
+          <SlidersHorizontal className="w-3 h-3 text-orange-400 shrink-0" />
+          <span className="truncate">
+            Metab. {activeMetabolismObj.label} • Treino {activeWorkoutFreqObj.label}
+          </span>
         </button>
 
         <button
@@ -2613,7 +2634,7 @@ export default function App() {
               setEditingPhaseTargets(true);
             }
           }}
-          className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ' + (
+          className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 ' + (
             editingPhaseTargets
               ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
               : 'bg-zinc-900 text-orange-300 border-zinc-800'
@@ -2624,9 +2645,35 @@ export default function App() {
         </button>
       </div>
 
-      {/* Calibrador de frequência de treino e cárdio */}
+      {/* Calibrador de ritmo metabólico, frequência de treino e cárdio */}
       {showActivityCalibrator && (
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-3">
+          <div>
+            <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
+              Como você considera seu metabolismo?
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {METABOLISM_RATE_OPTIONS.map((opt) => {
+                const selected = state.metabolismRate === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateActivityAndMetabolism({ metabolismRate: opt.id })}
+                    className={'p-2 rounded-xl border text-center transition ' + (
+                      selected
+                        ? 'bg-sky-500/15 border-sky-500/50 text-zinc-100'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                    )}
+                  >
+                    <span className="text-[11px] font-bold block text-zinc-100">{opt.label}</span>
+                    <span className="text-[9px] text-zinc-400 block mt-0.5">{opt.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div>
             <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
               Frequência de exercícios / musculação:
@@ -2638,7 +2685,7 @@ export default function App() {
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => updateActivityFrequencies({ workoutFreq: opt.id })}
+                    onClick={() => updateActivityAndMetabolism({ workoutFreq: opt.id })}
                     className={'p-2 rounded-xl border text-left transition ' + (
                       selected
                         ? 'bg-emerald-500/15 border-emerald-500/45 text-zinc-100'
@@ -2664,7 +2711,7 @@ export default function App() {
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => updateActivityFrequencies({ cardioFreq: opt.id })}
+                    onClick={() => updateActivityAndMetabolism({ cardioFreq: opt.id })}
                     className={'p-2 rounded-xl border text-left transition ' + (
                       selected
                         ? 'bg-orange-500/15 border-orange-500/45 text-zinc-100'
@@ -2681,14 +2728,14 @@ export default function App() {
 
           <div className="flex items-center justify-between pt-1 border-t border-zinc-800/70">
             <span className="text-[10px] text-zinc-500">
-              Base: {state.profile.weight}kg • {state.profile.height}cm • {state.profile.age} anos
+              {state.profile.weight}kg • {state.profile.height}cm • {state.profile.age} anos • Cárdio: {activeCardioFreqObj.label}
             </span>
             <button
               type="button"
               onClick={resetPhaseOverridesToFormula}
-              className="text-[10px] font-semibold text-orange-300 hover:underline"
+              className="text-[10px] font-semibold text-orange-300 hover:underline shrink-0 ml-2"
             >
-              Recalcular tudo pela fórmula
+              Recalcular
             </button>
           </div>
         </div>
@@ -3855,7 +3902,7 @@ export default function App() {
 
         {activeTab === 'calories' && (
           <>
-            {/* Painel de fase calórica editável + calibrador de treino/cárdio + sugestão IMC */}
+            {/* Painel de fase calórica editável + calibrador de metabolismo/treino/cárdio + sugestão IMC */}
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -5842,7 +5889,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Meta de Calorias com Cutting / Manutenção / Bulking editáveis + frequência de treino/cárdio */}
+              {/* Meta de Calorias com Cutting / Manutenção / Bulking editáveis + metabolismo + frequência de treino/cárdio */}
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
