@@ -21,6 +21,7 @@ import {
   Play,
   Trash2,
   ChevronRight,
+  ChevronLeft,
   Scale,
   Ruler,
   Clock,
@@ -34,33 +35,51 @@ import {
   CupSoda,
   GlassWater,
   Heart,
-  Palette
+  Palette,
+  Pencil
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v4_state';
+const STORAGE_KEY = 'apexpulse_v5_state';
 
 const DRINK_ICONS = [
-  { id: 'water', label: 'Copo de água' },
-  { id: 'coffee', label: 'Xícara de café' },
+  { id: 'water', label: 'Água' },
+  { id: 'coffee', label: 'Café' },
   { id: 'soda', label: 'Refrigerante' },
   { id: 'bottle', label: 'Garrafa' }
 ];
 
-const COLOR_PALETTE = [
-  '#38BDF8', '#0284C7', '#2DD4BF', '#10B981',
-  '#A3E635', '#FACC15', '#FB923C', '#F87171',
-  '#F472B6', '#C084FC', '#818CF8', '#D97706'
+// Paleta baseada em cores comuns de bebidas (água, café, chás, sucos, refrigerantes e isotônicos)
+const DRINK_COLOR_PALETTE = [
+  { hex: '#38BDF8', name: 'Água Pura' },
+  { hex: '#0284C7', name: 'Água Mineral' },
+  { hex: '#3B82F6', name: 'Isotônico Azul' },
+  { hex: '#2DD4BF', name: 'Hortelã / Menta' },
+  { hex: '#22C55E', name: 'Limão / Chá Verde' },
+  { hex: '#A3E635', name: 'Lima / Citrus' },
+  { hex: '#FACC15', name: 'Abacaxi / Guaraná Claro' },
+  { hex: '#F59E0B', name: 'Chá Mate / Guaraná' },
+  { hex: '#FB923C', name: 'Laranja / Tangerina' },
+  { hex: '#EF4444', name: 'Morango / Frutas Vermelhas' },
+  { hex: '#7F1D1D', name: 'Cola / Vinho' },
+  { hex: '#92400E', name: 'Café / Cacau' },
+  { hex: '#D97706', name: 'Café com Leite / Caramelo' },
+  { hex: '#A855F7', name: 'Uva / Açaí' },
+  { hex: '#EC4899', name: 'Framboesa / Pitaya' },
+  { hex: '#94A3B8', name: 'Água com Gás / Coco' }
 ];
 
 const DEFAULT_DRINK_PRESETS = [
-  { id: 'pr-1', name: 'Água', amountMl: 200, icon: 'water', color: '#38BDF8', favorite: true },
-  { id: 'pr-2', name: 'Água', amountMl: 250, icon: 'water', color: '#0284C7', favorite: true },
+  { id: 'pr-1', name: 'Copo d’água', amountMl: 200, icon: 'water', color: '#38BDF8', favorite: true },
+  { id: 'pr-2', name: 'Copo d’água', amountMl: 250, icon: 'water', color: '#0284C7', favorite: true },
   { id: 'pr-3', name: 'Garrafa', amountMl: 500, icon: 'bottle', color: '#2DD4BF', favorite: false },
-  { id: 'pr-4', name: 'Café', amountMl: 150, icon: 'coffee', color: '#D97706', favorite: false },
-  { id: 'pr-5', name: 'Refrigerante', amountMl: 350, icon: 'soda', color: '#FB7185', favorite: false },
-  { id: 'pr-6', name: 'Garrafa Grande', amountMl: 750, icon: 'bottle', color: '#34D399', favorite: false }
+  { id: 'pr-4', name: 'Café', amountMl: 150, icon: 'coffee', color: '#92400E', favorite: false },
+  { id: 'pr-5', name: 'Refrigerante', amountMl: 350, icon: 'soda', color: '#7F1D1D', favorite: false },
+  { id: 'pr-6', name: 'Garrafa Grande', amountMl: 750, icon: 'bottle', color: '#22C55E', favorite: false }
 ];
+
+const DEFAULT_REST_PRESETS = [45, 60, 90, 120];
+const REMINDER_FIXED_INTERVALS = [30, 45, 60, 90, 120];
 
 const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
   const style = color ? { color } : undefined;
@@ -71,12 +90,40 @@ const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
 };
 
 const formatVolumeLabel = (ml) => {
-  const n = Number(ml) || 0;
+  const n = Math.max(0, Number(ml) || 0);
   if (n >= 1000) {
     const liters = n / 1000;
     return (Number.isInteger(liters) ? liters.toFixed(0) : liters.toFixed(1).replace('.', ',')) + ' L';
   }
   return n + ' ml';
+};
+
+const formatIntervalLabel = (mins) => {
+  const m = Math.max(5, Number(mins) || 60);
+  if (m >= 60 && m % 60 === 0) return m / 60 + 'h';
+  if (m >= 60) return (m / 60).toFixed(1).replace('.', ',') + 'h';
+  return m + ' min';
+};
+
+const formatIsoDateKey = (year, monthIndex, day) => {
+  return (
+    year +
+    '-' +
+    String(monthIndex + 1).padStart(2, '0') +
+    '-' +
+    String(day).padStart(2, '0')
+  );
+};
+
+const getTodayKey = () => {
+  const now = new Date();
+  return formatIsoDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
+const formatShortDatePt = (dateKey) => {
+  if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey;
+  const [y, m, d] = dateKey.split('-');
+  return d + '/' + m + '/' + y;
 };
 
 const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 10) => ({
@@ -110,23 +157,14 @@ const DEFAULT_ALARMS = [
     label: 'Despertar',
     time: '06:30',
     enabled: true,
+    scheduleMode: 'weekly',
     rotative: true,
     weekADays: [1],
     weekBDays: [0],
+    specificDates: [],
     xpReward: 50
   }
 ];
-
-const getTodayKey = () => {
-  const now = new Date();
-  return (
-    now.getFullYear() +
-    '-' +
-    String(now.getMonth() + 1).padStart(2, '0') +
-    '-' +
-    String(now.getDate()).padStart(2, '0')
-  );
-};
 
 const DEFAULT_STATE = {
   xp: 420,
@@ -138,10 +176,14 @@ const DEFAULT_STATE = {
   ringColorMode: 'segments',
   hydrationReminder: {
     enabled: true,
+    mode: 'interval',
     startTime: '07:00',
     endTime: '21:50',
-    intervalHours: 1
+    intervalMinutes: 60,
+    customTimes: ['08:00', '11:00', '14:30', '18:00', '21:00']
   },
+  restPresets: DEFAULT_REST_PRESETS,
+  restDefaultSeconds: 90,
   steps: 0,
   stepsGoal: 8000,
   lastStepDate: getTodayKey(),
@@ -164,6 +206,10 @@ const DEFAULT_STATE = {
 };
 
 const DAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const MONTHS_PT = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
 
 const AVATAR_GRADIENTS = [
   'from-emerald-500 to-teal-700',
@@ -173,10 +219,29 @@ const AVATAR_GRADIENTS = [
   'from-violet-500 to-purple-700'
 ];
 
-const getNextOccurrence = (timeStr, activeDays) => {
-  if (!activeDays || activeDays.length === 0) return null;
-  const [hours, minutes] = timeStr.split(':').map(Number);
+const getNextAlarmOccurrence = (alarm, currentRotationWeek) => {
+  if (!alarm || !alarm.enabled) return null;
+  const [hours, minutes] = (alarm.time || '07:00').split(':').map(Number);
   const now = new Date();
+
+  if (alarm.scheduleMode === 'calendar') {
+    const dates = Array.isArray(alarm.specificDates) ? [...alarm.specificDates].sort() : [];
+    for (const key of dates) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+      const [y, m, d] = key.split('-').map(Number);
+      const candidate = new Date(y, m - 1, d, hours, minutes, 0, 0);
+      if (candidate > now) return candidate;
+    }
+    return null;
+  }
+
+  const activeDays = alarm.rotative
+    ? currentRotationWeek === 'A'
+      ? alarm.weekADays
+      : alarm.weekBDays
+    : alarm.weekADays;
+
+  if (!activeDays || activeDays.length === 0) return null;
 
   for (let offset = 0; offset <= 7; offset++) {
     const candidate = new Date(now);
@@ -186,6 +251,113 @@ const getNextOccurrence = (timeStr, activeDays) => {
     if (activeDays.includes(candidate.getDay())) return candidate;
   }
   return null;
+};
+
+const AlarmCalendarPicker = ({ selectedDates = [], onToggleDate }) => {
+  const now = new Date();
+  const [viewYear, setViewYear] = useState(now.getFullYear());
+  const [viewMonth, setViewMonth] = useState(now.getMonth());
+
+  const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const todayKey = getTodayKey();
+
+  const cells = [];
+  for (let i = 0; i < firstDayOfMonth; i++) {
+    cells.push(null);
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push(d);
+  }
+
+  const prevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const nextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  return (
+    <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={prevMonth}
+          className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <span className="text-xs font-bold text-zinc-100">
+          {MONTHS_PT[viewMonth]} {viewYear}
+        </span>
+        <button
+          type="button"
+          onClick={nextMonth}
+          className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-zinc-500">
+        {DAYS_SHORT.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((day, idx) => {
+          if (!day) {
+            return <div key={'empty-' + idx} className="h-8" />;
+          }
+          const key = formatIsoDateKey(viewYear, viewMonth, day);
+          const isSelected = selectedDates.includes(key);
+          const isToday = key === todayKey;
+
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onToggleDate(key)}
+              className={'h-8 rounded-lg text-xs font-semibold tabular-nums transition border ' + (
+                isSelected
+                  ? 'bg-emerald-500 text-zinc-950 border-emerald-400 font-bold'
+                  : isToday
+                  ? 'bg-zinc-900 text-emerald-400 border-emerald-500/40'
+                  : 'bg-zinc-900/60 text-zinc-300 border-zinc-800/70 hover:border-zinc-700'
+              )}
+            >
+              {day}
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedDates.length > 0 && (
+        <div className="pt-1 border-t border-zinc-800/70 flex flex-wrap gap-1">
+          {[...selectedDates].sort().map((k) => (
+            <span
+              key={k}
+              className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 tabular-nums"
+            >
+              {formatShortDatePt(k)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default function App() {
@@ -202,6 +374,12 @@ export default function App() {
           ? parsed.selectedRoutineId
           : routines[0]?.id || null;
 
+        const restPresets =
+          Array.isArray(parsed.restPresets) && parsed.restPresets.length > 0
+            ? parsed.restPresets.map((n) => Math.max(5, Number(n) || 60))
+            : DEFAULT_REST_PRESETS;
+        const defaultRest = Math.max(5, Number(parsed.restDefaultSeconds) || restPresets[2] || 90);
+
         return {
           ...DEFAULT_STATE,
           ...parsed,
@@ -213,8 +391,13 @@ export default function App() {
               : DEFAULT_DRINK_PRESETS,
           hydrationReminder: {
             ...DEFAULT_STATE.hydrationReminder,
-            ...(parsed.hydrationReminder || {})
+            ...(parsed.hydrationReminder || {}),
+            customTimes: Array.isArray(parsed.hydrationReminder?.customTimes)
+              ? parsed.hydrationReminder.customTimes
+              : DEFAULT_STATE.hydrationReminder.customTimes
           },
+          restPresets,
+          restDefaultSeconds: defaultRest,
           steps: isNewStepDay ? 0 : Number(parsed.steps) || 0,
           lastStepDate: todayKey,
           userExercises: Array.isArray(parsed.userExercises) ? parsed.userExercises : [],
@@ -222,7 +405,9 @@ export default function App() {
           selectedRoutineId,
           alarms: (parsed.alarms || DEFAULT_ALARMS).map((a, idx) => ({
             ...a,
-            notiId: a.notiId || 1000 + idx + 1
+            notiId: a.notiId || 1000 + idx + 1,
+            scheduleMode: a.scheduleMode || 'weekly',
+            specificDates: Array.isArray(a.specificDates) ? a.specificDates : []
           }))
         };
       }
@@ -237,17 +422,30 @@ export default function App() {
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
+  // Estados da aba Água
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
   const [customDrinkMl, setCustomDrinkMl] = useState(300);
   const [customDrinkIcon, setCustomDrinkIcon] = useState('water');
   const [customDrinkColor, setCustomDrinkColor] = useState('#38BDF8');
+
+  const [editingPresetId, setEditingPresetId] = useState(null);
+  const [editPresetName, setEditPresetName] = useState('');
+  const [editPresetMl, setEditPresetMl] = useState(250);
+  const [editPresetIcon, setEditPresetIcon] = useState('water');
+  const [editPresetColor, setEditPresetColor] = useState('#38BDF8');
+
   const [showReminderConfig, setShowReminderConfig] = useState(false);
+  const [customIntervalInput, setCustomIntervalInput] = useState('40');
+  const [newReminderTime, setNewReminderTime] = useState('15:30');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
-  const [restSeconds, setRestSeconds] = useState(90);
-  const [restDuration, setRestDuration] = useState(90);
+  // Estados de descanso editável na aba Treino
+  const [restSeconds, setRestSeconds] = useState(() => state.restDefaultSeconds);
+  const [restDuration, setRestDuration] = useState(() => state.restDefaultSeconds);
   const [restActive, setRestActive] = useState(false);
+  const [showRestEditor, setShowRestEditor] = useState(false);
+  const [customRestSecInput, setCustomRestSecInput] = useState('75');
 
   const [showNewRoutineModal, setShowNewRoutineModal] = useState(false);
   const [newRoutineName, setNewRoutineName] = useState('');
@@ -265,16 +463,22 @@ export default function App() {
   const [customExWeight, setCustomExWeight] = useState(20);
   const [customExReps, setCustomExReps] = useState(10);
 
+  // Estados de alarmes com calendário
   const [showAddAlarm, setShowAddAlarm] = useState(false);
   const [newAlarmLabel, setNewAlarmLabel] = useState('');
   const [newAlarmTime, setNewAlarmTime] = useState('07:00');
+  const [newAlarmMode, setNewAlarmMode] = useState('weekly');
   const [newAlarmRotative, setNewAlarmRotative] = useState(true);
   const [newAlarmWeekA, setNewAlarmWeekA] = useState([1]);
   const [newAlarmWeekB, setNewAlarmWeekB] = useState([0]);
+  const [newAlarmDates, setNewAlarmDates] = useState([]);
+
   const [editingAlarmId, setEditingAlarmId] = useState(null);
   const [editAlarmTime, setEditAlarmTime] = useState('07:00');
   const [editAlarmLabel, setEditAlarmLabel] = useState('');
+  const [editAlarmMode, setEditAlarmMode] = useState('weekly');
   const [editAlarmRotative, setEditAlarmRotative] = useState(false);
+  const [editAlarmDates, setEditAlarmDates] = useState([]);
 
   const fileInputRef = useRef(null);
   const audioCtxRef = useRef(null);
@@ -556,35 +760,54 @@ export default function App() {
     const syncHydrationNotifications = async () => {
       try {
         if (!isNativeAndroid()) return;
-        const { enabled, startTime, endTime, intervalHours } = state.hydrationReminder;
-        const baseIds = Array.from({ length: 24 }, (_, idx) => ({ id: 5000 + idx }));
+        const hr = state.hydrationReminder;
+        const baseIds = Array.from({ length: 30 }, (_, idx) => ({ id: 5000 + idx }));
         await LocalNotifications.cancel({ notifications: baseIds }).catch(() => {});
-        if (!enabled) return;
-
-        const [sh, sm] = (startTime || '07:00').split(':').map(Number);
-        const [eh, em] = (endTime || '21:50').split(':').map(Number);
-        const stepMinutes = Math.max(30, Math.round((Number(intervalHours) || 1) * 60));
-        const startMins = sh * 60 + sm;
-        const endMins = eh * 60 + em;
-        if (endMins < startMins) return;
+        if (!hr.enabled) return;
 
         const now = new Date();
         const notifications = [];
-        let index = 0;
 
-        for (let m = startMins; m <= endMins && index < 24; m += stepMinutes) {
-          const candidate = new Date(now);
-          candidate.setHours(Math.floor(m / 60), m % 60, 0, 0);
-          if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
-          notifications.push({
-            id: 5000 + index,
-            title: 'ApexPulse • Hidratação',
-            body: 'Hora de beber água e manter a meta do dia.',
-            schedule: { at: candidate },
-            channelId: 'apexpulse_hydration',
-            extra: { type: 'hydration' }
+        if (hr.mode === 'customTimes') {
+          const times = Array.isArray(hr.customTimes) ? hr.customTimes : [];
+          times.slice(0, 30).forEach((tStr, idx) => {
+            if (!/^\d{2}:\d{2}$/.test(tStr)) return;
+            const [hh, mm] = tStr.split(':').map(Number);
+            const candidate = new Date(now);
+            candidate.setHours(hh, mm, 0, 0);
+            if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
+            notifications.push({
+              id: 5000 + idx,
+              title: 'ApexPulse • Hidratação',
+              body: `Lembrete das ${tStr}: registre sua bebida na aba Água.`,
+              schedule: { at: candidate },
+              channelId: 'apexpulse_hydration',
+              extra: { type: 'hydration' }
+            });
           });
-          index += 1;
+        } else {
+          const [sh, sm] = (hr.startTime || '07:00').split(':').map(Number);
+          const [eh, em] = (hr.endTime || '21:50').split(':').map(Number);
+          const stepMinutes = Math.max(5, Number(hr.intervalMinutes) || 60);
+          const startMins = sh * 60 + sm;
+          const endMins = eh * 60 + em;
+          if (endMins < startMins) return;
+
+          let index = 0;
+          for (let m = startMins; m <= endMins && index < 30; m += stepMinutes) {
+            const candidate = new Date(now);
+            candidate.setHours(Math.floor(m / 60), m % 60, 0, 0);
+            if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
+            notifications.push({
+              id: 5000 + index,
+              title: 'ApexPulse • Hidratação',
+              body: 'Hora de beber água e manter a meta do dia.',
+              schedule: { at: candidate },
+              channelId: 'apexpulse_hydration',
+              extra: { type: 'hydration' }
+            });
+            index += 1;
+          }
         }
 
         if (notifications.length > 0) {
@@ -605,12 +828,7 @@ export default function App() {
         const scheduledList = [];
         for (const al of state.alarms) {
           if (!al.enabled) continue;
-          const activeDays = al.rotative
-            ? state.currentRotationWeek === 'A'
-              ? al.weekADays
-              : al.weekBDays
-            : al.weekADays;
-          const nextDate = getNextOccurrence(al.time, activeDays);
+          const nextDate = getNextAlarmOccurrence(al, state.currentRotationWeek);
           if (nextDate) {
             scheduledList.push({
               id: al.notiId || Math.floor(Math.random() * 100000),
@@ -667,9 +885,13 @@ export default function App() {
       const currentTime =
         String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
       const todayDay = now.getDay();
+      const todayKey = getTodayKey();
 
       const matched = state.alarms.find((al) => {
         if (!al.enabled || al.time !== currentTime) return false;
+        if (al.scheduleMode === 'calendar') {
+          return Array.isArray(al.specificDates) && al.specificDates.includes(todayKey);
+        }
         const activeDays = al.rotative
           ? state.currentRotationWeek === 'A'
             ? al.weekADays
@@ -735,7 +957,7 @@ export default function App() {
         waterLogs: [newEntry, ...prevLogs]
       };
     });
-    triggerToast('+' + ml + ' ml • ' + (name || 'Bebida'));
+    triggerToast('+' + formatVolumeLabel(ml) + ' • ' + (name || 'Bebida'));
   };
 
   const removeWaterLog = (logId) => {
@@ -762,6 +984,53 @@ export default function App() {
     triggerToast('Bebida adicionada');
   };
 
+  const startEditingPreset = (preset) => {
+    setEditingPresetId(preset.id);
+    setEditPresetName(preset.name);
+    setEditPresetMl(preset.amountMl);
+    setEditPresetIcon(preset.icon);
+    setEditPresetColor(preset.color);
+  };
+
+  const saveEditedPreset = (presetId) => {
+    const cleanMl = Math.max(10, Number(editPresetMl) || 200);
+    setState((prev) => ({
+      ...prev,
+      drinkPresets: prev.drinkPresets.map((p) =>
+        p.id === presetId
+          ? {
+              ...p,
+              name: editPresetName.trim() || p.name,
+              amountMl: cleanMl,
+              icon: editPresetIcon,
+              color: editPresetColor
+            }
+          : p
+      )
+    }));
+    setEditingPresetId(null);
+    triggerToast('Template de bebida atualizado');
+  };
+
+  const adjustPresetAmountDirect = (presetId, deltaMl) => {
+    setState((prev) => ({
+      ...prev,
+      drinkPresets: prev.drinkPresets.map((p) =>
+        p.id === presetId
+          ? { ...p, amountMl: Math.max(25, (Number(p.amountMl) || 200) + deltaMl) }
+          : p
+      )
+    }));
+  };
+
+  const deletePreset = (presetId) => {
+    setState((prev) => ({
+      ...prev,
+      drinkPresets: prev.drinkPresets.filter((p) => p.id !== presetId)
+    }));
+    if (editingPresetId === presetId) setEditingPresetId(null);
+  };
+
   const toggleFavoritePreset = (presetId) => {
     setState((prev) => ({
       ...prev,
@@ -769,6 +1038,61 @@ export default function App() {
         p.id === presetId ? { ...p, favorite: !p.favorite } : p
       )
     }));
+  };
+
+  const addCustomReminderTime = () => {
+    if (!/^\d{2}:\d{2}$/.test(newReminderTime)) return;
+    setState((prev) => {
+      const existing = prev.hydrationReminder.customTimes || [];
+      if (existing.includes(newReminderTime)) return prev;
+      const updated = [...existing, newReminderTime].sort();
+      return {
+        ...prev,
+        hydrationReminder: {
+          ...prev.hydrationReminder,
+          mode: 'customTimes',
+          customTimes: updated
+        }
+      };
+    });
+    triggerToast('Horário ' + newReminderTime + ' adicionado');
+  };
+
+  const removeCustomReminderTime = (tStr) => {
+    setState((prev) => ({
+      ...prev,
+      hydrationReminder: {
+        ...prev.hydrationReminder,
+        customTimes: (prev.hydrationReminder.customTimes || []).filter((t) => t !== tStr)
+      }
+    }));
+  };
+
+  const addRestPreset = (secValue) => {
+    const clean = Math.max(5, Math.min(900, Number(secValue) || 60));
+    setState((prev) => {
+      if (prev.restPresets.includes(clean)) return prev;
+      return {
+        ...prev,
+        restPresets: [...prev.restPresets, clean].sort((a, b) => a - b)
+      };
+    });
+    setRestDuration(clean);
+    setRestSeconds(clean);
+    triggerToast('Tempo de descanso ' + clean + 's salvo');
+  };
+
+  const removeRestPreset = (secValue) => {
+    setState((prev) => {
+      if (prev.restPresets.length <= 1) return prev;
+      const nextList = prev.restPresets.filter((s) => s !== secValue);
+      return {
+        ...prev,
+        restPresets: nextList,
+        restDefaultSeconds:
+          prev.restDefaultSeconds === secValue ? nextList[0] : prev.restDefaultSeconds
+      };
+    });
   };
 
   const addSteps = (count) => {
@@ -827,8 +1151,9 @@ export default function App() {
             if (s.id !== setId) return s;
             const nextDone = !s.done;
             if (nextDone) {
-              setRestDuration(90);
-              setRestSeconds(90);
+              const targetRest = state.restDefaultSeconds || restDuration || 90;
+              setRestDuration(targetRest);
+              setRestSeconds(targetRest);
               setRestActive(true);
             }
             return { ...s, done: nextDone };
@@ -1021,15 +1346,25 @@ export default function App() {
   const toggleAlarmRotativeDirect = (id) => {
     setState((prev) => ({
       ...prev,
-      alarms: prev.alarms.map((al) => (al.id === id ? { ...al, rotative: !al.rotative } : al))
+      alarms: prev.alarms.map((al) =>
+        al.id === id
+          ? { ...al, scheduleMode: 'weekly', rotative: !al.rotative }
+          : al
+      )
     }));
+  };
+
+  const toggleDateInList = (list, dateKey) => {
+    return list.includes(dateKey) ? list.filter((d) => d !== dateKey) : [...list, dateKey].sort();
   };
 
   const startEditingAlarm = (al) => {
     setEditingAlarmId(al.id);
     setEditAlarmTime(al.time);
     setEditAlarmLabel(al.label);
+    setEditAlarmMode(al.scheduleMode || 'weekly');
     setEditAlarmRotative(Boolean(al.rotative));
+    setEditAlarmDates(Array.isArray(al.specificDates) ? al.specificDates : []);
   };
 
   const saveEditedAlarm = (alarmId) => {
@@ -1043,7 +1378,9 @@ export default function App() {
               ...al,
               time: cleanTime,
               label: editAlarmLabel.trim(),
-              rotative: editAlarmRotative
+              scheduleMode: editAlarmMode,
+              rotative: editAlarmMode === 'calendar' ? false : editAlarmRotative,
+              specificDates: editAlarmDates
             }
           : al
       )
@@ -1074,13 +1411,16 @@ export default function App() {
       label: newAlarmLabel.trim(),
       time: newAlarmTime,
       enabled: true,
-      rotative: newAlarmRotative,
+      scheduleMode: newAlarmMode,
+      rotative: newAlarmMode === 'calendar' ? false : newAlarmRotative,
       weekADays: newAlarmWeekA,
       weekBDays: newAlarmRotative ? newAlarmWeekB : newAlarmWeekA,
+      specificDates: newAlarmMode === 'calendar' ? newAlarmDates : [],
       xpReward: 50
     };
     setState((prev) => ({ ...prev, alarms: [...prev.alarms, alarm] }));
     setNewAlarmLabel('');
+    setNewAlarmDates([]);
     setShowAddAlarm(false);
     triggerToast('Alarme criado e agendado');
   };
@@ -1153,8 +1493,13 @@ export default function App() {
     ? state.drinkPresets.filter((p) => p.favorite)
     : state.drinkPresets;
 
+  const reminderSummaryText =
+    state.hydrationReminder.mode === 'customTimes'
+      ? `${(state.hydrationReminder.customTimes || []).length} horários fixos`
+      : `${state.hydrationReminder.startTime} — ${formatIntervalLabel(state.hydrationReminder.intervalMinutes)} — ${state.hydrationReminder.endTime}`;
+
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md mx-auto relative border-x border-zinc-900">
+    <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md mx-auto relative border-x border-zinc-900 select-none">
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -1420,9 +1765,7 @@ export default function App() {
                   className="flex items-center gap-2 text-xs font-semibold text-zinc-200 bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-full"
                 >
                   <Bell className="w-3.5 h-3.5 text-sky-400" />
-                  <span className="tabular-nums">
-                    {state.hydrationReminder.startTime} — {state.hydrationReminder.intervalHours}h — {state.hydrationReminder.endTime}
-                  </span>
+                  <span className="tabular-nums">{reminderSummaryText}</span>
                 </button>
 
                 <button
@@ -1448,70 +1791,176 @@ export default function App() {
 
               {showReminderConfig && (
                 <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-3 pt-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block mb-1">Início</span>
-                      <input
-                        type="time"
-                        value={state.hydrationReminder.startTime}
-                        onChange={(e) =>
-                          setState((prev) => ({
-                            ...prev,
-                            hydrationReminder: {
-                              ...prev.hydrationReminder,
-                              startTime: e.target.value
-                            }
-                          }))
-                        }
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block mb-1">Fim</span>
-                      <input
-                        type="time"
-                        value={state.hydrationReminder.endTime}
-                        onChange={(e) =>
-                          setState((prev) => ({
-                            ...prev,
-                            hydrationReminder: {
-                              ...prev.hydrationReminder,
-                              endTime: e.target.value
-                            }
-                          }))
-                        }
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
-                      />
-                    </div>
+                  <div className="grid grid-cols-2 gap-1.5 bg-zinc-900 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          hydrationReminder: { ...prev.hydrationReminder, mode: 'interval' }
+                        }))
+                      }
+                      className={'py-1.5 rounded-lg text-[11px] font-bold ' + (
+                        state.hydrationReminder.mode !== 'customTimes'
+                          ? 'bg-sky-500 text-zinc-950'
+                          : 'text-zinc-400'
+                      )}
+                    >
+                      Intervalo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          hydrationReminder: { ...prev.hydrationReminder, mode: 'customTimes' }
+                        }))
+                      }
+                      className={'py-1.5 rounded-lg text-[11px] font-bold ' + (
+                        state.hydrationReminder.mode === 'customTimes'
+                          ? 'bg-sky-500 text-zinc-950'
+                          : 'text-zinc-400'
+                      )}
+                    >
+                      Horários fixos
+                    </button>
                   </div>
 
-                  <div>
-                    <span className="text-[10px] text-zinc-400 block mb-1">Intervalo</span>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {[0.5, 1, 1.5, 2].map((h) => (
-                        <button
-                          key={h}
-                          type="button"
-                          onClick={() =>
-                            setState((prev) => ({
-                              ...prev,
-                              hydrationReminder: {
-                                ...prev.hydrationReminder,
-                                intervalHours: h
+                  {state.hydrationReminder.mode !== 'customTimes' ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <span className="text-[10px] text-zinc-400 block mb-1">Início</span>
+                          <input
+                            type="time"
+                            value={state.hydrationReminder.startTime}
+                            onChange={(e) =>
+                              setState((prev) => ({
+                                ...prev,
+                                hydrationReminder: {
+                                  ...prev.hydrationReminder,
+                                  startTime: e.target.value
+                                }
+                              }))
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-zinc-400 block mb-1">Fim</span>
+                          <input
+                            type="time"
+                            value={state.hydrationReminder.endTime}
+                            onChange={(e) =>
+                              setState((prev) => ({
+                                ...prev,
+                                hydrationReminder: {
+                                  ...prev.hydrationReminder,
+                                  endTime: e.target.value
+                                }
+                              }))
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] text-zinc-400 block mb-1">
+                          Tempo entre lembretes
+                        </span>
+                        <div className="grid grid-cols-5 gap-1 mb-2">
+                          {REMINDER_FIXED_INTERVALS.map((mins) => (
+                            <button
+                              key={mins}
+                              type="button"
+                              onClick={() =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  hydrationReminder: {
+                                    ...prev.hydrationReminder,
+                                    intervalMinutes: mins
+                                  }
+                                }))
                               }
-                            }))
-                          }
-                          className={'py-1.5 rounded-lg text-xs font-bold border ' + (
-                            state.hydrationReminder.intervalHours === h
-                              ? 'bg-sky-500 text-zinc-950 border-sky-400'
-                              : 'bg-zinc-900 text-zinc-400 border-zinc-800'
-                          )}
+                              className={'py-1.5 rounded-lg text-[11px] font-bold border tabular-nums ' + (
+                                state.hydrationReminder.intervalMinutes === mins
+                                  ? 'bg-sky-500 text-zinc-950 border-sky-400'
+                                  : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                              )}
+                            >
+                              {formatIntervalLabel(mins)}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="5"
+                            max="360"
+                            value={customIntervalInput}
+                            onChange={(e) => setCustomIntervalInput(e.target.value)}
+                            placeholder="Min"
+                            className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const mins = Math.max(5, Math.min(360, Number(customIntervalInput) || 60));
+                              setState((prev) => ({
+                                ...prev,
+                                hydrationReminder: {
+                                  ...prev.hydrationReminder,
+                                  intervalMinutes: mins
+                                }
+                              }));
+                              triggerToast('Intervalo definido para ' + mins + ' min');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 font-bold text-xs"
+                          >
+                            Aplicar min
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="time"
+                          value={newReminderTime}
+                          onChange={(e) => setNewReminderTime(e.target.value)}
+                          className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={addCustomReminderTime}
+                          className="px-3 py-1.5 rounded-xl bg-sky-500 text-zinc-950 font-bold text-xs"
                         >
-                          {h}h
+                          + Horário
                         </button>
-                      ))}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {(state.hydrationReminder.customTimes || []).map((tStr) => (
+                          <span
+                            key={tStr}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
+                          >
+                            <span>{tStr}</span>
+                            <button
+                              type="button"
+                              onClick={() => removeCustomReminderTime(tStr)}
+                              className="text-zinc-500 hover:text-rose-400"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
             </section>
@@ -1676,26 +2125,29 @@ export default function App() {
                         )}
                       >
                         <DrinkIcon iconId={ic.id} className="w-4 h-4" color={customDrinkColor} />
-                        <span>{ic.label.split(' ')[0]}</span>
+                        <span>{ic.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-[11px] text-zinc-400 block mb-1.5">Cor no gráfico:</span>
-                  <div className="grid grid-cols-6 gap-2">
-                    {COLOR_PALETTE.map((hex) => (
+                  <span className="text-[11px] text-zinc-400 block mb-1.5">
+                    Cor da bebida ({DRINK_COLOR_PALETTE.find((c) => c.hex === customDrinkColor)?.name || customDrinkColor}):
+                  </span>
+                  <div className="grid grid-cols-8 gap-1.5">
+                    {DRINK_COLOR_PALETTE.map((item) => (
                       <button
-                        key={hex}
+                        key={item.hex}
                         type="button"
-                        onClick={() => setCustomDrinkColor(hex)}
-                        className={'h-8 rounded-xl border-2 transition ' + (
-                          customDrinkColor === hex
+                        title={item.name}
+                        onClick={() => setCustomDrinkColor(item.hex)}
+                        className={'h-7 rounded-lg border-2 transition ' + (
+                          customDrinkColor === item.hex
                             ? 'border-white scale-105'
-                            : 'border-transparent opacity-80'
+                            : 'border-transparent opacity-85'
                         )}
-                        style={{ backgroundColor: hex }}
+                        style={{ backgroundColor: item.hex }}
                       />
                     ))}
                   </div>
@@ -1733,6 +2185,115 @@ export default function App() {
               </section>
             )}
 
+            {editingPresetId && (
+              <section className="bg-zinc-900 border border-sky-500/40 rounded-3xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-zinc-100">Editar bebida</h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPresetId(null)}
+                    className="text-xs text-zinc-400"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={editPresetName}
+                    onChange={(e) => setEditPresetName(e.target.value)}
+                    placeholder="Nome"
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                  <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-3">
+                    <input
+                      type="number"
+                      min="10"
+                      max="5000"
+                      value={editPresetMl}
+                      onChange={(e) => setEditPresetMl(e.target.value)}
+                      className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                    <span className="text-[11px] text-zinc-400 ml-1">ml</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1">
+                  {[-100, -50, 50, 100].map((stepMl) => (
+                    <button
+                      key={stepMl}
+                      type="button"
+                      onClick={() =>
+                        setEditPresetMl((prev) => Math.max(25, (Number(prev) || 0) + stepMl))
+                      }
+                      className="py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold tabular-nums text-zinc-300"
+                    >
+                      {stepMl > 0 ? `+${stepMl}` : stepMl} ml
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1">Ícone:</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {DRINK_ICONS.map((ic) => (
+                      <button
+                        key={ic.id}
+                        type="button"
+                        onClick={() => setEditPresetIcon(ic.id)}
+                        className={'py-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-medium ' + (
+                          editPresetIcon === ic.id
+                            ? 'bg-zinc-800 border-sky-400 text-zinc-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                        )}
+                      >
+                        <DrinkIcon iconId={ic.id} className="w-4 h-4" color={editPresetColor} />
+                        <span>{ic.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1">Cor:</span>
+                  <div className="grid grid-cols-8 gap-1.5">
+                    {DRINK_COLOR_PALETTE.map((item) => (
+                      <button
+                        key={item.hex}
+                        type="button"
+                        title={item.name}
+                        onClick={() => setEditPresetColor(item.hex)}
+                        className={'h-7 rounded-lg border-2 transition ' + (
+                          editPresetColor === item.hex
+                            ? 'border-white scale-105'
+                            : 'border-transparent opacity-85'
+                        )}
+                        style={{ backgroundColor: item.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => deletePreset(editingPresetId)}
+                    className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold"
+                  >
+                    Excluir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveEditedPreset(editingPresetId)}
+                    className="flex-1 py-2 rounded-xl bg-sky-500 text-zinc-950 font-bold text-xs"
+                  >
+                    Salvar alterações
+                  </button>
+                </div>
+              </section>
+            )}
+
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm text-zinc-100">Adicionar bebida</h3>
@@ -1754,9 +2315,9 @@ export default function App() {
                 {visiblePresets.map((preset) => (
                   <div
                     key={preset.id}
-                    className="bg-zinc-900/65 border border-zinc-800/80 rounded-2xl p-3.5 flex flex-col justify-between relative"
+                    className="bg-zinc-900/65 border border-zinc-800/80 rounded-2xl p-3.5 flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between mb-1.5">
                       <button
                         type="button"
                         onClick={() => toggleFavoritePreset(preset.id)}
@@ -1769,9 +2330,19 @@ export default function App() {
                           )}
                         />
                       </button>
-                      <span className="text-[10px] text-zinc-400 truncate max-w-[90px]">
+
+                      <span className="text-[10px] text-zinc-400 truncate max-w-[76px]">
                         {preset.name}
                       </span>
+
+                      <button
+                        type="button"
+                        onClick={() => startEditingPreset(preset)}
+                        className="text-zinc-500 hover:text-sky-400"
+                        title="Editar bebida"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                     </div>
 
                     <button
@@ -1788,6 +2359,23 @@ export default function App() {
                         {formatVolumeLabel(preset.amountMl)}
                       </span>
                     </button>
+
+                    <div className="flex items-center justify-between gap-1 mt-1.5 pt-1.5 border-t border-zinc-800/60">
+                      <button
+                        type="button"
+                        onClick={() => adjustPresetAmountDirect(preset.id, -50)}
+                        className="flex-1 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-[10px] font-bold tabular-nums text-zinc-400"
+                      >
+                        -50ml
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => adjustPresetAmountDirect(preset.id, 50)}
+                        className="flex-1 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-[10px] font-bold tabular-nums text-zinc-300"
+                      >
+                        +50ml
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1859,8 +2447,17 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
+                    onClick={() => setShowRestEditor(!showRestEditor)}
+                    className="px-2.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-semibold text-amber-300"
+                  >
+                    {showRestEditor ? 'Fechar' : 'Editar tempos'}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => {
                       if (restSeconds === 0) {
                         setRestSeconds(restDuration);
@@ -1889,6 +2486,7 @@ export default function App() {
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setRestActive(false);
                       setRestSeconds(restDuration);
@@ -1901,16 +2499,18 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
-                {[45, 60, 90, 120].map((sec) => (
+              <div className="flex flex-wrap gap-1.5">
+                {state.restPresets.map((sec) => (
                   <button
                     key={sec}
+                    type="button"
                     onClick={() => {
                       setRestDuration(sec);
                       setRestSeconds(sec);
                       setRestActive(true);
+                      setState((prev) => ({ ...prev, restDefaultSeconds: sec }));
                     }}
-                    className={'py-1.5 rounded-lg text-xs font-semibold tabular-nums border transition ' + (
+                    className={'px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums border transition ' + (
                       restDuration === sec
                         ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                         : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
@@ -1920,6 +2520,78 @@ export default function App() {
                   </button>
                 ))}
               </div>
+
+              {showRestEditor && (
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-zinc-300">
+                      Ajustar tempo atual (s)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = Math.max(5, restSeconds - 15);
+                          setRestSeconds(next);
+                          setRestDuration(next);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
+                      >
+                        -15s
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = restSeconds + 15;
+                          setRestSeconds(next);
+                          setRestDuration(next);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
+                      >
+                        +15s
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="5"
+                      max="900"
+                      value={customRestSecInput}
+                      onChange={(e) => setCustomRestSecInput(e.target.value)}
+                      className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addRestPreset(customRestSecInput)}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
+                    >
+                      + Salvar tempo
+                    </button>
+                  </div>
+
+                  {state.restPresets.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {state.restPresets.map((sec) => (
+                        <span
+                          key={sec}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] tabular-nums text-zinc-300"
+                        >
+                          <span>{sec}s</span>
+                          <button
+                            type="button"
+                            onClick={() => removeRestPreset(sec)}
+                            className="text-zinc-500 hover:text-rose-400"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
@@ -2382,78 +3054,112 @@ export default function App() {
                   />
                 </div>
 
-                <label className="flex items-center justify-between text-xs text-zinc-300">
-                  <span>Ativar modo rotativo (Semana A / Semana B)</span>
-                  <input
-                    type="checkbox"
-                    checked={newAlarmRotative}
-                    onChange={(e) => setNewAlarmRotative(e.target.checked)}
-                    className="accent-emerald-500 w-4 h-4"
-                  />
-                </label>
-
-                <div>
-                  <span className="text-[11px] text-zinc-400 block mb-1.5">
-                    {newAlarmRotative ? 'Dias na Semana A:' : 'Dias da semana:'}
-                  </span>
-                  <div className="grid grid-cols-7 gap-1">
-                    {DAYS_SHORT.map((d, idx) => {
-                      const active = newAlarmWeekA.includes(idx);
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() =>
-                            setNewAlarmWeekA((prev) =>
-                              prev.includes(idx)
-                                ? prev.filter((x) => x !== idx)
-                                : [...prev, idx]
-                            )
-                          }
-                          className={'py-1.5 rounded-lg text-[11px] font-semibold ' + (
-                            active
-                              ? 'bg-emerald-500 text-zinc-950'
-                              : 'bg-zinc-950 text-zinc-400 border border-zinc-800'
-                          )}
-                        >
-                          {d}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setNewAlarmMode('weekly')}
+                    className={'py-1.5 rounded-lg text-xs font-bold ' + (
+                      newAlarmMode === 'weekly'
+                        ? 'bg-emerald-500 text-zinc-950'
+                        : 'text-zinc-400'
+                    )}
+                  >
+                    Semanal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAlarmMode('calendar')}
+                    className={'py-1.5 rounded-lg text-xs font-bold ' + (
+                      newAlarmMode === 'calendar'
+                        ? 'bg-emerald-500 text-zinc-950'
+                        : 'text-zinc-400'
+                    )}
+                  >
+                    Calendário (Datas)
+                  </button>
                 </div>
 
-                {newAlarmRotative && (
-                  <div>
-                    <span className="text-[11px] text-zinc-400 block mb-1.5">
-                      Dias na Semana B:
-                    </span>
-                    <div className="grid grid-cols-7 gap-1">
-                      {DAYS_SHORT.map((d, idx) => {
-                        const active = newAlarmWeekB.includes(idx);
-                        return (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() =>
-                              setNewAlarmWeekB((prev) =>
-                                prev.includes(idx)
-                                  ? prev.filter((x) => x !== idx)
-                                  : [...prev, idx]
-                              )
-                            }
-                            className={'py-1.5 rounded-lg text-[11px] font-semibold ' + (
-                              active
-                                ? 'bg-sky-500 text-zinc-950'
-                                : 'bg-zinc-950 text-zinc-400 border border-zinc-800'
-                            )}
-                          >
-                            {d}
-                          </button>
-                        );
-                      })}
+                {newAlarmMode === 'calendar' ? (
+                  <AlarmCalendarPicker
+                    selectedDates={newAlarmDates}
+                    onToggleDate={(dk) => setNewAlarmDates((prev) => toggleDateInList(prev, dk))}
+                  />
+                ) : (
+                  <>
+                    <label className="flex items-center justify-between text-xs text-zinc-300">
+                      <span>Ativar modo rotativo (Semana A / Semana B)</span>
+                      <input
+                        type="checkbox"
+                        checked={newAlarmRotative}
+                        onChange={(e) => setNewAlarmRotative(e.target.checked)}
+                        className="accent-emerald-500 w-4 h-4"
+                      />
+                    </label>
+
+                    <div>
+                      <span className="text-[11px] text-zinc-400 block mb-1.5">
+                        {newAlarmRotative ? 'Dias na Semana A:' : 'Dias da semana:'}
+                      </span>
+                      <div className="grid grid-cols-7 gap-1">
+                        {DAYS_SHORT.map((d, idx) => {
+                          const active = newAlarmWeekA.includes(idx);
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() =>
+                                setNewAlarmWeekA((prev) =>
+                                  prev.includes(idx)
+                                    ? prev.filter((x) => x !== idx)
+                                    : [...prev, idx]
+                                )
+                              }
+                              className={'py-1.5 rounded-lg text-[11px] font-semibold ' + (
+                                active
+                                  ? 'bg-emerald-500 text-zinc-950'
+                                  : 'bg-zinc-950 text-zinc-400 border border-zinc-800'
+                              )}
+                            >
+                              {d}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+
+                    {newAlarmRotative && (
+                      <div>
+                        <span className="text-[11px] text-zinc-400 block mb-1.5">
+                          Dias na Semana B:
+                        </span>
+                        <div className="grid grid-cols-7 gap-1">
+                          {DAYS_SHORT.map((d, idx) => {
+                            const active = newAlarmWeekB.includes(idx);
+                            return (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() =>
+                                  setNewAlarmWeekB((prev) =>
+                                    prev.includes(idx)
+                                      ? prev.filter((x) => x !== idx)
+                                      : [...prev, idx]
+                                  )
+                                }
+                                className={'py-1.5 rounded-lg text-[11px] font-semibold ' + (
+                                  active
+                                    ? 'bg-sky-500 text-zinc-950'
+                                    : 'bg-zinc-950 text-zinc-400 border border-zinc-800'
+                                )}
+                              >
+                                {d}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <button
@@ -2468,6 +3174,8 @@ export default function App() {
             <div className="space-y-3">
               {state.alarms.map((al) => {
                 const isEditing = editingAlarmId === al.id;
+                const isCalendarAlarm = al.scheduleMode === 'calendar';
+
                 return (
                   <div
                     key={al.id}
@@ -2487,19 +3195,26 @@ export default function App() {
                           >
                             {al.time}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleAlarmRotativeDirect(al.id)}
-                            title="Ativar ou desativar modo rotativo"
-                            className={'text-[10px] font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1 transition ' + (
-                              al.rotative
-                                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                                : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200'
-                            )}
-                          >
-                            <Repeat className="w-3 h-3" />
-                            <span>{al.rotative ? 'Rotativo: ON' : 'Rotativo: OFF'}</span>
-                          </button>
+                          {isCalendarAlarm ? (
+                            <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30 flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              <span>Calendário</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => toggleAlarmRotativeDirect(al.id)}
+                              title="Ativar ou desativar modo rotativo"
+                              className={'text-[10px] font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1 transition ' + (
+                                al.rotative
+                                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                  : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200'
+                              )}
+                            >
+                              <Repeat className="w-3 h-3" />
+                              <span>{al.rotative ? 'Rotativo: ON' : 'Rotativo: OFF'}</span>
+                            </button>
+                          )}
                         </div>
                         {al.label && <p className="text-xs text-zinc-400 mt-0.5">{al.label}</p>}
                       </div>
@@ -2546,15 +3261,49 @@ export default function App() {
                           />
                         </div>
 
-                        <label className="flex items-center justify-between text-xs text-zinc-300 pt-1">
-                          <span>Modo rotativo (Semana A / Semana B)</span>
-                          <input
-                            type="checkbox"
-                            checked={editAlarmRotative}
-                            onChange={(e) => setEditAlarmRotative(e.target.checked)}
-                            className="accent-emerald-500 w-4 h-4"
+                        <div className="grid grid-cols-2 gap-1.5 bg-zinc-900 p-1 rounded-xl">
+                          <button
+                            type="button"
+                            onClick={() => setEditAlarmMode('weekly')}
+                            className={'py-1.5 rounded-lg text-[11px] font-bold ' + (
+                              editAlarmMode === 'weekly'
+                                ? 'bg-emerald-500 text-zinc-950'
+                                : 'text-zinc-400'
+                            )}
+                          >
+                            Semanal
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditAlarmMode('calendar')}
+                            className={'py-1.5 rounded-lg text-[11px] font-bold ' + (
+                              editAlarmMode === 'calendar'
+                                ? 'bg-emerald-500 text-zinc-950'
+                                : 'text-zinc-400'
+                            )}
+                          >
+                            Calendário (Datas)
+                          </button>
+                        </div>
+
+                        {editAlarmMode === 'calendar' ? (
+                          <AlarmCalendarPicker
+                            selectedDates={editAlarmDates}
+                            onToggleDate={(dk) =>
+                              setEditAlarmDates((prev) => toggleDateInList(prev, dk))
+                            }
                           />
-                        </label>
+                        ) : (
+                          <label className="flex items-center justify-between text-xs text-zinc-300 pt-1">
+                            <span>Modo rotativo (Semana A / Semana B)</span>
+                            <input
+                              type="checkbox"
+                              checked={editAlarmRotative}
+                              onChange={(e) => setEditAlarmRotative(e.target.checked)}
+                              className="accent-emerald-500 w-4 h-4"
+                            />
+                          </label>
+                        )}
 
                         <div className="flex justify-end gap-2">
                           <button
@@ -2573,46 +3322,44 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="space-y-2">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold block mb-1">
-                          {al.rotative ? 'Semana A' : 'Dias Ativos'}
+                    {isCalendarAlarm ? (
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold block">
+                          Datas selecionadas no calendário
                         </span>
-                        <div className="grid grid-cols-7 gap-1">
-                          {DAYS_SHORT.map((d, idx) => {
-                            const active = al.weekADays.includes(idx);
-                            return (
-                              <button
-                                key={d}
-                                onClick={() => toggleAlarmDay(al.id, 'A', idx)}
-                                className={'py-1.5 rounded-lg text-[11px] font-semibold transition ' + (
-                                  active
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                    : 'bg-zinc-950/60 text-zinc-500 border border-zinc-800/60'
-                                )}
+                        {(al.specificDates || []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {[...al.specificDates].sort().map((dk) => (
+                              <span
+                                key={dk}
+                                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/30 tabular-nums"
                               >
-                                {d}
-                              </button>
-                            );
-                          })}
-                        </div>
+                                {formatShortDatePt(dk)}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-zinc-500">
+                            Nenhuma data escolhida. Toque em Editar para selecionar dias no calendário.
+                          </p>
+                        )}
                       </div>
-
-                      {al.rotative && (
+                    ) : (
+                      <div className="space-y-2">
                         <div>
                           <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold block mb-1">
-                            Semana B
+                            {al.rotative ? 'Semana A' : 'Dias Ativos'}
                           </span>
                           <div className="grid grid-cols-7 gap-1">
                             {DAYS_SHORT.map((d, idx) => {
-                              const active = al.weekBDays.includes(idx);
+                              const active = al.weekADays.includes(idx);
                               return (
                                 <button
                                   key={d}
-                                  onClick={() => toggleAlarmDay(al.id, 'B', idx)}
+                                  onClick={() => toggleAlarmDay(al.id, 'A', idx)}
                                   className={'py-1.5 rounded-lg text-[11px] font-semibold transition ' + (
                                     active
-                                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                                       : 'bg-zinc-950/60 text-zinc-500 border border-zinc-800/60'
                                   )}
                                 >
@@ -2622,8 +3369,34 @@ export default function App() {
                             })}
                           </div>
                         </div>
-                      )}
-                    </div>
+
+                        {al.rotative && (
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold block mb-1">
+                              Semana B
+                            </span>
+                            <div className="grid grid-cols-7 gap-1">
+                              {DAYS_SHORT.map((d, idx) => {
+                                const active = al.weekBDays.includes(idx);
+                                return (
+                                  <button
+                                    key={d}
+                                    onClick={() => toggleAlarmDay(al.id, 'B', idx)}
+                                    className={'py-1.5 rounded-lg text-[11px] font-semibold transition ' + (
+                                      active
+                                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                                        : 'bg-zinc-950/60 text-zinc-500 border border-zinc-800/60'
+                                    )}
+                                  >
+                                    {d}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between pt-1 border-t border-zinc-800/60">
                       <span className="text-[11px] text-zinc-500">

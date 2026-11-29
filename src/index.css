@@ -3,11 +3,22 @@
 @tailwind utilities;
 
 @layer base {
+  html,
   body {
     background-color: #09090B;
     color: #F4F4F5;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
     overscroll-behavior-y: none;
+  }
+
+  input,
+  textarea,
+  select {
+    user-select: text;
+    -webkit-user-select: text;
   }
 }
 
