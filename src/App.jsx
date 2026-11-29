@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v15_state';
+const STORAGE_KEY = 'apexpulse_v17_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -279,13 +279,14 @@ const computeCalculatedPhaseTargets = ({
   const metabOpt =
     METABOLISM_RATE_OPTIONS.find((o) => o.id === metabolismRate) || METABOLISM_RATE_OPTIONS[1];
 
-  const tdee = (bmr * workoutOpt.multiplier + cardioOpt.extraKcal) * metabOpt.factor;
+  const rawMaintenance = (bmr * workoutOpt.multiplier + cardioOpt.extraKcal) * metabOpt.factor;
   const round10 = (v) => clampCalorieGoal(Math.round(v / 10) * 10);
+  const maintenance = round10(rawMaintenance);
 
   return {
-    cutting: round10(tdee * 0.86),
-    maintenance: round10(tdee),
-    bulking: round10(tdee * 1.15)
+    cutting: round10(maintenance * 0.86),
+    maintenance,
+    bulking: round10(maintenance * 1.12)
   };
 };
 
@@ -986,12 +987,11 @@ export default function App() {
     setState((prev) => {
       const nextTargets = recalcAutomaticPhaseTargets(prev, { age: clamped });
       const activePhase = prev.caloriePhase || 'maintenance';
-      const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
       return {
         ...prev,
         profile: { ...prev.profile, age: clamped },
         phaseCalorieTargets: nextTargets,
-        calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+        calorieGoal: nextTargets[activePhase]
       };
     });
     setAgeDraft(String(clamped));
@@ -1007,12 +1007,11 @@ export default function App() {
     setState((prev) => {
       const nextTargets = recalcAutomaticPhaseTargets(prev, { height: clamped });
       const activePhase = prev.caloriePhase || 'maintenance';
-      const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
       return {
         ...prev,
         profile: { ...prev.profile, height: clamped },
         phaseCalorieTargets: nextTargets,
-        calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+        calorieGoal: nextTargets[activePhase]
       };
     });
     setHeightDraft(String(clamped));
@@ -1028,12 +1027,11 @@ export default function App() {
     setState((prev) => {
       const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: clamped });
       const activePhase = prev.caloriePhase || 'maintenance';
-      const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
       return {
         ...prev,
         profile: { ...prev.profile, weight: clamped },
         phaseCalorieTargets: nextTargets,
-        calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+        calorieGoal: nextTargets[activePhase]
       };
     });
     setWeightDraft(String(clamped));
@@ -5777,12 +5775,11 @@ export default function App() {
                           const nextW = clampWeightKg(prev.profile.weight - 0.1);
                           const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
                           const activePhase = prev.caloriePhase || 'maintenance';
-                          const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
                           return {
                             ...prev,
                             profile: { ...prev.profile, weight: nextW },
                             phaseCalorieTargets: nextTargets,
-                            calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+                            calorieGoal: nextTargets[activePhase]
                           };
                         })
                       }
@@ -5797,12 +5794,11 @@ export default function App() {
                           const nextW = clampWeightKg(prev.profile.weight + 0.1);
                           const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
                           const activePhase = prev.caloriePhase || 'maintenance';
-                          const shouldSyncGoal = !(prev.customPhaseOverrides || {})[activePhase];
                           return {
                             ...prev,
                             profile: { ...prev.profile, weight: nextW },
                             phaseCalorieTargets: nextTargets,
-                            calorieGoal: shouldSyncGoal ? nextTargets[activePhase] : prev.calorieGoal
+                            calorieGoal: nextTargets[activePhase]
                           };
                         })
                       }
