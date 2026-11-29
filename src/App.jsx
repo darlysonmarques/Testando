@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v23_state';
+const STORAGE_KEY = 'apexpulse_v24_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -865,76 +865,120 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
+  const [showScheduleEditor, setShowScheduleEditor] = useState(false);
+
   const [themeMode, setThemeMode] = useState(() => {
     try {
-      const saved = localStorage.getItem('apexpulse_theme_mode_v1');
-      if (saved && ['oled', 'soft', 'day', 'auto'].includes(saved)) return saved;
+      const saved = localStorage.getItem('apexpulse_theme_v24');
+      if (saved && ['oled', 'soft', 'auto'].includes(saved)) return saved;
       const legacy = localStorage.getItem('apexpulse_night_mode_v1');
-      if (legacy === 'false') return 'soft';
-      return 'oled';
+      return legacy === 'false' ? 'soft' : 'oled';
     } catch {
       return 'oled';
     }
   });
 
-  const [clockHour, setClockHour] = useState(() => new Date().getHours());
+  const [autoSchedule, setAutoSchedule] = useState(() => {
+    try {
+      const raw = localStorage.getItem('apexpulse_auto_schedule_v24');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            softStart: typeof parsed.softStart === 'string' ? parsed.softStart : '06:00',
+            softEnd: typeof parsed.softEnd === 'string' ? parsed.softEnd : '18:00',
+            oledStart: typeof parsed.oledStart === 'string' ? parsed.oledStart : '18:00',
+            oledEnd: typeof parsed.oledEnd === 'string' ? parsed.oledEnd : '06:00'
+          };
+        }
+      }
+    } catch {}
+    return {
+      softStart: '06:00',
+      softEnd: '18:00',
+      oledStart: '18:00',
+      oledEnd: '06:00'
+    };
+  });
+
+  const [scheduleDraft, setScheduleDraft] = useState(() => ({ ...autoSchedule }));
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  });
 
   useEffect(() => {
-    const syncHour = () => setClockHour(new Date().getHours());
-    syncHour();
-    const timer = setInterval(syncHour, 30000);
+    const syncClock = () => {
+      const d = new Date();
+      setNowMinutes(d.getHours() * 60 + d.getMinutes());
+    };
+    syncClock();
+    const timer = setInterval(syncClock, 15000);
     return () => clearInterval(timer);
   }, []);
 
-  // No modo Auto: das 06:00 às 17:59 usa 'day'; das 18:00 às 05:59 usa 'soft'
-  const effectiveTheme =
-    themeMode === 'auto'
-      ? clockHour >= 6 && clockHour < 18
-        ? 'day'
-        : 'soft'
-      : themeMode;
+  const parseTimeToMinutes = (hhmm, fallbackMin) => {
+    if (typeof hhmm !== 'string') return fallbackMin;
+    const parts = hhmm.split(':');
+    if (parts.length !== 2) return fallbackMin;
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      return fallbackMin;
+    }
+    return h * 60 + m;
+  };
 
-  const isDayTheme = effectiveTheme === 'day';
-  const isSoftTheme = effectiveTheme === 'soft';
-  const nightMode = effectiveTheme === 'oled';
+  const isMinutesInRange = (currentMin, startMin, endMin) => {
+    if (startMin === endMin) return true;
+    if (startMin < endMin) {
+      return currentMin >= startMin && currentMin < endMin;
+    }
+    // Intervalo atravessando meia-noite (ex.: 18:00 às 06:00)
+    return currentMin >= startMin || currentMin < endMin;
+  };
 
-  const cardSurface = isDayTheme
-    ? 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-    : isSoftTheme
-    ? 'bg-slate-900/75 border-slate-800 text-zinc-100'
-    : 'bg-zinc-900/60 border-zinc-800 text-zinc-100';
+  const softStartMin = parseTimeToMinutes(autoSchedule.softStart, 6 * 60);
+  const softEndMin = parseTimeToMinutes(autoSchedule.softEnd, 18 * 60);
+  const oledStartMin = parseTimeToMinutes(autoSchedule.oledStart, 18 * 60);
+  const oledEndMin = parseTimeToMinutes(autoSchedule.oledEnd, 6 * 60);
 
-  const subSurface = isDayTheme
-    ? 'bg-slate-100 border-slate-200/80 text-slate-800'
-    : isSoftTheme
-    ? 'bg-slate-950/80 border-slate-800/80 text-zinc-100'
-    : 'bg-zinc-950 border-zinc-800 text-zinc-100';
+  const autoResolvedMode = isMinutesInRange(nowMinutes, softStartMin, softEndMin)
+    ? 'soft'
+    : isMinutesInRange(nowMinutes, oledStartMin, oledEndMin)
+    ? 'oled'
+    : 'soft';
 
-  const mutedText = isDayTheme ? 'text-slate-600' : 'text-zinc-400';
-  const strongText = isDayTheme ? 'text-slate-900' : 'text-zinc-100';
+  const activeResolvedMode = themeMode === 'auto' ? autoResolvedMode : themeMode;
+  const nightMode = activeResolvedMode === 'oled';
 
-  const THEME_OPTIONS = [
-    { id: 'oled', badge: 'OLED', label: 'OLED', desc: 'Escuro profundo (#09090B)' },
-    { id: 'soft', badge: 'Suave', label: 'Suave', desc: 'Noturno grafite (#12151C)' },
-    { id: 'day', badge: 'Diurno', label: 'Modo diurno', desc: 'Claro para uso durante o dia' },
-    { id: 'auto', badge: 'Auto', label: 'Auto', desc: 'Troca conforme o horário do dia' }
-  ];
-
-  const activeThemeOption =
-    THEME_OPTIONS.find((t) => t.id === themeMode) || THEME_OPTIONS[0];
-
-  const applyThemeMode = (nextMode) => {
+  const applyThemeChoice = (nextMode) => {
     setThemeMode(nextMode);
-    if (nextMode === 'day') {
-      triggerToast('Modo diurno');
-    } else if (nextMode === 'oled') {
+    if (nextMode === 'oled') {
       triggerToast('OLED');
     } else if (nextMode === 'soft') {
       triggerToast('Modo suave');
     } else {
-      const autoNowIsDay = new Date().getHours() >= 6 && new Date().getHours() < 18;
-      triggerToast(autoNowIsDay ? 'Auto • Modo diurno' : 'Auto • Modo noturno');
+      triggerToast(
+        autoResolvedMode === 'soft'
+          ? `Auto • Suave (${autoSchedule.softStart}–${autoSchedule.softEnd})`
+          : `Auto • OLED (${autoSchedule.oledStart}–${autoSchedule.oledEnd})`
+      );
     }
+  };
+
+  const handleSaveSchedule = (e) => {
+    e.preventDefault();
+    const cleanSchedule = {
+      softStart: parseTimeToMinutes(scheduleDraft.softStart, 6 * 60) >= 0 ? scheduleDraft.softStart : '06:00',
+      softEnd: parseTimeToMinutes(scheduleDraft.softEnd, 18 * 60) >= 0 ? scheduleDraft.softEnd : '18:00',
+      oledStart: parseTimeToMinutes(scheduleDraft.oledStart, 18 * 60) >= 0 ? scheduleDraft.oledStart : '18:00',
+      oledEnd: parseTimeToMinutes(scheduleDraft.oledEnd, 6 * 60) >= 0 ? scheduleDraft.oledEnd : '06:00'
+    };
+    setAutoSchedule(cleanSchedule);
+    setScheduleDraft({ ...cleanSchedule });
+    setShowScheduleEditor(false);
+    triggerToast('Horários do automático salvos');
   };
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
@@ -1822,19 +1866,13 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem('apexpulse_theme_mode_v1', themeMode);
-      localStorage.setItem('apexpulse_night_mode_v1', String(!isDayTheme));
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) {
-        metaTheme.setAttribute(
-          'content',
-          effectiveTheme === 'day' ? '#F4F6F9' : effectiveTheme === 'soft' ? '#12151C' : '#09090B'
-        );
-      }
+      localStorage.setItem('apexpulse_theme_v24', themeMode);
+      localStorage.setItem('apexpulse_auto_schedule_v24', JSON.stringify(autoSchedule));
+      localStorage.setItem('apexpulse_night_mode_v1', String(nightMode));
     } catch (e) {
       console.error('Erro ao salvar dados:', e);
     }
-  }, [state, themeMode, effectiveTheme, isDayTheme]);
+  }, [state, themeMode, autoSchedule, nightMode]);
 
   useEffect(() => {
     if (!restActive) return;
@@ -2934,7 +2972,7 @@ export default function App() {
   );
 
   return (
-    <div className={'min-h-screen pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x select-none transition-colors ' + (isDayTheme ? 'bg-[#F4F6F9] text-slate-900 border-slate-200' : nightMode ? 'bg-[#09090B] text-zinc-100 border-zinc-900' : 'bg-[#12151C] text-zinc-100 border-zinc-800/80')}>
+    <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -3063,7 +3101,7 @@ export default function App() {
         </div>
       )}
 
-      <header className={'sticky top-0 z-30 backdrop-blur-xl border-b px-5 pt-5 pb-4 transition-colors ' + (isDayTheme ? 'bg-white/90 border-slate-200 text-slate-900' : 'bg-[#09090B]/85 border-zinc-900 text-zinc-100')}>
+      <header className="sticky top-0 z-30 bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -3092,7 +3130,7 @@ export default function App() {
 
             <div>
               <div className="flex items-center gap-2">
-                <h1 className={'font-semibold text-base text-zinc-100 ' + strongText}>
+                <h1 className="font-semibold text-base text-zinc-100">
                   {state.profile.name || 'Atleta'}
                 </h1>
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
@@ -5627,7 +5665,7 @@ export default function App() {
               'border rounded-3xl p-6 flex flex-col items-center text-center relative transition ' +
               (nightMode
                 ? 'bg-zinc-900/60 border-zinc-800'
-                : 'bg-slate-900/80 border-slate-700/80')
+                : 'bg-[#181C26]/85 border-slate-700/70')
             }>
               <button
                 type="button"
@@ -5862,50 +5900,48 @@ export default function App() {
             {showAppSettingsPanel && (
               <section className={
                 'border rounded-3xl p-5 space-y-4 transition ' +
-                (isDayTheme
-                  ? 'bg-white border-slate-200 text-slate-900 shadow-sm'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-100')
+                (nightMode
+                  ? 'bg-zinc-900 border-zinc-800'
+                  : 'bg-[#181C26] border-slate-700/80')
               }>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Settings className="w-4 h-4 text-sky-400" />
                     <div>
-                      <h3 className={'font-bold text-sm ' + (isDayTheme ? 'text-slate-900' : 'text-zinc-100')}>
-                        Configurações do App
-                      </h3>
-                      <span className={'text-[11px] ' + (isDayTheme ? 'text-slate-500' : 'text-zinc-400')}>
+                      <h3 className="font-bold text-sm text-zinc-100">Configurações do App</h3>
+                      <span className="text-[11px] text-zinc-400">
                         Preferências gerais e visualização
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowAppSettingsPanel(false)}
-                    className={'text-xs ' + (isDayTheme ? 'text-slate-500 hover:text-slate-800' : 'text-zinc-400 hover:text-zinc-200')}
+                    onClick={() => {
+                      setShowAppSettingsPanel(false);
+                      setShowScheduleEditor(false);
+                    }}
+                    className="text-xs text-zinc-400 hover:text-zinc-200"
                   >
                     Fechar
                   </button>
                 </div>
 
-                <div className={
-                  'border rounded-2xl p-3.5 space-y-3 ' +
-                  (isDayTheme
-                    ? 'bg-slate-50 border-slate-200'
-                    : 'bg-zinc-950 border-zinc-800')
-                }>
+                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center">
                         <Moon className="w-4 h-4 text-indigo-300" />
                       </div>
                       <div>
-                        <span className={'text-xs font-bold block ' + (isDayTheme ? 'text-slate-900' : 'text-zinc-100')}>
-                          Tema e visualização
+                        <span className="text-xs font-bold text-zinc-100 block">
+                          Visualização e automático
                         </span>
-                        <span className={'text-[10px] block ' + (isDayTheme ? 'text-slate-500' : 'text-zinc-400')}>
+                        <span className="text-[10px] text-zinc-400 block">
                           {themeMode === 'auto'
-                            ? `Auto ativo (${clockHour >= 6 && clockHour < 18 ? 'Modo diurno' : 'Noturno'} • 06h–18h dia)`
-                            : activeThemeOption.desc}
+                            ? `Auto ativo (${autoResolvedMode === 'soft' ? 'Suave' : 'OLED'} • Suave ${autoSchedule.softStart}–${autoSchedule.softEnd} / OLED ${autoSchedule.oledStart}–${autoSchedule.oledEnd})`
+                            : nightMode
+                            ? 'OLED: escuro profundo (#09090B)'
+                            : 'Suave: grafite confortável (#12151C)'}
                         </span>
                       </div>
                     </div>
@@ -5913,49 +5949,135 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        const order = ['oled', 'soft', 'day', 'auto'];
-                        const idx = order.indexOf(themeMode);
-                        const nextMode = order[(idx + 1) % order.length];
-                        applyThemeMode(nextMode);
+                        const order = ['oled', 'soft', 'auto'];
+                        const next = order[(order.indexOf(themeMode) + 1) % order.length];
+                        applyThemeChoice(next);
                       }}
                       className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
-                        themeMode === 'day'
-                          ? 'bg-amber-300 text-slate-950 border-amber-200'
-                          : themeMode === 'auto'
+                        themeMode === 'auto'
                           ? 'bg-sky-400 text-zinc-950 border-sky-300'
-                          : 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                          : nightMode
+                          ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                          : 'bg-teal-300 text-zinc-950 border-teal-200'
                       )}
                     >
-                      {activeThemeOption.badge}
+                      {themeMode === 'auto' ? 'Auto' : themeMode === 'soft' ? 'Suave' : 'OLED'}
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {THEME_OPTIONS.map((opt) => {
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'oled', label: 'OLED' },
+                      { id: 'soft', label: 'Suave' },
+                      { id: 'auto', label: 'Auto' }
+                    ].map((opt) => {
                       const selected = themeMode === opt.id;
                       return (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => applyThemeMode(opt.id)}
-                          className={'py-2 px-1 rounded-xl text-[11px] font-bold border transition ' + (
+                          onClick={() => applyThemeChoice(opt.id)}
+                          className={'py-2 px-2 rounded-xl text-xs font-bold border transition ' + (
                             selected
                               ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                              : isDayTheme
-                              ? 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                               : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-700'
                           )}
                         >
-                          {opt.badge}
+                          {opt.label}
                         </button>
                       );
                     })}
                   </div>
+
+                  <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+                    <div className="text-[11px] text-zinc-400 tabular-nums">
+                      <div>Suave: <strong className="text-zinc-200">{autoSchedule.softStart}</strong> às <strong className="text-zinc-200">{autoSchedule.softEnd}</strong></div>
+                      <div>OLED: <strong className="text-zinc-200">{autoSchedule.oledStart}</strong> às <strong className="text-zinc-200">{autoSchedule.oledEnd}</strong></div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleDraft({ ...autoSchedule });
+                        setShowScheduleEditor(!showScheduleEditor);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition"
+                    >
+                      {showScheduleEditor ? 'Cancelar' : 'Editar horários'}
+                    </button>
+                  </div>
+
+                  {showScheduleEditor && (
+                    <form onSubmit={handleSaveSchedule} className="pt-2 space-y-3 border-t border-zinc-800/80">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5 space-y-1.5">
+                          <span className="text-[11px] font-bold text-teal-300 block">Suave (início / fim)</span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="time"
+                              value={scheduleDraft.softStart}
+                              onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softStart: e.target.value }))}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-100"
+                              required
+                            />
+                            <input
+                              type="time"
+                              value={scheduleDraft.softEnd}
+                              onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softEnd: e.target.value }))}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-100"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5 space-y-1.5">
+                          <span className="text-[11px] font-bold text-emerald-300 block">OLED (início / fim)</span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="time"
+                              value={scheduleDraft.oledStart}
+                              onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledStart: e.target.value }))}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-100"
+                              required
+                            />
+                            <input
+                              type="time"
+                              value={scheduleDraft.oledEnd}
+                              onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledEnd: e.target.value }))}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-100"
+                              required
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const reset = { softStart: '06:00', softEnd: '18:00', oledStart: '18:00', oledEnd: '06:00' };
+                            setScheduleDraft(reset);
+                            setAutoSchedule(reset);
+                            triggerToast('Padrão 06:00–18:00 restaurado');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 hover:text-zinc-100"
+                        >
+                          Padrão 06h/18h
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-3.5 py-1.5 rounded-xl bg-emerald-400 text-zinc-950 font-bold text-xs"
+                        >
+                          Salvar horários
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               </section>
             )}
 
-            <section className={'border rounded-3xl p-5 space-y-4 transition-colors ' + cardSurface}>
+            <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
               <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
 
               <div className="grid grid-cols-2 gap-3">
@@ -6267,7 +6389,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className={'fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t px-3 md:px-6 py-3.5 z-40 transition-colors ' + (isDayTheme ? 'bg-white/95 border-slate-200' : 'bg-[#09090B]/95 border-zinc-800/90')}>
+      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-[#09090B]/95 backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40">
         <div className="grid grid-cols-5 gap-1.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
@@ -6284,11 +6406,7 @@ export default function App() {
                 onClick={() => setActiveTab(tab.id)}
                 className={'flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl transition ' + (
                   active
-                    ? isDayTheme
-                      ? 'text-emerald-800 bg-emerald-500/20 border border-emerald-600/35'
-                      : 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/35'
-                    : isDayTheme
-                    ? 'text-slate-600 hover:text-slate-900 border border-transparent'
+                    ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/35'
                     : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                 )}
               >
