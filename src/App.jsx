@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v18_state';
+const STORAGE_KEY = 'apexpulse_v19_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -97,21 +97,21 @@ const CALORIE_PHASES = [
     label: 'Cutting',
     shortDesc: 'Déficit',
     badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
-    activeBtnClass: 'bg-sky-500 text-zinc-950 border-sky-400'
+    activeBtnClass: 'bg-sky-300 text-zinc-950 border-sky-200 shadow-sm'
   },
   {
     id: 'maintenance',
     label: 'Manutenção',
     shortDesc: 'Equilíbrio',
     badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-    activeBtnClass: 'bg-emerald-500 text-zinc-950 border-emerald-400'
+    activeBtnClass: 'bg-emerald-300 text-zinc-950 border-emerald-200 shadow-sm'
   },
   {
     id: 'bulking',
     label: 'Bulking',
     shortDesc: 'Superávit',
     badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
-    activeBtnClass: 'bg-orange-500 text-zinc-950 border-orange-400'
+    activeBtnClass: 'bg-amber-300 text-zinc-950 border-amber-200 shadow-sm'
   }
 ];
 
@@ -3039,7 +3039,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="px-5 pt-5 space-y-5">
+      <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && (
           <>
             <section className="grid grid-cols-3 gap-2.5">
