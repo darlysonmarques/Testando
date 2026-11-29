@@ -57,7 +57,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v32_state';
+const STORAGE_KEY = 'apexpulse_v34_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -890,20 +890,7 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
-  const [showPermissionsOnboarding, setShowPermissionsOnboarding] = useState(() => {
-    try {
-      return localStorage.getItem('apexpulse_permissions_onboarded_v1') !== 'true';
-    } catch {
-      return true;
-    }
-  });
-  const [permStatus, setPermStatus] = useState({
-    notifications: false,
-    activity: false,
-    overlay: false,
-    exactAlarm: false,
-    battery: false
-  });
+
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
 
   const [themeMode, setThemeMode] = useState(() => {
@@ -1399,7 +1386,7 @@ export default function App() {
           enabled: Boolean(enabled),
           soundId: soundId || 'white',
           volumeLevel: cleanVol,
-          keepPausedNotification: Boolean(ambientNotifWasShownRef.current)
+          keepPausedNotification: Boolean(enabled)
         }).catch(() => {});
       }
       ambientInitialMountRef.current = false;
@@ -1541,81 +1528,15 @@ export default function App() {
     };
   }, []);
 
-  const [refreshingPerms, setRefreshingPerms] = useState(false);
-
-  const refreshPermissionsStatus = async (showFeedback = false) => {
-    if (showFeedback) setRefreshingPerms(true);
-    try {
-      if (isNativeAndroid()) {
-        const res = await NativeAlarm.checkPermissionsStatus();
-        if (res) {
-          const next = {
-            notifications: Boolean(res.notifications),
-            activity: Boolean(res.activity),
-            overlay: Boolean(res.overlay),
-            exactAlarm: Boolean(res.exactAlarm),
-            battery: Boolean(res.battery)
-          };
-          setPermStatus(next);
-          if (showFeedback) {
-            const totalActive = Object.values(next).filter(Boolean).length;
-            triggerToast(`Status atualizado: ${totalActive}/5 permissões ativas`);
-          }
-          return next;
-        }
-      } else {
-        const notifOk = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-        setPermStatus((prev) => ({
-          ...prev,
-          notifications: notifOk
-        }));
-        if (showFeedback) {
-          triggerToast(notifOk ? 'Notificações ativadas' : 'Status das permissões atualizado');
-        }
-      }
-    } catch {
-      if (showFeedback) {
-        triggerToast('Não foi possível ler o status nativo agora');
-      }
-    } finally {
-      if (showFeedback) {
-        setTimeout(() => setRefreshingPerms(false), 300);
-      }
-    }
-    return null;
-  };
-
-  const handleOpenPermissionTarget = async (type) => {
-    if (isNativeAndroid()) {
-      try {
-        await NativeAlarm.openPermissionSettings({ type });
-      } catch {}
-      setTimeout(() => {
-        refreshPermissionsStatus();
-      }, 900);
-    } else if (type === 'notifications' && typeof Notification !== 'undefined') {
-      try {
-        await Notification.requestPermission();
-        refreshPermissionsStatus();
-      } catch {}
-    } else {
-      triggerToast('Disponível no aplicativo Android instalado');
-    }
-  };
-
   useEffect(() => {
-    refreshPermissionsStatus();
-    const onFocusOrVisible = () => {
-      if (document.visibilityState === 'visible') {
-        refreshPermissionsStatus();
+    try {
+      const alreadyAsked = localStorage.getItem('apexpulse_first_open_perm_v1');
+      if (alreadyAsked === 'true') return;
+      localStorage.setItem('apexpulse_first_open_perm_v1', 'true');
+      if (typeof LocalNotifications !== 'undefined' && LocalNotifications.requestPermissions) {
+        LocalNotifications.requestPermissions().catch(() => {});
       }
-    };
-    window.addEventListener('focus', onFocusOrVisible);
-    document.addEventListener('visibilitychange', onFocusOrVisible);
-    return () => {
-      window.removeEventListener('focus', onFocusOrVisible);
-      document.removeEventListener('visibilitychange', onFocusOrVisible);
-    };
+    } catch {}
   }, []);
 
   const isNativeAndroid = () => {
@@ -6939,39 +6860,6 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                      <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                    </div>
-                    <div>
-                      <span className="text-xs font-bold text-zinc-100 block">
-                        Permissões do sistema
-                      </span>
-                      <span className="text-[10px] text-zinc-400 block">
-                        {[
-                          permStatus.notifications,
-                          permStatus.exactAlarm,
-                          permStatus.activity,
-                          permStatus.overlay,
-                          permStatus.battery
-                        ].filter(Boolean).length}{' '}
-                        de 5 permissões ativadas
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      refreshPermissionsStatus();
-                      setShowPermissionsOnboarding(true);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-emerald-300 transition shrink-0"
-                  >
-                    Gerenciar
-                  </button>
-                </div>
               </section>
             )}
 
@@ -7720,140 +7608,6 @@ export default function App() {
             >
               Concluir e Voltar
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Tela inicial de Permissões do ApexPulse (reconhece automaticamente o que já está ativado) */}
-      {showPermissionsOnboarding && (
-        <div className="fixed inset-0 z-50 bg-[#09090B]/98 backdrop-blur-xl overflow-y-auto p-5 flex flex-col justify-between">
-          <div className="max-w-md md:max-w-xl mx-auto w-full space-y-5 my-auto">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-6 h-6 text-emerald-400" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-extrabold text-zinc-100">
-                    Permissões do ApexPulse
-                  </h2>
-                  <p className="text-xs text-zinc-400">
-                    Ative os recursos abaixo para alarmes, som ambiente e passos funcionarem sem falhas.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              {[
-                {
-                  key: 'notifications',
-                  title: 'Notificações e Player de Som',
-                  desc: 'Mostra o player de ruído/chuva na barra superior e lembretes de água.',
-                  granted: permStatus.notifications
-                },
-                {
-                  key: 'exactAlarm',
-                  title: 'Alarmes e Lembretes Exatos',
-                  desc: 'Garante que os alarmes toquem no horário exato mesmo com a tela bloqueada.',
-                  granted: permStatus.exactAlarm
-                },
-                {
-                  key: 'activity',
-                  title: 'Atividade Física (Contador de Passos)',
-                  desc: 'Permite contar seus passos automaticamente pelo sensor offline.',
-                  granted: permStatus.activity
-                },
-                {
-                  key: 'overlay',
-                  title: 'Exibir Sobre Outros Apps',
-                  desc: 'Exibe a tela do despertador e notificações flutuantes acima de outros apps.',
-                  granted: permStatus.overlay
-                },
-                {
-                  key: 'battery',
-                  title: 'Sem Restrição de Bateria',
-                  desc: 'Evita que o Android encerre o som ambiente ou os alarmes em segundo plano.',
-                  granted: permStatus.battery
-                }
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  className={
-                    'p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition ' +
-                    (item.granted
-                      ? 'bg-emerald-500/10 border-emerald-500/35'
-                      : 'bg-zinc-900/90 border-zinc-800')
-                  }
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-zinc-100">{item.title}</span>
-                      <span
-                        className={
-                          'px-2 py-0.5 rounded-full text-[10px] font-extrabold ' +
-                          (item.granted
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-amber-500/15 text-amber-300')
-                        }
-                      >
-                        {item.granted ? 'Ativado' : 'Pendente'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-zinc-400 leading-snug">{item.desc}</p>
-                  </div>
-
-                  {item.granted ? (
-                    <span className="w-8 h-8 rounded-xl bg-emerald-500 text-zinc-950 flex items-center justify-center shrink-0">
-                      <Check className="w-4 h-4 stroke-[2.5]" />
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenPermissionTarget(item.key)}
-                      className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-1 shrink-0 transition active:scale-95"
-                    >
-                      <span>Ativar</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleOpenPermissionTarget('activity')}
-              className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800 text-[11px] font-semibold text-zinc-300 flex items-center justify-center gap-1.5"
-            >
-              <Settings className="w-3.5 h-3.5 text-sky-400" />
-              <span>Abrir tela de permissões do app no Android</span>
-            </button>
-
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => refreshPermissionsStatus(true)}
-                disabled={refreshingPerms}
-                className="px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-200 flex items-center justify-center gap-1.5 disabled:opacity-60"
-              >
-                <RotateCcw className={'w-4 h-4 ' + (refreshingPerms ? 'animate-spin text-emerald-400' : '')} />
-                <span>{refreshingPerms ? 'Atualizando...' : 'Atualizar status'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  try {
-                    localStorage.setItem('apexpulse_permissions_onboarded_v1', 'true');
-                  } catch {}
-                  setShowPermissionsOnboarding(false);
-                }}
-                className="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm transition active:scale-95"
-              >
-                Continuar para o App
-              </button>
-            </div>
           </div>
         </div>
       )}
