@@ -63,7 +63,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v57_state';
+const STORAGE_KEY = 'apexpulse_v58_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -496,6 +496,7 @@ const DEFAULT_STATE = {
   selectedRoutineId: null,
   currentRotationWeek: 'A',
   alarms: DEFAULT_ALARMS,
+  onboardingCompleted: false,
   finances: {
     totalBalance: 0,
     entries: []
@@ -906,6 +907,13 @@ export default function App() {
   const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
   const [financePrivacy, setFinancePrivacy] = useState(false);
   const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState(1);
+  const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
+  const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
+  const [onboardingWeight, setOnboardingWeight] = useState(() => String(state.profile?.weight ?? 68));
+  const [onboardingMetabolism, setOnboardingMetabolism] = useState(() => state.metabolismRate || 'normal');
+  const [onboardingWorkoutFreq, setOnboardingWorkoutFreq] = useState(() => state.workoutFreq || 'moderate');
+  const [onboardingCardioFreq, setOnboardingCardioFreq] = useState(() => state.cardioFreq || 'none');
   const [financeMonthFilter, setFinanceMonthFilter] = useState(() => getTodayKey().slice(0, 7));
   const [financeTypeFilter, setFinanceTypeFilter] = useState('all'); // 'all' | 'expense' | 'income'
   const [financePriorityFilter, setFinancePriorityFilter] = useState('all'); // 'all' | 'high' | 'medium' | 'low'
@@ -1999,6 +2007,64 @@ export default function App() {
       };
     });
     triggerToast('Movimentação removida');
+  };
+
+  const handleSkipOnboarding = () => {
+    setState((prev) => ({
+      ...prev,
+      onboardingCompleted: true
+    }));
+  };
+
+  const handleCompleteOnboarding = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const cleanWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
+    const cleanHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
+    const cleanAge = clampAge(parseInt(String(onboardingAge || ''), 10));
+    const metabId = METABOLISM_RATE_OPTIONS.some((o) => o.id === onboardingMetabolism)
+      ? onboardingMetabolism
+      : 'normal';
+    const workoutId = WORKOUT_FREQUENCY_OPTIONS.some((o) => o.id === onboardingWorkoutFreq)
+      ? onboardingWorkoutFreq
+      : 'moderate';
+    const cardioId = CARDIO_FREQUENCY_OPTIONS.some((o) => o.id === onboardingCardioFreq)
+      ? onboardingCardioFreq
+      : 'none';
+
+    const calculatedTargets = computeCalculatedPhaseTargets({
+      weightKg: cleanWeight,
+      heightCm: cleanHeight,
+      age: cleanAge,
+      workoutFreq: workoutId,
+      cardioFreq: cardioId,
+      metabolismRate: metabId
+    });
+
+    const activePhase = state.caloriePhase && calculatedTargets[state.caloriePhase]
+      ? state.caloriePhase
+      : 'maintenance';
+
+    setState((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      metabolismRate: metabId,
+      workoutFreq: workoutId,
+      cardioFreq: cardioId,
+      phaseCalorieTargets: calculatedTargets,
+      calorieGoal: calculatedTargets[activePhase],
+      customPhaseOverrides: {
+        cutting: false,
+        maintenance: false,
+        bulking: false
+      },
+      profile: {
+        ...prev.profile,
+        weight: cleanWeight,
+        height: cleanHeight,
+        age: cleanAge
+      }
+    }));
+    triggerToast('Configuração inicial concluída');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -3977,8 +4043,212 @@ export default function App() {
     </div>
   );
 
+  const previewOnboardingWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
+  const previewOnboardingHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
+  const previewOnboardingAge = clampAge(parseInt(String(onboardingAge || ''), 10));
+  const previewHeightM = previewOnboardingHeight / 100;
+  const previewOnboardingBmi = (previewOnboardingWeight / (previewHeightM * previewHeightM)).toFixed(1);
+  const previewOnboardingTargets = computeCalculatedPhaseTargets({
+    weightKg: previewOnboardingWeight,
+    heightCm: previewOnboardingHeight,
+    age: previewOnboardingAge,
+    workoutFreq: onboardingWorkoutFreq,
+    cardioFreq: onboardingCardioFreq,
+    metabolismRate: onboardingMetabolism
+  });
+
   return (
     <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
+      {!state.onboardingCompleted && (
+        <div className="fixed inset-0 z-50 bg-[#09090B] overflow-y-auto px-4 py-6">
+          <div className="max-w-md mx-auto min-h-full flex flex-col justify-between gap-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 block">
+                    ApexPulse • Etapa {onboardingStep} de 2
+                  </span>
+                  <h1 className="text-xl font-extrabold text-zinc-100 mt-0.5">
+                    {onboardingStep === 1 ? 'Seus dados corporais' : 'Rotina e metabolismo'}
+                  </h1>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSkipOnboarding}
+                  className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
+                >
+                  Pular
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className={'h-1.5 rounded-full transition-colors ' + (onboardingStep >= 1 ? 'bg-emerald-400' : 'bg-zinc-800')} />
+                <div className={'h-1.5 rounded-full transition-colors ' + (onboardingStep >= 2 ? 'bg-emerald-400' : 'bg-zinc-800')} />
+              </div>
+
+              <p className="text-xs text-zinc-400">
+                {onboardingStep === 1
+                  ? 'Informe altura, idade e peso para calcularmos seu IMC. Se pular, você poderá ajustar tudo depois pelo Perfil.'
+                  : 'Defina seu metabolismo, nível de atividade física e cárdio para calcular suas metas diárias.'}
+              </p>
+
+              {onboardingStep === 1 ? (
+                <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-200">Cálculo de IMC</span>
+                    <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                      IMC {previewOnboardingBmi}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                        Altura (cm)
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        value={onboardingHeight}
+                        onChange={(e) => setOnboardingHeight(e.target.value)}
+                        placeholder="Ex: 171"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                        Idade (anos)
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        value={onboardingAge}
+                        onChange={(e) => setOnboardingAge(e.target.value)}
+                        placeholder="Ex: 21"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                        Peso (kg)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={onboardingWeight}
+                        onChange={(e) => setOnboardingWeight(e.target.value)}
+                        placeholder="Ex: 68.0"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                      />
+                    </div>
+                  </div>
+                </section>
+              ) : (
+                <div className="space-y-3">
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
+                    <span className="text-xs font-bold text-zinc-200 block">Metabolismo</span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {METABOLISM_RATE_OPTIONS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setOnboardingMetabolism(m.id)}
+                          className={'py-2.5 px-2 rounded-2xl border text-xs font-bold transition ' + (
+                            onboardingMetabolism === m.id
+                              ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                              : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
+                          )}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
+                    <span className="text-xs font-bold text-zinc-200 block">Nível de atividade física</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {WORKOUT_FREQUENCY_OPTIONS.map((w) => (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setOnboardingWorkoutFreq(w.id)}
+                          className={'py-2.5 px-3 rounded-2xl border text-xs font-bold text-left transition ' + (
+                            onboardingWorkoutFreq === w.id
+                              ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                              : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
+                          )}
+                        >
+                          {w.label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
+                    <span className="text-xs font-bold text-zinc-200 block">Cárdio</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {CARDIO_FREQUENCY_OPTIONS.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setOnboardingCardioFreq(c.id)}
+                          className={'py-2.5 px-3 rounded-2xl border text-xs font-bold text-left transition ' + (
+                            onboardingCardioFreq === c.id
+                              ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                              : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
+                          )}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
+                    <span className="text-zinc-400">Meta estimada (Manutenção)</span>
+                    <strong className="text-emerald-300 font-extrabold">
+                      {Number(previewOnboardingTargets.maintenance || 0).toLocaleString('pt-BR')} kcal
+                    </strong>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2">
+              {onboardingStep === 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setOnboardingStep(2)}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-sm transition active:scale-[0.99]"
+                >
+                  Avançar (1/2)
+                </button>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOnboardingStep(1)}
+                    className="py-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-zinc-200 font-bold text-sm transition"
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCompleteOnboarding}
+                    className="col-span-2 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-sm transition active:scale-[0.99]"
+                  >
+                    Concluir (2/2)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
