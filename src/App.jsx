@@ -60,12 +60,10 @@ import {
   ArrowDownRight,
   Eye,
   EyeOff,
-  ChevronLeft,
-  Pencil
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v53_state';
+const STORAGE_KEY = 'apexpulse_v54_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
