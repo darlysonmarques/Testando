@@ -53,11 +53,12 @@ import {
   X,
   History,
   ShieldCheck,
-  ExternalLink
+  ExternalLink,
+  Share2
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v47_state';
+const STORAGE_KEY = 'apexpulse_v48_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -892,12 +893,14 @@ export default function App() {
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
   const [showPermissionsDrawer, setShowPermissionsDrawer] = useState(false);
   const [refreshingPerms, setRefreshingPerms] = useState(false);
+  const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
   const [permStatus, setPermStatus] = useState({
     notifications: false,
     exactAlarm: false,
     activity: false,
     overlay: false,
-    battery: false
+    battery: false,
+    fullScreen: true
   });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
@@ -1559,12 +1562,13 @@ export default function App() {
             exactAlarm: Boolean(res.exactAlarm),
             activity: Boolean(res.activity),
             overlay: Boolean(res.overlay),
-            battery: Boolean(res.battery)
+            battery: Boolean(res.battery),
+            fullScreen: res.fullScreen === undefined ? true : Boolean(res.fullScreen)
           };
           setPermStatus(next);
           if (showFeedback) {
             const activeCount = Object.values(next).filter(Boolean).length;
-            triggerToast(`Status atualizado: ${activeCount}/5 permissões ativas`);
+            triggerToast(`Status atualizado: ${activeCount}/6 permissões ativas`);
           }
           return next;
         }
@@ -1585,6 +1589,255 @@ export default function App() {
       }
     }
     return null;
+  };
+
+  const drawRoundedRectCanvas = (ctx, x, y, w, h, r) => {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  };
+
+  const truncateCanvasText = (ctx, text, maxWidth) => {
+    const raw = String(text || '');
+    if (ctx.measureText(raw).width <= maxWidth) return raw;
+    let trimmed = raw;
+    while (trimmed.length > 1 && ctx.measureText(trimmed + '…').width > maxWidth) {
+      trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed + '…';
+  };
+
+  const handleShareWorkoutLog = async (log) => {
+    if (!log || sharingWorkoutId === log.id) return;
+    setSharingWorkoutId(log.id);
+    try {
+      const doneExercises = Array.isArray(log.exerciseSummaries)
+        ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
+        : [];
+      const visibleRows = doneExercises.slice(0, 8);
+      const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
+
+      const width = 1080;
+      const baseHeight = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
+      const height = Math.max(1080, Math.min(1620, baseHeight));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      // Fundo escuro minimalista ApexPulse
+      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, '#09090B');
+      bgGrad.addColorStop(0.55, '#0D1117');
+      bgGrad.addColorStop(1, '#09090B');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Brilho sutil esmeralda no topo
+      const glow = ctx.createRadialGradient(width * 0.82, 120, 20, width * 0.82, 120, 460);
+      glow.addColorStop(0, 'rgba(52, 211, 153, 0.16)');
+      glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+
+      // Moldura principal
+      drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
+      ctx.fillStyle = 'rgba(24, 24, 27, 0.78)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(63, 63, 70, 0.85)';
+      ctx.stroke();
+
+      // Selo superior: APEXPULSE + Treino #N
+      drawRoundedRectCanvas(ctx, 88, 92, 230, 50, 25);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+      ctx.stroke();
+
+      ctx.fillStyle = '#34D399';
+      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`TREINO #${log.workoutNumber || 1}`, 203, 125);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#A1A1AA';
+      ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText('APEXPULSE', width - 88, 125);
+
+      // Título da ficha e data
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.font = '800 54px system-ui, -apple-system, sans-serif';
+      const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino Concluído', width - 176);
+      ctx.fillText(titleLine, 88, 215);
+
+      ctx.fillStyle = '#A1A1AA';
+      ctx.font = '500 26px system-ui, -apple-system, sans-serif';
+      const dateText = truncateCanvasText(ctx, log.dateLabel || '', width - 176);
+      ctx.fillText(dateText, 88, 260);
+
+      // 3 Cards de métricas (Duração, Volume Total, PRs)
+      const cardTop = 305;
+      const cardGap = 20;
+      const cardW = (width - 176 - cardGap * 2) / 3;
+      const cardH = 148;
+      const metrics = [
+        {
+          label: 'DURAÇÃO',
+          value: formatDurationSummary(log.elapsedSeconds),
+          accent: '#F4F4F5'
+        },
+        {
+          label: 'VOLUME TOTAL',
+          value: `${log.totalVolumeKg || 0} kg`,
+          accent: '#34D399'
+        },
+        {
+          label: 'RECORDES',
+          value: `${log.prsCount || 0} PR${Number(log.prsCount) === 1 ? '' : 's'}`,
+          accent: Number(log.prsCount) > 0 ? '#FBBF24' : '#E4E4E7'
+        }
+      ];
+
+      metrics.forEach((m, idx) => {
+        const cx = 88 + idx * (cardW + cardGap);
+        drawRoundedRectCanvas(ctx, cx, cardTop, cardW, cardH, 28);
+        ctx.fillStyle = '#09090B';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#27272A';
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#71717A';
+        ctx.font = '700 19px system-ui, -apple-system, sans-serif';
+        ctx.fillText(m.label, cx + 24, cardTop + 48);
+
+        ctx.fillStyle = m.accent;
+        ctx.font = '800 34px system-ui, -apple-system, sans-serif';
+        ctx.fillText(truncateCanvasText(ctx, m.value, cardW - 44), cx + 24, cardTop + 105);
+      });
+
+      // Cabeçalho da lista de exercícios
+      const listStartY = 515;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#71717A';
+      ctx.font = '800 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText('RESUMO DOS EXERCÍCIOS', 88, listStartY);
+
+      ctx.strokeStyle = '#27272A';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(88, listStartY + 18);
+      ctx.lineTo(width - 88, listStartY + 18);
+      ctx.stroke();
+
+      let rowY = listStartY + 72;
+      if (visibleRows.length === 0) {
+        ctx.fillStyle = '#A1A1AA';
+        ctx.font = '500 26px system-ui, -apple-system, sans-serif';
+        ctx.fillText('Sessão registrada no histórico.', 88, rowY);
+      } else {
+        visibleRows.forEach((ex, i) => {
+          if (i > 0) {
+            ctx.strokeStyle = 'rgba(39, 39, 42, 0.7)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(88, rowY - 44);
+            ctx.lineTo(width - 88, rowY - 44);
+            ctx.stroke();
+          }
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#34D399';
+          ctx.font = '800 25px system-ui, -apple-system, sans-serif';
+          const setsPrefix = `${ex.setsCount || 1}× `;
+          ctx.fillText(setsPrefix, 88, rowY);
+          const prefixW = ctx.measureText(setsPrefix).width;
+
+          ctx.fillStyle = '#E4E4E7';
+          ctx.font = '600 26px system-ui, -apple-system, sans-serif';
+          const exName = truncateCanvasText(ctx, ex.name || 'Exercício', 520 - prefixW);
+          ctx.fillText(exName, 88 + prefixW, rowY);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#F4F4F5';
+          ctx.font = '700 25px system-ui, -apple-system, sans-serif';
+          const bestTxt = truncateCanvasText(ctx, ex.bestSetLabel || '', 340);
+          ctx.fillText(bestTxt, width - 88, rowY);
+
+          rowY += 76;
+        });
+
+        if (extraCount > 0) {
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#A1A1AA';
+          ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+          ctx.fillText(`+ ${extraCount} exercício(s) concluído(s)`, 88, rowY - 12);
+        }
+      }
+
+      // Rodapé discreto
+      ctx.strokeStyle = '#27272A';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(88, height - 132);
+      ctx.lineTo(width - 88, height - 132);
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#34D399';
+      ctx.font = '800 24px system-ui, -apple-system, sans-serif';
+      ctx.fillText('ApexPulse', 88, height - 84);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#71717A';
+      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Treino concluído • RIR / Heavy Duty', width - 88, height - 84);
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.png`;
+      const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
+
+      if (isNativeAndroid()) {
+        await NativeAlarm.shareWorkoutImage({
+          base64: dataUrl,
+          filename,
+          text: shareText
+        });
+      } else {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: log.routineName || 'Treino ApexPulse',
+            text: shareText,
+            files: [file]
+          });
+        } else {
+          const link = document.createElement('a');
+          link.href = dataUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          triggerToast('Imagem do treino salva');
+        }
+      }
+    } catch (err) {
+      triggerToast('Não foi possível compartilhar o treino agora');
+    } finally {
+      setSharingWorkoutId(null);
+    }
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -5334,12 +5587,24 @@ export default function App() {
                           <p className="text-[11px] text-zinc-400 capitalize mt-1">{log.dateLabel}</p>
                         </div>
 
-                        {Number(log.prsCount) > 0 && (
-                          <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold flex items-center gap-1 shrink-0">
-                            <Trophy className="w-3.5 h-3.5" />
-                            <span>{log.prsCount} PR{log.prsCount > 1 ? 's' : ''}</span>
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {Number(log.prsCount) > 0 && (
+                            <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold flex items-center gap-1">
+                              <Trophy className="w-3.5 h-3.5" />
+                              <span>{log.prsCount} PR{log.prsCount > 1 ? 's' : ''}</span>
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleShareWorkoutLog(log)}
+                            disabled={sharingWorkoutId === log.id}
+                            title="Compartilhar imagem do treino"
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            <span>{sharingWorkoutId === log.id ? 'Gerando...' : 'Compartilhar'}</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
@@ -6959,9 +7224,10 @@ export default function App() {
                             permStatus.exactAlarm,
                             permStatus.activity,
                             permStatus.overlay,
-                            permStatus.battery
+                            permStatus.battery,
+                            permStatus.fullScreen
                           ].filter(Boolean).length}{' '}
-                          de 5 permissões ativadas
+                          de 6 permissões ativadas
                         </span>
                       </div>
                     </div>
@@ -7000,9 +7266,15 @@ export default function App() {
                           granted: permStatus.activity
                         },
                         {
+                          key: 'fullScreen',
+                          title: 'Alarme em Tela Cheia (Bloqueio)',
+                          desc: 'Abre a tela do despertador automaticamente com o celular bloqueado.',
+                          granted: permStatus.fullScreen
+                        },
+                        {
                           key: 'overlay',
                           title: 'Exibir Sobre Outros Apps',
-                          desc: 'Tela cheia do alarme e avisos flutuantes sobre outros apps.',
+                          desc: 'Permite abrir a janela do alarme por cima de outros apps (MIUI/Android).',
                           granted: permStatus.overlay
                         },
                         {
