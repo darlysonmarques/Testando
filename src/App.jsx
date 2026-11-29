@@ -46,11 +46,15 @@ import {
   Apple,
   Egg,
   Cookie,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Trophy,
+  Star,
+  ChevronDown,
+  X
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v25_state';
+const STORAGE_KEY = 'apexpulse_v27_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -475,6 +479,9 @@ const DEFAULT_STATE = {
   lastSensorStepTotal: null,
   sensorActive: false,
   workoutCompletedToday: false,
+  workoutCount: 0,
+  exerciseHistory: {},
+  workoutLogs: [],
   userExercises: [],
   routines: [],
   selectedRoutineId: null,
@@ -695,6 +702,12 @@ export default function App() {
         const selectedRoutineId = routines.some((r) => r.id === parsed.selectedRoutineId)
           ? parsed.selectedRoutineId
           : routines[0]?.id || null;
+        const workoutCount = Number.isFinite(Number(parsed.workoutCount)) ? Number(parsed.workoutCount) : 0;
+        const exerciseHistory =
+          parsed.exerciseHistory && typeof parsed.exerciseHistory === 'object'
+            ? parsed.exerciseHistory
+            : {};
+        const workoutLogs = Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [];
 
         const restPresets =
           Array.isArray(parsed.restPresets) && parsed.restPresets.length > 0
@@ -796,6 +809,9 @@ export default function App() {
           userExercises: Array.isArray(parsed.userExercises) ? parsed.userExercises : [],
           routines,
           selectedRoutineId,
+          workoutCount,
+          exerciseHistory,
+          workoutLogs,
           alarms: (parsed.alarms || DEFAULT_ALARMS).map((a, idx) => ({
             ...a,
             notiId: a.notiId || 1000 + idx + 1,
@@ -818,6 +834,8 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('today');
+  const [activeSession, setActiveSession] = useState(null); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, exercises }
+  const [workoutCelebration, setWorkoutCelebration] = useState(null); // { workoutNumber, routineName, dateLabel, elapsedSeconds, totalVolumeKg, prsCount, xpEarned, exerciseSummaries }
   const [nutritionSubTab, setNutritionSubTab] = useState('calories');
   const [toast, setToast] = useState(null);
   const [ringingAlarm, setRingingAlarm] = useState(null);
@@ -916,6 +934,21 @@ export default function App() {
     const timer = setInterval(syncClock, 15000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    const timer = setInterval(() => {
+      setActiveSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              elapsedSeconds: Math.max(0, Math.floor((Date.now() - prev.startedAt) / 1000))
+            }
+          : null
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [Boolean(activeSession)]);
 
   const parseTimeToMinutes = (hhmm, fallbackMin) => {
     if (typeof hhmm !== 'string') return fallbackMin;
@@ -1040,6 +1073,7 @@ export default function App() {
 
   const ambientCtxRef = useRef(null);
   const ambientGainRef = useRef(null);
+  const ambientNotifWasShownRef = useRef(false);
   const ambientNodeRef = useRef(null);
 
   useEffect(() => {
@@ -1334,6 +1368,21 @@ export default function App() {
 
   useEffect(() => {
     const { enabled, soundId, volumeLevel } = state.ambientSound || {};
+
+    if (isNativeAndroid()) {
+      stopAmbientSoundEngine();
+      NativeAlarm.syncAmbientSound({
+        enabled: Boolean(enabled),
+        soundId: soundId || 'white',
+        volumeLevel: clampRange(Number(volumeLevel) || 2, 1, 5, 2),
+        keepPausedNotification: Boolean(ambientNotifWasShownRef.current)
+      }).catch(() => {});
+      if (enabled) {
+        ambientNotifWasShownRef.current = true;
+      }
+      return;
+    }
+
     if (!enabled) {
       stopAmbientSoundEngine();
       return;
@@ -1426,6 +1475,46 @@ export default function App() {
       stopAmbientSoundEngine();
     };
   }, [state.ambientSound?.enabled, state.ambientSound?.soundId, state.ambientSound?.volumeLevel]);
+
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const pullNativeAmbient = async () => {
+      try {
+        const res = await NativeAlarm.getAmbientSoundState();
+        if (!res) return;
+        setState((prev) => {
+          const cur = prev.ambientSound || {};
+          const nextEnabled = Boolean(res.enabled);
+          const nextVol = clampRange(Number(res.volumeLevel) || cur.volumeLevel || 2, 1, 5, 2);
+          const nextSound = res.soundId || cur.soundId || 'white';
+          if (
+            cur.enabled === nextEnabled &&
+            cur.volumeLevel === nextVol &&
+            cur.soundId === nextSound
+          ) {
+            return prev;
+          }
+          if (nextEnabled) ambientNotifWasShownRef.current = true;
+          return {
+            ...prev,
+            ambientSound: {
+              ...cur,
+              enabled: nextEnabled,
+              volumeLevel: nextVol,
+              soundId: nextSound
+            }
+          };
+        });
+      } catch {}
+    };
+
+    const interval = setInterval(pullNativeAmbient, 2000);
+    document.addEventListener('visibilitychange', pullNativeAmbient);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', pullNativeAmbient);
+    };
+  }, []);
 
   const isNativeAndroid = () => {
     try {
@@ -2493,11 +2582,270 @@ export default function App() {
     triggerToast('Treino removido');
   };
 
+  const formatDurationCompact = (totalSec) => {
+    const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
+    const remSec = sec % 60;
+    if (hrs > 0) {
+      return `${hrs}:${String(mins).padStart(2, '0')}:${String(remSec).padStart(2, '0')}`;
+    }
+    return `${mins}:${String(remSec).padStart(2, '0')}`;
+  };
+
+  const formatDurationSummary = (totalSec) => {
+    const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
+    const remSec = sec % 60;
+    if (hrs > 0) return `${hrs}h ${mins}min`;
+    if (mins > 0) return `${mins}min ${remSec}s`;
+    return `${remSec}s`;
+  };
+
+  const startActiveWorkoutSession = (routine) => {
+    if (!routine) return;
+    if (activeSession && activeSession.routineId === routine.id) {
+      setActiveSession((prev) => (prev ? { ...prev, minimized: false } : null));
+      return;
+    }
+    const clonedExercises = routine.exercises.map((ex) => {
+      const historyEntry = state.exerciseHistory?.[ex.name.toLowerCase()];
+      const prevSets = Array.isArray(historyEntry?.sets) ? historyEntry.sets : [];
+      return {
+        ...ex,
+        sets: ex.sets.map((s, idx) => {
+          const prevSet = prevSets[idx] || prevSets[prevSets.length - 1] || null;
+          return {
+            ...s,
+            done: false,
+            previousLabel: prevSet
+              ? `${prevSet.weight} kg × ${prevSet.reps}${Number(prevSet.rir) === 0 ? ' [F]' : ''}`
+              : '—'
+          };
+        })
+      };
+    });
+
+    setActiveSession({
+      routineId: routine.id,
+      routineName: routine.name,
+      routineFocus: routine.focus || 'Treino Completo',
+      startedAt: Date.now(),
+      elapsedSeconds: 0,
+      minimized: false,
+      exercises: clonedExercises
+    });
+    triggerToast('Treino iniciado: ' + routine.name);
+  };
+
+  const updateSessionSetField = (exId, setId, field, value) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) =>
+          ex.id === exId
+            ? {
+                ...ex,
+                sets: ex.sets.map((s) =>
+                  s.id === setId ? { ...s, [field]: value === '' ? '' : Number(value) || 0 } : s
+                )
+              }
+            : ex
+        )
+      };
+    });
+  };
+
+  const toggleSessionSetDone = (exId, setId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) => {
+          if (ex.id !== exId) return ex;
+          return {
+            ...ex,
+            sets: ex.sets.map((s) => {
+              if (s.id !== setId) return s;
+              const nextDone = !s.done;
+              if (nextDone) {
+                const targetRest = state.restDefaultSeconds || restDuration || 90;
+                setRestDuration(targetRest);
+                setRestSeconds(targetRest);
+                setRestActive(true);
+              }
+              return { ...s, done: nextDone };
+            })
+          };
+        })
+      };
+    });
+  };
+
+  const addSetToSessionExercise = (exId, type = 'SV') => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) => {
+          if (ex.id !== exId) return ex;
+          const lastSet = ex.sets[ex.sets.length - 1];
+          return {
+            ...ex,
+            sets: [
+              ...ex.sets,
+              {
+                id: 'ss-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                type,
+                weight: lastSet ? Number(lastSet.weight) || 0 : 20,
+                reps: lastSet ? Number(lastSet.reps) || 0 : 10,
+                rir: type === 'AQ' ? 3 : 0,
+                done: false,
+                previousLabel: lastSet?.previousLabel || '—'
+              }
+            ]
+          };
+        })
+      };
+    });
+  };
+
+  const cancelActiveWorkoutSession = () => {
+    setActiveSession(null);
+    triggerToast('Treino descartado');
+  };
+
+  const completeActiveWorkoutSession = () => {
+    if (!activeSession) return;
+    const elapsedSeconds = Math.max(1, Math.floor((Date.now() - activeSession.startedAt) / 1000));
+    let totalVolumeKg = 0;
+    let prsCount = 0;
+    const exerciseSummaries = [];
+    const nextHistory = { ...(state.exerciseHistory || {}) };
+
+    activeSession.exercises.forEach((ex) => {
+      const doneSets = ex.sets.filter((s) => s.done);
+      const consideredSets = doneSets.length > 0 ? doneSets : ex.sets;
+      const validSets = consideredSets.filter((s) => s.type !== 'AQ');
+      const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
+
+      let bestSet = null;
+      let bestScore = -1;
+
+      consideredSets.forEach((s) => {
+        const w = Math.max(0, Number(s.weight) || 0);
+        const r = Math.max(0, Number(s.reps) || 0);
+        if (s.done) {
+          totalVolumeKg += w * r;
+        }
+        const score = w * (1 + r / 30);
+        if (score >= bestScore && (w > 0 || r > 0)) {
+          bestScore = score;
+          bestSet = { weight: w, reps: r, rir: Number(s.rir) };
+        }
+      });
+
+      const key = ex.name.toLowerCase();
+      const prevBestScore = Number(nextHistory[key]?.bestScore || 0);
+      const isPR = bestScore > 0 && prevBestScore > 0 && bestScore > prevBestScore;
+      if (isPR) prsCount += 1;
+
+      if (consideredSets.length > 0) {
+        nextHistory[key] = {
+          bestScore: Math.max(prevBestScore, bestScore),
+          sets: consideredSets.map((s) => ({
+            type: s.type,
+            weight: Number(s.weight) || 0,
+            reps: Number(s.reps) || 0,
+            rir: Number(s.rir) || 0
+          }))
+        };
+      }
+
+      exerciseSummaries.push({
+        id: ex.id,
+        name: ex.name,
+        setsCount: setsForSummary.length,
+        bestSetLabel: bestSet
+          ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ''}`
+          : '—',
+        isPR
+      });
+    });
+
+    const nextWorkoutNumber = (Number(state.workoutCount) || 0) + 1;
+    const earnedXp = !state.workoutCompletedToday ? 200 : 50;
+    const now = new Date();
+    const dateLabel = now.toLocaleDateString('pt-BR', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    }) + ' às ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    setState((prev) => ({
+      ...prev,
+      workoutCompletedToday: true,
+      workoutCount: nextWorkoutNumber,
+      exerciseHistory: nextHistory,
+      workoutLogs: [
+        {
+          id: 'wlog-' + Date.now(),
+          workoutNumber: nextWorkoutNumber,
+          routineName: activeSession.routineName,
+          dateLabel,
+          elapsedSeconds,
+          totalVolumeKg: Math.round(totalVolumeKg),
+          prsCount
+        },
+        ...(prev.workoutLogs || []).slice(0, 29)
+      ],
+      routines: prev.routines.map((rt) =>
+        rt.id === activeSession.routineId
+          ? {
+              ...rt,
+              exercises: rt.exercises.map((origEx) => {
+                const sessEx = activeSession.exercises.find((x) => x.id === origEx.id);
+                if (!sessEx) return origEx;
+                return {
+                  ...origEx,
+                  sets: sessEx.sets.map(({ previousLabel, ...rest }) => ({
+                    ...rest,
+                    weight: Number(rest.weight) || 0,
+                    reps: Number(rest.reps) || 0,
+                    rir: Number(rest.rir) || 0
+                  }))
+                };
+              })
+            }
+          : rt
+      ),
+      streak: !prev.workoutCompletedToday ? prev.streak + 1 : prev.streak,
+      xp: prev.xp + earnedXp
+    }));
+
+    setWorkoutCelebration({
+      workoutNumber: nextWorkoutNumber,
+      routineName: activeSession.routineName,
+      dateLabel,
+      elapsedSeconds,
+      totalVolumeKg: Math.round(totalVolumeKg),
+      prsCount,
+      xpEarned: earnedXp,
+      exerciseSummaries
+    });
+    setActiveSession(null);
+  };
+
   const finishWorkout = () => {
     if (!state.workoutCompletedToday) {
+      const nextWorkoutNumber = (Number(state.workoutCount) || 0) + 1;
       setState((prev) => ({
         ...prev,
         workoutCompletedToday: true,
+        workoutCount: nextWorkoutNumber,
         streak: prev.streak + 1,
         xp: prev.xp + 200
       }));
@@ -4988,6 +5336,19 @@ export default function App() {
 
             {activeRoutine && (
               <>
+                <button
+                  type="button"
+                  onClick={() => startActiveWorkoutSession(activeRoutine)}
+                  className="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/15 transition active:scale-[0.99]"
+                >
+                  <Play className="w-4 h-4 fill-zinc-950" />
+                  <span>
+                    {activeSession && activeSession.routineId === activeRoutine.id
+                      ? 'Voltar ao Treino Ativo (' + formatDurationCompact(activeSession.elapsedSeconds) + ')'
+                      : 'Iniciar Treino (' + activeRoutine.name + ')'}
+                  </span>
+                </button>
+
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-bold text-base text-zinc-100">{activeRoutine.name}</h3>
@@ -5783,15 +6144,19 @@ export default function App() {
 
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const nextEnabled = !state.ambientSound.enabled;
+                      if (!nextEnabled) {
+                        ambientNotifWasShownRef.current = false;
+                      }
                       setState((prev) => ({
                         ...prev,
                         ambientSound: {
                           ...prev.ambientSound,
-                          enabled: !prev.ambientSound.enabled
+                          enabled: nextEnabled
                         }
-                      }))
-                    }
+                      }));
+                    }}
                     className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
                       state.ambientSound.enabled
                         ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
@@ -6380,6 +6745,354 @@ export default function App() {
           </>
         )}
       </main>
+
+      {/* Barra flutuante quando a sessão de treino está minimizada */}
+      {activeSession && activeSession.minimized && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md md:max-w-2xl lg:max-w-4xl z-40">
+          <button
+            type="button"
+            onClick={() => setActiveSession((prev) => (prev ? { ...prev, minimized: false } : null))}
+            className="w-full bg-zinc-900/95 backdrop-blur-xl border border-emerald-500/40 rounded-2xl px-4 py-3 flex items-center justify-between shadow-xl"
+          >
+            <div className="flex items-center gap-2.5 text-left">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <div>
+                <span className="text-xs font-bold text-zinc-100 block">
+                  {activeSession.routineName}
+                </span>
+                <span className="text-[11px] text-emerald-400 font-semibold tabular-nums">
+                  Treino em andamento • {formatDurationCompact(activeSession.elapsedSeconds)}
+                </span>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs">
+              Continuar
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Tela de Sessão Ativa de Treino (estilo Strong) */}
+      {activeSession && !activeSession.minimized && (
+        <div
+          className={
+            'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
+            (nightMode ? 'bg-[#09090B] text-zinc-100' : 'bg-[#12151C] text-zinc-100')
+          }
+        >
+          <div className="max-w-md md:max-w-2xl lg:max-w-4xl mx-auto min-h-screen flex flex-col">
+            {/* Barra superior fixa estilo Strong */}
+            <div className="sticky top-0 z-20 bg-zinc-950/95 backdrop-blur-xl border-b border-zinc-800/90 px-4 py-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null))
+                  }
+                  title="Minimizar treino"
+                  className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (restSeconds === 0) setRestSeconds(restDuration);
+                    setRestActive((prev) => !prev);
+                  }}
+                  className={
+                    'px-2.5 py-1.5 rounded-xl border text-xs font-bold tabular-nums flex items-center gap-1.5 ' +
+                    (restActive
+                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-300')
+                  }
+                >
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>
+                    {String(Math.floor(restSeconds / 60)).padStart(2, '0')}:
+                    {String(restSeconds % 60).padStart(2, '0')}
+                  </span>
+                </button>
+              </div>
+
+              <div className="text-center">
+                <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
+                  Duração
+                </span>
+                <span className="text-sm font-extrabold tabular-nums text-zinc-100">
+                  {formatDurationCompact(activeSession.elapsedSeconds)}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={completeActiveWorkoutSession}
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs tracking-wide transition active:scale-95"
+              >
+                TERMINAR
+              </button>
+            </div>
+
+            {/* Corpo da sessão */}
+            <div className="p-4 space-y-5 flex-1">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="text-xl font-extrabold text-zinc-100">
+                    {activeSession.routineName}
+                  </h2>
+                  <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
+                    {activeSession.routineFocus} • {formatDurationCompact(activeSession.elapsedSeconds)}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={cancelActiveWorkoutSession}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] font-semibold"
+                >
+                  Cancelar
+                </button>
+              </div>
+
+              {activeSession.exercises.map((ex) => (
+                <div
+                  key={ex.id}
+                  className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-violet-400">
+                      {ex.muscle}
+                    </span>
+                    <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
+                  </div>
+
+                  {/* Cabeçalho estilo Strong */}
+                  <div className="grid grid-cols-12 gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-1">
+                    <span className="col-span-2">Série</span>
+                    <span className="col-span-4">Anterior</span>
+                    <span className="col-span-2 text-center">KG</span>
+                    <span className="col-span-2 text-center">Reps</span>
+                    <span className="col-span-2 text-right">Ok</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {ex.sets.map((s, idx) => (
+                      <div key={s.id} className="space-y-1">
+                        <div
+                          className={
+                            'grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-xl border transition ' +
+                            (s.done
+                              ? 'bg-emerald-500/15 border-emerald-500/40'
+                              : 'bg-zinc-950/80 border-zinc-800/80')
+                          }
+                        >
+                          <div className="col-span-2">
+                            <span
+                              className={
+                                'text-[11px] font-extrabold px-2 py-1 rounded-md inline-block ' +
+                                (s.type === 'AQ'
+                                  ? 'bg-amber-500/15 text-amber-400'
+                                  : Number(s.rir) === 0
+                                  ? 'bg-rose-500/15 text-rose-400'
+                                  : 'bg-zinc-800 text-zinc-200')
+                              }
+                            >
+                              {s.type === 'AQ' ? 'AQ' : Number(s.rir) === 0 ? 'F' : idx + 1}
+                            </span>
+                          </div>
+
+                          <div className="col-span-4 text-[11px] text-zinc-400 tabular-nums truncate">
+                            {s.previousLabel || '—'}
+                          </div>
+
+                          <div className="col-span-2">
+                            <input
+                              type="number"
+                              value={s.weight}
+                              onChange={(e) =>
+                                updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
+                              }
+                              className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                            />
+                          </div>
+
+                          <div className="col-span-2">
+                            <input
+                              type="number"
+                              value={s.reps}
+                              onChange={(e) =>
+                                updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
+                              }
+                              className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                            />
+                          </div>
+
+                          <div className="col-span-2 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => toggleSessionSetDone(ex.id, s.id)}
+                              className={
+                                'w-8 h-8 rounded-lg flex items-center justify-center transition ' +
+                                (s.done
+                                  ? 'bg-emerald-500 text-zinc-950'
+                                  : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200')
+                              }
+                            >
+                              <Check className="w-4 h-4 stroke-[2.5]" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2 text-[10px] text-sky-400/90 tabular-nums">
+                          <span>Descanso: {formatDurationCompact(restDuration)}</span>
+                          <span>•</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSessionSetField(
+                                ex.id,
+                                s.id,
+                                'rir',
+                                Number(s.rir) === 0 ? 2 : 0
+                              )
+                            }
+                            className="underline hover:text-sky-300"
+                          >
+                            RIR: {s.rir} {Number(s.rir) === 0 ? '(Falha)' : ''}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => addSetToSessionExercise(ex.id, 'AQ')}
+                      className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-amber-400"
+                    >
+                      + Série AQ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addSetToSessionExercise(ex.id, 'SV')}
+                      className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
+                    >
+                      + Adicionar Série
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tela de Parabéns ao encerrar o treino (estilo Strong adaptado ao ApexPulse) */}
+      {workoutCelebration && (
+        <div className="fixed inset-0 z-50 bg-[#09090B]/95 backdrop-blur-xl overflow-y-auto p-5 flex flex-col justify-between">
+          <div className="max-w-md md:max-w-xl mx-auto w-full space-y-6 my-auto">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setWorkoutCelebration(null)}
+                className="p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold">
+                +{workoutCelebration.xpEarned} XP
+              </span>
+            </div>
+
+            {/* Animação de estrelas e troféu */}
+            <div className="text-center space-y-3 pt-2">
+              <div className="relative inline-flex items-center justify-center gap-3 py-2">
+                <Sparkles className="w-5 h-5 text-amber-300 animate-ping" />
+                <Star className="w-8 h-8 text-amber-400 fill-amber-400 -rotate-12 animate-bounce" />
+                <div className="w-16 h-16 rounded-3xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shadow-lg shadow-amber-500/20 animate-pulse">
+                  <Trophy className="w-9 h-9 text-amber-300" />
+                </div>
+                <Star className="w-8 h-8 text-amber-400 fill-amber-400 rotate-12 animate-bounce" />
+                <Sparkles className="w-5 h-5 text-emerald-300 animate-ping" />
+              </div>
+
+              <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">
+                Parabéns!
+              </h2>
+              <p className="text-sm text-zinc-300">
+                Este é o treino número <strong className="text-emerald-400">{workoutCelebration.workoutNumber}</strong>!
+              </p>
+            </div>
+
+            {/* Cartão de resumo do treino */}
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-5 space-y-4 shadow-2xl">
+              <div>
+                <h3 className="text-lg font-extrabold text-zinc-100">
+                  {workoutCelebration.routineName}
+                </h3>
+                <p className="text-xs text-zinc-400 capitalize mt-0.5">
+                  {workoutCelebration.dateLabel}
+                </p>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-xs font-bold text-zinc-300 pb-1 border-b border-zinc-800">
+                  <span>Séries</span>
+                  <span>Melhor série</span>
+                </div>
+
+                {workoutCelebration.exerciseSummaries.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 text-xs py-1"
+                  >
+                    <span className="text-zinc-300 truncate">
+                      <strong className="text-zinc-100">{item.setsCount} ×</strong> {item.name}
+                    </span>
+                    <span className="text-zinc-200 font-semibold tabular-nums shrink-0 flex items-center gap-1.5">
+                      <span>{item.bestSetLabel}</span>
+                      {item.isPR && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-extrabold">
+                          PR
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-3 border-t border-zinc-800 grid grid-cols-3 gap-2 text-xs tabular-nums">
+                <div className="flex items-center gap-1.5 text-zinc-300">
+                  <Clock className="w-4 h-4 text-zinc-400" />
+                  <span className="font-bold">
+                    {formatDurationSummary(workoutCelebration.elapsedSeconds)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-center gap-1.5 text-zinc-300">
+                  <Scale className="w-4 h-4 text-zinc-400" />
+                  <span className="font-bold">{workoutCelebration.totalVolumeKg} kg</span>
+                </div>
+
+                <div className="flex items-center justify-end gap-1.5 text-zinc-300">
+                  <Trophy className="w-4 h-4 text-amber-400" />
+                  <span className="font-bold">{workoutCelebration.prsCount} PRs</span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setWorkoutCelebration(null)}
+              className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm transition active:scale-95"
+            >
+              Concluir e Voltar
+            </button>
+          </div>
+        </div>
+      )}
 
       <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-[#09090B]/95 backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40">
         <div className="grid grid-cols-5 gap-1.5">
