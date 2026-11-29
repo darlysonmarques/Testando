@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v20_state';
+const STORAGE_KEY = 'apexpulse_v21_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -864,6 +864,15 @@ export default function App() {
   const [editMealColor, setEditMealColor] = useState('#FB923C');
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
+  const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
+  const [nightMode, setNightMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('apexpulse_night_mode_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
@@ -1750,10 +1759,11 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem('apexpulse_night_mode_v1', String(nightMode));
     } catch (e) {
       console.error('Erro ao salvar dados:', e);
     }
-  }, [state]);
+  }, [state, nightMode]);
 
   useEffect(() => {
     if (!restActive) return;
@@ -2853,7 +2863,7 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none">
+    <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -5542,14 +5552,38 @@ export default function App() {
 
         {activeTab === 'profile' && (
           <>
-            <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 flex flex-col items-center text-center relative">
+            <section className={
+              'border rounded-3xl p-6 flex flex-col items-center text-center relative transition ' +
+              (nightMode
+                ? 'bg-zinc-900/60 border-zinc-800'
+                : 'bg-slate-900/80 border-slate-700/80')
+            }>
               <button
                 type="button"
-                onClick={() => setShowAmbientPanel(!showAmbientPanel)}
-                title="Configurações de som ambiente"
-                className={'absolute top-4 right-4 p-2.5 rounded-2xl border transition ' + (
+                onClick={() => {
+                  setShowAmbientPanel(!showAmbientPanel);
+                  if (!showAmbientPanel) setShowAppSettingsPanel(false);
+                }}
+                title="Som ambiente e áudio"
+                className={'absolute top-4 left-4 p-2.5 rounded-2xl border transition ' + (
                   showAmbientPanel || state.ambientSound?.enabled
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAppSettingsPanel(!showAppSettingsPanel);
+                  if (!showAppSettingsPanel) setShowAmbientPanel(false);
+                }}
+                title="Configurações do app"
+                className={'absolute top-4 right-4 p-2.5 rounded-2xl border transition ' + (
+                  showAppSettingsPanel
+                    ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
                     : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                 )}
               >
@@ -5750,6 +5784,63 @@ export default function App() {
                       </button>
                     ))}
                   </div>
+                </div>
+              </section>
+            )}
+
+            {showAppSettingsPanel && (
+              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-sky-400" />
+                    <div>
+                      <h3 className="font-bold text-sm text-zinc-100">Configurações do App</h3>
+                      <span className="text-[11px] text-zinc-400">
+                        Preferências gerais e visualização
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAppSettingsPanel(false)}
+                    className="text-xs text-zinc-400 hover:text-zinc-200"
+                  >
+                    Fechar
+                  </button>
+                </div>
+
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center">
+                      <Moon className="w-4 h-4 text-indigo-300" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-zinc-100 block">
+                        Modo noturno
+                      </span>
+                      <span className="text-[10px] text-zinc-400 block">
+                        {nightMode
+                          ? 'Ativo: escuro profundo (OLED) para reduzir brilho'
+                          : 'Modo noturno suave (grafite) para leitura confortável'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !nightMode;
+                      setNightMode(next);
+                      triggerToast(next ? 'Modo noturno OLED ativado' : 'Modo noturno suave ativado');
+                    }}
+                    className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
+                      nightMode
+                        ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                        : 'bg-sky-400 text-zinc-950 border-sky-300'
+                    )}
+                  >
+                    {nightMode ? 'OLED ON' : 'SUAVE'}
+                  </button>
                 </div>
               </section>
             )}
