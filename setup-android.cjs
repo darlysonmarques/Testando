@@ -52,7 +52,7 @@ public class AlarmReceiver extends BroadcastReceiver {
 }
 `;
 
-  const alarmActivityCode = `package com.apexpulse.app;
+    const alarmActivityCode = `package com.apexpulse.app;
 
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -95,9 +95,9 @@ public class AlarmActivity extends Activity {
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
-            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD |
-            WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WINDOW_DISPLAY
+            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
         );
+
 
         Intent src = getIntent();
         if (src != null) {
