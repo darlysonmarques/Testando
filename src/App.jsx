@@ -63,7 +63,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v56_state';
+const STORAGE_KEY = 'apexpulse_v57_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -4416,13 +4416,13 @@ export default function App() {
                 <div className="space-y-4">
                   {/* Resumo geral: Saldo total, seletor de mês limpo e privacidade */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div>
+                    <div className="flex items-center justify-between gap-2 flex-nowrap">
+                      <div className="min-w-0 flex-1">
                         <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
                           Saldo total
                         </span>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <strong className="text-xl font-extrabold tabular-nums text-zinc-100 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <strong className="text-lg font-extrabold tabular-nums text-zinc-100 whitespace-nowrap">
                             {formatBRL(finData.totalBalance)}
                           </strong>
                           <button
@@ -4436,8 +4436,8 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-1 py-1">
+                      <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-0.5 py-1">
                           <button
                             type="button"
                             onClick={() => shiftFinanceMonth(-1)}
@@ -4446,7 +4446,7 @@ export default function App() {
                           >
                             <ChevronLeft className="w-3.5 h-3.5" />
                           </button>
-                          <span className="px-2 text-xs font-bold text-zinc-100 min-w-[78px] text-center">
+                          <span className="px-1.5 text-[11px] font-bold text-zinc-100 min-w-[68px] text-center whitespace-nowrap">
                             {formatFinanceMonthLabel(financeMonthFilter)}
                           </span>
                           <button
