@@ -36,22 +36,65 @@ import {
   GlassWater,
   Heart,
   Palette,
-  Pencil
+  Pencil,
+  Settings,
+  Wind,
+  CloudRain,
+  Waves,
+  Moon
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v9_state';
+const STORAGE_KEY = 'apexpulse_v10_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
 const MIN_WEIGHT_KG = 25;
 const MAX_WEIGHT_KG = 350;
+const MIN_AGE = 5;
+const MAX_AGE = 120;
+const MIN_HEIGHT_CM = 50;
+const MAX_HEIGHT_CM = 250;
 const MIN_REST_SEC = 5;
 const MAX_REST_SEC = 900;
 const MIN_REMINDER_MIN = 5;
 const MAX_REMINDER_MIN = 360;
 const MIN_DRINK_ML = 25;
 const MAX_DRINK_ML = 5000;
+
+const AMBIENT_SOUNDS = [
+  {
+    id: 'white',
+    name: 'Ruído Branco',
+    desc: 'Frequência uniforme suave para bloquear ruídos do ambiente',
+    icon: 'wind'
+  },
+  {
+    id: 'pink',
+    name: 'Ruído Rosa',
+    desc: 'Graves mais equilibrados, ideal para foco e descanso mental',
+    icon: 'moon'
+  },
+  {
+    id: 'brown',
+    name: 'Ruído Marrom',
+    desc: 'Grave profundo e acolhedor, próximo a trovão distante ou cachoeira',
+    icon: 'waves'
+  },
+  {
+    id: 'rain',
+    name: 'Chuva Suave',
+    desc: 'Gotas contínuas e leves para relaxamento',
+    icon: 'rain'
+  }
+];
+
+const AmbientSoundIcon = ({ iconId, className = 'w-4 h-4' }) => {
+  if (iconId === 'pink') return <Moon className={className} />;
+  if (iconId === 'brown') return <Waves className={className} />;
+  if (iconId === 'rain') return <CloudRain className={className} />;
+  return <Wind className={className} />;
+};
 
 const DRINK_ICONS = [
   { id: 'water', label: 'Água' },
@@ -107,6 +150,22 @@ const clampWeightKg = (val) => {
   const num = parseFloat(String(val ?? '').replace(',', '.'));
   if (!Number.isFinite(num) || num <= 0) return MIN_WEIGHT_KG;
   return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, Number(num.toFixed(1))));
+};
+
+const clampAge = (val) => {
+  const trimmed = String(val ?? '').trim();
+  if (!trimmed) return MIN_AGE;
+  const num = Math.round(parseFloat(trimmed.replace(',', '.')));
+  if (!Number.isFinite(num) || num < MIN_AGE) return MIN_AGE;
+  return Math.min(MAX_AGE, num);
+};
+
+const clampHeightCm = (val, fallback = 170) => {
+  const trimmed = String(val ?? '').trim();
+  if (!trimmed) return fallback;
+  const num = Math.round(parseFloat(trimmed.replace(',', '.')));
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.min(MAX_HEIGHT_CM, Math.max(MIN_HEIGHT_CM, num));
 };
 
 const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
@@ -210,6 +269,11 @@ const DEFAULT_STATE = {
     intervalMinutes: 60,
     customTimes: ['08:00', '11:00', '14:30', '18:00', '21:00'],
     snoozeUntilMillis: 0
+  },
+  ambientSound: {
+    enabled: false,
+    soundId: 'white',
+    volumeLevel: 2
   },
   restPresets: DEFAULT_REST_PRESETS,
   restDefaultSeconds: 90,
@@ -473,6 +537,16 @@ export default function App() {
               ? parsed.hydrationReminder.customTimes
               : DEFAULT_STATE.hydrationReminder.customTimes
           },
+          ambientSound: {
+            ...DEFAULT_STATE.ambientSound,
+            ...(parsed.ambientSound || {}),
+            volumeLevel: clampRange(
+              Number(parsed.ambientSound?.volumeLevel) || 2,
+              1,
+              5,
+              2
+            )
+          },
           restPresets,
           restDefaultSeconds: defaultRest,
           steps: isNewStepDay ? 0 : Number(parsed.steps) || 0,
@@ -489,6 +563,8 @@ export default function App() {
           profile: {
             ...DEFAULT_STATE.profile,
             ...(parsed.profile || {}),
+            age: clampAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age),
+            height: clampHeightCm(parsed.profile?.height ?? DEFAULT_STATE.profile.height, 170),
             weight: clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight)
           }
         };
@@ -505,7 +581,9 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
-  // Rascunhos livres de digitação: só aplicam o limite mínimo ao salvar (blur / Enter / botão)
+  // Rascunhos livres de digitação: permitem apagar tudo sem virar 0 e só validam ao salvar
+  const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
+  const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
   const [waterGoalDraft, setWaterGoalDraft] = useState(() => String(state.waterGoal));
   const [customIntervalDraft, setCustomIntervalDraft] = useState(() =>
@@ -514,6 +592,9 @@ export default function App() {
   const [customDrinkMlDraft, setCustomDrinkMlDraft] = useState('300');
   const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
   const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
+
+  // Painel de som ambiente no Perfil (aberto pelo ícone de configurações)
+  const [showAmbientPanel, setShowAmbientPanel] = useState(false);
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
@@ -572,6 +653,19 @@ export default function App() {
   const lastAccelPeakRef = useRef(0);
   const lastHydrationPopupKeyRef = useRef('');
 
+  // Refs do sintetizador de som ambiente relaxante (níveis 1 a 5 com ganho baixo)
+  const ambientCtxRef = useRef(null);
+  const ambientGainRef = useRef(null);
+  const ambientNodeRef = useRef(null);
+
+  useEffect(() => {
+    setAgeDraft(String(state.profile.age));
+  }, [state.profile.age]);
+
+  useEffect(() => {
+    setHeightDraft(String(state.profile.height));
+  }, [state.profile.height]);
+
   useEffect(() => {
     setWeightDraft(String(state.profile.weight));
   }, [state.profile.weight]);
@@ -583,6 +677,29 @@ export default function App() {
   useEffect(() => {
     setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
   }, [state.hydrationReminder.intervalMinutes]);
+
+  const saveAgeDraft = (rawValue) => {
+    const clamped = clampAge(rawValue);
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, age: clamped }
+    }));
+    setAgeDraft(String(clamped));
+  };
+
+  const saveHeightDraft = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) {
+      setHeightDraft(String(state.profile.height));
+      return;
+    }
+    const clamped = clampHeightCm(trimmed, state.profile.height || 170);
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, height: clamped }
+    }));
+    setHeightDraft(String(clamped));
+  };
 
   const saveWeightDraft = (rawValue) => {
     const trimmed = String(rawValue ?? '').trim();
@@ -636,6 +753,119 @@ export default function App() {
     setCustomRestSecDraft(String(clamped));
     addRestPreset(clamped);
   };
+
+  const stopAmbientSoundEngine = () => {
+    if (ambientNodeRef.current) {
+      try {
+        ambientNodeRef.current.disconnect();
+      } catch (e) {}
+      ambientNodeRef.current = null;
+    }
+    if (ambientCtxRef.current) {
+      try {
+        ambientCtxRef.current.close();
+      } catch (e) {}
+      ambientCtxRef.current = null;
+    }
+    ambientGainRef.current = null;
+  };
+
+  // Sintetizador Web Audio para ruído branco, rosa, marrom e chuva suave (níveis 1 a 5 relaxantes)
+  useEffect(() => {
+    const { enabled, soundId, volumeLevel } = state.ambientSound || {};
+    if (!enabled) {
+      stopAmbientSoundEngine();
+      return;
+    }
+
+    stopAmbientSoundEngine();
+
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      ambientCtxRef.current = ctx;
+
+      const bufferSeconds = 4;
+      const sampleRate = ctx.sampleRate;
+      const length = sampleRate * bufferSeconds;
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+
+      if (soundId === 'pink') {
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+          b6 = white * 0.115926;
+        }
+      } else if (soundId === 'brown') {
+        let lastOut = 0.0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 2.4;
+        }
+      } else if (soundId === 'rain') {
+        let smooth = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          const drop = Math.random() > 0.9965 ? (Math.random() * 2 - 1) * 0.7 : 0;
+          smooth = 0.72 * smooth + 0.28 * white;
+          data[i] = (smooth * 0.45 + drop) * 0.45;
+        }
+      } else {
+        for (let i = 0; i < length; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.18;
+        }
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      if (soundId === 'rain') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 1400;
+        filter.Q.value = 0.65;
+      } else if (soundId === 'brown') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+      } else if (soundId === 'pink') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 1800;
+      } else {
+        filter.type = 'lowpass';
+        filter.frequency.value = 3200;
+      }
+
+      // Escala de 1 a 5 mantida propositalmente baixa e relaxante (máx ~0.09 de ganho)
+      const levelClamped = clampRange(Number(volumeLevel) || 2, 1, 5, 2);
+      const relaxedGains = [0.012, 0.025, 0.042, 0.065, 0.09];
+      const gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(relaxedGains[levelClamped - 1], ctx.currentTime);
+
+      source.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      source.start();
+
+      ambientNodeRef.current = source;
+      ambientGainRef.current = gainNode;
+    } catch (e) {}
+
+    return () => {
+      stopAmbientSoundEngine();
+    };
+  }, [state.ambientSound?.enabled, state.ambientSound?.soundId, state.ambientSound?.volumeLevel]);
 
   const isNativeAndroid = () => {
     try {
@@ -1748,6 +1978,9 @@ export default function App() {
     state.hydrationReminder.mode === 'customTimes'
       ? `${(state.hydrationReminder.customTimes || []).length} horários fixos`
       : `${state.hydrationReminder.startTime} — ${formatIntervalLabel(state.hydrationReminder.intervalMinutes)} — ${state.hydrationReminder.endTime}`;
+
+  const activeAmbientObj =
+    AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound?.soundId) || AMBIENT_SOUNDS[0];
 
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md mx-auto relative border-x border-zinc-900 select-none">
@@ -3779,7 +4012,20 @@ export default function App() {
 
         {activeTab === 'profile' && (
           <>
-            <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 flex flex-col items-center text-center">
+            <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 flex flex-col items-center text-center relative">
+              <button
+                type="button"
+                onClick={() => setShowAmbientPanel(!showAmbientPanel)}
+                title="Configurações de som ambiente"
+                className={'absolute top-4 right-4 p-2.5 rounded-2xl border transition ' + (
+                  showAmbientPanel || state.ambientSound?.enabled
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+
               <div className="relative mb-4">
                 <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-emerald-500 to-teal-300">
                   <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
@@ -3849,40 +4095,188 @@ export default function App() {
               </div>
             </section>
 
+            {/* Painel de Som Ambiente / Ruído Branco aberto pelo ícone de configurações */}
+            {showAmbientPanel && (
+              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Wind className="w-4 h-4 text-emerald-400" />
+                    <div>
+                      <h3 className="font-bold text-sm text-zinc-100">Som Ambiente</h3>
+                      <span className="text-[11px] text-zinc-400">
+                        {activeAmbientObj.name} • Volume {state.ambientSound.volumeLevel}/5 (suave)
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        ambientSound: {
+                          ...prev.ambientSound,
+                          enabled: !prev.ambientSound.enabled
+                        }
+                      }))
+                    }
+                    className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
+                      state.ambientSound.enabled
+                        ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+                    )}
+                  >
+                    {state.ambientSound.enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                {/* Layout de troca entre os sons ambientais */}
+                <div className="grid grid-cols-2 gap-2">
+                  {AMBIENT_SOUNDS.map((snd) => {
+                    const selected = state.ambientSound.soundId === snd.id;
+                    return (
+                      <button
+                        key={snd.id}
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            ambientSound: {
+                              ...prev.ambientSound,
+                              soundId: snd.id,
+                              enabled: true
+                            }
+                          }))
+                        }
+                        className={'p-3 rounded-2xl border text-left transition space-y-1 ' + (
+                          selected
+                            ? 'bg-emerald-500/15 border-emerald-500/50 text-zinc-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <AmbientSoundIcon
+                            iconId={snd.icon}
+                            className={'w-4 h-4 ' + (selected ? 'text-emerald-400' : 'text-zinc-400')}
+                          />
+                          {selected && (
+                            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                          )}
+                        </div>
+                        <span className="text-xs font-bold block text-zinc-100">{snd.name}</span>
+                        <span className="text-[10px] text-zinc-400 line-clamp-2 block leading-snug">
+                          {snd.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Barra de volume de 1 a 5 (com nível 5 baixo/relaxante) */}
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Volume relaxante (1 a 5)</span>
+                    </span>
+                    <span className="font-bold tabular-nums text-emerald-400">
+                      Nível {state.ambientSound.volumeLevel} / 5
+                    </span>
+                  </div>
+
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    step="1"
+                    value={state.ambientSound.volumeLevel}
+                    onChange={(e) =>
+                      setState((prev) => ({
+                        ...prev,
+                        ambientSound: {
+                          ...prev.ambientSound,
+                          volumeLevel: clampRange(Number(e.target.value), 1, 5, 2)
+                        }
+                      }))
+                    }
+                    className="w-full accent-emerald-500 cursor-pointer"
+                  />
+
+                  <div className="grid grid-cols-5 gap-1">
+                    {[1, 2, 3, 4, 5].map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            ambientSound: { ...prev.ambientSound, volumeLevel: lvl }
+                          }))
+                        }
+                        className={'py-1 rounded-lg text-[11px] font-bold tabular-nums border ' + (
+                          state.ambientSound.volumeLevel === lvl
+                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                            : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                        )}
+                      >
+                        {lvl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            )}
+
             <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
               <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5">
-                  <label className="text-[11px] text-zinc-400 block mb-1">Idade (anos)</label>
+                  <label
+                    htmlFor="profile-age-input"
+                    className="text-[11px] text-zinc-400 block mb-1"
+                  >
+                    Idade (mín. {MIN_AGE} anos)
+                  </label>
                   <input
-                    type="number"
-                    value={state.profile.age}
-                    onChange={(e) =>
-                      setState((prev) => ({
-                        ...prev,
-                        profile: { ...prev.profile, age: Number(e.target.value) || 0 }
-                      }))
-                    }
-                    className="w-full bg-transparent text-xl font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    id="profile-age-input"
+                    type="text"
+                    inputMode="numeric"
+                    value={ageDraft}
+                    onChange={(e) => setAgeDraft(e.target.value)}
+                    onBlur={(e) => saveAgeDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        saveAgeDraft(e.currentTarget.value);
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-lg font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
                 </div>
 
                 <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5">
-                  <label className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1">
+                  <label
+                    htmlFor="profile-height-input"
+                    className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1"
+                  >
                     <Ruler className="w-3 h-3 text-emerald-400" />
                     <span>Altura (cm)</span>
                   </label>
                   <input
-                    type="number"
-                    value={state.profile.height}
-                    onChange={(e) =>
-                      setState((prev) => ({
-                        ...prev,
-                        profile: { ...prev.profile, height: Number(e.target.value) || 0 }
-                      }))
-                    }
-                    className="w-full bg-transparent text-xl font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    id="profile-height-input"
+                    type="text"
+                    inputMode="numeric"
+                    value={heightDraft}
+                    onChange={(e) => setHeightDraft(e.target.value)}
+                    onBlur={(e) => saveHeightDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        saveHeightDraft(e.currentTarget.value);
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-lg font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
                 </div>
               </div>
