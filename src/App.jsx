@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v5_state';
+const STORAGE_KEY = 'apexpulse_v6_state';
 
 const DRINK_ICONS = [
   { id: 'water', label: 'Água' },
@@ -49,7 +49,6 @@ const DRINK_ICONS = [
   { id: 'bottle', label: 'Garrafa' }
 ];
 
-// Paleta baseada em cores comuns de bebidas (água, café, chás, sucos, refrigerantes e isotônicos)
 const DRINK_COLOR_PALETTE = [
   { hex: '#38BDF8', name: 'Água Pura' },
   { hex: '#0284C7', name: 'Água Mineral' },
@@ -180,7 +179,8 @@ const DEFAULT_STATE = {
     startTime: '07:00',
     endTime: '21:50',
     intervalMinutes: 60,
-    customTimes: ['08:00', '11:00', '14:30', '18:00', '21:00']
+    customTimes: ['08:00', '11:00', '14:30', '18:00', '21:00'],
+    snoozeUntilMillis: 0
   },
   restPresets: DEFAULT_REST_PRESETS,
   restDefaultSeconds: 90,
@@ -263,12 +263,8 @@ const AlarmCalendarPicker = ({ selectedDates = [], onToggleDate }) => {
   const todayKey = getTodayKey();
 
   const cells = [];
-  for (let i = 0; i < firstDayOfMonth; i++) {
-    cells.push(null);
-  }
-  for (let d = 1; d <= daysInMonth; d++) {
-    cells.push(d);
-  }
+  for (let i = 0; i < firstDayOfMonth; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
   const prevMonth = () => {
     if (viewMonth === 0) {
@@ -318,9 +314,7 @@ const AlarmCalendarPicker = ({ selectedDates = [], onToggleDate }) => {
 
       <div className="grid grid-cols-7 gap-1">
         {cells.map((day, idx) => {
-          if (!day) {
-            return <div key={'empty-' + idx} className="h-8" />;
-          }
+          if (!day) return <div key={'empty-' + idx} className="h-8" />;
           const key = formatIsoDateKey(viewYear, viewMonth, day);
           const isSelected = selectedDates.includes(key);
           const isToday = key === todayKey;
@@ -422,7 +416,9 @@ export default function App() {
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
-  // Estados da aba Água
+  // Pop-up modal de lembrete de água dentro do app
+  const [hydrationPopup, setHydrationPopup] = useState(null);
+
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
   const [customDrinkMl, setCustomDrinkMl] = useState(300);
@@ -440,7 +436,6 @@ export default function App() {
   const [newReminderTime, setNewReminderTime] = useState('15:30');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
-  // Estados de descanso editável na aba Treino
   const [restSeconds, setRestSeconds] = useState(() => state.restDefaultSeconds);
   const [restDuration, setRestDuration] = useState(() => state.restDefaultSeconds);
   const [restActive, setRestActive] = useState(false);
@@ -463,7 +458,6 @@ export default function App() {
   const [customExWeight, setCustomExWeight] = useState(20);
   const [customExReps, setCustomExReps] = useState(10);
 
-  // Estados de alarmes com calendário
   const [showAddAlarm, setShowAddAlarm] = useState(false);
   const [newAlarmLabel, setNewAlarmLabel] = useState('');
   const [newAlarmTime, setNewAlarmTime] = useState('07:00');
@@ -484,6 +478,7 @@ export default function App() {
   const audioCtxRef = useRef(null);
   const alarmIntervalRef = useRef(null);
   const lastAccelPeakRef = useRef(0);
+  const lastHydrationPopupKeyRef = useRef('');
 
   const isNativeAndroid = () => {
     try {
@@ -572,6 +567,45 @@ export default function App() {
     triggerToast('+' + amount + ' XP • ' + reason);
   };
 
+  const openHydrationPopup = (timeLabel = '') => {
+    const now = new Date();
+    const t =
+      timeLabel ||
+      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    setHydrationPopup({ time: t });
+  };
+
+  const snoozeHydrationReminder = async (minutes = 15) => {
+    const snoozeUntil = Date.now() + minutes * 60 * 1000;
+    setState((prev) => ({
+      ...prev,
+      hydrationReminder: {
+        ...prev.hydrationReminder,
+        snoozeUntilMillis: snoozeUntil
+      }
+    }));
+    setHydrationPopup(null);
+    triggerToast('Lembrete adiado por ' + minutes + ' min');
+
+    if (isNativeAndroid()) {
+      try {
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: 5099,
+              title: 'ApexPulse • Hidratação (Adiado)',
+              body: 'Hora de beber água e manter a meta do dia.',
+              schedule: { at: new Date(snoozeUntil) },
+              channelId: 'apexpulse_hydration',
+              extra: { type: 'hydration', popup: true }
+            }
+          ]
+        });
+      } catch (e) {}
+    }
+  };
+
+  // Sensor de passos offline e econômico
   useEffect(() => {
     let pollTimer = null;
 
@@ -717,8 +751,8 @@ export default function App() {
         await LocalNotifications.createChannel({
           id: 'apexpulse_hydration',
           name: 'Lembretes de Hidratação',
-          description: 'Lembretes periódicos para beber água ao longo do dia',
-          importance: 4,
+          description: 'Pop-up e lembretes periódicos para beber água ao longo do dia',
+          importance: 5,
           visibility: 1,
           vibration: true
         });
@@ -733,9 +767,9 @@ export default function App() {
 
     setupNativeNotifications();
 
-    const listenerPromise = LocalNotifications.addListener('localNotificationReceived', (notif) => {
+    const receivedListener = LocalNotifications.addListener('localNotificationReceived', (notif) => {
       if (notif.extra?.type === 'hydration') {
-        triggerToast('Hora de se hidratar! Registre sua bebida na aba Água.');
+        openHydrationPopup(notif.extra?.time || '');
         return;
       }
       const alarmId = notif.extra?.alarmId;
@@ -751,10 +785,60 @@ export default function App() {
       );
     });
 
+    const actionListener = LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+      const notif = event.notification;
+      if (notif?.extra?.type === 'hydration') {
+        openHydrationPopup(notif.extra?.time || '');
+      }
+    });
+
     return () => {
-      listenerPromise.then((l) => l.remove()).catch(() => {});
+      receivedListener.then((l) => l.remove()).catch(() => {});
+      actionListener.then((l) => l.remove()).catch(() => {});
     };
   }, []);
+
+  // Verifica no relógio interno se chegou a hora do lembrete de água para exibir o pop-up
+  useEffect(() => {
+    const checkHydrationPopupTrigger = () => {
+      const hr = state.hydrationReminder;
+      if (!hr || !hr.enabled) return;
+      const now = new Date();
+      if (hr.snoozeUntilMillis && now.getTime() < hr.snoozeUntilMillis) return;
+
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const currentTime = hh + ':' + mm;
+      const popupKey = getTodayKey() + '@' + currentTime;
+      if (lastHydrationPopupKeyRef.current === popupKey) return;
+
+      const currentMins = now.getHours() * 60 + now.getMinutes();
+
+      if (hr.mode === 'customTimes') {
+        if ((hr.customTimes || []).includes(currentTime)) {
+          lastHydrationPopupKeyRef.current = popupKey;
+          openHydrationPopup(currentTime);
+        }
+        return;
+      }
+
+      const [sh, sm] = (hr.startTime || '07:00').split(':').map(Number);
+      const [eh, em] = (hr.endTime || '21:50').split(':').map(Number);
+      const startMins = sh * 60 + sm;
+      const endMins = eh * 60 + em;
+      const stepMins = Math.max(5, Number(hr.intervalMinutes) || 60);
+
+      if (currentMins >= startMins && currentMins <= endMins) {
+        if ((currentMins - startMins) % stepMins === 0) {
+          lastHydrationPopupKeyRef.current = popupKey;
+          openHydrationPopup(currentTime);
+        }
+      }
+    };
+
+    const timer = setInterval(checkHydrationPopupTrigger, 1000);
+    return () => clearInterval(timer);
+  }, [state.hydrationReminder]);
 
   useEffect(() => {
     const syncHydrationNotifications = async () => {
@@ -778,11 +862,11 @@ export default function App() {
             if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
             notifications.push({
               id: 5000 + idx,
-              title: 'ApexPulse • Hidratação',
-              body: `Lembrete das ${tStr}: registre sua bebida na aba Água.`,
+              title: 'ApexPulse • Hora de se hidratar',
+              body: `Lembrete das ${tStr}: toque para abrir o pop-up e registrar sua bebida.`,
               schedule: { at: candidate },
               channelId: 'apexpulse_hydration',
-              extra: { type: 'hydration' }
+              extra: { type: 'hydration', time: tStr, popup: true }
             });
           });
         } else {
@@ -796,15 +880,17 @@ export default function App() {
           let index = 0;
           for (let m = startMins; m <= endMins && index < 30; m += stepMinutes) {
             const candidate = new Date(now);
+            const tLabel =
+              String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
             candidate.setHours(Math.floor(m / 60), m % 60, 0, 0);
             if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
             notifications.push({
               id: 5000 + index,
-              title: 'ApexPulse • Hidratação',
-              body: 'Hora de beber água e manter a meta do dia.',
+              title: 'ApexPulse • Hora de se hidratar',
+              body: `Lembrete das ${tLabel}: toque para abrir o pop-up e registrar sua bebida.`,
               schedule: { at: candidate },
               channelId: 'apexpulse_hydration',
-              extra: { type: 'hydration' }
+              extra: { type: 'hydration', time: tLabel, popup: true }
             });
             index += 1;
           }
@@ -1507,6 +1593,82 @@ export default function App() {
         </div>
       )}
 
+      {/* Pop-up de lembrete de hidratação */}
+      {hydrationPopup && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-5">
+          <div className="w-full max-w-sm bg-zinc-900 border border-sky-500/40 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
+                  <Droplets className="w-5 h-5 text-sky-400" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 block">
+                    Lembrete de Água • {hydrationPopup.time}
+                  </span>
+                  <h3 className="font-bold text-base text-zinc-100">Hora de se hidratar!</h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHydrationPopup(null)}
+                className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1"
+              >
+                Fechar
+              </button>
+            </div>
+
+            <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between text-xs">
+              <span className="text-zinc-400">Progresso de hoje</span>
+              <span className="font-bold tabular-nums text-sky-300">
+                {totalWaterMl} / {formatVolumeLabel(state.waterGoal)} ({waterPercent}%)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[200, 250, 500].map((ml) => (
+                <button
+                  key={ml}
+                  type="button"
+                  onClick={() => {
+                    consumeDrink({
+                      name: 'Água',
+                      amountMl: ml,
+                      icon: 'water',
+                      color: '#38BDF8'
+                    });
+                    setHydrationPopup(null);
+                  }}
+                  className="py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-xs tabular-nums transition active:scale-95"
+                >
+                  +{ml} ml
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => snoozeHydrationReminder(15)}
+                className="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs transition active:scale-95"
+              >
+                Adiar 15 min
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHydrationPopup(null);
+                  setActiveTab('water');
+                }}
+                className="py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sky-300 font-semibold text-xs transition active:scale-95"
+              >
+                Abrir aba Água
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {ringingAlarm && (
         <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center">
           <div className="w-24 h-24 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mb-6 animate-bounce">
@@ -1758,35 +1920,44 @@ export default function App() {
         {activeTab === 'water' && (
           <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowReminderConfig(!showReminderConfig)}
-                  className="flex items-center gap-2 text-xs font-semibold text-zinc-200 bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-full"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200 bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-full"
                 >
                   <Bell className="w-3.5 h-3.5 text-sky-400" />
                   <span className="tabular-nums">{reminderSummaryText}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      hydrationReminder: {
-                        ...prev.hydrationReminder,
-                        enabled: !prev.hydrationReminder.enabled
-                      }
-                    }))
-                  }
-                  className={'px-2.5 py-1 rounded-full text-[11px] font-bold border transition ' + (
-                    state.hydrationReminder.enabled
-                      ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                      : 'bg-zinc-950 text-zinc-500 border-zinc-800'
-                  )}
-                >
-                  {state.hydrationReminder.enabled ? 'Lembretes ON' : 'Lembretes OFF'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openHydrationPopup('')}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-sky-500/40"
+                  >
+                    Pop-up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        hydrationReminder: {
+                          ...prev.hydrationReminder,
+                          enabled: !prev.hydrationReminder.enabled
+                        }
+                      }))
+                    }
+                    className={'px-2.5 py-1 rounded-full text-[11px] font-bold border transition ' + (
+                      state.hydrationReminder.enabled
+                        ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                        : 'bg-zinc-950 text-zinc-500 border-zinc-800'
+                    )}
+                  >
+                    {state.hydrationReminder.enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
               </div>
 
               {showReminderConfig && (
