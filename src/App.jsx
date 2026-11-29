@@ -40,12 +40,18 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v8_state';
+const STORAGE_KEY = 'apexpulse_v9_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
 const MIN_WEIGHT_KG = 25;
 const MAX_WEIGHT_KG = 350;
+const MIN_REST_SEC = 5;
+const MAX_REST_SEC = 900;
+const MIN_REMINDER_MIN = 5;
+const MAX_REMINDER_MIN = 360;
+const MIN_DRINK_ML = 25;
+const MAX_DRINK_ML = 5000;
 
 const DRINK_ICONS = [
   { id: 'water', label: 'Água' },
@@ -85,14 +91,20 @@ const DEFAULT_DRINK_PRESETS = [
 const DEFAULT_REST_PRESETS = [45, 60, 90, 120];
 const REMINDER_FIXED_INTERVALS = [30, 45, 60, 90, 120];
 
+const clampRange = (num, min, max, fallback) => {
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+};
+
 const clampWaterGoal = (val) => {
-  const num = Number(val);
+  const num = parseFloat(String(val ?? '').replace(',', '.'));
   if (!Number.isFinite(num) || num <= 0) return MIN_WATER_GOAL_ML;
-  return Math.min(MAX_WATER_GOAL_ML, Math.max(MIN_WATER_GOAL_ML, Math.round(num)));
+  const mlCandidate = num < 15 ? Math.round(num * 1000) : Math.round(num);
+  return Math.min(MAX_WATER_GOAL_ML, Math.max(MIN_WATER_GOAL_ML, mlCandidate));
 };
 
 const clampWeightKg = (val) => {
-  const num = Number(val);
+  const num = parseFloat(String(val ?? '').replace(',', '.'));
   if (!Number.isFinite(num) || num <= 0) return MIN_WEIGHT_KG;
   return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, Number(num.toFixed(1))));
 };
@@ -429,9 +441,14 @@ export default function App() {
 
         const restPresets =
           Array.isArray(parsed.restPresets) && parsed.restPresets.length > 0
-            ? parsed.restPresets.map((n) => Math.max(5, Number(n) || 60))
+            ? parsed.restPresets.map((n) => clampRange(Number(n), MIN_REST_SEC, MAX_REST_SEC, 60))
             : DEFAULT_REST_PRESETS;
-        const defaultRest = Math.max(5, Number(parsed.restDefaultSeconds) || restPresets[2] || 90);
+        const defaultRest = clampRange(
+          Number(parsed.restDefaultSeconds),
+          MIN_REST_SEC,
+          MAX_REST_SEC,
+          restPresets[2] || 90
+        );
 
         return {
           ...DEFAULT_STATE,
@@ -446,6 +463,12 @@ export default function App() {
           hydrationReminder: {
             ...DEFAULT_STATE.hydrationReminder,
             ...(parsed.hydrationReminder || {}),
+            intervalMinutes: clampRange(
+              Number(parsed.hydrationReminder?.intervalMinutes),
+              MIN_REMINDER_MIN,
+              MAX_REMINDER_MIN,
+              60
+            ),
             customTimes: Array.isArray(parsed.hydrationReminder?.customTimes)
               ? parsed.hydrationReminder.customTimes
               : DEFAULT_STATE.hydrationReminder.customTimes
@@ -482,24 +505,27 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
-  // Buffers de edição direta para Peso e Meta de Água no Perfil
-  const [weightInput, setWeightInput] = useState(() => String(state.profile.weight));
-  const [waterGoalInput, setWaterGoalInput] = useState(() => String(state.waterGoal));
+  // Rascunhos livres de digitação: só aplicam o limite mínimo ao salvar (blur / Enter / botão)
+  const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
+  const [waterGoalDraft, setWaterGoalDraft] = useState(() => String(state.waterGoal));
+  const [customIntervalDraft, setCustomIntervalDraft] = useState(() =>
+    String(state.hydrationReminder.intervalMinutes)
+  );
+  const [customDrinkMlDraft, setCustomDrinkMlDraft] = useState('300');
+  const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
+  const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
-  const [customDrinkMl, setCustomDrinkMl] = useState(300);
   const [customDrinkIcon, setCustomDrinkIcon] = useState('water');
   const [customDrinkColor, setCustomDrinkColor] = useState('#38BDF8');
 
   const [editingPresetId, setEditingPresetId] = useState(null);
   const [editPresetName, setEditPresetName] = useState('');
-  const [editPresetMl, setEditPresetMl] = useState(250);
   const [editPresetIcon, setEditPresetIcon] = useState('water');
   const [editPresetColor, setEditPresetColor] = useState('#38BDF8');
 
   const [showReminderConfig, setShowReminderConfig] = useState(false);
-  const [customIntervalInput, setCustomIntervalInput] = useState('40');
   const [newReminderTime, setNewReminderTime] = useState('15:30');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
@@ -507,7 +533,6 @@ export default function App() {
   const [restDuration, setRestDuration] = useState(() => state.restDefaultSeconds);
   const [restActive, setRestActive] = useState(false);
   const [showRestEditor, setShowRestEditor] = useState(false);
-  const [customRestSecInput, setCustomRestSecInput] = useState('75');
 
   const [showNewRoutineModal, setShowNewRoutineModal] = useState(false);
   const [newRoutineName, setNewRoutineName] = useState('');
@@ -548,40 +573,68 @@ export default function App() {
   const lastHydrationPopupKeyRef = useRef('');
 
   useEffect(() => {
-    setWeightInput(String(state.profile.weight));
+    setWeightDraft(String(state.profile.weight));
   }, [state.profile.weight]);
 
   useEffect(() => {
-    setWaterGoalInput(String(state.waterGoal));
+    setWaterGoalDraft(String(state.waterGoal));
   }, [state.waterGoal]);
 
-  const commitWeightInput = (rawValue) => {
-    const normalized = String(rawValue ?? '').replace(',', '.').trim();
-    const parsed = parseFloat(normalized);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setWeightInput(String(state.profile.weight));
+  useEffect(() => {
+    setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
+  }, [state.hydrationReminder.intervalMinutes]);
+
+  const saveWeightDraft = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) {
+      setWeightDraft(String(state.profile.weight));
       return;
     }
-    const clamped = clampWeightKg(parsed);
+    const clamped = clampWeightKg(trimmed);
     setState((prev) => ({
       ...prev,
       profile: { ...prev.profile, weight: clamped }
     }));
-    setWeightInput(String(clamped));
+    setWeightDraft(String(clamped));
   };
 
-  const commitWaterGoalInput = (rawValue) => {
-    const normalized = String(rawValue ?? '').replace(',', '.').trim();
-    const parsed = parseFloat(normalized);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setWaterGoalInput(String(state.waterGoal));
+  const saveWaterGoalDraft = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) {
+      setWaterGoalDraft(String(state.waterGoal));
       return;
     }
-    // Aceita tanto ml (ex: 3500) quanto litros decimais (ex: 3.5 -> 3500 ml) quando menor que 15
-    const mlCandidate = parsed < 15 ? Math.round(parsed * 1000) : Math.round(parsed);
-    const clamped = clampWaterGoal(mlCandidate);
+    const clamped = clampWaterGoal(trimmed);
     setState((prev) => ({ ...prev, waterGoal: clamped }));
-    setWaterGoalInput(String(clamped));
+    setWaterGoalDraft(String(clamped));
+  };
+
+  const saveCustomIntervalDraft = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) {
+      setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
+      return;
+    }
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const clamped = clampRange(parsed, MIN_REMINDER_MIN, MAX_REMINDER_MIN, MIN_REMINDER_MIN);
+    setState((prev) => ({
+      ...prev,
+      hydrationReminder: {
+        ...prev.hydrationReminder,
+        intervalMinutes: clamped
+      }
+    }));
+    setCustomIntervalDraft(String(clamped));
+    triggerToast('Intervalo salvo: ' + clamped + ' min');
+  };
+
+  const saveCustomRestDraft = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) return;
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const clamped = clampRange(parsed, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
+    setCustomRestSecDraft(String(clamped));
+    addRestPreset(clamped);
   };
 
   const isNativeAndroid = () => {
@@ -702,7 +755,6 @@ export default function App() {
     }
   };
 
-  // Sensor de passos offline e econômico
   useEffect(() => {
     let pollTimer = null;
 
@@ -1137,9 +1189,10 @@ export default function App() {
     }));
   };
 
-  const createCustomDrinkPreset = () => {
-    const ml = Number(customDrinkMl) || 0;
-    if (ml <= 0) return;
+  const createCustomDrinkPreset = (rawMl = customDrinkMlDraft) => {
+    const trimmed = String(rawMl ?? '').trim();
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const ml = clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, 200);
     const preset = {
       id: 'pr-' + Date.now(),
       name: customDrinkName.trim() || DRINK_ICONS.find((i) => i.id === customDrinkIcon)?.label || 'Bebida',
@@ -1150,20 +1203,28 @@ export default function App() {
     };
     setState((prev) => ({ ...prev, drinkPresets: [...prev.drinkPresets, preset] }));
     setCustomDrinkName('');
+    setCustomDrinkMlDraft('300');
     setShowCustomDrinkForm(false);
     triggerToast('Bebida adicionada');
+    return preset;
   };
 
   const startEditingPreset = (preset) => {
     setEditingPresetId(preset.id);
     setEditPresetName(preset.name);
-    setEditPresetMl(preset.amountMl);
+    setEditPresetMlDraft(String(preset.amountMl));
     setEditPresetIcon(preset.icon);
     setEditPresetColor(preset.color);
   };
 
   const saveEditedPreset = (presetId) => {
-    const cleanMl = Math.max(10, Number(editPresetMl) || 200);
+    const currentPreset = state.drinkPresets.find((p) => p.id === presetId);
+    const trimmed = String(editPresetMlDraft ?? '').trim();
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const cleanMl = trimmed
+      ? clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, MIN_DRINK_ML)
+      : currentPreset?.amountMl || 200;
+
     setState((prev) => ({
       ...prev,
       drinkPresets: prev.drinkPresets.map((p) =>
@@ -1187,7 +1248,15 @@ export default function App() {
       ...prev,
       drinkPresets: prev.drinkPresets.map((p) =>
         p.id === presetId
-          ? { ...p, amountMl: Math.max(25, (Number(p.amountMl) || 200) + deltaMl) }
+          ? {
+              ...p,
+              amountMl: clampRange(
+                (Number(p.amountMl) || 200) + deltaMl,
+                MIN_DRINK_ML,
+                MAX_DRINK_ML,
+                MIN_DRINK_ML
+              )
+            }
           : p
       )
     }));
@@ -1239,7 +1308,7 @@ export default function App() {
   };
 
   const addRestPreset = (secValue) => {
-    const clean = Math.max(5, Math.min(900, Number(secValue) || 60));
+    const clean = clampRange(Number(secValue), MIN_REST_SEC, MAX_REST_SEC, 60);
     setState((prev) => {
       if (prev.restPresets.includes(clean)) return prev;
       return {
@@ -2162,30 +2231,26 @@ export default function App() {
 
                         <div className="flex items-center gap-2">
                           <input
-                            type="number"
-                            min="5"
-                            max="360"
-                            value={customIntervalInput}
-                            onChange={(e) => setCustomIntervalInput(e.target.value)}
+                            type="text"
+                            inputMode="numeric"
+                            value={customIntervalDraft}
+                            onChange={(e) => setCustomIntervalDraft(e.target.value)}
+                            onBlur={(e) => saveCustomIntervalDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                saveCustomIntervalDraft(e.currentTarget.value);
+                                e.currentTarget.blur();
+                              }
+                            }}
                             placeholder="Min"
-                            className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                            className="w-24 bg-zinc-900 border border-zinc-800 focus:border-sky-500 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                           />
                           <button
                             type="button"
-                            onClick={() => {
-                              const mins = Math.max(5, Math.min(360, Number(customIntervalInput) || 60));
-                              setState((prev) => ({
-                                ...prev,
-                                hydrationReminder: {
-                                  ...prev.hydrationReminder,
-                                  intervalMinutes: mins
-                                }
-                              }));
-                              triggerToast('Intervalo definido para ' + mins + ' min');
-                            }}
+                            onClick={() => saveCustomIntervalDraft(customIntervalDraft)}
                             className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 font-bold text-xs"
                           >
-                            Aplicar min
+                            Salvar min
                           </button>
                         </div>
                       </div>
@@ -2362,11 +2427,23 @@ export default function App() {
                     onChange={(e) => setCustomDrinkName(e.target.value)}
                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
-                  <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-3">
+                  <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-sky-500 rounded-xl px-3">
                     <input
-                      type="number"
-                      value={customDrinkMl}
-                      onChange={(e) => setCustomDrinkMl(e.target.value)}
+                      type="text"
+                      inputMode="numeric"
+                      value={customDrinkMlDraft}
+                      onChange={(e) => setCustomDrinkMlDraft(e.target.value)}
+                      onBlur={(e) => {
+                        const trimmed = e.target.value.trim();
+                        if (!trimmed) {
+                          setCustomDrinkMlDraft('200');
+                          return;
+                        }
+                        const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+                        setCustomDrinkMlDraft(
+                          String(clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, 200))
+                        );
+                      }}
                       className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                     />
                     <span className="text-[11px] text-zinc-400 ml-1">ml</span>
@@ -2423,18 +2500,8 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      const ml = Number(customDrinkMl) || 200;
-                      const label =
-                        customDrinkName.trim() ||
-                        DRINK_ICONS.find((i) => i.id === customDrinkIcon)?.label ||
-                        'Bebida';
-                      createCustomDrinkPreset();
-                      consumeDrink({
-                        name: label,
-                        amountMl: ml,
-                        icon: customDrinkIcon,
-                        color: customDrinkColor
-                      });
+                      const created = createCustomDrinkPreset(customDrinkMlDraft);
+                      consumeDrink(created);
                     }}
                     className="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs"
                   >
@@ -2442,7 +2509,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={createCustomDrinkPreset}
+                    onClick={() => createCustomDrinkPreset(customDrinkMlDraft)}
                     className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-xs"
                   >
                     Salvar atalho
@@ -2472,13 +2539,20 @@ export default function App() {
                     placeholder="Nome"
                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
-                  <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-3">
+                  <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-sky-500 rounded-xl px-3">
                     <input
-                      type="number"
-                      min="10"
-                      max="5000"
-                      value={editPresetMl}
-                      onChange={(e) => setEditPresetMl(e.target.value)}
+                      type="text"
+                      inputMode="numeric"
+                      value={editPresetMlDraft}
+                      onChange={(e) => setEditPresetMlDraft(e.target.value)}
+                      onBlur={(e) => {
+                        const trimmed = e.target.value.trim();
+                        if (!trimmed) return;
+                        const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+                        setEditPresetMlDraft(
+                          String(clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, MIN_DRINK_ML))
+                        );
+                      }}
                       className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                     />
                     <span className="text-[11px] text-zinc-400 ml-1">ml</span>
@@ -2491,7 +2565,13 @@ export default function App() {
                       key={stepMl}
                       type="button"
                       onClick={() =>
-                        setEditPresetMl((prev) => Math.max(25, (Number(prev) || 0) + stepMl))
+                        setEditPresetMlDraft((prev) => {
+                          const base = Math.round(parseFloat(String(prev).replace(',', '.')));
+                          const safeBase = Number.isFinite(base) ? base : 200;
+                          return String(
+                            clampRange(safeBase + stepMl, MIN_DRINK_ML, MAX_DRINK_ML, MIN_DRINK_ML)
+                          );
+                        })
                       }
                       className="py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold tabular-nums text-zinc-300"
                     >
@@ -2797,7 +2877,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          const next = Math.max(5, restSeconds - 15);
+                          const next = clampRange(restSeconds - 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
                           setRestSeconds(next);
                           setRestDuration(next);
                         }}
@@ -2808,7 +2888,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          const next = restSeconds + 15;
+                          const next = clampRange(restSeconds + 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
                           setRestSeconds(next);
                           setRestDuration(next);
                         }}
@@ -2821,16 +2901,21 @@ export default function App() {
 
                   <div className="flex items-center gap-2">
                     <input
-                      type="number"
-                      min="5"
-                      max="900"
-                      value={customRestSecInput}
-                      onChange={(e) => setCustomRestSecInput(e.target.value)}
-                      className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
+                      type="text"
+                      inputMode="numeric"
+                      value={customRestSecDraft}
+                      onChange={(e) => setCustomRestSecDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          saveCustomRestDraft(e.currentTarget.value);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="w-24 bg-zinc-900 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                     />
                     <button
                       type="button"
-                      onClick={() => addRestPreset(customRestSecInput)}
+                      onClick={() => saveCustomRestDraft(customRestSecDraft)}
                       className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
                     >
                       + Salvar tempo
@@ -3812,36 +3897,29 @@ export default function App() {
                       <Scale className="w-3 h-3 text-emerald-400" />
                       <span>Peso Corporal (kg)</span>
                     </label>
-                    <div className="flex items-baseline gap-1.5">
+                    <div className="flex items-center gap-1.5">
                       <input
                         id="profile-weight-input"
                         type="text"
                         inputMode="decimal"
-                        value={weightInput}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setWeightInput(val);
-                          const parsed = parseFloat(val.replace(',', '.'));
-                          if (Number.isFinite(parsed) && parsed > 0) {
-                            setState((prev) => ({
-                              ...prev,
-                              profile: {
-                                ...prev.profile,
-                                weight: clampWeightKg(parsed)
-                              }
-                            }));
-                          }
-                        }}
-                        onBlur={(e) => commitWeightInput(e.target.value)}
+                        value={weightDraft}
+                        onChange={(e) => setWeightDraft(e.target.value)}
+                        onBlur={(e) => saveWeightDraft(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
-                            commitWeightInput(e.currentTarget.value);
+                            saveWeightDraft(e.currentTarget.value);
                             e.currentTarget.blur();
                           }
                         }}
                         className="w-28 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-1.5 text-xl font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
-                      <span className="text-xs font-semibold text-zinc-400">kg</span>
+                      <button
+                        type="button"
+                        onClick={() => saveWeightDraft(weightDraft)}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300"
+                      >
+                        Salvar
+                      </button>
                     </div>
                   </div>
 
@@ -3899,7 +3977,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setState((prev) => ({ ...prev, waterGoal: recommendedWater }));
-                      setWaterGoalInput(String(recommendedWater));
+                      setWaterGoalDraft(String(recommendedWater));
                       triggerToast('Meta de água ajustada para ' + recommendedWater + ' ml');
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300"
@@ -3913,30 +3991,25 @@ export default function App() {
                     id="profile-water-goal-input"
                     type="text"
                     inputMode="decimal"
-                    value={waterGoalInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setWaterGoalInput(val);
-                      const parsed = parseFloat(val.replace(',', '.'));
-                      if (Number.isFinite(parsed) && parsed > 0) {
-                        const mlCandidate = parsed < 15 ? Math.round(parsed * 1000) : Math.round(parsed);
-                        setState((prev) => ({
-                          ...prev,
-                          waterGoal: clampWaterGoal(mlCandidate)
-                        }));
-                      }
-                    }}
-                    onBlur={(e) => commitWaterGoalInput(e.target.value)}
+                    value={waterGoalDraft}
+                    onChange={(e) => setWaterGoalDraft(e.target.value)}
+                    onBlur={(e) => saveWaterGoalDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
-                        commitWaterGoalInput(e.currentTarget.value);
+                        saveWaterGoalDraft(e.currentTarget.value);
                         e.currentTarget.blur();
                       }
                     }}
-                    className="w-28 bg-zinc-900 border border-zinc-800 focus:border-sky-500 rounded-xl px-3 py-1.5 text-lg font-bold tabular-nums text-sky-300 focus:outline-none"
+                    className="w-24 bg-zinc-900 border border-zinc-800 focus:border-sky-500 rounded-xl px-2.5 py-1.5 text-base font-bold tabular-nums text-sky-300 focus:outline-none"
                   />
-                  <span className="text-xs font-semibold text-zinc-400">ml</span>
-                  <div className="ml-auto flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => saveWaterGoalDraft(waterGoalDraft)}
+                    className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-[11px] font-bold text-sky-300"
+                  >
+                    Salvar
+                  </button>
+                  <div className="ml-auto flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() =>
@@ -3945,7 +4018,7 @@ export default function App() {
                           waterGoal: clampWaterGoal(prev.waterGoal - 250)
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
+                      className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
                     >
                       -250
                     </button>
@@ -3957,7 +4030,7 @@ export default function App() {
                           waterGoal: clampWaterGoal(prev.waterGoal + 250)
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
+                      className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
                     >
                       +250
                     </button>
