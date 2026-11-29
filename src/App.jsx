@@ -51,11 +51,13 @@ import {
   Star,
   ChevronDown,
   X,
-  History
+  History,
+  ShieldCheck,
+  ExternalLink
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v38_state';
+const STORAGE_KEY = 'apexpulse_v39_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -888,6 +890,15 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
+  const [showPermissionsDrawer, setShowPermissionsDrawer] = useState(false);
+  const [refreshingPerms, setRefreshingPerms] = useState(false);
+  const [permStatus, setPermStatus] = useState({
+    notifications: false,
+    exactAlarm: false,
+    activity: false,
+    overlay: false,
+    battery: false
+  });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
 
@@ -1535,6 +1546,78 @@ export default function App() {
         LocalNotifications.requestPermissions().catch(() => {});
       }
     } catch {}
+  }, []);
+
+  const refreshPermissionsStatus = async (showFeedback = false) => {
+    if (showFeedback) setRefreshingPerms(true);
+    try {
+      if (isNativeAndroid()) {
+        const res = await NativeAlarm.checkPermissionsStatus();
+        if (res) {
+          const next = {
+            notifications: Boolean(res.notifications),
+            exactAlarm: Boolean(res.exactAlarm),
+            activity: Boolean(res.activity),
+            overlay: Boolean(res.overlay),
+            battery: Boolean(res.battery)
+          };
+          setPermStatus(next);
+          if (showFeedback) {
+            const activeCount = Object.values(next).filter(Boolean).length;
+            triggerToast(`Status atualizado: ${activeCount}/5 permissões ativas`);
+          }
+          return next;
+        }
+      } else {
+        const notifOk = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+        setPermStatus((prev) => ({ ...prev, notifications: notifOk }));
+        if (showFeedback) {
+          triggerToast(notifOk ? 'Notificações ativadas' : 'Status das permissões atualizado');
+        }
+      }
+    } catch {
+      if (showFeedback) {
+        triggerToast('Não foi possível consultar as permissões agora');
+      }
+    } finally {
+      if (showFeedback) {
+        setTimeout(() => setRefreshingPerms(false), 300);
+      }
+    }
+    return null;
+  };
+
+  const handleOpenPermissionTarget = async (type) => {
+    if (isNativeAndroid()) {
+      try {
+        await NativeAlarm.openPermissionSettings({ type });
+      } catch {}
+      setTimeout(() => {
+        refreshPermissionsStatus(false);
+      }, 900);
+    } else if (type === 'notifications' && typeof Notification !== 'undefined') {
+      try {
+        await Notification.requestPermission();
+        refreshPermissionsStatus(false);
+      } catch {}
+    } else {
+      triggerToast('Disponível no aplicativo Android instalado');
+    }
+  };
+
+  useEffect(() => {
+    refreshPermissionsStatus(false);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshPermissionsStatus(false);
+      }
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const isNativeAndroid = () => {
@@ -6710,6 +6793,7 @@ export default function App() {
                     onClick={() => {
                       setShowAppSettingsPanel(false);
                       setShowScheduleEditor(false);
+                      setShowPermissionsDrawer(false);
                     }}
                     className="text-xs text-zinc-400 hover:text-zinc-200"
                   >
@@ -6855,6 +6939,143 @@ export default function App() {
                         </button>
                       </div>
                     </form>
+                  )}
+                </div>
+
+                {/* Atalho de Permissões do App junto com o modo noturno na engrenagem */}
+                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-zinc-100 block">
+                          Permissões e sistema
+                        </span>
+                        <span className="text-[10px] text-zinc-400 block tabular-nums">
+                          {[
+                            permStatus.notifications,
+                            permStatus.exactAlarm,
+                            permStatus.activity,
+                            permStatus.overlay,
+                            permStatus.battery
+                          ].filter(Boolean).length}{' '}
+                          de 5 permissões ativadas
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        refreshPermissionsStatus(false);
+                        setShowPermissionsDrawer((prev) => !prev);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-300 transition shrink-0"
+                    >
+                      {showPermissionsDrawer ? 'Ocultar' : 'Gerenciar'}
+                    </button>
+                  </div>
+
+                  {showPermissionsDrawer && (
+                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
+                      {[
+                        {
+                          key: 'notifications',
+                          title: 'Notificações e Player de Som',
+                          desc: 'Player de ruído/chuva na barra superior e lembretes de água.',
+                          granted: permStatus.notifications
+                        },
+                        {
+                          key: 'exactAlarm',
+                          title: 'Alarmes e Lembretes Exatos',
+                          desc: 'Despertador no horário exato mesmo com a tela bloqueada.',
+                          granted: permStatus.exactAlarm
+                        },
+                        {
+                          key: 'activity',
+                          title: 'Atividade Física (Passos)',
+                          desc: 'Contagem automática de passos pelo sensor offline.',
+                          granted: permStatus.activity
+                        },
+                        {
+                          key: 'overlay',
+                          title: 'Exibir Sobre Outros Apps',
+                          desc: 'Tela cheia do alarme e avisos flutuantes sobre outros apps.',
+                          granted: permStatus.overlay
+                        },
+                        {
+                          key: 'battery',
+                          title: 'Sem Restrição de Bateria',
+                          desc: 'Evita encerrar som ambiente ou alarmes em segundo plano.',
+                          granted: permStatus.battery
+                        }
+                      ].map((item) => (
+                        <div
+                          key={item.key}
+                          className={
+                            'p-3 rounded-xl border flex items-center justify-between gap-2.5 transition ' +
+                            (item.granted
+                              ? 'bg-emerald-500/10 border-emerald-500/30'
+                              : 'bg-zinc-900/90 border-zinc-800')
+                          }
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] font-bold text-zinc-100">{item.title}</span>
+                              <span
+                                className={
+                                  'px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ' +
+                                  (item.granted
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-amber-500/15 text-amber-300')
+                                }
+                              >
+                                {item.granted ? 'Ativado' : 'Pendente'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-zinc-400 leading-snug">{item.desc}</p>
+                          </div>
+
+                          {item.granted ? (
+                            <span className="w-7 h-7 rounded-lg bg-emerald-500 text-zinc-950 flex items-center justify-center shrink-0">
+                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPermissionTarget(item.key)}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] flex items-center gap-1 shrink-0 transition active:scale-95"
+                            >
+                              <span>Ativar</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => refreshPermissionsStatus(true)}
+                          disabled={refreshingPerms}
+                          className="flex-1 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 disabled:opacity-60"
+                        >
+                          <RotateCcw className={'w-3.5 h-3.5 ' + (refreshingPerms ? 'animate-spin text-emerald-400' : '')} />
+                          <span>{refreshingPerms ? 'Atualizando...' : 'Atualizar status'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPermissionTarget('activity')}
+                          className="py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-sky-300 flex items-center justify-center gap-1"
+                        >
+                          <Settings className="w-3.5 h-3.5" />
+                          <span>Ajustes do app</span>
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
 
