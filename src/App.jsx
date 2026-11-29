@@ -57,7 +57,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v29_state';
+const STORAGE_KEY = 'apexpulse_v32_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -1394,21 +1394,18 @@ export default function App() {
     const cleanVol = clampRange(Number(volumeLevel) || 2, 1, 5, 2);
 
     if (isNativeAndroid()) {
-      stopAmbientSoundEngine();
-      if (ambientInitialMountRef.current) {
-        ambientInitialMountRef.current = false;
-        if (!enabled) return;
+      if (!ambientInitialMountRef.current || enabled) {
+        NativeAlarm.syncAmbientSound({
+          enabled: Boolean(enabled),
+          soundId: soundId || 'white',
+          volumeLevel: cleanVol,
+          keepPausedNotification: Boolean(ambientNotifWasShownRef.current)
+        }).catch(() => {});
       }
-      NativeAlarm.syncAmbientSound({
-        enabled: Boolean(enabled),
-        soundId: soundId || 'white',
-        volumeLevel: cleanVol,
-        keepPausedNotification: Boolean(ambientNotifWasShownRef.current)
-      }).catch(() => {});
+      ambientInitialMountRef.current = false;
       if (enabled) {
         ambientNotifWasShownRef.current = true;
       }
-      return;
     }
 
     if (!enabled) {
@@ -1544,27 +1541,48 @@ export default function App() {
     };
   }, []);
 
-  const refreshPermissionsStatus = async () => {
-    if (isNativeAndroid()) {
-      try {
+  const [refreshingPerms, setRefreshingPerms] = useState(false);
+
+  const refreshPermissionsStatus = async (showFeedback = false) => {
+    if (showFeedback) setRefreshingPerms(true);
+    try {
+      if (isNativeAndroid()) {
         const res = await NativeAlarm.checkPermissionsStatus();
         if (res) {
-          setPermStatus({
+          const next = {
             notifications: Boolean(res.notifications),
             activity: Boolean(res.activity),
             overlay: Boolean(res.overlay),
             exactAlarm: Boolean(res.exactAlarm),
             battery: Boolean(res.battery)
-          });
+          };
+          setPermStatus(next);
+          if (showFeedback) {
+            const totalActive = Object.values(next).filter(Boolean).length;
+            triggerToast(`Status atualizado: ${totalActive}/5 permissões ativas`);
+          }
+          return next;
         }
-      } catch {}
-    } else {
-      const notifOk = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-      setPermStatus((prev) => ({
-        ...prev,
-        notifications: notifOk
-      }));
+      } else {
+        const notifOk = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+        setPermStatus((prev) => ({
+          ...prev,
+          notifications: notifOk
+        }));
+        if (showFeedback) {
+          triggerToast(notifOk ? 'Notificações ativadas' : 'Status das permissões atualizado');
+        }
+      }
+    } catch {
+      if (showFeedback) {
+        triggerToast('Não foi possível ler o status nativo agora');
+      }
+    } finally {
+      if (showFeedback) {
+        setTimeout(() => setRefreshingPerms(false), 300);
+      }
     }
+    return null;
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -6662,12 +6680,7 @@ export default function App() {
                       <button
                         key={snd.id}
                         type="button"
-                        onClick={async () => {
-                          if (isNativeAndroid() && !permStatus.notifications) {
-                            try {
-                              await NativeAlarm.openPermissionSettings({ type: 'notifications' });
-                            } catch {}
-                          }
+                        onClick={() => {
                           ambientNotifWasShownRef.current = true;
                           setState((prev) => ({
                             ...prev,
@@ -7808,14 +7821,24 @@ export default function App() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => handleOpenPermissionTarget('activity')}
+              className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800 text-[11px] font-semibold text-zinc-300 flex items-center justify-center gap-1.5"
+            >
+              <Settings className="w-3.5 h-3.5 text-sky-400" />
+              <span>Abrir tela de permissões do app no Android</span>
+            </button>
+
+            <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={refreshPermissionsStatus}
-                className="px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-200 flex items-center justify-center gap-1.5"
+                onClick={() => refreshPermissionsStatus(true)}
+                disabled={refreshingPerms}
+                className="px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-200 flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
-                <RotateCcw className="w-4 h-4" />
-                <span>Atualizar status</span>
+                <RotateCcw className={'w-4 h-4 ' + (refreshingPerms ? 'animate-spin text-emerald-400' : '')} />
+                <span>{refreshingPerms ? 'Atualizando...' : 'Atualizar status'}</span>
               </button>
 
               <button
