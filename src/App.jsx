@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v17_state';
+const STORAGE_KEY = 'apexpulse_v18_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -2759,7 +2759,7 @@ export default function App() {
             <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
               Frequência de exercícios / musculação:
             </span>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
               {WORKOUT_FREQUENCY_OPTIONS.map((opt) => {
                 const selected = state.workoutFreq === opt.id;
                 return (
@@ -2785,7 +2785,7 @@ export default function App() {
             <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
               Cárdio semanal:
             </span>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
               {CARDIO_FREQUENCY_OPTIONS.map((opt) => {
                 const selected = state.cardioFreq === opt.id;
                 return (
@@ -2852,7 +2852,7 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md mx-auto relative border-x border-zinc-900 select-none">
+    <div className="min-h-screen bg-[#09090B] text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none">
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -3586,7 +3586,7 @@ export default function App() {
 
                 <div>
                   <span className="text-[11px] text-zinc-400 block mb-1.5">Ícone:</span>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5">
                     {DRINK_ICONS.map((ic) => (
                       <button
                         key={ic.id}
@@ -3716,7 +3716,7 @@ export default function App() {
 
                 <div>
                   <span className="text-[11px] text-zinc-400 block mb-1">Ícone:</span>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5">
                     {DRINK_ICONS.map((ic) => (
                       <button
                         key={ic.id}
@@ -3791,7 +3791,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                 {visiblePresets.map((preset) => (
                   <div
                     key={preset.id}
@@ -4133,7 +4133,7 @@ export default function App() {
 
                 <div>
                   <span className="text-[11px] text-zinc-400 block mb-1.5">Ícone:</span>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5">
                     {MEAL_ICONS.map((ic) => (
                       <button
                         key={ic.id}
@@ -4268,7 +4268,7 @@ export default function App() {
 
                 <div>
                   <span className="text-[11px] text-zinc-400 block mb-1">Ícone:</span>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5">
                     {MEAL_ICONS.map((ic) => (
                       <button
                         key={ic.id}
@@ -4343,7 +4343,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                 {visibleMealPresets.map((preset) => (
                   <div
                     key={preset.id}
@@ -5989,7 +5989,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#09090B]/90 backdrop-blur-xl border-t border-zinc-900 px-2 py-2.5 z-40">
+      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-[#09090B]/90 backdrop-blur-xl border-t border-zinc-900 px-2 md:px-6 py-2.5 z-40">
         <div className="grid grid-cols-6 gap-0.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
