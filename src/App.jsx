@@ -41,14 +41,23 @@ import {
   Wind,
   CloudRain,
   Waves,
-  Moon
+  Moon,
+  Utensils,
+  Apple,
+  Egg,
+  Soup,
+  Cookie
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v10_state';
+const STORAGE_KEY = 'apexpulse_v11_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
+const MIN_CALORIE_GOAL = 800;
+const MAX_CALORIE_GOAL = 8000;
+const MIN_MEAL_KCAL = 5;
+const MAX_MEAL_KCAL = 5000;
 const MIN_WEIGHT_KG = 25;
 const MAX_WEIGHT_KG = 350;
 const MIN_AGE = 5;
@@ -122,6 +131,37 @@ const DRINK_COLOR_PALETTE = [
   { hex: '#94A3B8', name: 'Água com Gás / Coco' }
 ];
 
+const MEAL_ICONS = [
+  { id: 'meal', label: 'Refeição' },
+  { id: 'protein', label: 'Ovos / Prot.' },
+  { id: 'fruit', label: 'Fruta / Leve' },
+  { id: 'snack', label: 'Lanche' }
+];
+
+const MEAL_COLOR_PALETTE = [
+  { hex: '#FB923C', name: 'Laranja Energia' },
+  { hex: '#F59E0B', name: 'Âmbar Grãos' },
+  { hex: '#FACC15', name: 'Amarelo Carbo' },
+  { hex: '#22C55E', name: 'Verde Salada' },
+  { hex: '#10B981', name: 'Esmeralda Fit' },
+  { hex: '#2DD4BF', name: 'Turquesa Leve' },
+  { hex: '#38BDF8', name: 'Azul Hidra' },
+  { hex: '#818CF8', name: 'Índigo Noturno' },
+  { hex: '#A855F7', name: 'Roxo Açaí' },
+  { hex: '#F43F5E', name: 'Framboesa' },
+  { hex: '#EF4444', name: 'Vermelho Proteína' },
+  { hex: '#D97706', name: 'Caramelo / Aveia' }
+];
+
+const DEFAULT_MEAL_PRESETS = [
+  { id: 'mp-1', name: 'Café da manhã', kcal: 380, icon: 'protein', color: '#FACC15', favorite: true },
+  { id: 'mp-2', name: 'Almoço completo', kcal: 680, icon: 'meal', color: '#FB923C', favorite: true },
+  { id: 'mp-3', name: 'Lanche / Aveia', kcal: 260, icon: 'snack', color: '#D97706', favorite: false },
+  { id: 'mp-4', name: 'Fruta / Porção leve', kcal: 110, icon: 'fruit', color: '#22C55E', favorite: false },
+  { id: 'mp-5', name: 'Jantar', kcal: 540, icon: 'meal', color: '#F43F5E', favorite: false },
+  { id: 'mp-6', name: 'Ovos / Proteína', kcal: 210, icon: 'protein', color: '#EF4444', favorite: false }
+];
+
 const DEFAULT_DRINK_PRESETS = [
   { id: 'pr-1', name: 'Copo d’água', amountMl: 200, icon: 'water', color: '#38BDF8', favorite: true },
   { id: 'pr-2', name: 'Copo d’água', amountMl: 250, icon: 'water', color: '#0284C7', favorite: true },
@@ -144,6 +184,12 @@ const clampWaterGoal = (val) => {
   if (!Number.isFinite(num) || num <= 0) return MIN_WATER_GOAL_ML;
   const mlCandidate = num < 15 ? Math.round(num * 1000) : Math.round(num);
   return Math.min(MAX_WATER_GOAL_ML, Math.max(MIN_WATER_GOAL_ML, mlCandidate));
+};
+
+const clampCalorieGoal = (val) => {
+  const num = Math.round(parseFloat(String(val ?? '').replace(',', '.')));
+  if (!Number.isFinite(num) || num <= 0) return MIN_CALORIE_GOAL;
+  return Math.min(MAX_CALORIE_GOAL, Math.max(MIN_CALORIE_GOAL, num));
 };
 
 const clampWeightKg = (val) => {
@@ -176,6 +222,14 @@ const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
   return <GlassWater className={className} style={style} />;
 };
 
+const MealIcon = ({ iconId, className = 'w-5 h-5', color }) => {
+  const style = color ? { color } : undefined;
+  if (iconId === 'protein') return <Egg className={className} style={style} />;
+  if (iconId === 'fruit') return <Apple className={className} style={style} />;
+  if (iconId === 'snack') return <Cookie className={className} style={style} />;
+  return <Utensils className={className} style={style} />;
+};
+
 const formatVolumeLabel = (ml) => {
   const n = Math.max(0, Number(ml) || 0);
   if (n >= 1000) {
@@ -183,6 +237,11 @@ const formatVolumeLabel = (ml) => {
     return (Number.isInteger(liters) ? liters.toFixed(0) : liters.toFixed(1).replace('.', ',')) + ' L';
   }
   return n + ' ml';
+};
+
+const formatKcalLabel = (kcal) => {
+  const n = Math.max(0, Math.round(Number(kcal) || 0));
+  return n.toLocaleString('pt-BR') + ' kcal';
 };
 
 const formatIntervalLabel = (mins) => {
@@ -261,6 +320,11 @@ const DEFAULT_STATE = {
   waterLogs: [],
   drinkPresets: DEFAULT_DRINK_PRESETS,
   ringColorMode: 'segments',
+  calorieGoal: 2200,
+  calorieDate: getTodayKey(),
+  calorieLogs: [],
+  mealPresets: DEFAULT_MEAL_PRESETS,
+  calorieRingColorMode: 'segments',
   hydrationReminder: {
     enabled: true,
     mode: 'interval',
@@ -498,6 +562,7 @@ export default function App() {
         const todayKey = getTodayKey();
         const isNewStepDay = parsed.lastStepDate && parsed.lastStepDate !== todayKey;
         const isNewWaterDay = parsed.waterDate && parsed.waterDate !== todayKey;
+        const isNewCalorieDay = parsed.calorieDate && parsed.calorieDate !== todayKey;
         const routines = Array.isArray(parsed.routines) ? parsed.routines : [];
         const selectedRoutineId = routines.some((r) => r.id === parsed.selectedRoutineId)
           ? parsed.selectedRoutineId
@@ -524,6 +589,17 @@ export default function App() {
             Array.isArray(parsed.drinkPresets) && parsed.drinkPresets.length > 0
               ? parsed.drinkPresets
               : DEFAULT_DRINK_PRESETS,
+          calorieGoal: clampCalorieGoal(parsed.calorieGoal ?? DEFAULT_STATE.calorieGoal),
+          calorieDate: todayKey,
+          calorieLogs: isNewCalorieDay
+            ? []
+            : Array.isArray(parsed.calorieLogs)
+            ? parsed.calorieLogs
+            : [],
+          mealPresets:
+            Array.isArray(parsed.mealPresets) && parsed.mealPresets.length > 0
+              ? parsed.mealPresets
+              : DEFAULT_MEAL_PRESETS,
           hydrationReminder: {
             ...DEFAULT_STATE.hydrationReminder,
             ...(parsed.hydrationReminder || {}),
@@ -581,11 +657,12 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
-  // Rascunhos livres de digitação: permitem apagar tudo sem virar 0 e só validam ao salvar
+  // Rascunhos livres de digitação
   const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
   const [waterGoalDraft, setWaterGoalDraft] = useState(() => String(state.waterGoal));
+  const [calorieGoalDraft, setCalorieGoalDraft] = useState(() => String(state.calorieGoal));
   const [customIntervalDraft, setCustomIntervalDraft] = useState(() =>
     String(state.hydrationReminder.intervalMinutes)
   );
@@ -593,7 +670,22 @@ export default function App() {
   const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
   const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
-  // Painel de som ambiente no Perfil (aberto pelo ícone de configurações)
+  // Estados da aba Calorias (registro avulso + atalhos editáveis)
+  const [quickFoodName, setQuickFoodName] = useState('');
+  const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
+  const [showCustomMealForm, setShowCustomMealForm] = useState(false);
+  const [customMealName, setCustomMealName] = useState('');
+  const [customMealKcalDraft, setCustomMealKcalDraft] = useState('350');
+  const [customMealIcon, setCustomMealIcon] = useState('meal');
+  const [customMealColor, setCustomMealColor] = useState('#FB923C');
+  const [onlyFavoriteMeals, setOnlyFavoriteMeals] = useState(false);
+
+  const [editingMealPresetId, setEditingMealPresetId] = useState(null);
+  const [editMealName, setEditMealName] = useState('');
+  const [editMealKcalDraft, setEditMealKcalDraft] = useState('300');
+  const [editMealIcon, setEditMealIcon] = useState('meal');
+  const [editMealColor, setEditMealColor] = useState('#FB923C');
+
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
@@ -653,7 +745,6 @@ export default function App() {
   const lastAccelPeakRef = useRef(0);
   const lastHydrationPopupKeyRef = useRef('');
 
-  // Refs do sintetizador de som ambiente relaxante (níveis 1 a 5 com ganho baixo)
   const ambientCtxRef = useRef(null);
   const ambientGainRef = useRef(null);
   const ambientNodeRef = useRef(null);
@@ -673,6 +764,10 @@ export default function App() {
   useEffect(() => {
     setWaterGoalDraft(String(state.waterGoal));
   }, [state.waterGoal]);
+
+  useEffect(() => {
+    setCalorieGoalDraft(String(state.calorieGoal));
+  }, [state.calorieGoal]);
 
   useEffect(() => {
     setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
@@ -726,6 +821,17 @@ export default function App() {
     setWaterGoalDraft(String(clamped));
   };
 
+  const saveCalorieGoalDraft = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) {
+      setCalorieGoalDraft(String(state.calorieGoal));
+      return;
+    }
+    const clamped = clampCalorieGoal(trimmed);
+    setState((prev) => ({ ...prev, calorieGoal: clamped }));
+    setCalorieGoalDraft(String(clamped));
+  };
+
   const saveCustomIntervalDraft = (rawValue) => {
     const trimmed = String(rawValue ?? '').trim();
     if (!trimmed) {
@@ -770,7 +876,6 @@ export default function App() {
     ambientGainRef.current = null;
   };
 
-  // Sintetizador Web Audio para ruído branco, rosa, marrom e chuva suave (níveis 1 a 5 relaxantes)
   useEffect(() => {
     const { enabled, soundId, volumeLevel } = state.ambientSound || {};
     if (!enabled) {
@@ -847,7 +952,6 @@ export default function App() {
         filter.frequency.value = 3200;
       }
 
-      // Escala de 1 a 5 mantida propositalmente baixa e relaxante (máx ~0.09 de ganho)
       const levelClamped = clampRange(Number(volumeLevel) || 2, 1, 5, 2);
       const relaxedGains = [0.012, 0.025, 0.042, 0.065, 0.09];
       const gainNode = ctx.createGain();
@@ -1367,6 +1471,7 @@ export default function App() {
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
   const recommendedWater = clampWaterGoal(Math.round((state.profile.weight || 70) * 35));
+  const recommendedCalories = clampCalorieGoal(Math.round((state.profile.weight || 70) * 31));
 
   const getBmiLabel = (val) => {
     const n = parseFloat(val);
@@ -1376,6 +1481,7 @@ export default function App() {
     return { text: 'Obesidade', color: 'text-rose-400' };
   };
 
+  // Hidratação
   const todayLogs = state.waterDate === getTodayKey() ? state.waterLogs : [];
   const totalWaterMl = todayLogs.reduce((acc, item) => acc + (Number(item.amountMl) || 0), 0);
   const waterPercent = Math.min(100, Math.round((totalWaterMl / Math.max(1, state.waterGoal)) * 100));
@@ -1504,6 +1610,163 @@ export default function App() {
     setState((prev) => ({
       ...prev,
       drinkPresets: prev.drinkPresets.map((p) =>
+        p.id === presetId ? { ...p, favorite: !p.favorite } : p
+      )
+    }));
+  };
+
+  // Calorias
+  const todayCalorieLogs = state.calorieDate === getTodayKey() ? state.calorieLogs : [];
+  const totalCaloriesToday = todayCalorieLogs.reduce(
+    (acc, item) => acc + (Number(item.kcal) || 0),
+    0
+  );
+  const calorieGoalSafe = Math.max(1, Number(state.calorieGoal) || 2200);
+  const caloriePercent = Math.min(100, Math.round((totalCaloriesToday / calorieGoalSafe) * 100));
+  const remainingCalories = Math.max(0, calorieGoalSafe - totalCaloriesToday);
+  const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
+
+  const consumeCalories = ({ name, kcal, icon, color }) => {
+    const amount = Math.round(Number(kcal) || 0);
+    if (amount <= 0) return;
+    const now = new Date();
+    const timeStr =
+      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const newEntry = {
+      id: 'clog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+      name: name || 'Refeição',
+      kcal: amount,
+      icon: icon || 'meal',
+      color: color || '#FB923C',
+      time: timeStr
+    };
+
+    setState((prev) => {
+      const prevLogs = prev.calorieDate === getTodayKey() ? prev.calorieLogs : [];
+      const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
+      const nextSum = prevSum + amount;
+      if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
+        setTimeout(() => addXp(100, 'Meta diária de calorias atingida!'), 150);
+      }
+      return {
+        ...prev,
+        calorieDate: getTodayKey(),
+        calorieLogs: [newEntry, ...prevLogs]
+      };
+    });
+    triggerToast('+' + amount + ' kcal • ' + (name || 'Refeição'));
+  };
+
+  const handleQuickFoodSubmit = () => {
+    const trimmed = String(quickFoodKcalDraft ?? '').trim();
+    if (!trimmed) return;
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const cleanKcal = clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 100);
+    consumeCalories({
+      name: quickFoodName.trim() || 'Alimento avulso',
+      kcal: cleanKcal,
+      icon: 'fruit',
+      color: '#22C55E'
+    });
+    setQuickFoodName('');
+    setQuickFoodKcalDraft('');
+  };
+
+  const removeCalorieLog = (logId) => {
+    setState((prev) => ({
+      ...prev,
+      calorieLogs: prev.calorieLogs.filter((item) => item.id !== logId)
+    }));
+  };
+
+  const createCustomMealPreset = (rawKcal = customMealKcalDraft) => {
+    const trimmed = String(rawKcal ?? '').trim();
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const kcal = clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300);
+    const preset = {
+      id: 'mp-' + Date.now(),
+      name:
+        customMealName.trim() ||
+        MEAL_ICONS.find((i) => i.id === customMealIcon)?.label ||
+        'Refeição',
+      kcal,
+      icon: customMealIcon,
+      color: customMealColor,
+      favorite: false
+    };
+    setState((prev) => ({ ...prev, mealPresets: [...prev.mealPresets, preset] }));
+    setCustomMealName('');
+    setCustomMealKcalDraft('350');
+    setShowCustomMealForm(false);
+    triggerToast('Refeição adicionada aos atalhos');
+    return preset;
+  };
+
+  const startEditingMealPreset = (preset) => {
+    setEditingMealPresetId(preset.id);
+    setEditMealName(preset.name);
+    setEditMealKcalDraft(String(preset.kcal));
+    setEditMealIcon(preset.icon);
+    setEditMealColor(preset.color);
+  };
+
+  const saveEditedMealPreset = (presetId) => {
+    const currentPreset = state.mealPresets.find((p) => p.id === presetId);
+    const trimmed = String(editMealKcalDraft ?? '').trim();
+    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+    const cleanKcal = trimmed
+      ? clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL)
+      : currentPreset?.kcal || 300;
+
+    setState((prev) => ({
+      ...prev,
+      mealPresets: prev.mealPresets.map((p) =>
+        p.id === presetId
+          ? {
+              ...p,
+              name: editMealName.trim() || p.name,
+              kcal: cleanKcal,
+              icon: editMealIcon,
+              color: editMealColor
+            }
+          : p
+      )
+    }));
+    setEditingMealPresetId(null);
+    triggerToast('Refeição atualizada');
+  };
+
+  const adjustMealPresetDirect = (presetId, deltaKcal) => {
+    setState((prev) => ({
+      ...prev,
+      mealPresets: prev.mealPresets.map((p) =>
+        p.id === presetId
+          ? {
+              ...p,
+              kcal: clampRange(
+                (Number(p.kcal) || 200) + deltaKcal,
+                MIN_MEAL_KCAL,
+                MAX_MEAL_KCAL,
+                MIN_MEAL_KCAL
+              )
+            }
+          : p
+      )
+    }));
+  };
+
+  const deleteMealPreset = (presetId) => {
+    setState((prev) => ({
+      ...prev,
+      mealPresets: prev.mealPresets.filter((p) => p.id !== presetId)
+    }));
+    if (editingMealPresetId === presetId) setEditingMealPresetId(null);
+  };
+
+  const toggleFavoriteMealPreset = (presetId) => {
+    setState((prev) => ({
+      ...prev,
+      mealPresets: prev.mealPresets.map((p) =>
         p.id === presetId ? { ...p, favorite: !p.favorite } : p
       )
     }));
@@ -1970,9 +2233,30 @@ export default function App() {
       };
     });
 
+  let cumulativeCalorieFraction = 0;
+  const calorieRingSegments = Array.from(todayCalorieLogs)
+    .reverse()
+    .map((log) => {
+      const rawFrac = (Number(log.kcal) || 0) / calorieGoalSafe;
+      const clampedFrac = Math.min(rawFrac, Math.max(0, 1 - cumulativeCalorieFraction));
+      const dashLen = clampedFrac * ringCircumference;
+      const dashOffset = -cumulativeCalorieFraction * ringCircumference;
+      cumulativeCalorieFraction += clampedFrac;
+      return {
+        id: log.id,
+        color: log.color || '#FB923C',
+        dashArray: dashLen + ' ' + ringCircumference,
+        dashOffset
+      };
+    });
+
   const visiblePresets = onlyFavorites
     ? state.drinkPresets.filter((p) => p.favorite)
     : state.drinkPresets;
+
+  const visibleMealPresets = onlyFavoriteMeals
+    ? state.mealPresets.filter((p) => p.favorite)
+    : state.mealPresets;
 
   const reminderSummaryText =
     state.hydrationReminder.mode === 'customTimes'
@@ -2228,6 +2512,33 @@ export default function App() {
                 className="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-xs flex items-center gap-1 transition"
               >
                 <span>Aba Água</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </section>
+
+            <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-11 h-11 rounded-2xl border flex items-center justify-center"
+                  style={{
+                    backgroundColor: lastMealColor + '22',
+                    borderColor: lastMealColor + '55'
+                  }}
+                >
+                  <Utensils className="w-5 h-5" style={{ color: lastMealColor }} />
+                </div>
+                <div>
+                  <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
+                  <p className="text-xs text-zinc-400 tabular-nums">
+                    {totalCaloriesToday.toLocaleString('pt-BR')} de {formatKcalLabel(state.calorieGoal)} ({caloriePercent}%)
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setActiveTab('calories')}
+                className="px-3.5 py-2 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 font-semibold text-xs flex items-center gap-1 transition"
+              >
+                <span>Abrir</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </section>
@@ -3003,6 +3314,542 @@ export default function App() {
               ) : (
                 <p className="text-xs text-zinc-500 py-2">
                   Nenhuma ingestão hoje. Toque em uma bebida acima para registrar.
+                </p>
+              )}
+            </section>
+          </>
+        )}
+
+        {activeTab === 'calories' && (
+          <>
+            {/* Gráfico circular principal de Calorias */}
+            <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-6 flex flex-col items-center">
+              <div className="w-full flex items-center justify-between mb-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      calorieRingColorMode:
+                        prev.calorieRingColorMode === 'segments' ? 'lastMeal' : 'segments'
+                    }))
+                  }
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300"
+                >
+                  {state.calorieRingColorMode === 'segments'
+                    ? 'Anel: Cores das refeições'
+                    : 'Anel: Última refeição'}
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        calorieGoal: clampCalorieGoal(prev.calorieGoal - 100)
+                      }))
+                    }
+                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        calorieGoal: clampCalorieGoal(prev.calorieGoal + 100)
+                      }))
+                    }
+                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative w-52 h-52 flex items-center justify-center my-1">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
+                  <circle
+                    cx="104"
+                    cy="104"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#18181B"
+                    strokeWidth="14"
+                  />
+
+                  {state.calorieRingColorMode === 'segments' ? (
+                    calorieRingSegments.map((seg) => (
+                      <circle
+                        key={seg.id}
+                        cx="104"
+                        cy="104"
+                        r={ringRadius}
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth="14"
+                        strokeLinecap="round"
+                        strokeDasharray={seg.dashArray}
+                        strokeDashoffset={seg.dashOffset}
+                      />
+                    ))
+                  ) : (
+                    <circle
+                      cx="104"
+                      cy="104"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={lastMealColor}
+                      strokeWidth="14"
+                      strokeLinecap="round"
+                      strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
+                    />
+                  )}
+                </svg>
+
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                  <span className="text-3xl font-bold tabular-nums text-zinc-100">
+                    {totalCaloriesToday.toLocaleString('pt-BR')}
+                  </span>
+                  <span className="text-sm font-medium text-orange-300 mt-0.5">kcal hoje</span>
+                  <span className="text-[11px] text-zinc-400 mt-1 tabular-nums">
+                    de {formatKcalLabel(state.calorieGoal)} • restam {remainingCalories}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowCustomMealForm(!showCustomMealForm)}
+                className="mt-4 w-12 h-12 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
+                title="Criar atalho de refeição"
+              >
+                <Plus className="w-6 h-6 stroke-[2.5]" />
+              </button>
+            </section>
+
+            {/* Lançamento rápido de alimento / calorias avulsas */}
+            <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-xs text-zinc-200 flex items-center gap-1.5">
+                  <Flame className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Registro rápido (alimento avulso)</span>
+                </h3>
+                <span className="text-[10px] text-zinc-500">Soma direto no dia</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Alimento (ex: Banana, Pão)"
+                  value={quickFoodName}
+                  onChange={(e) => setQuickFoodName(e.target.value)}
+                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                />
+                <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 w-24">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="kcal"
+                    value={quickFoodKcalDraft}
+                    onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleQuickFoodSubmit();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleQuickFoodSubmit}
+                  className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95"
+                >
+                  + Somar
+                </button>
+              </div>
+            </section>
+
+            {/* Criador de refeição personalizada */}
+            {showCustomMealForm && (
+              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-zinc-100 flex items-center gap-1.5">
+                    <Palette className="w-4 h-4 text-orange-400" />
+                    <span>Nova Refeição / Porção</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomMealForm(false)}
+                    className="text-xs text-zinc-400"
+                  >
+                    Fechar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nome (ex: Pós-treino)"
+                    value={customMealName}
+                    onChange={(e) => setCustomMealName(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                  <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={customMealKcalDraft}
+                      onChange={(e) => setCustomMealKcalDraft(e.target.value)}
+                      onBlur={(e) => {
+                        const trimmed = e.target.value.trim();
+                        if (!trimmed) {
+                          setCustomMealKcalDraft('300');
+                          return;
+                        }
+                        const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+                        setCustomMealKcalDraft(
+                          String(clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300))
+                        );
+                      }}
+                      className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                    <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1.5">Ícone:</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {MEAL_ICONS.map((ic) => (
+                      <button
+                        key={ic.id}
+                        type="button"
+                        onClick={() => {
+                          setCustomMealIcon(ic.id);
+                          if (!customMealName.trim()) setCustomMealName(ic.label);
+                        }}
+                        className={'py-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-medium ' + (
+                          customMealIcon === ic.id
+                            ? 'bg-zinc-800 border-orange-400 text-zinc-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                        )}
+                      >
+                        <MealIcon iconId={ic.id} className="w-4 h-4" color={customMealColor} />
+                        <span>{ic.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1.5">
+                    Cor no gráfico ({MEAL_COLOR_PALETTE.find((c) => c.hex === customMealColor)?.name || customMealColor}):
+                  </span>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {MEAL_COLOR_PALETTE.map((item) => (
+                      <button
+                        key={item.hex}
+                        type="button"
+                        title={item.name}
+                        onClick={() => setCustomMealColor(item.hex)}
+                        className={'h-7 rounded-lg border-2 transition ' + (
+                          customMealColor === item.hex
+                            ? 'border-white scale-105'
+                            : 'border-transparent opacity-85'
+                        )}
+                        style={{ backgroundColor: item.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const created = createCustomMealPreset(customMealKcalDraft);
+                      consumeCalories(created);
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs"
+                  >
+                    Salvar e registrar agora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => createCustomMealPreset(customMealKcalDraft)}
+                    className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs"
+                  >
+                    Salvar atalho
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* Editor de atalho de refeição */}
+            {editingMealPresetId && (
+              <section className="bg-zinc-900 border border-orange-500/40 rounded-3xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-zinc-100">Editar refeição</h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditingMealPresetId(null)}
+                    className="text-xs text-zinc-400"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={editMealName}
+                    onChange={(e) => setEditMealName(e.target.value)}
+                    placeholder="Nome"
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                  <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={editMealKcalDraft}
+                      onChange={(e) => setEditMealKcalDraft(e.target.value)}
+                      onBlur={(e) => {
+                        const trimmed = e.target.value.trim();
+                        if (!trimmed) return;
+                        const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+                        setEditMealKcalDraft(
+                          String(clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL))
+                        );
+                      }}
+                      className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                    <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1">
+                  {[-100, -50, 50, 100].map((stepKcal) => (
+                    <button
+                      key={stepKcal}
+                      type="button"
+                      onClick={() =>
+                        setEditMealKcalDraft((prev) => {
+                          const base = Math.round(parseFloat(String(prev).replace(',', '.')));
+                          const safeBase = Number.isFinite(base) ? base : 300;
+                          return String(
+                            clampRange(
+                              safeBase + stepKcal,
+                              MIN_MEAL_KCAL,
+                              MAX_MEAL_KCAL,
+                              MIN_MEAL_KCAL
+                            )
+                          );
+                        })
+                      }
+                      className="py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold tabular-nums text-zinc-300"
+                    >
+                      {stepKcal > 0 ? `+${stepKcal}` : stepKcal} kcal
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1">Ícone:</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {MEAL_ICONS.map((ic) => (
+                      <button
+                        key={ic.id}
+                        type="button"
+                        onClick={() => setEditMealIcon(ic.id)}
+                        className={'py-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-medium ' + (
+                          editMealIcon === ic.id
+                            ? 'bg-zinc-800 border-orange-400 text-zinc-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                        )}
+                      >
+                        <MealIcon iconId={ic.id} className="w-4 h-4" color={editMealColor} />
+                        <span>{ic.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1">Cor:</span>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {MEAL_COLOR_PALETTE.map((item) => (
+                      <button
+                        key={item.hex}
+                        type="button"
+                        title={item.name}
+                        onClick={() => setEditMealColor(item.hex)}
+                        className={'h-7 rounded-lg border-2 transition ' + (
+                          editMealColor === item.hex
+                            ? 'border-white scale-105'
+                            : 'border-transparent opacity-85'
+                        )}
+                        style={{ backgroundColor: item.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => deleteMealPreset(editingMealPresetId)}
+                    className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold"
+                  >
+                    Excluir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveEditedMealPreset(editingMealPresetId)}
+                    className="flex-1 py-2 rounded-xl bg-orange-500 text-zinc-950 font-bold text-xs"
+                  >
+                    Salvar alterações
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* Grade de refeições prontas editáveis */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm text-zinc-100">Refeições rápidas</h3>
+                <button
+                  type="button"
+                  onClick={() => setOnlyFavoriteMeals(!onlyFavoriteMeals)}
+                  className={'text-[11px] font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1 ' + (
+                    onlyFavoriteMeals
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                  )}
+                >
+                  <Heart className={'w-3 h-3 ' + (onlyFavoriteMeals ? 'fill-rose-400 text-rose-400' : '')} />
+                  <span>Favoritos</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {visibleMealPresets.map((preset) => (
+                  <div
+                    key={preset.id}
+                    className="bg-zinc-900/65 border border-zinc-800/80 rounded-2xl p-3.5 flex flex-col justify-between"
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleFavoriteMealPreset(preset.id)}
+                        className="text-zinc-500 hover:text-rose-400"
+                        title="Favoritar"
+                      >
+                        <Heart
+                          className={'w-4 h-4 ' + (
+                            preset.favorite ? 'fill-rose-400 text-rose-400' : ''
+                          )}
+                        />
+                      </button>
+
+                      <span className="text-[10px] text-zinc-400 truncate max-w-[78px]">
+                        {preset.name}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => startEditingMealPreset(preset)}
+                        className="text-zinc-500 hover:text-orange-400"
+                        title="Editar refeição"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => consumeCalories(preset)}
+                      className="flex flex-col items-center py-1 active:scale-95 transition"
+                    >
+                      <MealIcon
+                        iconId={preset.icon}
+                        className="w-7 h-7 mb-1.5"
+                        color={preset.color}
+                      />
+                      <span className="text-sm font-bold tabular-nums text-zinc-100">
+                        {formatKcalLabel(preset.kcal)}
+                      </span>
+                    </button>
+
+                    <div className="flex items-center justify-between gap-1 mt-1.5 pt-1.5 border-t border-zinc-800/60">
+                      <button
+                        type="button"
+                        onClick={() => adjustMealPresetDirect(preset.id, -50)}
+                        className="flex-1 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-[10px] font-bold tabular-nums text-zinc-400"
+                      >
+                        -50 kcal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => adjustMealPresetDirect(preset.id, 50)}
+                        className="flex-1 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-[10px] font-bold tabular-nums text-zinc-300"
+                      >
+                        +50 kcal
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Histórico de refeições de hoje */}
+            <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm text-zinc-100">Refeições de hoje</h3>
+                <span className="text-[11px] text-zinc-400 tabular-nums">
+                  {todayCalorieLogs.length} {todayCalorieLogs.length === 1 ? 'registro' : 'registros'}
+                </span>
+              </div>
+
+              {todayCalorieLogs.length > 0 ? (
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {todayCalorieLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: log.color }}
+                        />
+                        <MealIcon iconId={log.icon} className="w-4 h-4" color={log.color} />
+                        <div>
+                          <span className="text-xs font-semibold text-zinc-100 block">
+                            {log.name} • {formatKcalLabel(log.kcal)}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 tabular-nums">{log.time}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeCalorieLog(log.id)}
+                        className="text-zinc-600 hover:text-rose-400 p-1"
+                        title="Remover registro"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-zinc-500 py-2">
+                  Nenhuma refeição hoje. Registre um alimento acima ou toque em um atalho.
                 </p>
               )}
             </section>
@@ -4095,7 +4942,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Painel de Som Ambiente / Ruído Branco aberto pelo ícone de configurações */}
             {showAmbientPanel && (
               <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
@@ -4130,7 +4976,6 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Layout de troca entre os sons ambientais */}
                 <div className="grid grid-cols-2 gap-2">
                   {AMBIENT_SOUNDS.map((snd) => {
                     const selected = state.ambientSound.soundId === snd.id;
@@ -4172,7 +5017,6 @@ export default function App() {
                   })}
                 </div>
 
-                {/* Barra de volume de 1 a 5 (com nível 5 baixo/relaxante) */}
                 <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
@@ -4432,6 +5276,86 @@ export default function App() {
                 </div>
               </div>
 
+              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label
+                      htmlFor="profile-calorie-goal-input"
+                      className="text-[11px] text-zinc-400 flex items-center gap-1"
+                    >
+                      <Utensils className="w-3 h-3 text-orange-400" />
+                      <span>Meta Diária de Calorias (kcal)</span>
+                    </label>
+                    <span className="text-[10px] text-zinc-500 block">
+                      {formatKcalLabel(state.calorieGoal)} • {MIN_CALORIE_GOAL} a {MAX_CALORIE_GOAL} kcal
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState((prev) => ({ ...prev, calorieGoal: recommendedCalories }));
+                      setCalorieGoalDraft(String(recommendedCalories));
+                      triggerToast('Meta calórica ajustada para ' + recommendedCalories + ' kcal');
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-[11px] font-semibold text-orange-300"
+                  >
+                    Peso ({recommendedCalories} kcal)
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    id="profile-calorie-goal-input"
+                    type="text"
+                    inputMode="numeric"
+                    value={calorieGoalDraft}
+                    onChange={(e) => setCalorieGoalDraft(e.target.value)}
+                    onBlur={(e) => saveCalorieGoalDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        saveCalorieGoalDraft(e.currentTarget.value);
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-24 bg-zinc-900 border border-zinc-800 focus:border-orange-500 rounded-xl px-2.5 py-1.5 text-base font-bold tabular-nums text-orange-300 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => saveCalorieGoalDraft(calorieGoalDraft)}
+                    className="px-2.5 py-1.5 rounded-xl bg-orange-500/15 border border-orange-500/30 text-[11px] font-bold text-orange-300"
+                  >
+                    Salvar
+                  </button>
+                  <div className="ml-auto flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          calorieGoal: clampCalorieGoal(prev.calorieGoal - 100)
+                        }))
+                      }
+                      className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
+                    >
+                      -100
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          calorieGoal: clampCalorieGoal(prev.calorieGoal + 100)
+                        }))
+                      }
+                      className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
+                    >
+                      +100
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] text-zinc-400 block">IMC Calculado</span>
@@ -4446,11 +5370,12 @@ export default function App() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#09090B]/90 backdrop-blur-xl border-t border-zinc-900 px-3 py-2.5 z-40">
-        <div className="grid grid-cols-5 gap-1">
+      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#09090B]/90 backdrop-blur-xl border-t border-zinc-900 px-2 py-2.5 z-40">
+        <div className="grid grid-cols-6 gap-0.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
             { id: 'water', label: 'Água', icon: Droplets },
+            { id: 'calories', label: 'Calorias', icon: Utensils },
             { id: 'workout', label: 'Treino', icon: Dumbbell },
             { id: 'alarms', label: 'Alarmes', icon: AlarmClock },
             { id: 'profile', label: 'Perfil', icon: User }
@@ -4467,8 +5392,8 @@ export default function App() {
                     : 'text-zinc-500 hover:text-zinc-300'
                 )}
               >
-                <Icon className="w-5 h-5 mb-1" />
-                <span className="text-[10px] font-medium">{tab.label}</span>
+                <Icon className="w-4 h-4 mb-1" />
+                <span className="text-[9px] font-medium tracking-tight">{tab.label}</span>
               </button>
             );
           })}
