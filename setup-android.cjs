@@ -3,18 +3,6 @@ const path = require("path");
 
 const manifestPath = "android/app/src/main/AndroidManifest.xml";
 
-const appGradlePath = "android/app/build.gradle";
-if (fs.existsSync(appGradlePath)) {
-  let g = fs.readFileSync(appGradlePath, "utf8");
-  if (!g.includes("androidx.media:media") && g.includes("dependencies {")) {
-    g = g.replace(
-      "dependencies {",
-      'dependencies {\n    implementation "androidx.media:media:1.7.0"'
-    );
-    fs.writeFileSync(appGradlePath, g, "utf8");
-  }
-}
-
 if (fs.existsSync(manifestPath)) {
   let xml = fs.readFileSync(manifestPath, "utf8");
   if (!xml.includes("xmlns:tools=")) {
@@ -569,11 +557,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Build;
 import android.os.IBinder;
-import android.support.v4.media.MediaMetadataCompat;
-import android.support.v4.media.session.MediaSessionCompat;
-import android.support.v4.media.session.PlaybackStateCompat;
 import androidx.core.app.NotificationCompat;
-import androidx.media.app.NotificationCompat.MediaStyle;
 
 public class AmbientSoundService extends Service {
     public static final String CHANNEL_ID = "apexpulse_ambient_player";
@@ -590,8 +574,6 @@ public class AmbientSoundService extends Service {
     public static volatile String currentSoundId = "white";
     public static volatile int currentVolumeLevel = 2;
 
-    private MediaSessionCompat mediaSession;
-
     public static void savePrefs(Context ctx) {
         try {
             ctx.getSharedPreferences("apexpulse_ambient_prefs", Context.MODE_PRIVATE)
@@ -604,58 +586,6 @@ public class AmbientSoundService extends Service {
     }
 
     @Override
-    public void onCreate() {
-        super.onCreate();
-        try {
-            mediaSession = new MediaSessionCompat(this, "ApexPulseAmbientMedia");
-            mediaSession.setCallback(new MediaSessionCompat.Callback() {
-                @Override
-                public void onPlay() {
-                    isPlaying = true;
-                    savePrefs(AmbientSoundService.this);
-                    updateMediaSessionState();
-                    refreshNotification();
-                }
-
-                @Override
-                public void onPause() {
-                    isPlaying = false;
-                    savePrefs(AmbientSoundService.this);
-                    updateMediaSessionState();
-                    refreshNotification();
-                }
-
-                @Override
-                public void onSkipToNext() {
-                    currentVolumeLevel = clampLevel(currentVolumeLevel + 1);
-                    if (!isPlaying) isPlaying = true;
-                    savePrefs(AmbientSoundService.this);
-                    updateMediaSessionState();
-                    refreshNotification();
-                }
-
-                @Override
-                public void onSkipToPrevious() {
-                    currentVolumeLevel = clampLevel(currentVolumeLevel - 1);
-                    if (!isPlaying) isPlaying = true;
-                    savePrefs(AmbientSoundService.this);
-                    updateMediaSessionState();
-                    refreshNotification();
-                }
-
-                @Override
-                public void onStop() {
-                    isPlaying = false;
-                    savePrefs(AmbientSoundService.this);
-                    stopForeground(true);
-                    stopSelf();
-                }
-            });
-            mediaSession.setActive(true);
-        } catch (Exception ignored) {}
-    }
-
-    @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         createNotificationChannel();
         String action = intent != null ? intent.getAction() : ACTION_START;
@@ -663,7 +593,6 @@ public class AmbientSoundService extends Service {
         if (ACTION_STOP.equals(action)) {
             isPlaying = false;
             savePrefs(this);
-            updateMediaSessionState();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
@@ -700,7 +629,6 @@ public class AmbientSoundService extends Service {
         }
 
         savePrefs(this);
-        updateMediaSessionState();
         refreshNotification();
         return START_STICKY;
     }
@@ -715,43 +643,6 @@ public class AmbientSoundService extends Service {
                 if (nm != null) nm.notify(NOTIF_ID, notification);
             } catch (Exception ignored2) {}
         }
-    }
-
-    private void updateMediaSessionState() {
-        if (mediaSession == null) return;
-        try {
-            String soundName = getSoundDisplayName(currentSoundId);
-            String bar = buildVolumeBar(currentVolumeLevel);
-            Bitmap art = createSoundArtworkBitmap(currentSoundId, currentVolumeLevel, isPlaying);
-
-            MediaMetadataCompat metadata = new MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, soundName)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "ApexPulse • Vol " + bar + " (" + currentVolumeLevel + "/5)")
-                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Som Ambiente")
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, 5L)
-                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art)
-                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, art)
-                .build();
-            mediaSession.setMetadata(metadata);
-
-            int playbackState = isPlaying
-                ? PlaybackStateCompat.STATE_PLAYING
-                : PlaybackStateCompat.STATE_PAUSED;
-
-            long actions =
-                PlaybackStateCompat.ACTION_PLAY |
-                PlaybackStateCompat.ACTION_PAUSE |
-                PlaybackStateCompat.ACTION_PLAY_PAUSE |
-                PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS |
-                PlaybackStateCompat.ACTION_SKIP_TO_NEXT |
-                PlaybackStateCompat.ACTION_STOP;
-
-            PlaybackStateCompat state = new PlaybackStateCompat.Builder()
-                .setActions(actions)
-                .setState(playbackState, (long) currentVolumeLevel, isPlaying ? 1.0f : 0.0f)
-                .build();
-            mediaSession.setPlaybackState(state);
-        } catch (Exception ignored) {}
     }
 
     private int clampLevel(int lvl) {
@@ -802,15 +693,13 @@ public class AmbientSoundService extends Service {
         bgPaint.setShader(new LinearGradient(0, 0, size, size, cStart, cEnd, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(new RectF(0, 0, size, size), 36f, 36f, bgPaint);
 
-        // Anel sutil interno
         Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeWidth(4f);
         ringPaint.setColor(accent);
-        ringPaint.setAlpha(110);
+        ringPaint.setAlpha(120);
         canvas.drawRoundRect(new RectF(14f, 14f, size - 14f, size - 14f), 28f, 28f, ringPaint);
 
-        // Barras de equalizador / volume 1 a 5 no centro da arte
         Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         float[] heights = {54f, 88f, 118f, 88f, 54f};
         float barW = 16f;
@@ -829,7 +718,6 @@ public class AmbientSoundService extends Service {
             canvas.drawRoundRect(new RectF(left, top, left + barW, top + h), 8f, 8f, barPaint);
         }
 
-        // Indicador discreto de nível "1..5" na base da capa
         Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         txtPaint.setColor(Color.WHITE);
         txtPaint.setTextSize(24f);
@@ -870,19 +758,14 @@ public class AmbientSoundService extends Service {
         PendingIntent stopPi = buildServiceActionPi(ACTION_STOP, 9055, -1);
 
         String soundName = getSoundDisplayName(currentSoundId);
+        String statusLabel = isPlaying ? "Tocando" : "Pausado";
         String bar = buildVolumeBar(currentVolumeLevel);
         Bitmap largeArt = createSoundArtworkBitmap(currentSoundId, currentVolumeLevel, isPlaying);
-
-        MediaStyle mediaStyle = new MediaStyle()
-            .setShowActionsInCompactView(0, 1, 2);
-        if (mediaSession != null) {
-            mediaStyle.setMediaSession(mediaSession.getSessionToken());
-        }
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setLargeIcon(largeArt)
-            .setContentTitle(soundName)
+            .setContentTitle(soundName + " • " + statusLabel)
             .setContentText("Volume: " + bar + "  " + currentVolumeLevel + "/5")
             .setSubText("ApexPulse")
             .setContentIntent(contentPi)
@@ -892,29 +775,38 @@ public class AmbientSoundService extends Service {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setStyle(mediaStyle)
-            .addAction(android.R.drawable.ic_media_previous, "Diminuir Volume", volDownPi)
+            .addAction(android.R.drawable.ic_media_previous, "− Vol", volDownPi)
             .addAction(
                 isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
                 isPlaying ? "Pausar" : "Play",
                 togglePi
             )
-            .addAction(android.R.drawable.ic_media_next, "Aumentar Volume", volUpPi)
+            .addAction(android.R.drawable.ic_media_next, "+ Vol", volUpPi)
             .setDeleteIntent(stopPi);
 
         return builder.build();
     }
 
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Player de Som Ambiente",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("Player de som ambiente com capa, volume 1 a 5 e controlos de reprodução");
+                ch.setShowBadge(false);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
     @Override
     public void onDestroy() {
         isPlaying = false;
-        if (mediaSession != null) {
-            try {
-                mediaSession.setActive(false);
-                mediaSession.release();
-            } catch (Exception ignored) {}
-            mediaSession = null;
-        }
         super.onDestroy();
     }
 
