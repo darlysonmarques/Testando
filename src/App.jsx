@@ -59,11 +59,13 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Eye,
-  EyeOff
+  EyeOff,
+  ChevronLeft,
+  Pencil
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v52_state';
+const STORAGE_KEY = 'apexpulse_v53_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -905,6 +907,7 @@ export default function App() {
   const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
   const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
   const [financePrivacy, setFinancePrivacy] = useState(false);
+  const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
   const [financeMonthFilter, setFinanceMonthFilter] = useState(() => getTodayKey().slice(0, 7));
   const [financeTypeFilter, setFinanceTypeFilter] = useState('all'); // 'all' | 'expense' | 'income'
   const [financePriorityFilter, setFinancePriorityFilter] = useState('all'); // 'all' | 'high' | 'medium' | 'low'
@@ -1861,9 +1864,9 @@ export default function App() {
   };
 
   const FINANCE_EXPENSE_TYPES = [
-    { id: 'essencial', label: 'Essencial / Fixa', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30', dot: '#38BDF8' },
-    { id: 'rotina', label: 'Rotina / Lazer', badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30', dot: '#E879F9' },
-    { id: 'objetivo', label: 'Projetos / Metas', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' }
+    { id: 'essencial', label: 'Essencial', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30', dot: '#38BDF8' },
+    { id: 'rotina', label: 'Lazer', badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30', dot: '#E879F9' },
+    { id: 'objetivo', label: 'Projetos', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' }
   ];
 
   const FINANCE_PRIORITIES = [
@@ -1871,6 +1874,24 @@ export default function App() {
     { id: 'medium', label: 'Média', hint: 'Planejada / Ajustável', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: '#FBBF24' },
     { id: 'low', label: 'Baixa', hint: 'Opcional / Pode esperar', badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40', bar: '#A1A1AA' }
   ];
+
+  const formatFinanceMonthLabel = (ym) => {
+    const clean = String(ym || getTodayKey().slice(0, 7));
+    const [yStr, mStr] = clean.split('-');
+    const year = Number(yStr) || new Date().getFullYear();
+    const monthIdx = Math.max(0, Math.min(11, (Number(mStr) || 1) - 1));
+    const monthName = MONTHS_PT[monthIdx] || 'Mês';
+    const currentYear = new Date().getFullYear();
+    return year === currentYear ? monthName : `${monthName.slice(0, 3)}/${String(year).slice(-2)}`;
+  };
+
+  const shiftFinanceMonth = (delta) => {
+    const clean = String(financeMonthFilter || getTodayKey().slice(0, 7));
+    const [yStr, mStr] = clean.split('-');
+    const d = new Date(Number(yStr) || new Date().getFullYear(), ((Number(mStr) || 1) - 1) + delta, 1);
+    const nextYm = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    setFinanceMonthFilter(nextYm);
+  };
 
   const formatBRL = (val) => {
     if (financePrivacy) return 'R$ •••••';
@@ -1889,6 +1910,7 @@ export default function App() {
         entries: Array.isArray(prev.finances?.entries) ? prev.finances.entries : []
       }
     }));
+    setEditingFinanceBalance(false);
   };
 
   const handleAddFinanceEntry = (e) => {
@@ -1896,7 +1918,7 @@ export default function App() {
     const cleaned = String(financeAmount || '').replace(',', '.').replace(/[^0-9.]/g, '');
     const amount = parseFloat(cleaned);
     if (!Number.isFinite(amount) || amount <= 0) {
-      triggerToast('Informe um valor válido maior que zero');
+      triggerToast('Informe um valor maior que zero');
       return;
     }
     const cleanTitle = (financeTitle || '').trim() || (
@@ -1905,7 +1927,9 @@ export default function App() {
         : FINANCE_EXPENSE_TYPES.find((t) => t.id === financeExpenseType)?.label || 'Despesa'
     );
     const now = new Date();
-    const dateKey = getTodayKey(now);
+    const todayStr = getTodayKey(now);
+    const targetMonth = financeMonthFilter || todayStr.slice(0, 7);
+    const dateKey = targetMonth === todayStr.slice(0, 7) ? todayStr : `${targetMonth}-01`;
     const newEntry = {
       id: 'fin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       kind: financeKind,
@@ -1916,7 +1940,7 @@ export default function App() {
       recurring: Boolean(financeRecurring),
       paid: true,
       date: dateKey,
-      monthKey: dateKey.slice(0, 7)
+      monthKey: targetMonth
     };
 
     setState((prev) => {
@@ -1976,7 +2000,7 @@ export default function App() {
         }
       };
     });
-    triggerToast('Lançamento removido');
+    triggerToast('Movimentação removida');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -4392,25 +4416,51 @@ export default function App() {
 
               return (
                 <div className="space-y-4">
-                  {/* Resumo geral: Valor Total, Entradas, Despesas e Privacidade */}
+                  {/* Resumo geral: Saldo total, seletor de mês limpo e privacidade */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
-                          Valor Total Disponível
+                          Saldo total
                         </span>
-                        <strong className="text-2xl font-extrabold tabular-nums text-zinc-100">
-                          {formatBRL(finData.totalBalance)}
-                        </strong>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <strong className="text-2xl font-extrabold tabular-nums text-zinc-100 truncate">
+                            {formatBRL(finData.totalBalance)}
+                          </strong>
+                          <button
+                            type="button"
+                            onClick={() => setEditingFinanceBalance((prev) => !prev)}
+                            title="Editar saldo total"
+                            className="p-1.5 rounded-xl bg-zinc-950/90 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition shrink-0"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="month"
-                          value={financeMonthFilter}
-                          onChange={(e) => setFinanceMonthFilter(e.target.value || getTodayKey().slice(0, 7))}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 tabular-nums"
-                        />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-1 py-1">
+                          <button
+                            type="button"
+                            onClick={() => shiftFinanceMonth(-1)}
+                            title="Mês anterior"
+                            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 transition"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="px-2 text-xs font-bold text-zinc-100 min-w-[78px] text-center">
+                            {formatFinanceMonthLabel(financeMonthFilter)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => shiftFinanceMonth(1)}
+                            title="Próximo mês"
+                            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 transition"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => setFinancePrivacy((prev) => !prev)}
@@ -4422,18 +4472,26 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2">
-                      <span className="text-[11px] text-zinc-400 shrink-0">Ajustar saldo total (R$):</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        defaultValue={finData.totalBalance || ''}
-                        key={'bal_' + String(finData.totalBalance)}
-                        onBlur={(e) => handleUpdateFinanceTotal(e.target.value)}
-                        placeholder="0.00"
-                        className="w-full bg-transparent text-xs font-semibold text-zinc-100 tabular-nums focus:outline-none text-right"
-                      />
-                    </div>
+                    {editingFinanceBalance && (
+                      <div className="flex items-center gap-2 bg-zinc-950/90 border border-emerald-500/35 rounded-2xl px-3 py-2">
+                        <span className="text-[11px] text-zinc-300 shrink-0">Novo saldo (R$):</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          autoFocus
+                          defaultValue={finData.totalBalance || ''}
+                          onBlur={(e) => handleUpdateFinanceTotal(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleUpdateFinanceTotal(e.currentTarget.value);
+                            }
+                          }}
+                          placeholder="0,00"
+                          className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none text-right"
+                        />
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
                       <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
@@ -4455,7 +4513,7 @@ export default function App() {
                         </strong>
                       </div>
                       <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
-                        <span className="text-[10px] text-zinc-400 block">Balanço mês</span>
+                        <span className="text-[10px] text-zinc-400 block">Resultado</span>
                         <strong className={'font-bold block mt-0.5 truncate ' + (netMonth >= 0 ? 'text-zinc-100' : 'text-rose-300')}>
                           {formatBRL(netMonth)}
                         </strong>
@@ -4463,7 +4521,7 @@ export default function App() {
                     </div>
                   </section>
 
-                  {/* Novo lançamento rápido */}
+                  {/* Novo lançamento */}
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-zinc-100">Novo lançamento</h3>
@@ -4506,7 +4564,7 @@ export default function App() {
                         type="text"
                         value={financeTitle}
                         onChange={(e) => setFinanceTitle(e.target.value)}
-                        placeholder="Descrição (ex: Mercado, Luz)"
+                        placeholder="Nome (ex: Mercado)"
                         className="bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                       />
                     </div>
@@ -4515,7 +4573,7 @@ export default function App() {
                       <>
                         <div className="space-y-1.5">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                            Tipo de despesa
+                            Categoria
                           </span>
                           <div className="grid grid-cols-3 gap-1.5">
                             {FINANCE_EXPENSE_TYPES.map((t) => (
@@ -4537,7 +4595,7 @@ export default function App() {
 
                         <div className="space-y-1.5">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                            Nível de prioridade
+                            Prioridade
                           </span>
                           <div className="grid grid-cols-3 gap-1.5">
                             {FINANCE_PRIORITIES.map((p) => (
@@ -4567,23 +4625,23 @@ export default function App() {
                           onChange={(e) => setFinanceRecurring(e.target.checked)}
                           className="rounded accent-emerald-400"
                         />
-                        <span>Mensal recorrente</span>
+                        <span>Repetir todo mês</span>
                       </label>
 
                       <button
                         type="submit"
                         className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition"
                       >
-                        Registrar
+                        Salvar
                       </button>
                     </div>
                   </form>
 
-                  {/* Resumo por Tipo de Despesa e Prioridade */}
+                  {/* Resumo por Categoria e Prioridade */}
                   <section className="grid grid-cols-1 gap-3">
                     <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        Despesas por tipo no mês
+                        Gastos por categoria
                       </h3>
                       <div className="space-y-2">
                         {expenseByType.map((row) => {
@@ -4605,7 +4663,7 @@ export default function App() {
 
                     <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        Despesas por prioridade no mês
+                        Gastos por prioridade
                       </h3>
                       <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
                         {expenseByPriority.map((p) => (
@@ -4622,17 +4680,17 @@ export default function App() {
                     </div>
                   </section>
 
-                  {/* Filtros e lista de lançamentos */}
+                  {/* Filtros e histórico do mês */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-zinc-100">Lançamentos do mês</h3>
+                      <h3 className="text-sm font-bold text-zinc-100">Histórico do mês</h3>
                       <div className="flex items-center gap-1.5 text-[11px]">
                         <select
                           value={financeTypeFilter}
                           onChange={(e) => setFinanceTypeFilter(e.target.value)}
                           className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
                         >
-                          <option value="all">Todos</option>
+                          <option value="all">Tipo: Todos</option>
                           <option value="expense">Despesas</option>
                           <option value="income">Entradas</option>
                         </select>
@@ -4672,7 +4730,7 @@ export default function App() {
                                   )}
                                   {!isInc && pObj && (
                                     <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + pObj.badge}>
-                                      Prio {pObj.label}
+                                      {pObj.label}
                                     </span>
                                   )}
                                   {item.recurring && (
@@ -4714,14 +4772,13 @@ export default function App() {
                       </div>
                     ) : (
                       <p className="text-xs text-zinc-400 text-center py-4">
-                        Nenhum lançamento registrado neste mês com os filtros atuais.
+                        Nenhuma movimentação neste mês.
                       </p>
                     )}
                   </section>
                 </div>
               );
-            })()}
-          </div>
+            })()}          </div>
         )}
 
         {activeTab === 'nutrition' && (
