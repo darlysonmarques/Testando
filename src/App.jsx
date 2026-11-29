@@ -50,11 +50,12 @@ import {
   Trophy,
   Star,
   ChevronDown,
-  X
+  X,
+  History
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v27_state';
+const STORAGE_KEY = 'apexpulse_v28_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -834,8 +835,12 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('today');
-  const [activeSession, setActiveSession] = useState(null); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, exercises }
-  const [workoutCelebration, setWorkoutCelebration] = useState(null); // { workoutNumber, routineName, dateLabel, elapsedSeconds, totalVolumeKg, prsCount, xpEarned, exerciseSummaries }
+  const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'history'
+  const [activeSession, setActiveSession] = useState(null); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, activeRestSetId, exercises }
+  const [workoutCelebration, setWorkoutCelebration] = useState(null);
+  const [rirDrafts, setRirDrafts] = useState({}); // { [setId]: string }
+  const [inlineRestEditingSetId, setInlineRestEditingSetId] = useState(null);
+  const [inlineRestDraft, setInlineRestDraft] = useState('90');
   const [nutritionSubTab, setNutritionSubTab] = useState('calories');
   const [toast, setToast] = useState(null);
   const [ringingAlarm, setRingingAlarm] = useState(null);
@@ -1967,6 +1972,7 @@ export default function App() {
     if (!restActive) return;
     if (restSeconds <= 0) {
       setRestActive(false);
+      playWorkoutSoundFx('rest_end');
       triggerToast('Descanso concluído! Próxima série.');
       return;
     }
@@ -1974,6 +1980,8 @@ export default function App() {
       setRestSeconds((prev) => {
         if (prev <= 1) {
           setRestActive(false);
+          playWorkoutSoundFx('rest_end');
+          triggerToast('Descanso concluído! Próxima série.');
           return 0;
         }
         return prev - 1;
@@ -2421,26 +2429,82 @@ export default function App() {
     }));
   };
 
+  const [activeRestAnchorId, setActiveRestAnchorId] = useState(null);
+
+  const startRestCountdown = (anchorId = null, customDuration = null) => {
+    const targetRest = clampRange(
+      Number(customDuration ?? state.restDefaultSeconds ?? restDuration ?? 90),
+      MIN_REST_SEC,
+      MAX_REST_SEC,
+      90
+    );
+    if (anchorId) setActiveRestAnchorId(anchorId);
+    setRestDuration(targetRest);
+    setRestSeconds(targetRest);
+    setRestActive(true);
+  };
+
   const toggleSetDone = (exId, setId) => {
     updateActiveRoutineExercises((exercises) =>
       exercises.map((ex) => {
         if (ex.id !== exId) return ex;
+        const updatedSets = ex.sets.map((s) => {
+          if (s.id !== setId) return s;
+          const nextDone = !s.done;
+          if (nextDone) {
+            startRestCountdown(setId);
+          }
+          return { ...s, done: nextDone };
+        });
+        const allExerciseDone = updatedSets.length > 0 && updatedSets.every((s) => s.done);
+        if (allExerciseDone) {
+          triggerToast(`Exercício concluído: ${ex.name} • Descanso iniciado`);
+        }
         return {
           ...ex,
-          sets: ex.sets.map((s) => {
-            if (s.id !== setId) return s;
-            const nextDone = !s.done;
-            if (nextDone) {
-              const targetRest = state.restDefaultSeconds || restDuration || 90;
-              setRestDuration(targetRest);
-              setRestSeconds(targetRest);
-              setRestActive(true);
-            }
-            return { ...s, done: nextDone };
-          })
+          sets: updatedSets
         };
       })
     );
+  };
+
+  const clampRirValue = (raw) => {
+    const str = String(raw ?? '').trim();
+    if (str === '') return 0;
+    const num = Math.floor(Number(str));
+    if (!Number.isFinite(num)) return 0;
+    if (num < 0) return 0;
+    if (num > 6) return 6;
+    return num;
+  };
+
+  const handleRirDraftChange = (setId, rawInput) => {
+    const cleaned = rawInput.replace(/[^0-9]/g, '').slice(0, 1);
+    setRirDrafts((prev) => ({ ...prev, [setId]: cleaned }));
+  };
+
+  const commitRoutineRirDraft = (exId, setId, fallbackVal) => {
+    const hasDraft = Object.prototype.hasOwnProperty.call(rirDrafts, setId);
+    const raw = hasDraft ? rirDrafts[setId] : String(fallbackVal ?? 0);
+    const finalVal = clampRirValue(raw);
+    updateSetField(exId, setId, 'rir', finalVal);
+    setRirDrafts((prev) => {
+      const next = { ...prev };
+      delete next[setId];
+      return next;
+    });
+  };
+
+  const commitSessionRirDraft = (exId, setId, fallbackVal) => {
+    const hasDraft = Object.prototype.hasOwnProperty.call(rirDrafts, setId);
+    const raw = hasDraft ? rirDrafts[setId] : String(fallbackVal ?? 0);
+    const finalVal = clampRirValue(raw);
+    updateSessionSetField(exId, setId, 'rir', finalVal);
+    setRirDrafts((prev) => {
+      const next = { ...prev };
+      delete next[setId];
+      return next;
+    });
   };
 
   const updateSetField = (exId, setId, field, value) => {
@@ -2582,6 +2646,51 @@ export default function App() {
     triggerToast('Treino removido');
   };
 
+  const playWorkoutSoundFx = (type) => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      const scheduleTone = (freq, startOffset, duration, gainPeak = 0.14, wave = 'triangle') => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.0001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + duration + 0.03);
+      };
+
+      if (type === 'start') {
+        // Arranque firme de início de treino
+        scheduleTone(523.25, 0.0, 0.14, 0.13, 'triangle');
+        scheduleTone(659.25, 0.11, 0.2, 0.15, 'triangle');
+      } else if (type === 'rest_end') {
+        // Aviso duplo limpo quando o descanso termina
+        scheduleTone(880, 0.0, 0.14, 0.15, 'sine');
+        scheduleTone(1046.5, 0.18, 0.24, 0.17, 'sine');
+      } else if (type === 'complete') {
+        // Fanfarra curta de conquista ao concluir o treino
+        scheduleTone(523.25, 0.0, 0.16, 0.15, 'triangle');
+        scheduleTone(659.25, 0.12, 0.16, 0.15, 'triangle');
+        scheduleTone(783.99, 0.24, 0.18, 0.16, 'triangle');
+        scheduleTone(1046.5, 0.38, 0.42, 0.2, 'triangle');
+      }
+
+      setTimeout(() => {
+        try {
+          ctx.close();
+        } catch {}
+      }, 1400);
+    } catch {}
+  };
+
   const formatDurationCompact = (totalSec) => {
     const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
     const hrs = Math.floor(sec / 3600);
@@ -2634,8 +2743,10 @@ export default function App() {
       startedAt: Date.now(),
       elapsedSeconds: 0,
       minimized: false,
+      activeRestSetId: null,
       exercises: clonedExercises
     });
+    playWorkoutSoundFx('start');
     triggerToast('Treino iniciado: ' + routine.name);
   };
 
@@ -2661,25 +2772,37 @@ export default function App() {
   const toggleSessionSetDone = (exId, setId) => {
     setActiveSession((prev) => {
       if (!prev) return null;
+      let triggeredRestSetId = prev.activeRestSetId;
+      let completedExerciseName = null;
+
+      const nextExercises = prev.exercises.map((ex) => {
+        if (ex.id !== exId) return ex;
+        const updatedSets = ex.sets.map((s) => {
+          if (s.id !== setId) return s;
+          const nextDone = !s.done;
+          if (nextDone) {
+            triggeredRestSetId = setId;
+            startRestCountdown(setId);
+          }
+          return { ...s, done: nextDone };
+        });
+        if (updatedSets.length > 0 && updatedSets.every((s) => s.done)) {
+          completedExerciseName = ex.name;
+        }
+        return {
+          ...ex,
+          sets: updatedSets
+        };
+      });
+
+      if (completedExerciseName) {
+        triggerToast(`Exercício concluído: ${completedExerciseName} • Descanso iniciado`);
+      }
+
       return {
         ...prev,
-        exercises: prev.exercises.map((ex) => {
-          if (ex.id !== exId) return ex;
-          return {
-            ...ex,
-            sets: ex.sets.map((s) => {
-              if (s.id !== setId) return s;
-              const nextDone = !s.done;
-              if (nextDone) {
-                const targetRest = state.restDefaultSeconds || restDuration || 90;
-                setRestDuration(targetRest);
-                setRestSeconds(targetRest);
-                setRestActive(true);
-              }
-              return { ...s, done: nextDone };
-            })
-          };
-        })
+        activeRestSetId: triggeredRestSetId,
+        exercises: nextExercises
       };
     });
   };
@@ -2723,43 +2846,54 @@ export default function App() {
     let totalVolumeKg = 0;
     let prsCount = 0;
     const exerciseSummaries = [];
+    const skippedExercises = [];
+    const prDetails = [];
     const nextHistory = { ...(state.exerciseHistory || {}) };
 
     activeSession.exercises.forEach((ex) => {
       const doneSets = ex.sets.filter((s) => s.done);
-      const consideredSets = doneSets.length > 0 ? doneSets : ex.sets;
+      const wasDone = doneSets.length > 0;
+      const consideredSets = wasDone ? doneSets : ex.sets;
       const validSets = consideredSets.filter((s) => s.type !== 'AQ');
       const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
 
       let bestSet = null;
       let bestScore = -1;
 
-      consideredSets.forEach((s) => {
-        const w = Math.max(0, Number(s.weight) || 0);
-        const r = Math.max(0, Number(s.reps) || 0);
-        if (s.done) {
+      if (wasDone) {
+        doneSets.forEach((s) => {
+          const w = Math.max(0, Number(s.weight) || 0);
+          const r = Math.max(0, Number(s.reps) || 0);
           totalVolumeKg += w * r;
-        }
-        const score = w * (1 + r / 30);
-        if (score >= bestScore && (w > 0 || r > 0)) {
-          bestScore = score;
-          bestSet = { weight: w, reps: r, rir: Number(s.rir) };
-        }
-      });
+          const score = w * (1 + r / 30);
+          if (score >= bestScore && (w > 0 || r > 0)) {
+            bestScore = score;
+            bestSet = { weight: w, reps: r, rir: clampRirValue(s.rir) };
+          }
+        });
+      } else {
+        skippedExercises.push(ex.name);
+      }
 
       const key = ex.name.toLowerCase();
       const prevBestScore = Number(nextHistory[key]?.bestScore || 0);
-      const isPR = bestScore > 0 && prevBestScore > 0 && bestScore > prevBestScore;
-      if (isPR) prsCount += 1;
+      const isPR = wasDone && bestScore > 0 && prevBestScore > 0 && bestScore > prevBestScore;
+      if (isPR && bestSet) {
+        prsCount += 1;
+        prDetails.push({
+          exerciseName: ex.name,
+          bestSetLabel: `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}`
+        });
+      }
 
-      if (consideredSets.length > 0) {
+      if (wasDone) {
         nextHistory[key] = {
           bestScore: Math.max(prevBestScore, bestScore),
-          sets: consideredSets.map((s) => ({
+          sets: doneSets.map((s) => ({
             type: s.type,
             weight: Number(s.weight) || 0,
             reps: Number(s.reps) || 0,
-            rir: Number(s.rir) || 0
+            rir: clampRirValue(s.rir)
           }))
         };
       }
@@ -2767,10 +2901,14 @@ export default function App() {
       exerciseSummaries.push({
         id: ex.id,
         name: ex.name,
-        setsCount: setsForSummary.length,
+        wasDone,
+        setsCount: wasDone ? setsForSummary.length : 0,
+        plannedSetsCount: ex.sets.length,
         bestSetLabel: bestSet
-          ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ''}`
-          : '—',
+          ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}`
+          : wasDone
+          ? 'Concluído'
+          : 'Não feito',
         isPR
       });
     });
@@ -2785,23 +2923,26 @@ export default function App() {
       year: 'numeric'
     }) + ' às ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 
+    const logEntry = {
+      id: 'wlog-' + Date.now(),
+      workoutNumber: nextWorkoutNumber,
+      routineName: activeSession.routineName,
+      routineFocus: activeSession.routineFocus,
+      dateLabel,
+      elapsedSeconds,
+      totalVolumeKg: Math.round(totalVolumeKg),
+      prsCount,
+      prDetails,
+      skippedExercises,
+      exerciseSummaries
+    };
+
     setState((prev) => ({
       ...prev,
       workoutCompletedToday: true,
       workoutCount: nextWorkoutNumber,
       exerciseHistory: nextHistory,
-      workoutLogs: [
-        {
-          id: 'wlog-' + Date.now(),
-          workoutNumber: nextWorkoutNumber,
-          routineName: activeSession.routineName,
-          dateLabel,
-          elapsedSeconds,
-          totalVolumeKg: Math.round(totalVolumeKg),
-          prsCount
-        },
-        ...(prev.workoutLogs || []).slice(0, 29)
-      ],
+      workoutLogs: [logEntry, ...(prev.workoutLogs || []).slice(0, 49)],
       routines: prev.routines.map((rt) =>
         rt.id === activeSession.routineId
           ? {
@@ -2815,7 +2956,7 @@ export default function App() {
                     ...rest,
                     weight: Number(rest.weight) || 0,
                     reps: Number(rest.reps) || 0,
-                    rir: Number(rest.rir) || 0
+                    rir: clampRirValue(rest.rir)
                   }))
                 };
               })
@@ -2826,6 +2967,8 @@ export default function App() {
       xp: prev.xp + earnedXp
     }));
 
+    setRestActive(false);
+    playWorkoutSoundFx('complete');
     setWorkoutCelebration({
       workoutNumber: nextWorkoutNumber,
       routineName: activeSession.routineName,
@@ -2833,6 +2976,8 @@ export default function App() {
       elapsedSeconds,
       totalVolumeKg: Math.round(totalVolumeKg),
       prsCount,
+      prDetails,
+      skippedExercises,
       xpEarned: earnedXp,
       exerciseSummaries
     });
@@ -5007,7 +5152,173 @@ export default function App() {
         )}
 
         {activeTab === 'workout' && (
-          <>
+          <div className="space-y-5">
+            {/* Seletor rápido no topo para alternar entre Treino e Histórico */}
+            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
+              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+                <button
+                  type="button"
+                  onClick={() => setWorkoutSubTab('workout')}
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                    workoutSubTab === 'workout'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Dumbbell className="w-4 h-4" />
+                  <span>Treino</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkoutSubTab('history')}
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                    workoutSubTab === 'history'
+                      ? 'bg-violet-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <History className="w-4 h-4" />
+                  <span>Histórico</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => setWorkoutSubTab('workout')}
+                  className={'px-3 py-2 rounded-xl border text-left transition ' + (
+                    workoutSubTab === 'workout'
+                      ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+                      : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
+                  )}
+                >
+                  <span className="block text-[10px] text-zinc-400">Ficha selecionada</span>
+                  <strong className="font-bold text-zinc-100 truncate block">
+                    {activeRoutine ? activeRoutine.name : 'Nenhum treino'}
+                  </strong>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkoutSubTab('history')}
+                  className={'px-3 py-2 rounded-xl border text-left transition ' + (
+                    workoutSubTab === 'history'
+                      ? 'bg-violet-500/10 border-violet-500/35 text-violet-200'
+                      : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
+                  )}
+                >
+                  <span className="block text-[10px] text-zinc-400">Treinos concluídos</span>
+                  <strong className="font-bold text-zinc-100">
+                    {(state.workoutLogs || []).length} registrados
+                  </strong>
+                </button>
+              </div>
+            </section>
+
+            {workoutSubTab === 'history' ? (
+              <div className="space-y-4">
+                {(state.workoutLogs || []).length > 0 ? (
+                  (state.workoutLogs || []).map((log) => (
+                    <div
+                      key={log.id}
+                      className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-extrabold tabular-nums">
+                              Treino #{log.workoutNumber}
+                            </span>
+                            <h3 className="font-bold text-sm text-zinc-100">{log.routineName}</h3>
+                          </div>
+                          <p className="text-[11px] text-zinc-400 capitalize mt-1">{log.dateLabel}</p>
+                        </div>
+
+                        {Number(log.prsCount) > 0 && (
+                          <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold flex items-center gap-1 shrink-0">
+                            <Trophy className="w-3.5 h-3.5" />
+                            <span>{log.prsCount} PR{log.prsCount > 1 ? 's' : ''}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
+                        <div>
+                          <span className="text-[10px] text-zinc-400 block">Duração</span>
+                          <strong className="text-zinc-100 font-bold">
+                            {formatDurationSummary(log.elapsedSeconds)}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-zinc-400 block">Volume total</span>
+                          <strong className="text-zinc-100 font-bold">{log.totalVolumeKg} kg</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-zinc-400 block">Recordes</span>
+                          <strong className="text-amber-300 font-bold">{log.prsCount || 0} PRs</strong>
+                        </div>
+                      </div>
+
+                      {Array.isArray(log.prDetails) && log.prDetails.length > 0 && (
+                        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 space-y-1">
+                          <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                            <Trophy className="w-3.5 h-3.5" />
+                            <span>PRs batidos neste treino:</span>
+                          </span>
+                          {log.prDetails.map((pr, idx) => (
+                            <div key={idx} className="text-xs text-zinc-200 flex items-center justify-between">
+                              <span>{pr.exerciseName}</span>
+                              <strong className="text-amber-300 tabular-nums">{pr.bestSetLabel}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {Array.isArray(log.exerciseSummaries) && log.exerciseSummaries.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            Resumo dos exercícios
+                          </span>
+                          {log.exerciseSummaries.map((exSum) => (
+                            <div
+                              key={exSum.id}
+                              className="flex items-center justify-between gap-2 text-xs py-1 border-b border-zinc-800/60 last:border-b-0"
+                            >
+                              <span className={exSum.wasDone ? 'text-zinc-200 truncate' : 'text-zinc-500 line-through truncate'}>
+                                {exSum.wasDone ? `${exSum.setsCount} × ` : '0 × '}
+                                {exSum.name}
+                              </span>
+                              <span className={
+                                'font-semibold tabular-nums shrink-0 ' +
+                                (exSum.wasDone ? 'text-zinc-300' : 'text-rose-400 text-[11px]')
+                              }>
+                                {exSum.bestSetLabel}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {Array.isArray(log.skippedExercises) && log.skippedExercises.length > 0 && (
+                        <div className="bg-rose-500/10 border border-rose-500/25 rounded-2xl p-2.5 text-[11px] text-rose-300">
+                          <strong>Exercícios não feitos:</strong> {log.skippedExercises.join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
+                    <History className="w-7 h-7 text-zinc-500 mx-auto" />
+                    <p className="text-sm font-bold text-zinc-200">Nenhum treino concluído ainda</p>
+                    <p className="text-xs text-zinc-400">
+                      Inicie um treino e toque em TERMINAR para registrar seu histórico, volume e PRs.
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -5480,75 +5791,171 @@ export default function App() {
                         <span className="col-span-2 text-right">Ok</span>
                       </div>
 
-                      <div className="space-y-2">
-                        {ex.sets.map((s) => (
-                          <div
-                            key={s.id}
-                            className={'grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-xl border transition ' + (
-                              s.done
-                                ? 'bg-emerald-500/10 border-emerald-500/30'
-                                : 'bg-zinc-950/70 border-zinc-800/70'
-                            )}
-                          >
-                            <div className="col-span-2">
-                              <span
-                                className={'text-[10px] font-bold px-2 py-1 rounded-md ' + (
-                                  s.type === 'AQ'
-                                    ? 'bg-amber-500/15 text-amber-400'
-                                    : 'bg-violet-500/15 text-violet-300'
-                                )}
-                              >
-                                {s.type}
-                              </span>
-                            </div>
-
-                            <div className="col-span-3">
-                              <input
-                                type="number"
-                                value={s.weight}
-                                onChange={(e) =>
-                                  updateSetField(ex.id, s.id, 'weight', e.target.value)
-                                }
-                                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
-                              />
-                            </div>
-
-                            <div className="col-span-3">
-                              <input
-                                type="number"
-                                value={s.reps}
-                                onChange={(e) =>
-                                  updateSetField(ex.id, s.id, 'reps', e.target.value)
-                                }
-                                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
-                              />
-                            </div>
-
-                            <div className="col-span-2">
-                              <input
-                                type="number"
-                                value={s.rir}
-                                onChange={(e) =>
-                                  updateSetField(ex.id, s.id, 'rir', e.target.value)
-                                }
-                                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
-                              />
-                            </div>
-
-                            <div className="col-span-2 flex justify-end">
-                              <button
-                                onClick={() => toggleSetDone(ex.id, s.id)}
-                                className={'w-8 h-8 rounded-lg flex items-center justify-center transition ' + (
+                      <div className="space-y-2.5">
+                        {ex.sets.map((s) => {
+                          const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
+                            ? rirDrafts[s.id]
+                            : String(s.rir ?? 0);
+                          const isThisRestAnchor = activeRestAnchorId === s.id;
+                          return (
+                            <div key={s.id} className="space-y-1.5">
+                              <div
+                                className={'grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-xl border transition ' + (
                                   s.done
-                                    ? 'bg-emerald-500 text-zinc-950'
-                                    : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                                    ? 'bg-emerald-500/10 border-emerald-500/30'
+                                    : 'bg-zinc-950/70 border-zinc-800/70'
                                 )}
                               >
-                                <Check className="w-4 h-4 stroke-[2.5]" />
-                              </button>
+                                <div className="col-span-2">
+                                  <span
+                                    className={'text-[10px] font-bold px-2 py-1 rounded-md ' + (
+                                      s.type === 'AQ'
+                                        ? 'bg-amber-500/15 text-amber-400'
+                                        : 'bg-violet-500/15 text-violet-300'
+                                    )}
+                                  >
+                                    {s.type}
+                                  </span>
+                                </div>
+
+                                <div className="col-span-3">
+                                  <input
+                                    type="number"
+                                    value={s.weight}
+                                    onChange={(e) =>
+                                      updateSetField(ex.id, s.id, 'weight', e.target.value)
+                                    }
+                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
+                                  />
+                                </div>
+
+                                <div className="col-span-3">
+                                  <input
+                                    type="number"
+                                    value={s.reps}
+                                    onChange={(e) =>
+                                      updateSetField(ex.id, s.id, 'reps', e.target.value)
+                                    }
+                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
+                                  />
+                                </div>
+
+                                <div className="col-span-2">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="0-6"
+                                    value={rirDisplay}
+                                    onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
+                                    onBlur={() => commitRoutineRirDraft(ex.id, s.id, s.rir)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        commitRoutineRirDraft(ex.id, s.id, s.rir);
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-sky-400 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div className="col-span-2 flex justify-end">
+                                  <button
+                                    onClick={() => toggleSetDone(ex.id, s.id)}
+                                    className={'w-8 h-8 rounded-lg flex items-center justify-center transition ' + (
+                                      s.done
+                                        ? 'bg-emerald-500 text-zinc-950'
+                                        : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                                    )}
+                                  >
+                                    <Check className="w-4 h-4 stroke-[2.5]" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Faixa de descanso logo abaixo da série */}
+                              <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/60 border border-zinc-800/60 text-[11px] tabular-nums">
+                                <span className={'font-semibold ' + (isThisRestAnchor && restActive ? 'text-amber-300' : 'text-sky-400')}>
+                                  Descanso: {formatDurationCompact(isThisRestAnchor ? restSeconds : restDuration)}
+                                </span>
+
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (isThisRestAnchor && restActive) {
+                                        setRestActive(false);
+                                      } else if (isThisRestAnchor && restSeconds > 0) {
+                                        setRestActive(true);
+                                      } else {
+                                        startRestCountdown(s.id, restDuration);
+                                      }
+                                    }}
+                                    title={isThisRestAnchor && restActive ? 'Pausar descanso' : 'Iniciar descanso'}
+                                    className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-zinc-800"
+                                  >
+                                    {isThisRestAnchor && restActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveRestAnchorId(s.id);
+                                      setRestActive(false);
+                                      setRestSeconds(restDuration);
+                                    }}
+                                    title="Reiniciar descanso"
+                                    className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (inlineRestEditingSetId === s.id) {
+                                        setInlineRestEditingSetId(null);
+                                      } else {
+                                        setInlineRestEditingSetId(s.id);
+                                        setInlineRestDraft(String(restDuration));
+                                      }
+                                    }}
+                                    title="Editar tempo de descanso"
+                                    className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-zinc-800"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {inlineRestEditingSetId === s.id && (
+                                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-amber-500/30">
+                                  <span className="text-[10px] text-zinc-400">Segundos:</span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={inlineRestDraft}
+                                    onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                                    className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextSec = clampRange(Number(inlineRestDraft) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
+                                      setRestDuration(nextSec);
+                                      setRestSeconds(nextSec);
+                                      setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
+                                      setInlineRestEditingSetId(null);
+                                      triggerToast(`Descanso ajustado para ${nextSec}s`);
+                                    }}
+                                    className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
+                                  >
+                                    Salvar
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
 
                       <div className="flex gap-2 pt-1">
@@ -5586,7 +5993,9 @@ export default function App() {
                 </button>
               </>
             )}
-          </>
+              </>
+            )}
+          </div>
         )}
 
         {activeTab === 'alarms' && (
@@ -6867,103 +7276,192 @@ export default function App() {
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
                   </div>
 
-                  {/* Cabeçalho estilo Strong */}
-                  <div className="grid grid-cols-12 gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-1">
+                  {/* Cabeçalho estilo Strong com RIR editável (0 a 6) */}
+                  <div className="grid grid-cols-12 gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-1">
                     <span className="col-span-2">Série</span>
-                    <span className="col-span-4">Anterior</span>
+                    <span className="col-span-3">Anterior</span>
                     <span className="col-span-2 text-center">KG</span>
                     <span className="col-span-2 text-center">Reps</span>
+                    <span className="col-span-1 text-center">RIR</span>
                     <span className="col-span-2 text-right">Ok</span>
                   </div>
 
-                  <div className="space-y-2">
-                    {ex.sets.map((s, idx) => (
-                      <div key={s.id} className="space-y-1">
-                        <div
-                          className={
-                            'grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-xl border transition ' +
-                            (s.done
-                              ? 'bg-emerald-500/15 border-emerald-500/40'
-                              : 'bg-zinc-950/80 border-zinc-800/80')
-                          }
-                        >
-                          <div className="col-span-2">
-                            <span
-                              className={
-                                'text-[11px] font-extrabold px-2 py-1 rounded-md inline-block ' +
-                                (s.type === 'AQ'
-                                  ? 'bg-amber-500/15 text-amber-400'
-                                  : Number(s.rir) === 0
-                                  ? 'bg-rose-500/15 text-rose-400'
-                                  : 'bg-zinc-800 text-zinc-200')
-                              }
-                            >
-                              {s.type === 'AQ' ? 'AQ' : Number(s.rir) === 0 ? 'F' : idx + 1}
-                            </span>
-                          </div>
-
-                          <div className="col-span-4 text-[11px] text-zinc-400 tabular-nums truncate">
-                            {s.previousLabel || '—'}
-                          </div>
-
-                          <div className="col-span-2">
-                            <input
-                              type="number"
-                              value={s.weight}
-                              onChange={(e) =>
-                                updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
-                              }
-                              className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
-                            />
-                          </div>
-
-                          <div className="col-span-2">
-                            <input
-                              type="number"
-                              value={s.reps}
-                              onChange={(e) =>
-                                updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
-                              }
-                              className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
-                            />
-                          </div>
-
-                          <div className="col-span-2 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => toggleSessionSetDone(ex.id, s.id)}
-                              className={
-                                'w-8 h-8 rounded-lg flex items-center justify-center transition ' +
-                                (s.done
-                                  ? 'bg-emerald-500 text-zinc-950'
-                                  : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200')
-                              }
-                            >
-                              <Check className="w-4 h-4 stroke-[2.5]" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-2 text-[10px] text-sky-400/90 tabular-nums">
-                          <span>Descanso: {formatDurationCompact(restDuration)}</span>
-                          <span>•</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSessionSetField(
-                                ex.id,
-                                s.id,
-                                'rir',
-                                Number(s.rir) === 0 ? 2 : 0
-                              )
+                  <div className="space-y-2.5">
+                    {ex.sets.map((s, idx) => {
+                      const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
+                        ? rirDrafts[s.id]
+                        : String(s.rir ?? 0);
+                      const isSessionRestAnchor = activeSession.activeRestSetId === s.id;
+                      return (
+                        <div key={s.id} className="space-y-1.5">
+                          <div
+                            className={
+                              'grid grid-cols-12 gap-1 items-center p-1.5 rounded-xl border transition ' +
+                              (s.done
+                                ? 'bg-emerald-500/15 border-emerald-500/40'
+                                : 'bg-zinc-950/80 border-zinc-800/80')
                             }
-                            className="underline hover:text-sky-300"
                           >
-                            RIR: {s.rir} {Number(s.rir) === 0 ? '(Falha)' : ''}
-                          </button>
+                            <div className="col-span-2">
+                              <span
+                                className={
+                                  'text-[11px] font-extrabold px-2 py-1 rounded-md inline-block ' +
+                                  (s.type === 'AQ'
+                                    ? 'bg-amber-500/15 text-amber-400'
+                                    : Number(s.rir) === 0
+                                    ? 'bg-rose-500/15 text-rose-400'
+                                    : 'bg-zinc-800 text-zinc-200')
+                                }
+                              >
+                                {s.type === 'AQ' ? 'AQ' : Number(s.rir) === 0 ? 'F' : idx + 1}
+                              </span>
+                            </div>
+
+                            <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums truncate">
+                              {s.previousLabel || '—'}
+                            </div>
+
+                            <div className="col-span-2">
+                              <input
+                                type="number"
+                                value={s.weight}
+                                onChange={(e) =>
+                                  updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
+                                }
+                                className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                              />
+                            </div>
+
+                            <div className="col-span-2">
+                              <input
+                                type="number"
+                                value={s.reps}
+                                onChange={(e) =>
+                                  updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
+                                }
+                                className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                              />
+                            </div>
+
+                            <div className="col-span-1">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="0"
+                                value={rirDisplay}
+                                onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
+                                onBlur={() => commitSessionRirDraft(ex.id, s.id, s.rir)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    commitSessionRirDraft(ex.id, s.id, s.rir);
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                className="w-full bg-zinc-900 border border-zinc-700/80 focus:border-sky-400 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                              />
+                            </div>
+
+                            <div className="col-span-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => toggleSessionSetDone(ex.id, s.id)}
+                                className={
+                                  'w-8 h-8 rounded-lg flex items-center justify-center transition ' +
+                                  (s.done
+                                    ? 'bg-emerald-500 text-zinc-950'
+                                    : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                <Check className="w-4 h-4 stroke-[2.5]" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Barra de descanso logo abaixo da série com Play/Pause, Reiniciar e Editar */}
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/70 border border-zinc-800/70 text-[11px] tabular-nums">
+                            <span className={'font-semibold ' + (isSessionRestAnchor && restActive ? 'text-amber-300' : 'text-sky-400')}>
+                              Descanso: {formatDurationCompact(isSessionRestAnchor ? restSeconds : restDuration)}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isSessionRestAnchor && restActive) {
+                                    setRestActive(false);
+                                  } else if (isSessionRestAnchor && restSeconds > 0) {
+                                    setRestActive(true);
+                                  } else {
+                                    setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: s.id } : null));
+                                    startRestCountdown(s.id, restDuration);
+                                  }
+                                }}
+                                title={isSessionRestAnchor && restActive ? 'Pausar descanso' : 'Iniciar descanso'}
+                                className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-zinc-800"
+                              >
+                                {isSessionRestAnchor && restActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: s.id } : null));
+                                  setRestActive(false);
+                                  setRestSeconds(restDuration);
+                                }}
+                                title="Reiniciar descanso"
+                                className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (inlineRestEditingSetId === s.id) {
+                                    setInlineRestEditingSetId(null);
+                                  } else {
+                                    setInlineRestEditingSetId(s.id);
+                                    setInlineRestDraft(String(restDuration));
+                                  }
+                                }}
+                                title="Editar descanso"
+                                className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-zinc-800"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {inlineRestEditingSetId === s.id && (
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-amber-500/30">
+                              <span className="text-[10px] text-zinc-400">Segundos:</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={inlineRestDraft}
+                                onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                                className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextSec = clampRange(Number(inlineRestDraft) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
+                                  setRestDuration(nextSec);
+                                  setRestSeconds(nextSec);
+                                  setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
+                                  setInlineRestEditingSetId(null);
+                                  triggerToast(`Descanso ajustado para ${nextSec}s`);
+                                }}
+                                className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
+                              >
+                                Salvar
+                              </button>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
