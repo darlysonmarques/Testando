@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v21_state';
+const STORAGE_KEY = 'apexpulse_v22_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -865,14 +865,61 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
-  const [nightMode, setNightMode] = useState(() => {
+  const [themeMode, setThemeMode] = useState(() => {
     try {
-      const saved = localStorage.getItem('apexpulse_night_mode_v1');
-      return saved === null ? true : saved === 'true';
+      const saved = localStorage.getItem('apexpulse_theme_mode_v1');
+      if (saved && ['oled', 'soft', 'day', 'auto'].includes(saved)) return saved;
+      const legacy = localStorage.getItem('apexpulse_night_mode_v1');
+      if (legacy === 'false') return 'soft';
+      return 'oled';
     } catch {
-      return true;
+      return 'oled';
     }
   });
+
+  const [clockHour, setClockHour] = useState(() => new Date().getHours());
+
+  useEffect(() => {
+    const syncHour = () => setClockHour(new Date().getHours());
+    syncHour();
+    const timer = setInterval(syncHour, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // No modo Auto: das 06:00 às 17:59 usa 'day'; das 18:00 às 05:59 usa 'soft'
+  const effectiveTheme =
+    themeMode === 'auto'
+      ? clockHour >= 6 && clockHour < 18
+        ? 'day'
+        : 'soft'
+      : themeMode;
+
+  const isDayTheme = effectiveTheme === 'day';
+  const nightMode = effectiveTheme === 'oled';
+
+  const THEME_OPTIONS = [
+    { id: 'oled', badge: 'OLED', label: 'OLED', desc: 'Escuro profundo (#09090B)' },
+    { id: 'soft', badge: 'Suave', label: 'Suave', desc: 'Noturno grafite (#12151C)' },
+    { id: 'day', badge: 'Diurno', label: 'Modo diurno', desc: 'Claro para uso durante o dia' },
+    { id: 'auto', badge: 'Auto', label: 'Auto', desc: 'Troca conforme o horário do dia' }
+  ];
+
+  const activeThemeOption =
+    THEME_OPTIONS.find((t) => t.id === themeMode) || THEME_OPTIONS[0];
+
+  const applyThemeMode = (nextMode) => {
+    setThemeMode(nextMode);
+    if (nextMode === 'day') {
+      triggerToast('Modo diurno');
+    } else if (nextMode === 'oled') {
+      triggerToast('OLED');
+    } else if (nextMode === 'soft') {
+      triggerToast('Modo suave');
+    } else {
+      const autoNowIsDay = new Date().getHours() >= 6 && new Date().getHours() < 18;
+      triggerToast(autoNowIsDay ? 'Auto • Modo diurno' : 'Auto • Modo noturno');
+    }
+  };
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
   const [customDrinkName, setCustomDrinkName] = useState('');
@@ -1759,11 +1806,19 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem('apexpulse_night_mode_v1', String(nightMode));
+      localStorage.setItem('apexpulse_theme_mode_v1', themeMode);
+      localStorage.setItem('apexpulse_night_mode_v1', String(!isDayTheme));
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute(
+          'content',
+          effectiveTheme === 'day' ? '#F4F6F9' : effectiveTheme === 'soft' ? '#12151C' : '#09090B'
+        );
+      }
     } catch (e) {
       console.error('Erro ao salvar dados:', e);
     }
-  }, [state, nightMode]);
+  }, [state, themeMode, effectiveTheme, isDayTheme]);
 
   useEffect(() => {
     if (!restActive) return;
@@ -2863,7 +2918,7 @@ export default function App() {
   );
 
   return (
-    <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
+    <div className={'min-h-screen pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x select-none transition-colors ' + (isDayTheme ? 'bg-[#F4F6F9] text-slate-900 border-slate-200' : nightMode ? 'bg-[#09090B] text-zinc-100 border-zinc-900' : 'bg-[#12151C] text-zinc-100 border-zinc-800/80')}>
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -2992,7 +3047,7 @@ export default function App() {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4">
+      <header className={'sticky top-0 z-30 backdrop-blur-xl border-b px-5 pt-5 pb-4 transition-colors ' + (isDayTheme ? 'bg-white/90 border-slate-200 text-slate-900' : 'bg-[#09090B]/85 border-zinc-900 text-zinc-100')}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -5789,13 +5844,20 @@ export default function App() {
             )}
 
             {showAppSettingsPanel && (
-              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4">
+              <section className={
+                'border rounded-3xl p-5 space-y-4 transition ' +
+                (isDayTheme
+                  ? 'bg-white border-slate-200 text-slate-900 shadow-sm'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-100')
+              }>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Settings className="w-4 h-4 text-sky-400" />
                     <div>
-                      <h3 className="font-bold text-sm text-zinc-100">Configurações do App</h3>
-                      <span className="text-[11px] text-zinc-400">
+                      <h3 className={'font-bold text-sm ' + (isDayTheme ? 'text-slate-900' : 'text-zinc-100')}>
+                        Configurações do App
+                      </h3>
+                      <span className={'text-[11px] ' + (isDayTheme ? 'text-slate-500' : 'text-zinc-400')}>
                         Preferências gerais e visualização
                       </span>
                     </div>
@@ -5803,44 +5865,76 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowAppSettingsPanel(false)}
-                    className="text-xs text-zinc-400 hover:text-zinc-200"
+                    className={'text-xs ' + (isDayTheme ? 'text-slate-500 hover:text-slate-800' : 'text-zinc-400 hover:text-zinc-200')}
                   >
                     Fechar
                   </button>
                 </div>
 
-                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center">
-                      <Moon className="w-4 h-4 text-indigo-300" />
+                <div className={
+                  'border rounded-2xl p-3.5 space-y-3 ' +
+                  (isDayTheme
+                    ? 'bg-slate-50 border-slate-200'
+                    : 'bg-zinc-950 border-zinc-800')
+                }>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center">
+                        <Moon className="w-4 h-4 text-indigo-300" />
+                      </div>
+                      <div>
+                        <span className={'text-xs font-bold block ' + (isDayTheme ? 'text-slate-900' : 'text-zinc-100')}>
+                          Tema e visualização
+                        </span>
+                        <span className={'text-[10px] block ' + (isDayTheme ? 'text-slate-500' : 'text-zinc-400')}>
+                          {themeMode === 'auto'
+                            ? `Auto ativo (${clockHour >= 6 && clockHour < 18 ? 'Modo diurno' : 'Noturno'} • 06h–18h dia)`
+                            : activeThemeOption.desc}
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-xs font-bold text-zinc-100 block">
-                        Modo noturno
-                      </span>
-                      <span className="text-[10px] text-zinc-400 block">
-                        {nightMode
-                          ? 'Ativo: escuro profundo (OLED) para reduzir brilho'
-                          : 'Modo noturno suave (grafite) para leitura confortável'}
-                      </span>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const order = ['oled', 'soft', 'day', 'auto'];
+                        const idx = order.indexOf(themeMode);
+                        const nextMode = order[(idx + 1) % order.length];
+                        applyThemeMode(nextMode);
+                      }}
+                      className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
+                        themeMode === 'day'
+                          ? 'bg-amber-300 text-slate-950 border-amber-200'
+                          : themeMode === 'auto'
+                          ? 'bg-sky-400 text-zinc-950 border-sky-300'
+                          : 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                      )}
+                    >
+                      {activeThemeOption.badge}
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !nightMode;
-                      setNightMode(next);
-                      triggerToast(next ? 'Modo noturno OLED ativado' : 'Modo noturno suave ativado');
-                    }}
-                    className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
-                      nightMode
-                        ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-                        : 'bg-sky-400 text-zinc-950 border-sky-300'
-                    )}
-                  >
-                    {nightMode ? 'OLED ON' : 'SUAVE'}
-                  </button>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {THEME_OPTIONS.map((opt) => {
+                      const selected = themeMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => applyThemeMode(opt.id)}
+                          className={'py-2 px-1 rounded-xl text-[11px] font-bold border transition ' + (
+                            selected
+                              ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                              : isDayTheme
+                              ? 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                              : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-700'
+                          )}
+                        >
+                          {opt.badge}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
             )}
@@ -6157,7 +6251,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-[#09090B]/95 backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40">
+      <nav className={'fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t px-3 md:px-6 py-3.5 z-40 transition-colors ' + (isDayTheme ? 'bg-white/95 border-slate-200' : 'bg-[#09090B]/95 border-zinc-800/90')}>
         <div className="grid grid-cols-5 gap-1.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
