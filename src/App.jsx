@@ -1020,11 +1020,11 @@ export default function App() {
   const [playbackRate, setPlaybackRate] = useState(1);
   const [recSearchQuery, setRecSearchQuery] = useState('');
   const [recAreaFilter, setRecAreaFilter] = useState('all');
-  const [appLocked, setAppLocked] = useState(false);
-  const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const audioPlayerRef = useRef(null);
+  const [appLocked, setAppLocked] = useState(false);
+  const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
   const lastBgTimeRef = useRef(Date.now());
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
@@ -2907,85 +2907,6 @@ export default function App() {
     return () => clearInterval(id);
   }, [isRecordingVoice, isPausedVoice]);
 
-  const requestDeviceAuth = async (reasonText = 'Desbloquear ApexPulse') => {
-    if (!isNativeAndroid()) return true;
-    try {
-      if (typeof NativeAlarm.authenticateDevice === 'function') {
-        const res = await NativeAlarm.authenticateDevice({ reason: reasonText });
-        return Boolean(res && res.authenticated);
-      }
-      return true;
-    } catch (e) {
-      return false;
-    }
-  };
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
-      if (document.hidden) {
-        lastBgTimeRef.current = Date.now();
-      } else {
-        if (lockCfg.enabled) {
-          const elapsedSec = Math.floor((Date.now() - (lastBgTimeRef.current || Date.now())) / 1000);
-          if (elapsedSec >= Number(lockCfg.timeoutSeconds || 0)) {
-            setAppLocked(true);
-            setUnlockErrorMsg('');
-          }
-        }
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [state.securityLock]);
-
-  useEffect(() => {
-    if (!appLocked) return;
-    let cancelled = false;
-    (async () => {
-      const ok = await requestDeviceAuth('Desbloquear ApexPulse');
-      if (!cancelled && ok) {
-        setAppLocked(false);
-        setUnlockErrorMsg('');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [appLocked]);
-
-  const handleToggleSecurityLock = async () => {
-    const current = state.securityLock || { enabled: false, timeoutSeconds: 60 };
-    const nextEnabled = !current.enabled;
-    const verified = await requestDeviceAuth(
-      nextEnabled ? 'Confirmar digital ou senha para ativar o bloqueio' : 'Confirmar digital ou senha para desativar o bloqueio'
-    );
-    if (!verified) {
-      triggerToast('Autenticação não confirmada');
-      return;
-    }
-    setState((prev) => ({
-      ...prev,
-      securityLock: {
-        ...(prev.securityLock || { timeoutSeconds: 60 }),
-        enabled: nextEnabled
-      }
-    }));
-    triggerToast(nextEnabled ? 'Bloqueio por digital/senha ativado' : 'Bloqueio desativado');
-  };
-
-  const handleChangeLockTimeout = async (sec) => {
-    const parsed = Number(sec);
-    setState((prev) => ({
-      ...prev,
-      securityLock: {
-        ...(prev.securityLock || { enabled: false }),
-        timeoutSeconds: parsed
-      }
-    }));
-    triggerToast('Tempo de bloqueio atualizado');
-  };
-
   const formatDurationMMSS = (totalSec = 0) => {
     const sec = Math.max(0, Number(totalSec) || 0);
     const mm = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -3133,10 +3054,16 @@ export default function App() {
     });
   };
 
-  const handleDeleteRecording = (recId) => {
+  const handleDeleteRecording = async (recId) => {
+    const targetRec = (Array.isArray(state.recordings) ? state.recordings : []).find((r) => r.id === recId);
     if (playingRecId === recId && audioPlayerRef.current) {
       audioPlayerRef.current.pause();
       setPlayingRecId(null);
+    }
+    if (isNativeAndroid() && targetRec && targetRec.filePath && typeof NativeAlarm.deleteRecordingFile === 'function') {
+      try {
+        await NativeAlarm.deleteRecordingFile({ filePath: targetRec.filePath });
+      } catch (e) {}
     }
     setState((prev) => ({
       ...prev,
@@ -3189,6 +3116,85 @@ export default function App() {
     }));
     setTasksSectionMode('tasks');
     triggerToast('Gravação enviada para Tarefas de hoje');
+  };
+
+  const requestDeviceAuth = async (reasonText = 'Desbloquear ApexPulse') => {
+    if (!isNativeAndroid()) return true;
+    try {
+      if (typeof NativeAlarm.authenticateDevice === 'function') {
+        const res = await NativeAlarm.authenticateDevice({ reason: reasonText });
+        return Boolean(res && res.authenticated);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+      if (document.hidden) {
+        lastBgTimeRef.current = Date.now();
+      } else if (lockCfg.enabled) {
+        const elapsedSec = Math.floor((Date.now() - (lastBgTimeRef.current || Date.now())) / 1000);
+        if (elapsedSec >= Number(lockCfg.timeoutSeconds || 0)) {
+          setAppLocked(true);
+          setUnlockErrorMsg('');
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [state.securityLock]);
+
+  useEffect(() => {
+    if (!appLocked) return;
+    let cancelled = false;
+    (async () => {
+      const ok = await requestDeviceAuth('Desbloquear ApexPulse');
+      if (!cancelled && ok) {
+        setAppLocked(false);
+        setUnlockErrorMsg('');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [appLocked]);
+
+  const handleToggleSecurityLock = async () => {
+    const current = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+    const nextEnabled = !current.enabled;
+    const verified = await requestDeviceAuth(
+      nextEnabled
+        ? 'Confirmar digital ou senha para ativar o bloqueio'
+        : 'Confirmar digital ou senha para desativar o bloqueio'
+    );
+    if (!verified) {
+      triggerToast('Autenticação não confirmada');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      securityLock: {
+        ...(prev.securityLock || { timeoutSeconds: 60 }),
+        enabled: nextEnabled
+      }
+    }));
+    triggerToast(nextEnabled ? 'Bloqueio por digital/senha ativado' : 'Bloqueio desativado');
+  };
+
+  const handleChangeLockTimeout = (sec) => {
+    const parsed = Number(sec);
+    setState((prev) => ({
+      ...prev,
+      securityLock: {
+        ...(prev.securityLock || { enabled: false }),
+        timeoutSeconds: parsed
+      }
+    }));
+    triggerToast('Tempo de bloqueio atualizado');
   };
 
   const handleOpenPermissionTarget = async (type) => {
