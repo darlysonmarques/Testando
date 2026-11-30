@@ -2916,16 +2916,43 @@ export default function App() {
   };
 
   const syncNativeRecordingState = async () => {
-    if (!isNativeAndroid() || typeof NativeAlarm.getRecordingState !== 'function') return;
+    if (!isNativeAndroid()) return;
     try {
-      const st = await NativeAlarm.getRecordingState();
-      if (st && st.isRecording) {
-        setIsRecordingVoice(true);
-        setIsPausedVoice(Boolean(st.isPaused));
-        setRecordingSeconds(Number(st.elapsedSec || 0));
-      } else {
-        setIsRecordingVoice(false);
-        setIsPausedVoice(false);
+      if (typeof NativeAlarm.consumeRecoveredRecording === 'function') {
+        const recInfo = await NativeAlarm.consumeRecoveredRecording();
+        if (recInfo && recInfo.recovered && recInfo.filePath) {
+          const recId = 'rec_recovered_' + String(recInfo.savedAt || Date.now());
+          setState((prev) => {
+            const list = Array.isArray(prev.recordings) ? prev.recordings : [];
+            if (list.some((item) => item.filePath === recInfo.filePath)) {
+              return prev;
+            }
+            const recoveredItem = {
+              id: recId,
+              title: (recInfo.title || 'Gravação de voz') + ' (recuperada)',
+              area: TODO_AREAS.some((a) => a.id === recInfo.area) ? recInfo.area : 'pessoal',
+              durationSec: Number(recInfo.durationSec || 1),
+              filePath: recInfo.filePath,
+              createdAt: Number(recInfo.savedAt || Date.now())
+            };
+            return {
+              ...prev,
+              recordings: [recoveredItem, ...list]
+            };
+          });
+          triggerToast('Áudio recuperado até o ponto do fechamento');
+        }
+      }
+      if (typeof NativeAlarm.getRecordingState === 'function') {
+        const st = await NativeAlarm.getRecordingState();
+        if (st && st.isRecording) {
+          setIsRecordingVoice(true);
+          setIsPausedVoice(Boolean(st.isPaused));
+          setRecordingSeconds(Number(st.elapsedSec || 0));
+        } else {
+          setIsRecordingVoice(false);
+          setIsPausedVoice(false);
+        }
       }
     } catch (e) {}
   };
