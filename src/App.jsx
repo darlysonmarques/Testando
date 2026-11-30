@@ -1062,7 +1062,8 @@ export default function App() {
     activity: false,
     overlay: false,
     battery: false,
-    fullScreen: true
+    fullScreen: true,
+    microphone: false
   });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
@@ -1725,12 +1726,13 @@ export default function App() {
             activity: Boolean(res.activity),
             overlay: Boolean(res.overlay),
             battery: Boolean(res.battery),
-            fullScreen: res.fullScreen === undefined ? true : Boolean(res.fullScreen)
+            fullScreen: res.fullScreen === undefined ? true : Boolean(res.fullScreen),
+            microphone: Boolean(res.microphone)
           };
           setPermStatus(next);
           if (showFeedback) {
             const activeCount = Object.values(next).filter(Boolean).length;
-            triggerToast(`Status atualizado: ${activeCount}/6 permissões ativas`);
+            triggerToast(`Status atualizado: ${activeCount}/7 permissões ativas`);
           }
           return next;
         }
@@ -2912,6 +2914,32 @@ export default function App() {
     setTasksSectionMode('tasks');
     triggerToast('Nota enviada para Tarefas de hoje');
   };
+
+  const syncNativeRecordingState = async () => {
+    if (!isNativeAndroid() || typeof NativeAlarm.getRecordingState !== 'function') return;
+    try {
+      const st = await NativeAlarm.getRecordingState();
+      if (st && st.isRecording) {
+        setIsRecordingVoice(true);
+        setIsPausedVoice(Boolean(st.isPaused));
+        setRecordingSeconds(Number(st.elapsedSec || 0));
+      } else {
+        setIsRecordingVoice(false);
+        setIsPausedVoice(false);
+      }
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    syncNativeRecordingState();
+    const onVisSync = () => {
+      if (document.visibilityState === 'visible') {
+        syncNativeRecordingState();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisSync);
+    return () => document.removeEventListener('visibilitychange', onVisSync);
+  }, []);
 
   useEffect(() => {
     if (!isRecordingVoice || isPausedVoice) return;
@@ -6225,7 +6253,7 @@ export default function App() {
                             <div>
                               <h3 className="text-sm font-bold text-zinc-100">Gravador em segundo plano</h3>
                               <span className="text-[11px] text-zinc-400 block">
-                                Continua gravando com a tela bloqueada ou fora do app
+                                Grava em segundo plano ou com a tela bloqueada (enquanto o app estiver aberto)
                               </span>
                             </div>
                             <span className={'px-2.5 py-1 rounded-xl text-xs font-extrabold tabular-nums border ' + (
@@ -10815,9 +10843,10 @@ export default function App() {
                             permStatus.activity,
                             permStatus.overlay,
                             permStatus.battery,
-                            permStatus.fullScreen
+                            permStatus.fullScreen,
+                            permStatus.microphone
                           ].filter(Boolean).length}{' '}
-                          de 6 permissões ativadas
+                          de 7 permissões ativadas
                         </span>
                       </div>
                     </div>
@@ -10872,6 +10901,12 @@ export default function App() {
                           title: 'Sem Restrição de Bateria',
                           desc: 'Evita encerrar som ambiente ou alarmes em segundo plano.',
                           granted: permStatus.battery
+                        },
+                        {
+                          key: 'microphone',
+                          title: 'Microfone (Gravador de Voz)',
+                          desc: 'Permite gravar notas de áudio na aba Tarefas mesmo em segundo plano.',
+                          granted: permStatus.microphone
                         }
                       ].map((item) => (
                         <div
