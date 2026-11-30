@@ -6307,51 +6307,55 @@ export default function App() {
                   </div>
 
                   <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-                  <div className="flex items-center text-xs">
-                    <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Volume</span>
-                    </span>
-                  </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Volume relaxante (1 a 5)</span>
+                      </span>
+                      <span className="font-bold tabular-nums text-emerald-400">
+                        Nível {state.ambientSound.volumeLevel} / 5
+                      </span>
+                    </div>
 
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    step="1"
-                    value={state.ambientSound.volumeLevel}
-                    onChange={(e) =>
-                      setState((prev) => ({
-                        ...prev,
-                        ambientSound: {
-                          ...prev.ambientSound,
-                          volumeLevel: clampRange(Number(e.target.value), 1, 5, 2)
-                        }
-                      }))
-                    }
-                    className="w-full accent-emerald-500 cursor-pointer"
-                  />
+                    <input
+                      type="range"
+                      min="1"
+                      max="5"
+                      step="1"
+                      value={state.ambientSound.volumeLevel}
+                      onChange={(e) =>
+                        setState((prev) => ({
+                          ...prev,
+                          ambientSound: {
+                            ...prev.ambientSound,
+                            volumeLevel: clampRange(Number(e.target.value), 1, 5, 2)
+                          }
+                        }))
+                      }
+                      className="w-full accent-emerald-500 cursor-pointer"
+                    />
 
-                  <div className="grid grid-cols-5 gap-1">
-                    {[1, 2, 3, 4, 5].map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({
-                            ...prev,
-                            ambientSound: { ...prev.ambientSound, volumeLevel: lvl }
-                          }))
-                        }
-                        className={'py-1 rounded-lg text-[11px] font-bold tabular-nums border ' + (
-                          state.ambientSound.volumeLevel === lvl
-                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-                            : 'bg-zinc-900 text-zinc-400 border-zinc-800'
-                        )}
-                      >
-                        {lvl}
-                      </button>
-                    ))}
+                    <div className="grid grid-cols-5 gap-1">
+                      {[1, 2, 3, 4, 5].map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() =>
+                            setState((prev) => ({
+                              ...prev,
+                              ambientSound: { ...prev.ambientSound, volumeLevel: lvl }
+                            }))
+                          }
+                          className={'py-1 rounded-lg text-[11px] font-bold tabular-nums border ' + (
+                            state.ambientSound.volumeLevel === lvl
+                              ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                              : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                          )}
+                        >
+                          {lvl}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -8252,7 +8256,32 @@ export default function App() {
                     : 'Anel: Última refeição'}
                 </button>
 
-
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        calorieGoal: clampCalorieGoal(prev.calorieGoal - 100)
+                      }))
+                    }
+                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        calorieGoal: clampCalorieGoal(prev.calorieGoal + 100)
+                      }))
+                    }
+                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="relative w-52 h-52 flex items-center justify-center my-1">
