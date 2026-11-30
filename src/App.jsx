@@ -1072,6 +1072,7 @@ export default function App() {
   });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
+  const [showBiometricsSection, setShowBiometricsSection] = useState(true);
 
   const [themeMode, setThemeMode] = useState(() => {
     try {
@@ -3222,6 +3223,44 @@ export default function App() {
       recordings: (Array.isArray(prev.recordings) ? prev.recordings : []).filter((r) => r.id !== recId)
     }));
     triggerToast('Gravação removida');
+  };
+
+  const handleShareRecording = async (rec) => {
+    if (!rec) return;
+    const shareTitle = (rec.title || 'Gravação de voz').trim();
+    if (isNativeAndroid() && rec.filePath && typeof NativeAlarm.shareRecordingFile === 'function') {
+      try {
+        await NativeAlarm.shareRecordingFile({
+          filePath: rec.filePath,
+          title: shareTitle
+        });
+        return;
+      } catch (e) {
+        triggerToast('Não foi possível compartilhar o arquivo');
+        return;
+      }
+    }
+    if (rec.audioDataUrl) {
+      try {
+        const resp = await fetch(rec.audioDataUrl);
+        const blob = await resp.blob();
+        const fileName = shareTitle.replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim().replace(/\s+/g, '_') || 'gravacao_apexpulse';
+        const file = new File([blob], `${fileName}.webm`, { type: blob.type || 'audio/webm' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: shareTitle, files: [file] });
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = rec.audioDataUrl;
+        a.download = `${fileName}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        triggerToast('Download do áudio iniciado');
+        return;
+      } catch (e) {}
+    }
+    triggerToast('Compartilhamento disponível no app Android');
   };
 
   const handleConvertRecordingToNote = (rec) => {
@@ -6505,24 +6544,29 @@ export default function App() {
                                     key={rec.id}
                                     className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2.5"
                                   >
-                                    <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-start justify-between gap-2">
                                       <div className="min-w-0 flex-1">
                                         {isEditingTitle ? (
-                                          <div className="flex items-center gap-1.5">
+                                          <div className="flex items-center gap-1.5 w-full mb-1">
                                             <input
                                               type="text"
                                               value={editingRecTitleText}
                                               onChange={(e) => setEditingRecTitleText(e.target.value)}
                                               onKeyDown={(e) => {
                                                 if (e.key === 'Enter') handleSaveRecordingTitle(rec.id);
+                                                if (e.key === 'Escape') {
+                                                  setEditingRecId(null);
+                                                  setEditingRecTitleText('');
+                                                }
                                               }}
-                                              className="w-full bg-zinc-900 border border-emerald-500/40 rounded-lg px-2 py-1 text-xs text-zinc-100 focus:outline-none"
+                                              placeholder="Título do áudio"
+                                              className="flex-1 min-w-0 bg-zinc-900 border border-emerald-500/50 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none"
                                               autoFocus
                                             />
                                             <button
                                               type="button"
                                               onClick={() => handleSaveRecordingTitle(rec.id)}
-                                              className="px-2 py-1 rounded-lg bg-emerald-400 text-zinc-950 text-[10px] font-extrabold shrink-0"
+                                              className="px-2.5 py-1.5 rounded-xl bg-emerald-400 text-zinc-950 text-[10px] font-extrabold shrink-0"
                                             >
                                               OK
                                             </button>
@@ -6613,21 +6657,30 @@ export default function App() {
                                       </div>
                                     </div>
 
-                                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-zinc-800/60">
+                                    <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-zinc-800/60">
                                       <button
                                         type="button"
-                                        onClick={() => handleConvertRecordingToNote(rec)}
-                                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-zinc-300 transition"
+                                        onClick={() => handleShareRecording(rec)}
+                                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-sky-300 transition"
                                       >
-                                        Virar nota
+                                        Compartilhar
                                       </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleConvertRecordingToTodo(rec)}
-                                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-emerald-300 transition"
-                                      >
-                                        Virar tarefa
-                                      </button>
+                                      <div className="flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleConvertRecordingToNote(rec)}
+                                          className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-zinc-300 transition"
+                                        >
+                                          Virar nota
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleConvertRecordingToTodo(rec)}
+                                          className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-emerald-300 transition"
+                                        >
+                                          Virar tarefa
+                                        </button>
+                                      </div>
                                     </div>
                                   </div>
                                 );
@@ -11165,8 +11218,26 @@ export default function App() {
             )}
 
             <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
-              <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
+                  {!showBiometricsSection && (
+                    <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">
+                      {state.profile.weight} kg • IMC {bmi} • {formatKcalLabel(state.calorieGoal)}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBiometricsSection((prev) => !prev)}
+                  className="px-3 py-1 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition shrink-0"
+                >
+                  {showBiometricsSection ? 'Ocultar' : 'Expandir'}
+                </button>
+              </div>
 
+              {showBiometricsSection && (
+              <>
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5">
                   <label
@@ -11471,6 +11542,8 @@ export default function App() {
                   <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para {state.profile.weight} kg.
                 </p>
               </div>
+              </>
+              )}
             </section>
           </>
         )}
