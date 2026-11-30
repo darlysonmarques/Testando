@@ -2280,6 +2280,7 @@ export default function App() {
       const nextDateKey = cleanDue || target.date;
       const isExpense = target.kind === 'expense';
 
+      const wantsAlarm = isExpense && Boolean(editFinanceAlarmEnabled);
       const nextList = list.map((it) => {
         if (it.id !== entryId) return it;
         return {
@@ -2290,10 +2291,11 @@ export default function App() {
           priority: isExpense ? editFinancePriority : it.priority,
           dueDate: isExpense ? cleanDue : '',
           recurring: Boolean(editFinanceRecurring),
-          alarmEnabled: isExpense ? Boolean(editFinanceAlarmEnabled) : false,
+          alarmEnabled: wantsAlarm,
           alarmTime: cleanTime,
           alarmAdvance: editFinanceAlarmAdvance === '1_day_before' ? '1_day_before' : 'same_day',
           alarmLastFiredKey: '',
+          paid: wantsAlarm ? false : it.paid,
           date: nextDateKey,
           monthKey: nextMonthKey
         };
@@ -2308,8 +2310,13 @@ export default function App() {
       };
     });
 
+    setDismissedAlarmKey('');
     cancelEditingFinanceEntry();
-    triggerToast('Lançamento atualizado');
+    triggerToast(
+      editFinanceAlarmEnabled
+        ? `Lançamento atualizado • Alarme ativo (${cleanTime})`
+        : 'Lançamento atualizado'
+    );
   };
 
   const handleSkipOnboarding = () => {
@@ -5980,7 +5987,7 @@ export default function App() {
                   <FinanceCategoryIcon categoryId={finCatId} className="w-10 h-10" />
                 </div>
                 <span className={'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border mb-2 ' + finCatObj.badge}>
-                  Despesa • {finCatObj.label}
+                  Finanças • {finCatObj.label}
                 </span>
               </>
             ) : isTaskMode ? (
@@ -6003,11 +6010,29 @@ export default function App() {
               </>
             )}
 
-            <h2 className="text-5xl font-bold tabular-nums tracking-tight mb-2">
+            <h2 className="text-5xl font-bold tabular-nums tracking-tight mb-3">
               {ringingAlarm.time}
             </h2>
-            {ringingAlarm.label && (
-              <p className="text-zinc-300 text-base mb-4 max-w-xs">{ringingAlarm.label}</p>
+            {isFinanceMode ? (
+              <div className="w-full max-w-xs bg-zinc-900/95 border border-zinc-800 rounded-2xl p-4 mb-5 text-center space-y-1.5">
+                <p className="text-zinc-100 font-bold text-base leading-snug">
+                  {linkedFinance?.title || ringingAlarm.label}
+                </p>
+                {linkedFinance && (
+                  <p className="text-xl font-extrabold tabular-nums text-emerald-300">
+                    {formatBRL(linkedFinance.amount)}
+                  </p>
+                )}
+                {linkedFinance?.dueDate && (
+                  <p className="text-xs text-zinc-400 tabular-nums">
+                    Vencimento: {linkedFinance.dueDate.split('-').reverse().join('/')}
+                  </p>
+                )}
+              </div>
+            ) : (
+              ringingAlarm.label && (
+                <p className="text-zinc-300 text-base mb-4 max-w-xs">{ringingAlarm.label}</p>
+              )
             )}
 
             {isTaskMode && alarmSubs.length > 0 && (
@@ -6088,6 +6113,41 @@ export default function App() {
                   ? 'Tarefa Concluída.'
                   : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
             </button>
+            {isFinanceMode && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const sig = `${ringingAlarm.id || 'native'}|${ringingAlarm.time || ''}|${ringingAlarm.label || ''}`;
+                  setDismissedAlarmKey(sig);
+                  await dismissAlarmCompletely();
+                  if (linkedFinance) {
+                    const snoozeDate = new Date(Date.now() + 30 * 60 * 1000);
+                    const nextHH = String(snoozeDate.getHours()).padStart(2, '0');
+                    const nextMM = String(snoozeDate.getMinutes()).padStart(2, '0');
+                    const nextTimeStr = `${nextHH}:${nextMM}`;
+                    setState((prev) => {
+                      const curFin = prev.finances || { totalBalance: 0, entries: [] };
+                      return {
+                        ...prev,
+                        finances: {
+                          ...curFin,
+                          entries: (curFin.entries || []).map((en) =>
+                            en.id === linkedFinance.id
+                              ? { ...en, alarmEnabled: true, alarmTime: nextTimeStr, paid: false }
+                              : en
+                          )
+                        }
+                      };
+                    });
+                    triggerToast(`Alarme adiado por 30 min (${nextTimeStr})`);
+                  }
+                  setRingingAlarm(null);
+                }}
+                className="w-full max-w-xs mt-3 py-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border-2 border-amber-500/70 text-zinc-100 font-bold text-base transition active:scale-95"
+              >
+                Adiar 30 minutos
+              </button>
+            )}
           </div>
         );
       })()}
@@ -8333,12 +8393,36 @@ export default function App() {
                           const isInc = item.kind === 'income';
                           return (
                             <div key={item.id} className="space-y-1.5">
-                              <div className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2.5">
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={'text-xs font-bold truncate ' + (item.paid ? 'text-zinc-100' : 'text-zinc-400')}>
+                              <div className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className={'text-xs font-bold leading-snug break-words flex-1 ' + (item.paid ? 'text-zinc-100' : 'text-zinc-200')}>
                                     {item.title}
                                   </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        editingFinanceId === item.id
+                                          ? cancelEditingFinanceEntry()
+                                          : startEditingFinanceEntry(item)
+                                      }
+                                      className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-300 hover:border-emerald-500/40 transition"
+                                      title="Editar"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteFinanceEntry(item.id)}
+                                      className="p-1.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 text-[10px] text-zinc-400 hover:text-rose-300 transition"
+                                      title="Excluir"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 flex-wrap">
                                   {!isInc && tObj && (
                                     <span className={'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold ' + tObj.badge}>
                                       <FinanceCategoryIcon categoryId={item.expenseType} className="w-3 h-3" />
@@ -8377,47 +8461,28 @@ export default function App() {
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[10px] text-zinc-500 tabular-nums">
-                                  {item.dueDate ? `Lançamento: ${item.date} • Venc: ${item.dueDate}` : item.date}
-                                </span>
-                              </div>
 
-                              <div className="flex items-center gap-2 shrink-0">
-                                <strong className={'text-xs font-extrabold tabular-nums ' + (isInc ? 'text-emerald-300' : 'text-rose-300')}>
-                                  {isInc ? '+' : '-'} {formatBRL(item.amount)}
-                                </strong>
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleFinancePaid(item.id)}
-                                  className={'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' + (
-                                    item.paid
-                                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                      : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                                  )}
-                                >
-                                  {item.paid ? 'Pago' : 'Pendente'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    editingFinanceId === item.id
-                                      ? cancelEditingFinanceEntry()
-                                      : startEditingFinanceEntry(item)
-                                  }
-                                  className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-300 hover:border-emerald-500/40 transition"
-                                  title="Editar"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteFinanceEntry(item.id)}
-                                  className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
-                                  title="Excluir"
-                                >
-                                  ✕
-                                </button>
-                              </div>
+                                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-800/70">
+                                  <span className="text-[10px] text-zinc-500 tabular-nums">
+                                    {item.dueDate ? `Lançamento: ${item.date} • Venc: ${item.dueDate}` : item.date}
+                                  </span>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <strong className={'text-xs font-extrabold tabular-nums ' + (isInc ? 'text-emerald-300' : 'text-rose-300')}>
+                                      {isInc ? '+' : '-'} {formatBRL(item.amount)}
+                                    </strong>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleFinancePaid(item.id)}
+                                      className={'px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (
+                                        item.paid
+                                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                          : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                      )}
+                                    >
+                                      {item.paid ? 'Pago' : 'Pendente'}
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
 
                             {editingFinanceId === item.id && (
