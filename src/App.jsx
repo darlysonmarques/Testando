@@ -2039,6 +2039,34 @@ export default function App() {
     { id: 'low', label: 'Baixa', hint: 'Opcional / Pode esperar', badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40', bar: '#A1A1AA' }
   ];
 
+  const getFinanceNextTriggerMillis = (item, nowMillis = Date.now()) => {
+    if (!item || item.kind !== 'expense' || !item.alarmEnabled || item.paid) return null;
+    const targetTime = /^\d{2}:\d{2}$/.test(item.alarmTime || '') ? item.alarmTime : '09:00';
+    const [hh, mm] = targetTime.split(':').map(Number);
+    const now = new Date(nowMillis);
+
+    let baseDate = null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate || '')) {
+      const [y, m, d] = item.dueDate.split('-').map(Number);
+      baseDate = new Date(y, m - 1, d, hh, mm, 0, 0);
+      if (item.alarmAdvance === '1_day_before') {
+        baseDate.setDate(baseDate.getDate() - 1);
+      }
+      if (baseDate.getTime() <= nowMillis && item.recurring) {
+        while (baseDate.getTime() <= nowMillis) {
+          baseDate.setMonth(baseDate.getMonth() + 1);
+        }
+      }
+      return baseDate.getTime() > nowMillis ? baseDate.getTime() : null;
+    }
+
+    const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+    if (candidate.getTime() <= nowMillis) {
+      candidate.setDate(candidate.getDate() + 1);
+    }
+    return candidate.getTime();
+  };
+
   const formatFinanceMonthLabel = (ym) => {
     const clean = String(ym || getTodayKey().slice(0, 7));
     const [yStr, mStr] = clean.split('-');
@@ -3729,6 +3757,23 @@ export default function App() {
       if (!isNativeAndroid()) return;
       try {
         const res = await NativeAlarm.getActiveAlarm();
+        if (res && res.paidFinanceId) {
+          const paidFinId = String(res.paidFinanceId);
+          setState((prev) => {
+            const curFin = prev.finances || { totalBalance: 0, entries: [] };
+            return {
+              ...prev,
+              finances: {
+                ...curFin,
+                entries: (curFin.entries || []).map((en) =>
+                  en.id === paidFinId ? { ...en, paid: true, alarmEnabled: false } : en
+                )
+              }
+            };
+          });
+          setRingingAlarm(null);
+          return;
+        }
         if (res && res.completedTodoId) {
           const doneTodoId = String(res.completedTodoId);
           setState((prev) => {
@@ -3812,11 +3857,21 @@ export default function App() {
             );
             if (alreadyDone) return;
           }
+          if (aid.startsWith('al_fin_')) {
+            const finId = aid.replace(/^al_fin_/, '');
+            const alreadyPaid = (Array.isArray(state.finances?.entries) ? state.finances.entries : []).some(
+              (en) => en.id === finId && en.paid
+            );
+            if (alreadyPaid) return;
+          }
           setSoundMuted(Boolean(res.muted));
           setRingingAlarm({
             id: aid,
             linkedTodoId: aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null,
+            linkedFinanceId: aid.startsWith('al_fin_') ? aid.replace(/^al_fin_/, '') : null,
             isTaskAlarm: aid.startsWith('al_todo_'),
+            isFinanceAlarm: aid.startsWith('al_fin_'),
+            financeCategory: aid.startsWith('al_fin_') ? (res.priority || 'essencial') : null,
             taskPriority: res.priority || 'medium',
             label: res.title || '',
             time: res.time || '',
@@ -3868,22 +3923,8 @@ export default function App() {
 
     setupNativeNotifications();
 
-    const receivedListener = LocalNotifications.addListener('localNotificationReceived', (notif) => {
-      if (notif.extra?.type === 'hydration') {
-        openHydrationPopup(notif.extra?.time || '');
-        return;
-      }
-      const alarmId = notif.extra?.alarmId;
-      const found = state.alarms.find((a) => a.id === alarmId);
-      setSoundMuted(false);
-      setRingingAlarm(
-        found || {
-          id: alarmId || 'native',
-          label: notif.body || '',
-          time: notif.extra?.time || '',
-          xpReward: 50
-        }
-      );
+    const receivedListener = LocalNotifications.addListener('localNotificationReceived', (_notif) => {
+      // Alarmes e notificações tocam exclusivamente fora do app via sistema nativo Android
     });
 
     const actionListener = LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
@@ -4017,6 +4058,25 @@ export default function App() {
             });
           }
         }
+        const finEntries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
+        for (const fe of finEntries) {
+          const trigMs = getFinanceNextTriggerMillis(fe);
+          if (!trigMs) continue;
+          const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
+          const catLabel = catObj ? catObj.label : 'Essencial';
+          const duePart = fe.dueDate ? ` • Venc. ${fe.dueDate}` : '';
+          const numId = 70000 + Math.abs(
+            String(fe.id).split('').reduce((acc, ch) => ((acc * 31) + ch.charCodeAt(0)) % 19000, 0)
+          );
+          scheduledList.push({
+            id: numId,
+            alarmId: 'al_fin_' + fe.id,
+            priority: fe.expenseType || 'essencial',
+            title: `${catLabel} • ${fe.title} (${formatBRL(fe.amount)})${duePart}`,
+            time: fe.alarmTime || '09:00',
+            triggerAtMillis: trigMs
+          });
+        }
         await NativeAlarm.syncAlarms({
           weekLabel: 'SEMANA ' + state.currentRotationWeek,
           alarms: scheduledList
@@ -4027,7 +4087,7 @@ export default function App() {
     };
 
     syncNativeAlarms();
-  }, [state.alarms, state.todos, state.currentRotationWeek]);
+  }, [state.alarms, state.todos, state.finances?.entries, state.currentRotationWeek]);
 
   useEffect(() => {
     try {
@@ -4062,108 +4122,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [restActive, restSeconds]);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const now = new Date();
-      if (now.getSeconds() !== 0) return;
-      const currentTime =
-        String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      const todayDay = now.getDay();
-      const todayKey = getTodayKey();
 
-      const matched = state.alarms.find((al) => {
-        if (!al.enabled || al.time !== currentTime) return false;
-        if (al.scheduleMode === 'calendar') {
-          return Array.isArray(al.specificDates) && al.specificDates.includes(todayKey);
-        }
-        const activeDays = al.rotative
-          ? state.currentRotationWeek === 'A'
-            ? al.weekADays
-            : al.weekBDays
-          : al.weekADays;
-        return activeDays.includes(todayDay);
-      });
-
-      if (matched) {
-        setSoundMuted(false);
-        setRingingAlarm(matched);
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [state.alarms, state.currentRotationWeek]);
-
-  useEffect(() => {
-    const checkFinanceExclusiveAlarms = async () => {
-      const entries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
-      if (!entries.length) return;
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      const todayKey = getTodayKey(now);
-      const firedIds = [];
-
-      for (const item of entries) {
-        if (item.kind !== 'expense' || !item.alarmEnabled || item.paid) continue;
-        const targetTime = /^\d{2}:\d{2}$/.test(item.alarmTime || '') ? item.alarmTime : '09:00';
-        if (targetTime !== hhmm) continue;
-
-        let triggerDateKey = item.dueDate || '';
-        if (!triggerDateKey && item.recurring) {
-          triggerDateKey = `${todayKey.slice(0, 7)}-${String(now.getDate()).padStart(2, '0')}`;
-        }
-        if (triggerDateKey && item.alarmAdvance === '1_day_before') {
-          const [y, m, d] = triggerDateKey.split('-').map(Number);
-          const dayBefore = new Date(y, m - 1, d - 1);
-          triggerDateKey = getTodayKey(dayBefore);
-        }
-
-        const shouldFireToday = !triggerDateKey || triggerDateKey === todayKey;
-        const fireStamp = `${todayKey}_${hhmm}`;
-        if (shouldFireToday && item.alarmLastFiredKey !== fireStamp) {
-          firedIds.push({ id: item.id, fireStamp });
-          const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === item.expenseType);
-          const catLabel = catObj ? catObj.label : 'Finanças';
-          const dueInfo = item.dueDate ? ` • Venc. ${item.dueDate}` : '';
-          triggerToast(`Alarme [${catLabel}]: ${item.title} (${formatBRL(item.amount)})${dueInfo}`);
-          playWorkoutSoundFx('rest_end');
-          try {
-            if (window.Capacitor?.isNativePlatform?.()) {
-              const numId = 90000 + (Math.abs(
-                String(item.id).split('').reduce((acc, ch) => ((acc * 31) + ch.charCodeAt(0)) % 9000, 0)
-              ));
-              await LocalNotifications.schedule({
-                notifications: [{
-                  id: numId,
-                  title: `${catLabel}: ${item.title}`,
-                  body: `Valor ${formatBRL(item.amount)}${dueInfo}`,
-                  schedule: { at: new Date(Date.now() + 500) }
-                }]
-              });
-            }
-          } catch (_) {}
-        }
-      }
-
-      if (firedIds.length > 0) {
-        setState((prev) => {
-          const curFin = prev.finances || { totalBalance: 0, entries: [] };
-          const mapFired = new Map(firedIds.map((f) => [f.id, f.fireStamp]));
-          return {
-            ...prev,
-            finances: {
-              ...curFin,
-              entries: (curFin.entries || []).map((en) =>
-                mapFired.has(en.id) ? { ...en, alarmLastFiredKey: mapFired.get(en.id) } : en
-              )
-            }
-          };
-        });
-      }
-    };
-
-    const timer = setInterval(checkFinanceExclusiveAlarms, 15000);
-    return () => clearInterval(timer);
-  }, [state.finances?.entries]);
 
   const level = Math.floor(state.xp / 500) + 1;
   const xpInCurrentLevel = state.xp % 500;
@@ -5875,7 +5834,13 @@ export default function App() {
         const linkedTodo = ringingAlarm.linkedTodoId
           ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === ringingAlarm.linkedTodoId)
           : null;
+        const linkedFinance = ringingAlarm.linkedFinanceId
+          ? (Array.isArray(state.finances?.entries) ? state.finances.entries : []).find((en) => en.id === ringingAlarm.linkedFinanceId)
+          : null;
         const isTaskMode = Boolean(ringingAlarm.isTaskAlarm || ringingAlarm.linkedTodoId || linkedTodo);
+        const isFinanceMode = Boolean(ringingAlarm.isFinanceAlarm || ringingAlarm.linkedFinanceId || linkedFinance);
+        const finCatId = linkedFinance?.expenseType || ringingAlarm.financeCategory || 'essencial';
+        const finCatObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === finCatId) || FINANCE_EXPENSE_TYPES[0];
         const prioId = linkedTodo?.priority || ringingAlarm.taskPriority || 'medium';
         const prioVisual = {
           high: {
@@ -5915,7 +5880,16 @@ export default function App() {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
-            {isTaskMode ? (
+            {isFinanceMode ? (
+              <>
+                <div className={'w-20 h-20 rounded-3xl border flex items-center justify-center mb-3 ' + finCatObj.badge}>
+                  <FinanceCategoryIcon categoryId={finCatId} className="w-10 h-10" />
+                </div>
+                <span className={'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border mb-2 ' + finCatObj.badge}>
+                  Despesa • {finCatObj.label}
+                </span>
+              </>
+            ) : isTaskMode ? (
               <>
                 <div className="mb-3 flex items-center justify-center">
                   <PriorityEmblemIcon priority={prioId} size={76} />
@@ -5991,7 +5965,21 @@ export default function App() {
                 const sig = `${ringingAlarm.id || 'native'}|${ringingAlarm.time || ''}|${ringingAlarm.label || ''}`;
                 setDismissedAlarmKey(sig);
                 await dismissAlarmCompletely();
-                if (isTaskMode && linkedTodo && !linkedTodo.completed) {
+                if (isFinanceMode && linkedFinance) {
+                  setState((prev) => {
+                    const curFin = prev.finances || { totalBalance: 0, entries: [] };
+                    return {
+                      ...prev,
+                      finances: {
+                        ...curFin,
+                        entries: (curFin.entries || []).map((en) =>
+                          en.id === linkedFinance.id ? { ...en, paid: true, alarmEnabled: false } : en
+                        )
+                      }
+                    };
+                  });
+                  triggerToast('Despesa marcada como PAGA');
+                } else if (isTaskMode && linkedTodo && !linkedTodo.completed) {
                   handleToggleTodo(linkedTodo.id);
                 } else {
                   addXp(ringingAlarm.xpReward || 50, isTaskMode ? 'Tarefa concluída' : 'Despertar pontual');
@@ -6000,7 +5988,11 @@ export default function App() {
               }}
               className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-base transition active:scale-95"
             >
-              {isTaskMode ? 'Tarefa Concluída.' : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
+              {isFinanceMode
+                ? 'PAGO'
+                : isTaskMode
+                  ? 'Tarefa Concluída.'
+                  : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
             </button>
           </div>
         );
@@ -8036,44 +8028,69 @@ export default function App() {
                     )}
 
                     {financeKind === 'expense' && (
-                      <div className="space-y-2.5 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl p-3">
+                      <div className="space-y-2.5 bg-zinc-950/75 border border-zinc-800 rounded-2xl p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-sky-400" />
                             <span>Data de vencimento</span>
-                          </label>
-                          {financeDueDate && (
+                          </span>
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setFinanceDueDate('')}
-                              className="text-[10px] text-zinc-400 hover:text-zinc-200"
+                              onClick={() => setFinanceDueDate(getTodayKey())}
+                              className="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-sky-300 hover:border-sky-500/40"
                             >
-                              Limpar
+                              Hoje
                             </button>
-                          )}
-                        </div>
-                        <input
-                          type="date"
-                          value={financeDueDate}
-                          onChange={(e) => setFinanceDueDate(e.target.value)}
-                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-sky-500/50"
-                        />
-
-                        <div className="pt-1 border-t border-zinc-800/70 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={financeAlarmEnabled}
-                                onChange={(e) => setFinanceAlarmEnabled(e.target.checked)}
-                                className="rounded accent-amber-400"
-                              />
-                              <span className="flex items-center gap-1.5 font-semibold">
-                                <FinanceCategoryIcon categoryId={financeExpenseType} className="w-3.5 h-3.5 text-amber-300" />
-                                <span>Alarme exclusivo da despesa</span>
-                              </span>
-                            </label>
+                            {financeDueDate && (
+                              <button
+                                type="button"
+                                onClick={() => setFinanceDueDate('')}
+                                className="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400 hover:text-zinc-200"
+                              >
+                                Limpar
+                              </button>
+                            )}
                           </div>
+                        </div>
+
+                        <div className="relative flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2">
+                          <span className={'text-xs tabular-nums font-medium ' + (financeDueDate ? 'text-zinc-100' : 'text-zinc-400')}>
+                            {financeDueDate ? financeDueDate.split('-').reverse().join('/') : 'Selecionar data (opcional)'}
+                          </span>
+                          <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                          <input
+                            type="date"
+                            value={financeDueDate}
+                            onChange={(e) => setFinanceDueDate(e.target.value)}
+                            style={{ colorScheme: 'dark' }}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                        </div>
+
+                        <div className="pt-1.5 border-t border-zinc-800/70 space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => setFinanceAlarmEnabled((prev) => !prev)}
+                            className={'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ' + (
+                              financeAlarmEnabled
+                                ? 'bg-amber-500/15 border-amber-500/45 text-zinc-100'
+                                : 'bg-zinc-900/90 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                            )}
+                          >
+                            <span className="flex items-center gap-2 text-xs font-semibold">
+                              <FinanceCategoryIcon
+                                categoryId={financeExpenseType}
+                                className={'w-3.5 h-3.5 ' + (financeAlarmEnabled ? 'text-amber-300' : 'text-zinc-400')}
+                              />
+                              <span>Alarme exclusivo da despesa</span>
+                            </span>
+                            <span className={'w-9 h-5 rounded-full p-0.5 flex items-center transition ' + (
+                              financeAlarmEnabled ? 'bg-amber-400 justify-end' : 'bg-zinc-800 justify-start'
+                            )}>
+                              <span className="w-4 h-4 rounded-full bg-zinc-950 block" />
+                            </span>
+                          </button>
 
                           {financeAlarmEnabled && (
                             <div className="grid grid-cols-2 gap-2 pt-0.5">
@@ -8083,6 +8100,7 @@ export default function App() {
                                   type="time"
                                   value={financeAlarmTime}
                                   onChange={(e) => setFinanceAlarmTime(e.target.value)}
+                                  style={{ colorScheme: 'dark' }}
                                   className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums"
                                 />
                               </div>
@@ -8103,20 +8121,30 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-1">
-                      <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={financeRecurring}
-                          onChange={(e) => setFinanceRecurring(e.target.checked)}
-                          className="rounded accent-emerald-400"
-                        />
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setFinanceRecurring((prev) => !prev)}
+                        className={'flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition ' + (
+                          financeRecurring
+                            ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                            : 'bg-zinc-950/80 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                        )}
+                      >
+                        <Repeat className={'w-3.5 h-3.5 ' + (financeRecurring ? 'text-emerald-400' : 'text-zinc-400')} />
                         <span>Repetir todo mês</span>
-                      </label>
+                        <span className={'w-4 h-4 rounded-md border flex items-center justify-center transition ' + (
+                          financeRecurring
+                            ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                            : 'bg-zinc-900 border-zinc-700 text-transparent'
+                        )}>
+                          <Check className="w-3 h-3" />
+                        </span>
+                      </button>
 
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition"
+                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition shrink-0"
                       >
                         Salvar
                       </button>
