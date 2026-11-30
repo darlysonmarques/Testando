@@ -6108,69 +6108,231 @@ export default function App() {
               </div>
             </section>
 
-            <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-11 h-11 rounded-2xl border flex items-center justify-center"
-                  style={{
-                    backgroundColor: lastDrinkColor + '22',
-                    borderColor: lastDrinkColor + '55'
-                  }}
-                >
-                  <Droplets className="w-5 h-5" style={{ color: lastDrinkColor }} />
+            <div className="grid grid-cols-2 gap-3">
+              <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div
+                    className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: lastDrinkColor + '22',
+                      borderColor: lastDrinkColor + '55'
+                    }}
+                  >
+                    <Droplets className="w-5 h-5" style={{ color: lastDrinkColor }} />
+                  </div>
+                  <span className="text-[11px] font-bold text-sky-300 tabular-nums">
+                    {waterPercent}%
+                  </span>
                 </div>
+
                 <div>
                   <h2 className="font-semibold text-sm text-zinc-100">Hidratação</h2>
-                  <p className="text-xs text-zinc-400 tabular-nums">
-                    {totalWaterMl} ml bebido de {formatVolumeLabel(state.waterGoal)} ({waterPercent}%)
+                  <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
+                    {totalWaterMl} / {formatVolumeLabel(state.waterGoal)}
                   </p>
                 </div>
-              </div>
-              <button
-                onClick={() => {
-                  setNutritionSubTab('water');
-                  setActiveTab('nutrition');
-                }}
-                className="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-xs flex items-center gap-1 transition"
-              >
-                <span>Aba Água</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </section>
 
-            <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-11 h-11 rounded-2xl border flex items-center justify-center"
-                  style={{
-                    backgroundColor: lastMealColor + '22',
-                    borderColor: lastMealColor + '55'
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNutritionSubTab('water');
+                    setActiveTab('nutrition');
                   }}
+                  className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-xs flex items-center justify-center gap-1 transition"
                 >
-                  <Utensils className="w-5 h-5" style={{ color: lastMealColor }} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
-                    <span className={'text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + activePhaseObj.badgeClass}>
-                      {activePhaseObj.label}
-                    </span>
+                  <span>Aba Água</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </section>
+
+              <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div
+                    className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: lastMealColor + '22',
+                      borderColor: lastMealColor + '55'
+                    }}
+                  >
+                    <Utensils className="w-5 h-5" style={{ color: lastMealColor }} />
                   </div>
-                  <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
-                    {totalCaloriesToday.toLocaleString('pt-BR')} de {formatKcalLabel(state.calorieGoal)} ({caloriePercent}%)
+                  <span className={'text-[9px] font-semibold px-2 py-0.5 rounded-full border truncate max-w-[84px] ' + activePhaseObj.badgeClass}>
+                    {activePhaseObj.label}
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
+                  <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
+                    {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(state.calorieGoal)}
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNutritionSubTab('calories');
+                    setActiveTab('nutrition');
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 font-semibold text-xs flex items-center justify-center gap-1 transition"
+                >
+                  <span>Abrir</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </section>
+            </div>
+
+            <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={
+                    'w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition ' +
+                    (state.ambientSound.enabled
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-400')
+                  }>
+                    <Volume2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-sm text-zinc-100">Som Ambiente</h2>
+                    <p className="text-xs text-zinc-400 truncate tabular-nums">
+                      {activeAmbientObj.name} • Volume {state.ambientSound.volumeLevel}/5
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextEnabled = !state.ambientSound.enabled;
+                      if (!nextEnabled) {
+                        ambientNotifWasShownRef.current = false;
+                      }
+                      setState((prev) => ({
+                        ...prev,
+                        ambientSound: {
+                          ...prev.ambientSound,
+                          enabled: nextEnabled
+                        }
+                      }));
+                    }}
+                    className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
+                      state.ambientSound.enabled
+                        ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+                    )}
+                  >
+                    {state.ambientSound.enabled ? 'ON' : 'OFF'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAmbientPanel((prev) => !prev)}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition"
+                  >
+                    {showAmbientPanel ? 'Ocultar' : 'Ajustar'}
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={() => {
-                  setNutritionSubTab('calories');
-                  setActiveTab('nutrition');
-                }}
-                className="px-3.5 py-2 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 font-semibold text-xs flex items-center gap-1 transition"
-              >
-                <span>Abrir</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+
+              {showAmbientPanel && (
+                <div className="pt-3 border-t border-zinc-800/80 space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    {AMBIENT_SOUNDS.map((snd) => {
+                      const selected = state.ambientSound.soundId === snd.id;
+                      return (
+                        <button
+                          key={snd.id}
+                          type="button"
+                          onClick={() => {
+                            ambientNotifWasShownRef.current = true;
+                            setState((prev) => ({
+                              ...prev,
+                              ambientSound: {
+                                ...prev.ambientSound,
+                                soundId: snd.id,
+                                enabled: true
+                              }
+                            }));
+                          }}
+                          className={'p-3 rounded-2xl border text-left transition space-y-1 ' + (
+                            selected
+                              ? 'bg-emerald-500/15 border-emerald-500/50 text-zinc-100'
+                              : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                          )}
+                        >
+                          <div className="flex items-center justify-between">
+                            <AmbientSoundIcon
+                              iconId={snd.icon}
+                              className={'w-4 h-4 ' + (selected ? 'text-emerald-400' : 'text-zinc-400')}
+                            />
+                            {selected && (
+                              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                            )}
+                          </div>
+                          <span className="text-xs font-bold block text-zinc-100">{snd.name}</span>
+                          <span className="text-[10px] text-zinc-400 line-clamp-2 block leading-snug">
+                            {snd.desc}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Volume relaxante (1 a 5)</span>
+                      </span>
+                      <span className="font-bold tabular-nums text-emerald-400">
+                        Nível {state.ambientSound.volumeLevel} / 5
+                      </span>
+                    </div>
+
+                    <input
+                      type="range"
+                      min="1"
+                      max="5"
+                      step="1"
+                      value={state.ambientSound.volumeLevel}
+                      onChange={(e) =>
+                        setState((prev) => ({
+                          ...prev,
+                          ambientSound: {
+                            ...prev.ambientSound,
+                            volumeLevel: clampRange(Number(e.target.value), 1, 5, 2)
+                          }
+                        }))
+                      }
+                      className="w-full accent-emerald-500 cursor-pointer"
+                    />
+
+                    <div className="grid grid-cols-5 gap-1">
+                      {[1, 2, 3, 4, 5].map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() =>
+                            setState((prev) => ({
+                              ...prev,
+                              ambientSound: { ...prev.ambientSound, volumeLevel: lvl }
+                            }))
+                          }
+                          className={'py-1 rounded-lg text-[11px] font-bold tabular-nums border ' + (
+                            state.ambientSound.volumeLevel === lvl
+                              ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                              : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                          )}
+                        >
+                          {lvl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5">
@@ -6572,8 +6734,14 @@ export default function App() {
                                             </button>
                                           </div>
                                         ) : (
-                                          <div className="flex items-center gap-1.5 min-w-0">
-                                            <h4 className="text-xs font-bold text-zinc-100 truncate">
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <h4
+                                              onClick={() => {
+                                                setEditingRecId(rec.id);
+                                                setEditingRecTitleText(rec.title || 'Gravação de voz');
+                                              }}
+                                              className="text-xs font-bold text-zinc-100 truncate cursor-pointer hover:text-emerald-300 transition"
+                                            >
                                               {rec.title || 'Gravação de voz'}
                                             </h4>
                                             <button
@@ -6583,9 +6751,10 @@ export default function App() {
                                                 setEditingRecTitleText(rec.title || 'Gravação de voz');
                                               }}
                                               title="Renomear gravação"
-                                              className="text-[10px] text-zinc-500 hover:text-zinc-200 px-1 shrink-0 transition"
+                                              aria-label="Renomear gravação"
+                                              className="p-1.5 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-emerald-300 shrink-0 transition"
                                             >
-                                              ✎
+                                              <Pencil className="w-3.5 h-3.5" />
                                             </button>
                                           </div>
                                         )}
@@ -10587,26 +10756,7 @@ export default function App() {
             }>
               <button
                 type="button"
-                onClick={() => {
-                  setShowAmbientPanel(!showAmbientPanel);
-                  if (!showAmbientPanel) setShowAppSettingsPanel(false);
-                }}
-                title="Som ambiente e áudio"
-                className={'absolute top-4 left-4 p-2.5 rounded-2xl border transition ' + (
-                  showAmbientPanel || state.ambientSound?.enabled
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                )}
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAppSettingsPanel(!showAppSettingsPanel);
-                  if (!showAppSettingsPanel) setShowAmbientPanel(false);
-                }}
+                onClick={() => setShowAppSettingsPanel(!showAppSettingsPanel)}
                 title="Configurações do app"
                 className={'absolute top-4 right-4 p-2.5 rounded-2xl border transition ' + (
                   showAppSettingsPanel
@@ -10702,139 +10852,7 @@ export default function App() {
               )}
             </section>
 
-            {showAmbientPanel && (
-              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Wind className="w-4 h-4 text-emerald-400" />
-                    <div>
-                      <h3 className="font-bold text-sm text-zinc-100">Som Ambiente</h3>
-                      <span className="text-[11px] text-zinc-400">
-                        {activeAmbientObj.name} • Volume {state.ambientSound.volumeLevel}/5 (suave)
-                      </span>
-                    </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextEnabled = !state.ambientSound.enabled;
-                      if (!nextEnabled) {
-                        ambientNotifWasShownRef.current = false;
-                      }
-                      setState((prev) => ({
-                        ...prev,
-                        ambientSound: {
-                          ...prev.ambientSound,
-                          enabled: nextEnabled
-                        }
-                      }));
-                    }}
-                    className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
-                      state.ambientSound.enabled
-                        ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-                        : 'bg-zinc-950 text-zinc-400 border-zinc-800'
-                    )}
-                  >
-                    {state.ambientSound.enabled ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {AMBIENT_SOUNDS.map((snd) => {
-                    const selected = state.ambientSound.soundId === snd.id;
-                    return (
-                      <button
-                        key={snd.id}
-                        type="button"
-                        onClick={() => {
-                          ambientNotifWasShownRef.current = true;
-                          setState((prev) => ({
-                            ...prev,
-                            ambientSound: {
-                              ...prev.ambientSound,
-                              soundId: snd.id,
-                              enabled: true
-                            }
-                          }));
-                        }}
-                        className={'p-3 rounded-2xl border text-left transition space-y-1 ' + (
-                          selected
-                            ? 'bg-emerald-500/15 border-emerald-500/50 text-zinc-100'
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700'
-                        )}
-                      >
-                        <div className="flex items-center justify-between">
-                          <AmbientSoundIcon
-                            iconId={snd.icon}
-                            className={'w-4 h-4 ' + (selected ? 'text-emerald-400' : 'text-zinc-400')}
-                          />
-                          {selected && (
-                            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                          )}
-                        </div>
-                        <span className="text-xs font-bold block text-zinc-100">{snd.name}</span>
-                        <span className="text-[10px] text-zinc-400 line-clamp-2 block leading-snug">
-                          {snd.desc}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Volume relaxante (1 a 5)</span>
-                    </span>
-                    <span className="font-bold tabular-nums text-emerald-400">
-                      Nível {state.ambientSound.volumeLevel} / 5
-                    </span>
-                  </div>
-
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    step="1"
-                    value={state.ambientSound.volumeLevel}
-                    onChange={(e) =>
-                      setState((prev) => ({
-                        ...prev,
-                        ambientSound: {
-                          ...prev.ambientSound,
-                          volumeLevel: clampRange(Number(e.target.value), 1, 5, 2)
-                        }
-                      }))
-                    }
-                    className="w-full accent-emerald-500 cursor-pointer"
-                  />
-
-                  <div className="grid grid-cols-5 gap-1">
-                    {[1, 2, 3, 4, 5].map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({
-                            ...prev,
-                            ambientSound: { ...prev.ambientSound, volumeLevel: lvl }
-                          }))
-                        }
-                        className={'py-1 rounded-lg text-[11px] font-bold tabular-nums border ' + (
-                          state.ambientSound.volumeLevel === lvl
-                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-                            : 'bg-zinc-900 text-zinc-400 border-zinc-800'
-                        )}
-                      >
-                        {lvl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </section>
-            )}
 
             {showAppSettingsPanel && (
               <section className={
