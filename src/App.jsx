@@ -5503,6 +5503,16 @@ export default function App() {
               Recalcular
             </button>
           </div>
+
+          <div className="pt-1 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowActivityCalibrator(false)}
+              className="px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 transition"
+            >
+              Ocultar
+            </button>
+          </div>
         </div>
       )}
 
@@ -5748,81 +5758,7 @@ export default function App() {
         </div>
       )}
 
-      {hydrationPopup && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-5">
-          <div className="w-full max-w-sm bg-zinc-900 border border-sky-500/40 rounded-3xl p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
-                  <Droplets className="w-5 h-5 text-sky-400" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 block">
-                    Notificação Flutuante • {hydrationPopup.time}
-                  </span>
-                  <h3 className="font-bold text-base text-zinc-100">Hora de se hidratar!</h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHydrationPopup(null)}
-                className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1"
-              >
-                Fechar
-              </button>
-            </div>
-
-            <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between text-xs">
-              <span className="text-zinc-400">Progresso de hoje</span>
-              <span className="font-bold tabular-nums text-sky-300">
-                {totalWaterMl} / {formatVolumeLabel(state.waterGoal)} ({waterPercent}%)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {[200, 250, 500].map((ml) => (
-                <button
-                  key={ml}
-                  type="button"
-                  onClick={() => {
-                    consumeDrink({
-                      name: 'Água',
-                      amountMl: ml,
-                      icon: 'water',
-                      color: '#38BDF8'
-                    });
-                    setHydrationPopup(null);
-                  }}
-                  className="py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-xs tabular-nums transition active:scale-95"
-                >
-                  +{ml} ml
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => snoozeHydrationReminder(15)}
-                className="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs transition active:scale-95"
-              >
-                Adiar 15 min
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setHydrationPopup(null);
-                  setNutritionSubTab('water');
-                  setActiveTab('nutrition');
-                }}
-                className="py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sky-300 font-semibold text-xs transition active:scale-95"
-              >
-                Abrir aba Água
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      
 
       {ringingAlarm && (() => {
         const linkedTodo = ringingAlarm.linkedTodoId
