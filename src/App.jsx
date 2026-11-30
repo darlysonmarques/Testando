@@ -5491,27 +5491,28 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1 border-t border-zinc-800/70">
-            <span className="text-[10px] text-zinc-500">
+          <div className="pt-1.5 border-t border-zinc-800/70 space-y-2">
+            <span className="text-[10px] text-zinc-500 block">
               {state.profile.weight}kg • {state.profile.height}cm • {state.profile.age} anos • Cárdio: {activeCardioFreqObj.label}
             </span>
-            <button
-              type="button"
-              onClick={resetPhaseOverridesToFormula}
-              className="text-[10px] font-semibold text-orange-300 hover:underline shrink-0 ml-2"
-            >
-              Recalcular
-            </button>
-          </div>
 
-          <div className="pt-1 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowActivityCalibrator(false)}
-              className="px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 transition"
-            >
-              Ocultar
-            </button>
+            <div className="flex items-center justify-start gap-2">
+              <button
+                type="button"
+                onClick={resetPhaseOverridesToFormula}
+                className="px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-orange-500/30 text-[11px] font-semibold text-orange-300 transition"
+              >
+                Recalcular
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowActivityCalibrator(false)}
+                className="px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 transition"
+              >
+                Ocultar
+              </button>
+            </div>
           </div>
         </div>
       )}
