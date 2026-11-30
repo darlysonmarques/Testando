@@ -5286,7 +5286,7 @@ export default function App() {
         >
           <SlidersHorizontal className="w-3 h-3 text-orange-400 shrink-0" />
           <span className="truncate">
-            {activeMetabolismObj.label} • {activeWorkoutFreqObj.label}
+            Metabolismo e atividade
           </span>
         </button>
 
@@ -6195,8 +6195,8 @@ export default function App() {
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-semibold text-sm text-zinc-100">Som Ambiente</h2>
-                    <p className="text-xs text-zinc-400 truncate tabular-nums">
-                      {activeAmbientObj.name} • Volume {state.ambientSound.volumeLevel}/5
+                    <p className="text-xs text-zinc-400 truncate">
+                      {activeAmbientObj.name}
                     </p>
                   </div>
                 </div>
@@ -6365,24 +6365,9 @@ export default function App() {
                 />
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-4 tabular-nums">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400 tabular-nums">
                 <span>≈ {(state.steps * 0.00075).toFixed(2)} km percorridos</span>
                 <span>≈ {Math.round(state.steps * 0.04)} kcal</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => addSteps(500)}
-                  className="py-2.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-200 text-xs font-semibold tabular-nums transition active:scale-95"
-                >
-                  +500 passos
-                </button>
-                <button
-                  onClick={() => addSteps(1000)}
-                  className="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold tabular-nums transition active:scale-95"
-                >
-                  +1.000 passos
-                </button>
               </div>
             </section>
 
@@ -6754,7 +6739,7 @@ export default function App() {
                                               aria-label="Renomear gravação"
                                               className="p-1.5 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-emerald-300 shrink-0 transition"
                                             >
-                                              <Pencil className="w-3.5 h-3.5" />
+                                              <Pencil className="w-4 h-4" />
                                             </button>
                                           </div>
                                         )}
