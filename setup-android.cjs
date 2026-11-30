@@ -233,49 +233,49 @@ public class AlarmActivity extends Activity {
 
         boolean isTaskAlarm = alarmId != null && alarmId.startsWith("al_todo_");
         boolean isFinanceAlarm = alarmId != null && alarmId.startsWith("al_fin_");
+        int finAccentColor = Color.parseColor("#38BDF8");
         if (isFinanceAlarm) {
-            String catBadge = "DESPESA • ESSENCIAL";
-            int catColor = Color.parseColor("#38BDF8");
-            int catBgColor = Color.parseColor("#0C4A6E");
+            String catBadge = "FINANÇAS • ESSENCIAL";
+            int catBgColor = Color.parseColor("#082F49");
             String catSymbol = "🛡";
             if ("rotina".equals(alarmPriority)) {
-                catBadge = "DESPESA • LAZER";
-                catColor = Color.parseColor("#E879F9");
-                catBgColor = Color.parseColor("#701A75");
+                catBadge = "FINANÇAS • LAZER";
+                finAccentColor = Color.parseColor("#E879F9");
+                catBgColor = Color.parseColor("#4A044E");
                 catSymbol = "✨";
             } else if ("objetivo".equals(alarmPriority)) {
-                catBadge = "DESPESA • PROJETOS";
-                catColor = Color.parseColor("#34D399");
-                catBgColor = Color.parseColor("#064E3B");
+                catBadge = "FINANÇAS • PROJETOS";
+                finAccentColor = Color.parseColor("#34D399");
+                catBgColor = Color.parseColor("#022C22");
                 catSymbol = "⚡";
             }
 
             TextView iconCircle = new TextView(this);
             iconCircle.setText(catSymbol);
-            iconCircle.setTextSize(32f);
+            iconCircle.setTextSize(34f);
             iconCircle.setGravity(Gravity.CENTER);
             GradientDrawable iconBg = new GradientDrawable();
             iconBg.setColor(catBgColor);
-            iconBg.setStroke(dp(2), catColor);
-            iconBg.setCornerRadius(dp(24));
+            iconBg.setStroke(dp(2), finAccentColor);
+            iconBg.setCornerRadius(dp(26));
             iconCircle.setBackground(iconBg);
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(78), dp(78));
+            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(84), dp(84));
             iconLp.bottomMargin = dp(12);
             root.addView(iconCircle, iconLp);
 
             TextView finBadge = new TextView(this);
             finBadge.setText(catBadge);
-            finBadge.setTextColor(catColor);
-            finBadge.setTextSize(12f);
+            finBadge.setTextColor(finAccentColor);
+            finBadge.setTextSize(11.5f);
             finBadge.setTypeface(Typeface.DEFAULT_BOLD);
             finBadge.setGravity(Gravity.CENTER);
-            finBadge.setLetterSpacing(0.1f);
+            finBadge.setLetterSpacing(0.08f);
             GradientDrawable pillBg = new GradientDrawable();
-            pillBg.setColor(Color.parseColor("#18181B"));
-            pillBg.setStroke(dp(1), catColor);
+            pillBg.setColor(Color.parseColor("#111114"));
+            pillBg.setStroke(dp(1), finAccentColor);
             pillBg.setCornerRadius(dp(999));
             finBadge.setBackground(pillBg);
-            finBadge.setPadding(dp(14), dp(5), dp(14), dp(5));
+            finBadge.setPadding(dp(16), dp(6), dp(16), dp(6));
             root.addView(finBadge);
         } else if (!isTaskAlarm) {
             String weekTag = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
@@ -410,19 +410,90 @@ public class AlarmActivity extends Activity {
                 subsPart = alarmTitle.substring(markerIdx + " — Fazer: ".length());
             }
 
-            TextView labelView = new TextView(this);
-            labelView.setText(mainText);
-            labelView.setTextColor(Color.parseColor("#E4E4E7"));
-            labelView.setTextSize(18f);
-            labelView.setTypeface(Typeface.DEFAULT_BOLD);
-            labelView.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            labelLp.topMargin = dp(8);
-            labelLp.bottomMargin = subsPart.isEmpty() ? dp(28) : dp(12);
-            root.addView(labelView, labelLp);
+            if (isFinanceAlarm) {
+                LinearLayout finCard = new LinearLayout(this);
+                finCard.setOrientation(LinearLayout.VERTICAL);
+                finCard.setGravity(Gravity.CENTER);
+                GradientDrawable cardBg = new GradientDrawable();
+                cardBg.setColor(Color.parseColor("#111114"));
+                cardBg.setStroke(dp(1), Color.parseColor("#27272A"));
+                cardBg.setCornerRadius(dp(22));
+                finCard.setBackground(cardBg);
+                finCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+
+                String expName = mainText;
+                String expValue = "";
+                String expDue = "";
+                int pOpen = mainText.indexOf(" (");
+                int pClose = mainText.indexOf(")");
+                if (pOpen > 0 && pClose > pOpen) {
+                    expName = mainText.substring(0, pOpen).trim();
+                    expValue = mainText.substring(pOpen + 2, pClose).trim();
+                    String rest = mainText.substring(pClose + 1).trim();
+                    if (rest.startsWith("•")) {
+                        expDue = rest.substring(1).trim();
+                    }
+                }
+
+                TextView nameTv = new TextView(this);
+                nameTv.setText(expName);
+                nameTv.setTextColor(Color.parseColor("#F4F4F5"));
+                nameTv.setTextSize(19f);
+                nameTv.setTypeface(Typeface.DEFAULT_BOLD);
+                nameTv.setGravity(Gravity.CENTER);
+                finCard.addView(nameTv);
+
+                if (!expValue.isEmpty()) {
+                    TextView valTv = new TextView(this);
+                    valTv.setText(expValue);
+                    valTv.setTextColor(finAccentColor);
+                    valTv.setTextSize(22f);
+                    valTv.setTypeface(Typeface.DEFAULT_BOLD);
+                    valTv.setGravity(Gravity.CENTER);
+                    LinearLayout.LayoutParams valLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    );
+                    valLp.topMargin = dp(6);
+                    finCard.addView(valTv, valLp);
+                }
+
+                if (!expDue.isEmpty()) {
+                    TextView dueTv = new TextView(this);
+                    dueTv.setText(expDue);
+                    dueTv.setTextColor(Color.parseColor("#A1A1AA"));
+                    dueTv.setTextSize(13f);
+                    dueTv.setGravity(Gravity.CENTER);
+                    LinearLayout.LayoutParams dueLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    );
+                    dueLp.topMargin = dp(6);
+                    finCard.addView(dueTv, dueLp);
+                }
+
+                LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                cardLp.topMargin = dp(8);
+                cardLp.bottomMargin = dp(22);
+                root.addView(finCard, cardLp);
+            } else {
+                TextView labelView = new TextView(this);
+                labelView.setText(mainText);
+                labelView.setTextColor(Color.parseColor("#E4E4E7"));
+                labelView.setTextSize(18f);
+                labelView.setTypeface(Typeface.DEFAULT_BOLD);
+                labelView.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                labelLp.topMargin = dp(8);
+                labelLp.bottomMargin = subsPart.isEmpty() ? dp(28) : dp(12);
+                root.addView(labelView, labelLp);
+            }
 
             if (!subsPart.isEmpty()) {
                 LinearLayout subsBox = new LinearLayout(this);
@@ -513,26 +584,27 @@ public class AlarmActivity extends Activity {
         });
         root.addView(dismissBtn, btnLp);
 
+        final int snoozeMinutes = isFinanceAlarm ? 30 : 5;
         Button snoozeBtn = new Button(this);
-        snoozeBtn.setText("ADIAR 5 MINUTOS");
-        snoozeBtn.setTextColor(Color.parseColor("#E4E4E7"));
-        snoozeBtn.setTextSize(14f);
+        snoozeBtn.setText(isFinanceAlarm ? "ADIAR 30 MINUTOS" : "ADIAR 5 MINUTOS");
+        snoozeBtn.setTextColor(Color.parseColor("#F4F4F5"));
+        snoozeBtn.setTextSize(isFinanceAlarm ? 15f : 14f);
         snoozeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable snoozeBg = new GradientDrawable();
-        snoozeBg.setColor(Color.parseColor("#18181B"));
-        snoozeBg.setStroke(dp(1), Color.parseColor("#27272A"));
+        snoozeBg.setColor(Color.parseColor(isFinanceAlarm ? "#1C1917" : "#18181B"));
+        snoozeBg.setStroke(dp(isFinanceAlarm ? 2 : 1), Color.parseColor(isFinanceAlarm ? "#F59E0B" : "#27272A"));
         snoozeBg.setCornerRadius(dp(18));
         snoozeBtn.setBackground(snoozeBg);
         LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(52)
+            dp(isFinanceAlarm ? 60 : 52)
         );
         snoozeLp.topMargin = dp(14);
         snoozeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 stopAlarmService();
-                scheduleSnooze(5);
+                scheduleSnooze(snoozeMinutes);
                 finish();
             }
         });
