@@ -69,7 +69,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v62_state';
+const STORAGE_KEY = 'apexpulse_v64_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -931,6 +931,16 @@ export default function App() {
   const [todoDueTime, setTodoDueTime] = useState('');
   const [todoAlarmEnabled, setTodoAlarmEnabled] = useState(false);
   const [alarmConflictWarning, setAlarmConflictWarning] = useState(null);
+  const [editingTodoId, setEditingTodoId] = useState(null);
+  const [editTodoTitle, setEditTodoTitle] = useState('');
+  const [editTodoArea, setEditTodoArea] = useState('estudos');
+  const [editTodoPriority, setEditTodoPriority] = useState('medium');
+  const [editTodoDueMode, setEditTodoDueMode] = useState('today');
+  const [editTodoCustomDate, setEditTodoCustomDate] = useState(() => getTodayKey());
+  const [editTodoDueTime, setEditTodoDueTime] = useState('');
+  const [editTodoRepeat, setEditTodoRepeat] = useState('none');
+  const [editTodoAlarmEnabled, setEditTodoAlarmEnabled] = useState(false);
+  const [dismissedAlarmKey, setDismissedAlarmKey] = useState('');
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -2574,6 +2584,111 @@ export default function App() {
     triggerToast('Concluídas limpas');
   };
 
+  const startEditingTodo = (todoItem) => {
+    if (!todoItem) return;
+    const todayKey = getTodayKey();
+    const tomorrowKey = getTomorrowKey();
+    let mode = 'none';
+    let cDate = todayKey;
+    if (todoItem.dueDate === todayKey) mode = 'today';
+    else if (todoItem.dueDate === tomorrowKey) mode = 'tomorrow';
+    else if (todoItem.dueDate) {
+      mode = 'custom';
+      cDate = todoItem.dueDate;
+    }
+    setEditingTodoId(todoItem.id);
+    setEditTodoTitle(todoItem.title || '');
+    setEditTodoArea(todoItem.area || 'estudos');
+    setEditTodoPriority(todoItem.priority || 'medium');
+    setEditTodoDueMode(mode);
+    setEditTodoCustomDate(cDate);
+    setEditTodoDueTime(todoItem.dueTime || '');
+    setEditTodoRepeat(todoItem.repeat || 'none');
+    setEditTodoAlarmEnabled(Boolean(todoItem.alarmEnabled && todoItem.dueTime));
+  };
+
+  const handleSaveEditedTodo = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!editingTodoId) return;
+    const cleanTitle = (editTodoTitle || '').trim();
+    if (!cleanTitle) {
+      triggerToast('Digite o nome da tarefa');
+      return;
+    }
+    const todayKey = getTodayKey();
+    let dueDate = '';
+    if (editTodoDueMode === 'today') dueDate = todayKey;
+    else if (editTodoDueMode === 'tomorrow') dueDate = getTomorrowKey();
+    else if (editTodoDueMode === 'custom') dueDate = editTodoCustomDate || todayKey;
+
+    const cleanTime = /^\d{2}:\d{2}$/.test(String(editTodoDueTime || '').trim()) ? String(editTodoDueTime).trim() : '';
+    const wantsAlarm = Boolean(editTodoAlarmEnabled && cleanTime);
+
+    if (wantsAlarm) {
+      const conflict = findAlarmSlotConflict({
+        dateKey: dueDate || todayKey,
+        timeHHMM: cleanTime,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos,
+        ignoreLinkedTodoId: editingTodoId
+      });
+      if (conflict) {
+        triggerToast(`Conflito às ${cleanTime}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
+        return;
+      }
+    }
+
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      let updatedTodoObj = null;
+      const nextTodos = list.map((t) => {
+        if (t.id !== editingTodoId) return t;
+        updatedTodoObj = {
+          ...t,
+          title: cleanTitle,
+          area: editTodoArea,
+          priority: editTodoPriority,
+          dueDate,
+          dueTime: cleanTime,
+          alarmEnabled: wantsAlarm,
+          myDay: editTodoDueMode === 'today' || dueDate === todayKey,
+          repeat: editTodoRepeat
+        };
+        return updatedTodoObj;
+      });
+
+      const prevAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+      let nextAlarms = prevAlarms;
+      if (updatedTodoObj) {
+        if (wantsAlarm && cleanTime) {
+          const withoutOld = prevAlarms.filter((a) => a.linkedTodoId !== editingTodoId);
+          nextAlarms = [
+            ...withoutOld,
+            buildLinkedAlarmForTodo({
+              todoObj: updatedTodoObj,
+              existingAlarms: prevAlarms,
+              weekType: prev.currentRotationWeek
+            })
+          ];
+        } else {
+          nextAlarms = prevAlarms.map((a) =>
+            a.linkedTodoId === editingTodoId ? { ...a, enabled: false } : a
+          );
+        }
+      }
+
+      return {
+        ...prev,
+        alarms: nextAlarms,
+        todos: nextTodos
+      };
+    });
+
+    setEditingTodoId(null);
+    triggerToast('Tarefa atualizada');
+  };
+
   const handleOpenPermissionTarget = async (type) => {
     if (isNativeAndroid()) {
       try {
@@ -2834,9 +2949,14 @@ export default function App() {
       try {
         const res = await NativeAlarm.getActiveAlarm();
         if (res && res.ringing) {
+          const aid = res.alarmId || 'native';
+          const signature = `${aid}|${res.time || ''}|${res.title || ''}`;
+          if (signature === dismissedAlarmKey) return;
           setSoundMuted(Boolean(res.muted));
           setRingingAlarm({
-            id: res.alarmId || 'native',
+            id: aid,
+            linkedTodoId: aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null,
+            isTaskAlarm: aid.startsWith('al_todo_'),
             label: res.title || '',
             time: res.time || '',
             xpReward: 50
@@ -4982,6 +5102,8 @@ export default function App() {
 
             <button
               onClick={async () => {
+                const sig = `${ringingAlarm.id || 'native'}|${ringingAlarm.time || ''}|${ringingAlarm.label || ''}`;
+                setDismissedAlarmKey(sig);
                 await dismissAlarmCompletely();
                 if (isTaskMode && linkedTodo && !linkedTodo.completed) {
                   handleToggleTodo(linkedTodo.id);
@@ -5807,6 +5929,14 @@ export default function App() {
                                   </button>
                                   <button
                                     type="button"
+                                    onClick={() => (editingTodoId === item.id ? setEditingTodoId(null) : startEditingTodo(item))}
+                                    title="Editar tarefa"
+                                    className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={() => handleDeleteTodo(item.id)}
                                     title="Excluir tarefa"
                                     className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
@@ -5815,6 +5945,114 @@ export default function App() {
                                   </button>
                                 </div>
                               </div>
+
+                              {editingTodoId === item.id && (
+                                <form onSubmit={handleSaveEditedTodo} className="mt-2 pt-2.5 border-t border-zinc-800 space-y-2.5">
+                                  <input
+                                    type="text"
+                                    value={editTodoTitle}
+                                    onChange={(e) => setEditTodoTitle(e.target.value)}
+                                    placeholder="Nome da tarefa"
+                                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                                  />
+
+                                  <div className="grid grid-cols-3 gap-1.5">
+                                    <select
+                                      value={editTodoArea}
+                                      onChange={(e) => setEditTodoArea(e.target.value)}
+                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                    >
+                                      {TODO_AREAS.map((a) => (
+                                        <option key={a.id} value={a.id}>{a.label}</option>
+                                      ))}
+                                    </select>
+
+                                    <select
+                                      value={editTodoPriority}
+                                      onChange={(e) => setEditTodoPriority(e.target.value)}
+                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                    >
+                                      {TODO_PRIORITIES.map((p) => (
+                                        <option key={p.id} value={p.id}>{p.label}</option>
+                                      ))}
+                                    </select>
+
+                                    <select
+                                      value={editTodoRepeat}
+                                      onChange={(e) => setEditTodoRepeat(e.target.value)}
+                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                    >
+                                      {TODO_REPEAT_OPTIONS.map((r) => (
+                                        <option key={r.id} value={r.id}>{r.label}</option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <select
+                                      value={editTodoDueMode}
+                                      onChange={(e) => setEditTodoDueMode(e.target.value)}
+                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                    >
+                                      <option value="today">Hoje</option>
+                                      <option value="tomorrow">Amanhã</option>
+                                      <option value="custom">Data</option>
+                                      <option value="none">Sem data</option>
+                                    </select>
+
+                                    <input
+                                      type="time"
+                                      value={editTodoDueTime}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setEditTodoDueTime(val);
+                                        if (!val) setEditTodoAlarmEnabled(false);
+                                      }}
+                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200 tabular-nums"
+                                    />
+                                  </div>
+
+                                  {editTodoDueMode === 'custom' && (
+                                    <input
+                                      type="date"
+                                      value={editTodoCustomDate}
+                                      onChange={(e) => setEditTodoCustomDate(e.target.value)}
+                                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-200 tabular-nums"
+                                    />
+                                  )}
+
+                                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                                    <button
+                                      type="button"
+                                      disabled={!editTodoDueTime}
+                                      onClick={() => setEditTodoAlarmEnabled((prev) => !prev)}
+                                      className={'px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (!editTodoDueTime
+                                        ? 'bg-zinc-900 border-zinc-800 text-zinc-600 cursor-not-allowed'
+                                        : editTodoAlarmEnabled
+                                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                        : 'bg-zinc-900 border-zinc-700 text-zinc-400')}
+                                    >
+                                      {editTodoAlarmEnabled ? 'Alarme ativo' : 'Alarme desligado'}
+                                    </button>
+
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingTodoId(null)}
+                                        className="px-2.5 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-300"
+                                      >
+                                        Cancelar
+                                      </button>
+                                      <button
+                                        type="submit"
+                                        className="px-3 py-1 rounded-lg bg-emerald-400 text-zinc-950 text-[10px] font-extrabold"
+                                      >
+                                        Salvar
+                                      </button>
+                                    </div>
+                                  </div>
+                                </form>
+                              )}
 
                               {/* Checklist de subtarefas expandido */}
                               {(isExpanded || subs.length > 0) && (
@@ -5851,7 +6089,7 @@ export default function App() {
                                             handleAddSubtaskToTodo(item.id);
                                           }
                                         }}
-                                        placeholder="Novo passo..."
+                                        placeholder="Adicionar subtarefa"
                                         className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px] text-zinc-100 focus:outline-none"
                                       />
                                       <button
