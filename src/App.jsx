@@ -123,7 +123,7 @@ const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
 };
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v66_state';
+const STORAGE_KEY = 'apexpulse_v67_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -558,6 +558,7 @@ const DEFAULT_STATE = {
   alarms: DEFAULT_ALARMS,
   onboardingCompleted: false,
   todos: [],
+  notes: [],
   finances: {
     totalBalance: 0,
     entries: []
@@ -995,6 +996,16 @@ export default function App() {
   const [editTodoRepeat, setEditTodoRepeat] = useState('none');
   const [editTodoAlarmEnabled, setEditTodoAlarmEnabled] = useState(false);
   const [dismissedAlarmKey, setDismissedAlarmKey] = useState('');
+  const [tasksSectionMode, setTasksSectionMode] = useState('tasks'); // 'tasks' | 'notes'
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteContent, setNoteContent] = useState('');
+  const [noteArea, setNoteArea] = useState('estudos');
+  const [noteSearchQuery, setNoteSearchQuery] = useState('');
+  const [noteAreaFilter, setNoteAreaFilter] = useState('all');
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [editNoteTitle, setEditNoteTitle] = useState('');
+  const [editNoteContent, setEditNoteContent] = useState('');
+  const [editNoteArea, setEditNoteArea] = useState('estudos');
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -2760,6 +2771,112 @@ export default function App() {
 
     setEditingTodoId(null);
     triggerToast(wantsAlarm ? `Tarefa e alarme (${cleanTime}) reagendados` : 'Tarefa atualizada');
+  };
+
+  const handleAddNote = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const cleanContent = (noteContent || '').trim();
+    const cleanTitle = (noteTitle || '').trim();
+    if (!cleanContent && !cleanTitle) {
+      triggerToast('Escreva algo na nota');
+      return;
+    }
+    const nowTs = Date.now();
+    const newNote = {
+      id: 'note_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+      title: cleanTitle || cleanContent.slice(0, 42),
+      content: cleanContent,
+      area: noteArea,
+      pinned: false,
+      createdAt: nowTs,
+      updatedAt: nowTs
+    };
+    setState((prev) => ({
+      ...prev,
+      notes: [newNote, ...(Array.isArray(prev.notes) ? prev.notes : [])]
+    }));
+    setNoteTitle('');
+    setNoteContent('');
+    triggerToast('Nota salva');
+  };
+
+  const handleTogglePinNote = (noteId) => {
+    setState((prev) => ({
+      ...prev,
+      notes: (Array.isArray(prev.notes) ? prev.notes : []).map((n) =>
+        n.id === noteId ? { ...n, pinned: !n.pinned, updatedAt: Date.now() } : n
+      )
+    }));
+  };
+
+  const startEditingNote = (n) => {
+    if (!n) return;
+    setEditingNoteId(n.id);
+    setEditNoteTitle(n.title || '');
+    setEditNoteContent(n.content || '');
+    setEditNoteArea(n.area || 'estudos');
+  };
+
+  const handleSaveEditedNote = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!editingNoteId) return;
+    const cleanContent = (editNoteContent || '').trim();
+    const cleanTitle = (editNoteTitle || '').trim();
+    if (!cleanContent && !cleanTitle) {
+      triggerToast('A nota não pode ficar vazia');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      notes: (Array.isArray(prev.notes) ? prev.notes : []).map((n) =>
+        n.id === editingNoteId
+          ? {
+              ...n,
+              title: cleanTitle || cleanContent.slice(0, 42),
+              content: cleanContent,
+              area: editNoteArea,
+              updatedAt: Date.now()
+            }
+          : n
+      )
+    }));
+    setEditingNoteId(null);
+    triggerToast('Nota atualizada');
+  };
+
+  const handleDeleteNote = (noteId) => {
+    setState((prev) => ({
+      ...prev,
+      notes: (Array.isArray(prev.notes) ? prev.notes : []).filter((n) => n.id !== noteId)
+    }));
+    triggerToast('Nota excluída');
+  };
+
+  const handleConvertNoteToTodo = (noteItem) => {
+    if (!noteItem) return;
+    const titleText = (noteItem.title || noteItem.content || 'Nova tarefa').trim().slice(0, 90);
+    const todayKey = getTodayKey();
+    const newTodo = {
+      id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      title: titleText,
+      area: TODO_AREAS.some((a) => a.id === noteItem.area) ? noteItem.area : 'pessoal',
+      priority: 'medium',
+      dueDate: todayKey,
+      dueTime: '',
+      alarmEnabled: false,
+      myDay: true,
+      repeat: 'none',
+      completed: false,
+      completedDate: '',
+      subtasks: [],
+      createdAt: Date.now()
+    };
+    setState((prev) => ({
+      ...prev,
+      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
+    }));
+    setTasksSectionMode('tasks');
+    triggerToast('Nota enviada para Tarefas de hoje');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -5610,8 +5727,292 @@ export default function App() {
                 return parts.join(' • ');
               };
 
+              const allNotes = Array.isArray(state.notes) ? state.notes : [];
+              const filteredNotes = allNotes
+                .filter((n) => {
+                  if (noteAreaFilter !== 'all' && n.area !== noteAreaFilter) return false;
+                  if (noteSearchQuery.trim()) {
+                    const q = noteSearchQuery.trim().toLowerCase();
+                    const matchTitle = String(n.title || '').toLowerCase().includes(q);
+                    const matchBody = String(n.content || '').toLowerCase().includes(q);
+                    if (!matchTitle && !matchBody) return false;
+                  }
+                  return true;
+                })
+                .sort((a, b) => {
+                  if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+                  return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+                });
+
+              const formatNoteDate = (ts) => {
+                if (!ts) return '';
+                const d = new Date(ts);
+                return (
+                  String(d.getDate()).padStart(2, '0') +
+                  '/' +
+                  String(d.getMonth() + 1).padStart(2, '0') +
+                  ' ' +
+                  String(d.getHours()).padStart(2, '0') +
+                  ':' +
+                  String(d.getMinutes()).padStart(2, '0')
+                );
+              };
+
               return (
                 <div className="space-y-4">
+                  {/* Alternador interno: Tarefas | Bloco de Notas */}
+                  <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => setTasksSectionMode('tasks')}
+                      className={'py-2 px-3 rounded-xl text-xs font-bold transition ' + (
+                        tasksSectionMode === 'tasks'
+                          ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      Tarefas ({allTodos.filter((t) => !t.completed).length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTasksSectionMode('notes')}
+                      className={'py-2 px-3 rounded-xl text-xs font-bold transition ' + (
+                        tasksSectionMode === 'notes'
+                          ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      Bloco de Notas ({allNotes.length})
+                    </button>
+                  </div>
+
+                  {tasksSectionMode === 'notes' ? (
+                    <div className="space-y-4">
+                      <form onSubmit={handleAddNote} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-sm font-bold text-zinc-100">Nova nota</h3>
+                          <span className="text-[11px] text-zinc-400">Rascunhos e ideias</span>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={noteTitle}
+                          onChange={(e) => setNoteTitle(e.target.value)}
+                          placeholder="Título da nota (opcional)"
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                        />
+
+                        <textarea
+                          rows={3}
+                          value={noteContent}
+                          onChange={(e) => setNoteContent(e.target.value)}
+                          placeholder="Escreva anotações, resumos, roteiros ou ideias..."
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50 resize-none"
+                        />
+
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            Área
+                          </span>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {TODO_AREAS.map((area) => (
+                              <button
+                                key={area.id}
+                                type="button"
+                                onClick={() => setNoteArea(area.id)}
+                                className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                  noteArea === area.id
+                                    ? area.badge + ' ring-1 ring-white/15'
+                                    : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                                )}
+                              >
+                                {area.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition"
+                          >
+                            Salvar nota
+                          </button>
+                        </div>
+                      </form>
+
+                      <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold text-zinc-100">Suas notas</h3>
+                          <span className="text-[11px] text-zinc-400 tabular-nums">{filteredNotes.length}</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={noteSearchQuery}
+                              onChange={(e) => setNoteSearchQuery(e.target.value)}
+                              placeholder="Buscar nas notas..."
+                              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                            />
+                          </div>
+
+                          <select
+                            value={noteAreaFilter}
+                            onChange={(e) => setNoteAreaFilter(e.target.value)}
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-200"
+                          >
+                            <option value="all">Área: Todas</option>
+                            {TODO_AREAS.map((a) => (
+                              <option key={a.id} value={a.id}>{a.label}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {filteredNotes.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {filteredNotes.map((n) => {
+                              const areaObj = TODO_AREAS.find((a) => a.id === n.area);
+                              const dateLabel = formatNoteDate(n.updatedAt || n.createdAt);
+                              return (
+                                <div
+                                  key={n.id}
+                                  className={'rounded-2xl p-3.5 space-y-2 border transition ' + (
+                                    n.pinned
+                                      ? 'bg-emerald-950/20 border-emerald-500/35'
+                                      : 'bg-zinc-950/75 border-zinc-800/80'
+                                  )}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        {n.pinned && (
+                                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[10px] font-extrabold">
+                                            Fixada
+                                          </span>
+                                        )}
+                                        <h4 className="text-xs font-bold text-zinc-100">{n.title || 'Sem título'}</h4>
+                                      </div>
+                                      {n.content && (
+                                        <p className="text-xs text-zinc-300 whitespace-pre-line leading-relaxed mt-1.5">
+                                          {n.content}
+                                        </p>
+                                      )}
+                                      <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                                        {areaObj && (
+                                          <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + areaObj.badge}>
+                                            {areaObj.label}
+                                          </span>
+                                        )}
+                                        {dateLabel && (
+                                          <span className="text-[10px] text-zinc-500 tabular-nums">
+                                            {dateLabel}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleTogglePinNote(n.id)}
+                                        title={n.pinned ? 'Desafixar nota' : 'Fixar nota'}
+                                        className={'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' + (
+                                          n.pinned
+                                            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                            : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                                        )}
+                                      >
+                                        {n.pinned ? 'Fixa' : 'Fixar'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => (editingNoteId === n.id ? setEditingNoteId(null) : startEditingNote(n))}
+                                        title="Editar nota"
+                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteNote(n.id)}
+                                        title="Excluir nota"
+                                        className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
+                                      >
+                                        ✕
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div className="pt-1 flex justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleConvertNoteToTodo(n)}
+                                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-emerald-300 transition"
+                                    >
+                                      Virar tarefa de hoje
+                                    </button>
+                                  </div>
+
+                                  {editingNoteId === n.id && (
+                                    <form onSubmit={handleSaveEditedNote} className="mt-2 pt-2.5 border-t border-zinc-800 space-y-2">
+                                      <input
+                                        type="text"
+                                        value={editNoteTitle}
+                                        onChange={(e) => setEditNoteTitle(e.target.value)}
+                                        placeholder="Título da nota"
+                                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-zinc-100"
+                                      />
+                                      <textarea
+                                        rows={3}
+                                        value={editNoteContent}
+                                        onChange={(e) => setEditNoteContent(e.target.value)}
+                                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-zinc-100 resize-none"
+                                      />
+                                      <div className="flex items-center justify-between gap-2">
+                                        <select
+                                          value={editNoteArea}
+                                          onChange={(e) => setEditNoteArea(e.target.value)}
+                                          className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                        >
+                                          {TODO_AREAS.map((a) => (
+                                            <option key={a.id} value={a.id}>{a.label}</option>
+                                          ))}
+                                        </select>
+                                        <div className="flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditingNoteId(null)}
+                                            className="px-2.5 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-300"
+                                          >
+                                            Cancelar
+                                          </button>
+                                          <button
+                                            type="submit"
+                                            className="px-3 py-1 rounded-lg bg-emerald-400 text-zinc-950 text-[10px] font-extrabold"
+                                          >
+                                            Salvar
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </form>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-zinc-400 text-center py-4">
+                            Nenhuma nota encontrada.
+                          </p>
+                        )}
+                      </section>
+                    </div>
+                  ) : (
+                    <>
                   {/* Resumo do dia e atrasos */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -6257,6 +6658,8 @@ export default function App() {
                       </p>
                     )}
                   </section>
+                    </>
+                  )}
                 </div>
               );
             })()}
