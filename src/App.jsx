@@ -123,7 +123,7 @@ const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
 };
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v65_state';
+const STORAGE_KEY = 'apexpulse_v66_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -2679,8 +2679,17 @@ export default function App() {
     const wantsAlarm = Boolean(editTodoAlarmEnabled && cleanTime);
 
     if (wantsAlarm) {
+      const targetDate = dueDate || todayKey;
+      const [hh, mm] = cleanTime.split(':').map(Number);
+      const [yy, mo, dd] = targetDate.split('-').map(Number);
+      const targetCandidate = new Date(yy, (mo || 1) - 1, dd || 1, hh, mm, 0, 0);
+      if (targetCandidate.getTime() <= Date.now()) {
+        triggerToast(`Escolha uma data/hora futura para o alarme tocar (atual: ${getNowTimeHHMM()})`);
+        return;
+      }
+
       const conflict = findAlarmSlotConflict({
-        dateKey: dueDate || todayKey,
+        dateKey: targetDate,
         timeHHMM: cleanTime,
         weekType: state.currentRotationWeek,
         alarmsList: state.alarms,
@@ -2692,6 +2701,8 @@ export default function App() {
         return;
       }
     }
+
+    setDismissedAlarmKey('');
 
     setState((prev) => {
       const list = Array.isArray(prev.todos) ? prev.todos : [];
@@ -2706,6 +2717,8 @@ export default function App() {
           dueDate,
           dueTime: cleanTime,
           alarmEnabled: wantsAlarm,
+          completed: false,
+          completedDate: '',
           myDay: editTodoDueMode === 'today' || dueDate === todayKey,
           repeat: editTodoRepeat
         };
@@ -2716,14 +2729,20 @@ export default function App() {
       let nextAlarms = prevAlarms;
       if (updatedTodoObj) {
         if (wantsAlarm && cleanTime) {
+          const freshNotiId = 5000 + Math.floor(Math.random() * 4000);
+          const built = buildLinkedAlarmForTodo({
+            todoObj: updatedTodoObj,
+            existingAlarms: [],
+            weekType: prev.currentRotationWeek
+          });
           const withoutOld = prevAlarms.filter((a) => a.linkedTodoId !== editingTodoId);
           nextAlarms = [
             ...withoutOld,
-            buildLinkedAlarmForTodo({
-              todoObj: updatedTodoObj,
-              existingAlarms: prevAlarms,
-              weekType: prev.currentRotationWeek
-            })
+            {
+              ...built,
+              notiId: freshNotiId,
+              enabled: true
+            }
           ];
         } else {
           nextAlarms = prevAlarms.map((a) =>
@@ -2740,7 +2759,7 @@ export default function App() {
     });
 
     setEditingTodoId(null);
-    triggerToast('Tarefa atualizada');
+    triggerToast(wantsAlarm ? `Tarefa e alarme (${cleanTime}) reagendados` : 'Tarefa atualizada');
   };
 
   const handleOpenPermissionTarget = async (type) => {
