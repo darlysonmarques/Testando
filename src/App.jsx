@@ -6307,7 +6307,6 @@ export default function App() {
                   </div>
 
                   <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-                    <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center text-xs">
                     <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
                       <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -8254,32 +8253,7 @@ export default function App() {
                     : 'Anel: Última refeição'}
                 </button>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        calorieGoal: clampCalorieGoal(prev.calorieGoal - 100)
-                      }))
-                    }
-                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        calorieGoal: clampCalorieGoal(prev.calorieGoal + 100)
-                      }))
-                    }
-                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+
               </div>
 
               <div className="relative w-52 h-52 flex items-center justify-center my-1">
