@@ -4062,9 +4062,8 @@ export default function App() {
         for (const fe of finEntries) {
           const trigMs = getFinanceNextTriggerMillis(fe);
           if (!trigMs) continue;
-          const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
-          const catLabel = catObj ? catObj.label : 'Essencial';
           const duePart = fe.dueDate ? ` • Venc. ${fe.dueDate}` : '';
+          const cleanName = String(fe.title || '').trim() || 'Despesa';
           const numId = 70000 + Math.abs(
             String(fe.id).split('').reduce((acc, ch) => ((acc * 31) + ch.charCodeAt(0)) % 19000, 0)
           );
@@ -4072,7 +4071,7 @@ export default function App() {
             id: numId,
             alarmId: 'al_fin_' + fe.id,
             priority: fe.expenseType || 'essencial',
-            title: `${catLabel} • ${fe.title} (${formatBRL(fe.amount)})${duePart}`,
+            title: `${cleanName} (${formatBRL(fe.amount)})${duePart}`,
             time: fe.alarmTime || '09:00',
             triggerAtMillis: trigMs
           });
@@ -8083,7 +8082,7 @@ export default function App() {
                                 categoryId={financeExpenseType}
                                 className={'w-3.5 h-3.5 ' + (financeAlarmEnabled ? 'text-amber-300' : 'text-zinc-400')}
                               />
-                              <span>Alarme exclusivo da despesa</span>
+                              <span>Alarme</span>
                             </span>
                             <span className={'w-9 h-5 rounded-full p-0.5 flex items-center transition ' + (
                               financeAlarmEnabled ? 'bg-amber-400 justify-end' : 'bg-zinc-800 justify-start'
