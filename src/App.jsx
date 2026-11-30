@@ -1017,6 +1017,11 @@ export default function App() {
   const [isPausedVoice, setIsPausedVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [playingRecId, setPlayingRecId] = useState(null);
+  const [activeAudioRecId, setActiveAudioRecId] = useState(null);
+  const [audioCurrentSec, setAudioCurrentSec] = useState(0);
+  const [audioDurationSec, setAudioDurationSec] = useState(0);
+  const [editingRecId, setEditingRecId] = useState(null);
+  const [editingRecTitleText, setEditingRecTitleText] = useState('');
   const [playbackRate, setPlaybackRate] = useState(1);
   const [recSearchQuery, setRecSearchQuery] = useState('');
   const [recAreaFilter, setRecAreaFilter] = useState('all');
@@ -2929,7 +2934,7 @@ export default function App() {
             }
             const recoveredItem = {
               id: recId,
-              title: (recInfo.title || 'Gravação de voz') + ' (recuperada)',
+              title: recInfo.title || 'Gravação de voz',
               area: TODO_AREAS.some((a) => a.id === recInfo.area) ? recInfo.area : 'pessoal',
               durationSec: Number(recInfo.durationSec || 1),
               filePath: recInfo.filePath,
@@ -2940,7 +2945,6 @@ export default function App() {
               recordings: [recoveredItem, ...list]
             };
           });
-          triggerToast('Áudio recuperado até o ponto do fechamento');
         }
       }
       if (typeof NativeAlarm.getRecordingState === 'function') {
@@ -3096,6 +3100,31 @@ export default function App() {
     setIsPausedVoice(false);
   };
 
+  const ensureAudioPlayerBound = (fallbackDuration = 0) => {
+    if (!audioPlayerRef.current) {
+      audioPlayerRef.current = new Audio();
+    }
+    const player = audioPlayerRef.current;
+    player.ontimeupdate = () => {
+      setAudioCurrentSec(Number(player.currentTime || 0));
+      if (Number.isFinite(player.duration) && player.duration > 0) {
+        setAudioDurationSec(player.duration);
+      }
+    };
+    player.onloadedmetadata = () => {
+      if (Number.isFinite(player.duration) && player.duration > 0) {
+        setAudioDurationSec(player.duration);
+      } else if (fallbackDuration > 0) {
+        setAudioDurationSec(fallbackDuration);
+      }
+    };
+    player.onended = () => {
+      setPlayingRecId(null);
+      setAudioCurrentSec(0);
+    };
+    return player;
+  };
+
   const handleTogglePlayRecording = (rec) => {
     if (!rec) return;
     if (playingRecId === rec.id) {
@@ -3110,24 +3139,78 @@ export default function App() {
       triggerToast('Arquivo de áudio indisponível');
       return;
     }
-    if (!audioPlayerRef.current) {
-      audioPlayerRef.current = new Audio();
-      audioPlayerRef.current.onended = () => setPlayingRecId(null);
+    const fallbackDur = Math.max(1, Number(rec.durationSec || 1));
+    const player = ensureAudioPlayerBound(fallbackDur);
+    const isResumingSameTrack = activeAudioRecId === rec.id && player.src;
+    if (!isResumingSameTrack) {
+      player.src = srcUrl;
+      setActiveAudioRecId(rec.id);
+      setAudioCurrentSec(0);
+      setAudioDurationSec(fallbackDur);
     }
-    audioPlayerRef.current.src = srcUrl;
-    audioPlayerRef.current.playbackRate = playbackRate;
-    audioPlayerRef.current.play().then(() => {
+    player.playbackRate = playbackRate;
+    player.play().then(() => {
       setPlayingRecId(rec.id);
     }).catch(() => {
       triggerToast('Não foi possível reproduzir o áudio');
     });
   };
 
+  const handleSeekRecording = (rec, nextSec) => {
+    if (!rec) return;
+    const maxDur = Math.max(
+      1,
+      Number(
+        (activeAudioRecId === rec.id && audioDurationSec > 0 ? audioDurationSec : rec.durationSec) || 1
+      )
+    );
+    const clamped = Math.max(0, Math.min(maxDur, Number(nextSec) || 0));
+    if (activeAudioRecId === rec.id && audioPlayerRef.current) {
+      try {
+        audioPlayerRef.current.currentTime = clamped;
+      } catch (e) {}
+      setAudioCurrentSec(clamped);
+    } else {
+      const srcUrl = rec.audioDataUrl || (rec.filePath ? Capacitor.convertFileSrc(rec.filePath) : '');
+      if (!srcUrl) return;
+      const player = ensureAudioPlayerBound(maxDur);
+      player.src = srcUrl;
+      setActiveAudioRecId(rec.id);
+      setAudioDurationSec(maxDur);
+      try {
+        player.currentTime = clamped;
+      } catch (e) {}
+      setAudioCurrentSec(clamped);
+    }
+  };
+
+  const handleSkipRecording = (rec, deltaSec) => {
+    if (!rec) return;
+    const baseCurrent = activeAudioRecId === rec.id ? audioCurrentSec : 0;
+    handleSeekRecording(rec, baseCurrent + deltaSec);
+  };
+
+  const handleSaveRecordingTitle = (recId) => {
+    const trimmed = (editingRecTitleText || '').trim();
+    setState((prev) => ({
+      ...prev,
+      recordings: (Array.isArray(prev.recordings) ? prev.recordings : []).map((r) =>
+        r.id === recId ? { ...r, title: trimmed || 'Gravação de voz' } : r
+      )
+    }));
+    setEditingRecId(null);
+    setEditingRecTitleText('');
+    triggerToast('Título atualizado');
+  };
+
   const handleDeleteRecording = async (recId) => {
     const targetRec = (Array.isArray(state.recordings) ? state.recordings : []).find((r) => r.id === recId);
-    if (playingRecId === recId && audioPlayerRef.current) {
+    if ((playingRecId === recId || activeAudioRecId === recId) && audioPlayerRef.current) {
       audioPlayerRef.current.pause();
       setPlayingRecId(null);
+      setActiveAudioRecId(null);
+      setAudioCurrentSec(0);
+      setAudioDurationSec(0);
     }
     if (isNativeAndroid() && targetRec && targetRec.filePath && typeof NativeAlarm.deleteRecordingFile === 'function') {
       try {
@@ -6400,6 +6483,13 @@ export default function App() {
                               {filteredRecs.map((rec) => {
                                 const areaObj = TODO_AREAS.find((a) => a.id === rec.area);
                                 const isPlaying = playingRecId === rec.id;
+                                const isCurrentTrack = activeAudioRecId === rec.id;
+                                const totalDur = Math.max(
+                                  1,
+                                  Number((isCurrentTrack && audioDurationSec > 0 ? audioDurationSec : rec.durationSec) || 1)
+                                );
+                                const currentPos = isCurrentTrack ? Math.min(totalDur, Math.max(0, audioCurrentSec)) : 0;
+                                const isEditingTitle = editingRecId === rec.id;
                                 const dt = new Date(rec.createdAt || Date.now());
                                 const dateLabel =
                                   String(dt.getDate()).padStart(2, '0') +
@@ -6413,13 +6503,48 @@ export default function App() {
                                 return (
                                   <div
                                     key={rec.id}
-                                    className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2"
+                                    className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2.5"
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="min-w-0 flex-1">
-                                        <h4 className="text-xs font-bold text-zinc-100 truncate">
-                                          {rec.title || 'Gravação'}
-                                        </h4>
+                                        {isEditingTitle ? (
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="text"
+                                              value={editingRecTitleText}
+                                              onChange={(e) => setEditingRecTitleText(e.target.value)}
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter') handleSaveRecordingTitle(rec.id);
+                                              }}
+                                              className="w-full bg-zinc-900 border border-emerald-500/40 rounded-lg px-2 py-1 text-xs text-zinc-100 focus:outline-none"
+                                              autoFocus
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => handleSaveRecordingTitle(rec.id)}
+                                              className="px-2 py-1 rounded-lg bg-emerald-400 text-zinc-950 text-[10px] font-extrabold shrink-0"
+                                            >
+                                              OK
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <div className="flex items-center gap-1.5 min-w-0">
+                                            <h4 className="text-xs font-bold text-zinc-100 truncate">
+                                              {rec.title || 'Gravação de voz'}
+                                            </h4>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setEditingRecId(rec.id);
+                                                setEditingRecTitleText(rec.title || 'Gravação de voz');
+                                              }}
+                                              title="Renomear gravação"
+                                              className="text-[10px] text-zinc-500 hover:text-zinc-200 px-1 shrink-0 transition"
+                                            >
+                                              ✎
+                                            </button>
+                                          </div>
+                                        )}
                                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
                                           <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-bold tabular-nums">
                                             {formatDurationMMSS(rec.durationSec)}
@@ -6452,6 +6577,39 @@ export default function App() {
                                         >
                                           ✕
                                         </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-1.5 pt-0.5">
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSkipRecording(rec, -5)}
+                                          className="px-1.5 py-0.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-zinc-300 tabular-nums shrink-0 transition"
+                                        >
+                                          -5s
+                                        </button>
+                                        <input
+                                          type="range"
+                                          min={0}
+                                          max={totalDur}
+                                          step={0.1}
+                                          value={currentPos}
+                                          onChange={(e) => handleSeekRecording(rec, parseFloat(e.target.value))}
+                                          aria-label="Progresso do áudio"
+                                          className="flex-1 h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-emerald-400"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSkipRecording(rec, 5)}
+                                          className="px-1.5 py-0.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-zinc-300 tabular-nums shrink-0 transition"
+                                        >
+                                          +5s
+                                        </button>
+                                      </div>
+                                      <div className="flex items-center justify-between text-[10px] text-zinc-400 tabular-nums px-0.5">
+                                        <span>{formatDurationMMSS(Math.floor(currentPos))}</span>
+                                        <span>{formatDurationMMSS(Math.floor(totalDur))}</span>
                                       </div>
                                     </div>
 
