@@ -66,7 +66,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v59_state';
+const STORAGE_KEY = 'apexpulse_v60_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -925,6 +925,9 @@ export default function App() {
   const [todoSearchQuery, setTodoSearchQuery] = useState('');
   const [expandedTodoId, setExpandedTodoId] = useState(null);
   const [inlineSubtaskInput, setInlineSubtaskInput] = useState('');
+  const [todoDueTime, setTodoDueTime] = useState('');
+  const [todoAlarmEnabled, setTodoAlarmEnabled] = useState(false);
+  const [alarmConflictWarning, setAlarmConflictWarning] = useState(null);
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -2111,6 +2114,112 @@ export default function App() {
     return getTodayKey(d);
   };
 
+  const getNowTimeHHMM = () => {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+
+  const isTodoOverdue = (t) => {
+    if (!t || t.completed) return false;
+    const todayKey = getTodayKey();
+    const nowTime = getNowTimeHHMM();
+    if (t.dueDate && t.dueDate < todayKey) return true;
+    if (t.dueDate === todayKey && t.dueTime && /^\d{2}:\d{2}$/.test(t.dueTime)) {
+      return t.dueTime < nowTime;
+    }
+    return false;
+  };
+
+  const formatTodoWhatToDo = (title, subtasks = [], areaId = '') => {
+    const cleanTitle = String(title || 'Tarefa').trim();
+    const pendingSubs = Array.isArray(subtasks)
+      ? subtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
+      : [];
+    const areaLabel = TODO_AREAS.find((a) => a.id === areaId)?.label || '';
+    if (pendingSubs.length > 0) {
+      return `${cleanTitle} — Fazer: ${pendingSubs.slice(0, 3).join(', ')}`;
+    }
+    if (areaLabel) {
+      return `${cleanTitle} (${areaLabel})`;
+    }
+    return cleanTitle;
+  };
+
+  const findAlarmSlotConflict = ({ dateKey, timeHHMM, weekType, alarmsList, todosList, ignoreLinkedTodoId = null }) => {
+    if (!/^\d{2}:\d{2}$/.test(String(timeHHMM || ''))) return null;
+    const targetDate = dateKey || getTodayKey();
+    const [y, m, d] = targetDate.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    const dayOfWeek = dt.getDay();
+
+    const activeAlarms = Array.isArray(alarmsList) ? alarmsList : [];
+    for (const al of activeAlarms) {
+      if (!al || !al.enabled || al.time !== timeHHMM) continue;
+      if (al.scheduleMode === 'calendar') {
+        if (Array.isArray(al.specificDates) && al.specificDates.includes(targetDate)) {
+          return {
+            source: 'alarm',
+            name: al.label || 'Alarme',
+            dateKey: targetDate,
+            timeHHMM
+          };
+        }
+      } else {
+        const days = al.rotative
+          ? (weekType === 'B' ? al.weekBDays : al.weekADays)
+          : al.weekADays;
+        if (Array.isArray(days) && days.includes(dayOfWeek)) {
+          return {
+            source: 'alarm',
+            name: al.label || 'Alarme',
+            dateKey: targetDate,
+            timeHHMM
+          };
+        }
+      }
+    }
+
+    const allT = Array.isArray(todosList) ? todosList : [];
+    for (const td of allT) {
+      if (!td || td.completed || !td.alarmEnabled || td.dueTime !== timeHHMM) continue;
+      if (ignoreLinkedTodoId && td.id === ignoreLinkedTodoId) continue;
+      if ((td.dueDate || getTodayKey()) === targetDate) {
+        return {
+          source: 'task',
+          name: td.title || 'Tarefa',
+          dateKey: targetDate,
+          timeHHMM
+        };
+      }
+    }
+
+    return null;
+  };
+
+  const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A' }) => {
+    const targetDate = todoObj.dueDate || getTodayKey();
+    const [y, m, d] = targetDate.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    const dayIdx = dt.getDay();
+    const existing = existingAlarms.find((a) => a.linkedTodoId === todoObj.id);
+    const labelText = formatTodoWhatToDo(todoObj.title, todoObj.subtasks, todoObj.area);
+
+    return {
+      id: existing?.id || ('al_todo_' + todoObj.id),
+      notiId: existing?.notiId || (5000 + Math.floor(Math.random() * 4000)),
+      linkedTodoId: todoObj.id,
+      label: labelText,
+      time: todoObj.dueTime,
+      enabled: true,
+      scheduleMode: 'calendar',
+      rotative: false,
+      weekADays: [dayIdx],
+      weekBDays: [dayIdx],
+      specificDates: [targetDate],
+      xpReward: 15
+    };
+  };
+
   const getNextRecurringDateKey = (baseDateKey, repeatMode) => {
     const base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseDateKey || ''))
       ? new Date(Number(baseDateKey.slice(0, 4)), Number(baseDateKey.slice(5, 7)) - 1, Number(baseDateKey.slice(8, 10)))
@@ -2143,8 +2252,7 @@ export default function App() {
     setTodoSubtaskDraft('');
   };
 
-  const handleAddTodo = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
+  const commitTodoCreation = (overrideAlarmFlag = null) => {
     const clean = (todoTitle || '').trim();
     if (!clean) {
       triggerToast('Digite o nome da tarefa');
@@ -2156,12 +2264,40 @@ export default function App() {
     else if (todoDueMode === 'tomorrow') dueDate = getTomorrowKey();
     else if (todoDueMode === 'custom') dueDate = todoCustomDate || todayKey;
 
+    const cleanTime = /^\d{2}:\d{2}$/.test(String(todoDueTime || '').trim()) ? String(todoDueTime).trim() : '';
+    const wantsAlarm = overrideAlarmFlag !== null ? Boolean(overrideAlarmFlag) : Boolean(todoAlarmEnabled && cleanTime);
+
+    if (wantsAlarm && !cleanTime) {
+      triggerToast('Defina uma hora para ativar o alarme da tarefa');
+      return;
+    }
+
+    const effectiveDate = dueDate || todayKey;
+    if (wantsAlarm && overrideAlarmFlag === null) {
+      const conflict = findAlarmSlotConflict({
+        dateKey: effectiveDate,
+        timeHHMM: cleanTime,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos
+      });
+      if (conflict) {
+        setAlarmConflictWarning({
+          ...conflict,
+          pendingPayload: { clean, dueDate, cleanTime }
+        });
+        return;
+      }
+    }
+
     const newTodo = {
       id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       title: clean,
       area: todoCategory,
       priority: todoPriority,
       dueDate,
+      dueTime: cleanTime,
+      alarmEnabled: wantsAlarm,
       myDay: todoDueMode === 'today' || dueDate === todayKey,
       repeat: todoRepeat,
       completed: false,
@@ -2170,16 +2306,36 @@ export default function App() {
       createdAt: Date.now()
     };
 
-    setState((prev) => ({
-      ...prev,
-      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
-    }));
+    setState((prev) => {
+      const prevAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+      const nextAlarms = wantsAlarm
+        ? [...prevAlarms.filter((a) => a.linkedTodoId !== newTodo.id), buildLinkedAlarmForTodo({
+            todoObj: newTodo,
+            existingAlarms: prevAlarms,
+            weekType: prev.currentRotationWeek
+          })]
+        : prevAlarms;
+
+      return {
+        ...prev,
+        alarms: nextAlarms,
+        todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
+      };
+    });
 
     setTodoTitle('');
+    setTodoDueTime('');
+    setTodoAlarmEnabled(false);
+    setAlarmConflictWarning(null);
     setTodoDraftSubtasks([]);
     setTodoSubtaskDraft('');
     setTodoRepeat('none');
-    triggerToast('Tarefa adicionada');
+    triggerToast(wantsAlarm ? `Tarefa e alarme (${cleanTime}) salvos` : 'Tarefa adicionada');
+  };
+
+  const handleAddTodo = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    commitTodoCreation(null);
   };
 
   const handleToggleTodo = (todoId) => {
@@ -2203,10 +2359,18 @@ export default function App() {
               ...t,
               completed: nextCompleted,
               completedDate: nextCompleted ? todayKey : '',
+              alarmEnabled: nextCompleted ? false : t.alarmEnabled,
               xpAwarded: nextCompleted ? true : t.xpAwarded
             }
           : t
       );
+
+      let updatedAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+      if (nextCompleted) {
+        updatedAlarms = updatedAlarms.map((al) =>
+          al.linkedTodoId === todoId ? { ...al, enabled: false } : al
+        );
+      }
 
       if (nextCompleted && target.repeat && target.repeat !== 'none') {
         const nextDue = getNextRecurringDateKey(target.dueDate || todayKey, target.repeat);
@@ -2215,28 +2379,38 @@ export default function App() {
         );
         if (!alreadyExists && nextDue) {
           spawnedNext = true;
-          updatedList = [
-            {
-              ...target,
-              id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-              dueDate: nextDue,
-              myDay: nextDue === todayKey,
-              completed: false,
-              completedDate: '',
-              xpAwarded: false,
-              subtasks: Array.isArray(target.subtasks)
-                ? target.subtasks.map((s) => ({ ...s, done: false }))
-                : [],
-              createdAt: Date.now()
-            },
-            ...updatedList
-          ];
+          const nextTodo = {
+            ...target,
+            id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            dueDate: nextDue,
+            myDay: nextDue === todayKey,
+            completed: false,
+            completedDate: '',
+            alarmEnabled: Boolean(target.alarmEnabled && target.dueTime),
+            xpAwarded: false,
+            subtasks: Array.isArray(target.subtasks)
+              ? target.subtasks.map((s) => ({ ...s, done: false }))
+              : [],
+            createdAt: Date.now()
+          };
+          updatedList = [nextTodo, ...updatedList];
+          if (nextTodo.alarmEnabled && nextTodo.dueTime) {
+            updatedAlarms = [
+              ...updatedAlarms,
+              buildLinkedAlarmForTodo({
+                todoObj: nextTodo,
+                existingAlarms: updatedAlarms,
+                weekType: prev.currentRotationWeek
+              })
+            ];
+          }
         }
       }
 
       return {
         ...prev,
         xp: (Number(prev.xp) || 0) + xpEarned,
+        alarms: updatedAlarms,
         todos: updatedList
       };
     });
@@ -2244,6 +2418,61 @@ export default function App() {
     if (xpEarned > 0) {
       triggerToast(spawnedNext ? `+${xpEarned} XP • Próxima recorrência agendada` : `+${xpEarned} XP • Tarefa concluída`);
     }
+  };
+
+  const handleToggleTodoAlarm = (todoId) => {
+    const targetTodo = (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === todoId);
+    if (!targetTodo) return;
+
+    if (!targetTodo.alarmEnabled) {
+      if (!targetTodo.dueTime) {
+        triggerToast('Essa tarefa não tem hora definida');
+        return;
+      }
+      const conflict = findAlarmSlotConflict({
+        dateKey: targetTodo.dueDate || getTodayKey(),
+        timeHHMM: targetTodo.dueTime,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos,
+        ignoreLinkedTodoId: todoId
+      });
+      if (conflict) {
+        triggerToast(`Conflito às ${conflict.timeHHMM}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
+        return;
+      }
+    }
+
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      const current = list.find((t) => t.id === todoId);
+      if (!current) return prev;
+      const nextEnabled = !current.alarmEnabled;
+      const nextList = list.map((t) => (t.id === todoId ? { ...t, alarmEnabled: nextEnabled } : t));
+      const updatedTodo = nextList.find((t) => t.id === todoId);
+      const prevAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+
+      let nextAlarms = prevAlarms;
+      if (nextEnabled && updatedTodo?.dueTime) {
+        const filtered = prevAlarms.filter((a) => a.linkedTodoId !== todoId);
+        nextAlarms = [
+          ...filtered,
+          buildLinkedAlarmForTodo({
+            todoObj: updatedTodo,
+            existingAlarms: prevAlarms,
+            weekType: prev.currentRotationWeek
+          })
+        ];
+      } else {
+        nextAlarms = prevAlarms.map((a) => (a.linkedTodoId === todoId ? { ...a, enabled: false } : a));
+      }
+
+      return {
+        ...prev,
+        alarms: nextAlarms,
+        todos: nextList
+      };
+    });
   };
 
   const handleToggleTodoMyDay = (todoId) => {
@@ -2308,16 +2537,22 @@ export default function App() {
   const handleDeleteTodo = (todoId) => {
     setState((prev) => ({
       ...prev,
+      alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).filter((a) => a.linkedTodoId !== todoId),
       todos: (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => t.id !== todoId)
     }));
     triggerToast('Tarefa removida');
   };
 
   const handleClearCompletedTodos = () => {
-    setState((prev) => ({
-      ...prev,
-      todos: (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => !t.completed)
-    }));
+    setState((prev) => {
+      const kept = (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => !t.completed);
+      const keptIds = new Set(kept.map((t) => t.id));
+      return {
+        ...prev,
+        alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).filter((a) => !a.linkedTodoId || keptIds.has(a.linkedTodoId)),
+        todos: kept
+      };
+    });
     triggerToast('Concluídas limpas');
   };
 
@@ -3922,6 +4157,18 @@ export default function App() {
   };
 
   const createNewAlarm = () => {
+    const checkDate = newAlarmMode === 'calendar' && newAlarmDates.length > 0 ? newAlarmDates[0] : getTodayKey();
+    const conflict = findAlarmSlotConflict({
+      dateKey: checkDate,
+      timeHHMM: newAlarmTime,
+      weekType: state.currentRotationWeek,
+      alarmsList: state.alarms,
+      todosList: state.todos
+    });
+    if (conflict) {
+      triggerToast(`Conflito às ${newAlarmTime}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
+      return;
+    }
     const alarm = {
       id: 'al-' + Date.now(),
       notiId: Math.floor(10000 + Math.random() * 80000),
@@ -4920,19 +5167,27 @@ export default function App() {
             {todaySubTab === 'tasks' && (() => {
               const allTodos = Array.isArray(state.todos) ? state.todos : [];
               const todayKey = getTodayKey();
-              const isTaskForToday = (t) => Boolean(t.myDay) || t.dueDate === todayKey || (t.dueDate && t.dueDate < todayKey && !t.completed);
+              const isTaskForToday = (t) => Boolean(t.myDay) || t.dueDate === todayKey || isTodoOverdue(t);
 
               const todayTodos = allTodos.filter(isTaskForToday);
               const todayDoneCount = todayTodos.filter((t) => t.completed).length;
               const todayTotalCount = todayTodos.length;
               const todayPct = todayTotalCount > 0 ? Math.round((todayDoneCount / todayTotalCount) * 100) : 0;
               const totalDoneCount = allTodos.filter((t) => t.completed).length;
+              const overdueCount = allTodos.filter((t) => isTodoOverdue(t)).length;
 
               const priorityWeight = { high: 0, medium: 1, low: 2 };
+              const timeToMinutes = (hhmm) => {
+                if (!/^\d{2}:\d{2}$/.test(String(hhmm || ''))) return 9999;
+                const [h, m] = hhmm.split(':').map(Number);
+                return h * 60 + m;
+              };
+
               const filteredTodos = allTodos
                 .filter((t) => {
                   if (todoViewFilter === 'today' && !isTaskForToday(t)) return false;
                   if (todoViewFilter === 'pending' && t.completed) return false;
+                  if (todoViewFilter === 'overdue' && !isTodoOverdue(t)) return false;
                   if (todoViewFilter === 'done' && !t.completed) return false;
                   if (todoAreaFilter !== 'all' && t.area !== todoAreaFilter) return false;
                   if (todoPriorityFilter !== 'all' && t.priority !== todoPriorityFilter) return false;
@@ -4946,23 +5201,32 @@ export default function App() {
                 })
                 .sort((a, b) => {
                   if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                  const aOver = isTodoOverdue(a) ? 0 : 1;
+                  const bOver = isTodoOverdue(b) ? 0 : 1;
+                  if (aOver !== bOver) return aOver - bOver;
                   const pa = priorityWeight[a.priority] ?? 1;
                   const pb = priorityWeight[b.priority] ?? 1;
                   if (pa !== pb) return pa - pb;
+                  const ta = timeToMinutes(a.dueTime);
+                  const tb = timeToMinutes(b.dueTime);
+                  if (ta !== tb) return ta - tb;
                   return (b.createdAt || 0) - (a.createdAt || 0);
                 });
 
               const formatDueBadge = (t) => {
-                if (!t.dueDate) return t.myDay ? 'Meu Dia' : '';
-                if (t.dueDate === todayKey) return 'Hoje';
-                if (t.dueDate === getTomorrowKey()) return 'Amanhã';
-                if (t.dueDate < todayKey && !t.completed) return 'Atrasada (' + t.dueDate.slice(8, 10) + '/' + t.dueDate.slice(5, 7) + ')';
-                return t.dueDate.slice(8, 10) + '/' + t.dueDate.slice(5, 7);
+                const parts = [];
+                if (t.dueDate === todayKey) parts.push('Hoje');
+                else if (t.dueDate === getTomorrowKey()) parts.push('Amanhã');
+                else if (t.dueDate) parts.push(t.dueDate.slice(8, 10) + '/' + t.dueDate.slice(5, 7));
+                else if (t.myDay) parts.push('Meu Dia');
+
+                if (t.dueTime) parts.push(t.dueTime);
+                return parts.join(' • ');
               };
 
               return (
                 <div className="space-y-4">
-                  {/* Resumo do dia */}
+                  {/* Resumo do dia e atrasos */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
@@ -4973,9 +5237,16 @@ export default function App() {
                           {todayDoneCount} de {todayTotalCount} concluídas
                         </strong>
                       </div>
-                      <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                        {todayPct}%
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {overdueCount > 0 && (
+                          <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300">
+                            {overdueCount} atrasada{overdueCount > 1 ? 's' : ''}
+                          </span>
+                        )}
+                        <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                          {todayPct}%
+                        </span>
+                      </div>
                     </div>
 
                     <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
@@ -4985,6 +5256,38 @@ export default function App() {
                       />
                     </div>
                   </section>
+
+                  {/* Aviso de conflito de horário entre alarme e tarefa */}
+                  {alarmConflictWarning && (
+                    <section className="bg-rose-950/50 border border-rose-500/45 rounded-3xl p-4 space-y-3">
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
+                          Conflito de horário detectado
+                        </span>
+                        <p className="text-xs text-zinc-100 leading-relaxed">
+                          Já existe um agendamento às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong> em{' '}
+                          <strong>{alarmConflictWarning.source === 'alarm' ? 'Alarmes' : 'Tarefas'}</strong> ({alarmConflictWarning.name}).
+                          Para não tocarem ao mesmo tempo, deseja salvar a tarefa sem alarme ou manter mesmo assim?
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                        <button
+                          type="button"
+                          onClick={() => commitTodoCreation(false)}
+                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
+                        >
+                          Salvar sem alarme
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => commitTodoCreation(true)}
+                          className="py-2 px-3 rounded-xl bg-rose-500/25 border border-rose-500/45 text-rose-200 hover:bg-rose-500/35 transition"
+                        >
+                          Manter alarme mesmo assim
+                        </button>
+                      </div>
+                    </section>
+                  )}
 
                   {/* Nova tarefa */}
                   <form onSubmit={handleAddTodo} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -5047,8 +5350,8 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Prazo e Recorrência */}
-                    <div className="grid grid-cols-2 gap-2">
+                    {/* Prazo, Hora e Repetir */}
+                    <div className="grid grid-cols-3 gap-2">
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                           Prazo
@@ -5056,13 +5359,29 @@ export default function App() {
                         <select
                           value={todoDueMode}
                           onChange={(e) => setTodoDueMode(e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200"
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-200"
                         >
                           <option value="today">Hoje</option>
                           <option value="tomorrow">Amanhã</option>
-                          <option value="custom">Escolher data</option>
-                          <option value="none">Sem prazo</option>
+                          <option value="custom">Data</option>
+                          <option value="none">Sem data</option>
                         </select>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                          Hora (opc.)
+                        </span>
+                        <input
+                          type="time"
+                          value={todoDueTime}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTodoDueTime(val);
+                            if (!val) setTodoAlarmEnabled(false);
+                          }}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-zinc-200 tabular-nums"
+                        />
                       </div>
 
                       <div>
@@ -5072,7 +5391,7 @@ export default function App() {
                         <select
                           value={todoRepeat}
                           onChange={(e) => setTodoRepeat(e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200"
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-200"
                         >
                           {TODO_REPEAT_OPTIONS.map((r) => (
                             <option key={r.id} value={r.id}>{r.label}</option>
@@ -5090,10 +5409,34 @@ export default function App() {
                       />
                     )}
 
+                    {/* Integração com o sistema de alarmes */}
+                    <div className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2">
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-zinc-200 block">Alarme com detalhes da tarefa</span>
+                        <span className="text-[10px] text-zinc-400 block truncate">
+                          {todoDueTime
+                            ? `Toca às ${todoDueTime} com o nome e o que será feito`
+                            : 'Preencha a hora ao lado para ativar o alarme'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!todoDueTime}
+                        onClick={() => setTodoAlarmEnabled((prev) => !prev)}
+                        className={'px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition shrink-0 ' + (!todoDueTime
+                          ? 'bg-zinc-900 border-zinc-800 text-zinc-600 cursor-not-allowed'
+                          : todoAlarmEnabled
+                          ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                          : 'bg-zinc-900 border-zinc-700 text-zinc-300')}
+                      >
+                        {todoAlarmEnabled ? 'Ativo' : 'Desligado'}
+                      </button>
+                    </div>
+
                     {/* Subtarefas opcionais na criação */}
                     <div className="space-y-1.5">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                        Passos / Subtarefas (opcional)
+                        Subtarefas (opcional)
                       </span>
                       <div className="flex items-center gap-1.5">
                         <input
@@ -5168,7 +5511,7 @@ export default function App() {
                       {[
                         { id: 'today', label: 'Hoje' },
                         { id: 'pending', label: 'Pendentes' },
-                        { id: 'all', label: 'Todas' },
+                        { id: 'overdue', label: 'Atrasadas' },
                         { id: 'done', label: 'Feitas' }
                       ].map((v) => (
                         <button
@@ -5232,12 +5575,16 @@ export default function App() {
                           const subsDone = subs.filter((s) => s.done).length;
                           const dueText = formatDueBadge(item);
                           const isExpanded = expandedTodoId === item.id;
-                          const isOverdue = item.dueDate && item.dueDate < todayKey && !item.completed;
+                          const overdue = isTodoOverdue(item);
 
                           return (
                             <div
                               key={item.id}
-                              className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2"
+                              className={'rounded-2xl p-3 space-y-2 border transition ' + (
+                                overdue
+                                  ? 'bg-rose-950/30 border-rose-500/50'
+                                  : 'bg-zinc-950/75 border-zinc-800/80'
+                              )}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <button
@@ -5246,6 +5593,8 @@ export default function App() {
                                   className={'mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' + (
                                     item.completed
                                       ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                                      : overdue
+                                      ? 'border-rose-400 bg-rose-500/15 text-transparent hover:border-rose-300'
                                       : 'border-zinc-600 bg-zinc-900 text-transparent hover:border-emerald-400'
                                   )}
                                 >
@@ -5256,9 +5605,23 @@ export default function App() {
                                   onClick={() => setExpandedTodoId(isExpanded ? null : item.id)}
                                   className="min-w-0 flex-1 cursor-pointer"
                                 >
-                                  <p className={'text-xs font-bold leading-snug ' + (item.completed ? 'line-through text-zinc-500' : 'text-zinc-100')}>
-                                    {item.title}
-                                  </p>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <p className={'text-xs font-bold leading-snug ' + (
+                                      item.completed
+                                        ? 'line-through text-zinc-500'
+                                        : overdue
+                                        ? 'text-rose-200'
+                                        : 'text-zinc-100'
+                                    )}>
+                                      {item.title}
+                                    </p>
+                                    {overdue && (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] font-extrabold">
+                                        Atrasada • Não concluída
+                                      </span>
+                                    )}
+                                  </div>
+
                                   <div className="flex items-center gap-1.5 flex-wrap mt-1">
                                     {areaObj && (
                                       <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + areaObj.badge}>
@@ -5271,9 +5634,9 @@ export default function App() {
                                       </span>
                                     )}
                                     {dueText && (
-                                      <span className={'px-1.5 py-0.5 rounded text-[10px] font-semibold ' + (
-                                        isOverdue
-                                          ? 'bg-rose-500/15 text-rose-300'
+                                      <span className={'px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums ' + (
+                                        overdue
+                                          ? 'bg-rose-500/20 text-rose-200'
                                           : 'bg-zinc-800 text-zinc-300'
                                       )}>
                                         {dueText}
@@ -5295,6 +5658,20 @@ export default function App() {
                                 </div>
 
                                 <div className="flex items-center gap-1 shrink-0">
+                                  {item.dueTime && !item.completed && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleTodoAlarm(item.id)}
+                                      title={item.alarmEnabled ? 'Desativar alarme da tarefa' : 'Ativar alarme da tarefa'}
+                                      className={'p-1.5 rounded-lg border transition ' + (
+                                        item.alarmEnabled
+                                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                          : 'bg-zinc-900 border-zinc-800 text-zinc-500'
+                                      )}
+                                    >
+                                      <Bell className="w-3 h-3" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => handleToggleTodoMyDay(item.id)}
