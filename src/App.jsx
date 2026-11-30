@@ -66,6 +66,7 @@ import {
   AlertTriangle,
   AlertCircle,
   Bookmark,
+  HelpCircle,
 } from 'lucide-react';
 
 const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
@@ -941,6 +942,7 @@ export default function App() {
 
   const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
   const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
+  const [showMetabolismHelp, setShowMetabolismHelp] = useState(false);
   const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
     String(state.phaseCalorieTargets.cutting)
   );
@@ -5388,9 +5390,33 @@ export default function App() {
       {showActivityCalibrator && (
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-3">
           <div>
-            <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
-              Como você considera seu metabolismo?
-            </span>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[10px] font-semibold text-zinc-400">
+                Como você considera seu metabolismo?
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMetabolismHelp((prev) => !prev)}
+                title="Entender perfis de metabolismo"
+                aria-label="Entender perfis de metabolismo"
+                className="p-1 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-zinc-900 transition shrink-0"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {showMetabolismHelp && (
+              <div className="mb-2 p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-[10px] text-zinc-300 space-y-1.5 leading-snug">
+                <p>
+                  <strong className="text-zinc-100">Lento:</strong> Facilidade em ganhar peso mesmo com porções moderadas, mais dificuldade para reduzir gordura e pouca sensação de calor após comer.
+                </p>
+                <p>
+                  <strong className="text-zinc-100">Normal:</strong> Peso estável mantendo alimentação equilibrada e rotina regular, com resposta previsível ao ajustar calorias.
+                </p>
+                <p>
+                  <strong className="text-zinc-100">Acelerado:</strong> Dificuldade em ganhar peso mesmo comendo bem, maior movimentação natural no dia e fome com mais frequência.
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-1.5">
               {METABOLISM_RATE_OPTIONS.map((opt) => {
                 const selected = state.metabolismRate === opt.id;
@@ -5415,7 +5441,7 @@ export default function App() {
 
           <div>
             <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">
-              Frequência de exercícios / musculação:
+              Frequência de treino:
             </span>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
               {WORKOUT_FREQUENCY_OPTIONS.map((opt) => {
@@ -6344,9 +6370,6 @@ export default function App() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="font-semibold text-sm text-zinc-100">Meta de Passos</h2>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                        {state.sensorActive ? 'Sensor offline ativo' : 'Offline'}
-                      </span>
                     </div>
                     <p className="text-xs text-zinc-400 tabular-nums">
                       {state.steps.toLocaleString('pt-BR')} / {state.stepsGoal.toLocaleString('pt-BR')} passos
@@ -6737,9 +6760,9 @@ export default function App() {
                                               }}
                                               title="Renomear gravação"
                                               aria-label="Renomear gravação"
-                                              className="p-1.5 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-emerald-300 shrink-0 transition"
+                                              className="p-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-emerald-300 shrink-0 transition"
                                             >
-                                              <Pencil className="w-4 h-4" />
+                                              <Pencil className="w-3 h-3" />
                                             </button>
                                           </div>
                                         )}
@@ -9636,13 +9659,13 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setShowRestEditor(!showRestEditor)}
-                    className="px-2.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-semibold text-amber-300"
+                    className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0 transition hover:border-zinc-700"
                   >
-                    {showRestEditor ? 'Fechar' : 'Editar tempos'}
+                    {showRestEditor ? 'Fechar' : 'Editar'}
                   </button>
 
                   <button
@@ -9655,7 +9678,7 @@ export default function App() {
                         setRestActive((prev) => !prev);
                       }
                     }}
-                    className={'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 ' + (
+                    className={'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition active:scale-95 ' + (
                       restActive
                         ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                         : 'bg-emerald-500 text-zinc-950'
