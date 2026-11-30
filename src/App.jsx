@@ -67,6 +67,9 @@ import {
   AlertCircle,
   Bookmark,
   HelpCircle,
+  Home,
+  Gamepad2,
+  FolderKanban,
 } from 'lucide-react';
 
 const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
@@ -95,6 +98,70 @@ const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
     innerBottom: '#D97706',
     glow: 'rgba(245, 158, 11, 0.38)'
   };
+
+const FinanceCategoryIcon = ({ category = 'essencial', className = 'w-4 h-4' }) => {
+  if (category === 'rotina') {
+    return <Gamepad2 className={className} />;
+  }
+  if (category === 'objetivo') {
+    return <FolderKanban className={className} />;
+  }
+  return <Home className={className} />;
+};
+
+const FinanceCategoryEmblemIcon = ({ category = 'essencial', size = 72 }) => {
+  const palette = {
+    essencial: {
+      outer: '#0284C7',
+      innerTop: '#38BDF8',
+      innerBottom: '#0369A1',
+      glow: 'rgba(56, 189, 248, 0.38)'
+    },
+    rotina: {
+      outer: '#C026D3',
+      innerTop: '#E879F9',
+      innerBottom: '#86198F',
+      glow: 'rgba(232, 121, 249, 0.38)'
+    },
+    objetivo: {
+      outer: '#059669',
+      innerTop: '#34D399',
+      innerBottom: '#047857',
+      glow: 'rgba(52, 211, 153, 0.38)'
+    }
+  }[category] || {
+    outer: '#0284C7',
+    innerTop: '#38BDF8',
+    innerBottom: '#0369A1',
+    glow: 'rgba(56, 189, 248, 0.38)'
+  };
+
+  const gradId = `finCatGrad_${category}`;
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        filter: `drop-shadow(0 8px 18px ${palette.glow})`
+      }}
+      className="relative flex items-center justify-center"
+    >
+      <svg width={size} height={size} viewBox="0 0 120 120" fill="none">
+        <defs>
+          <linearGradient id={gradId} x1="20" y1="16" x2="100" y2="104" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={palette.innerTop} />
+            <stop offset="100%" stopColor={palette.innerBottom} />
+          </linearGradient>
+        </defs>
+        <rect x="14" y="14" width="92" height="92" rx="28" fill={palette.outer} fillOpacity="0.22" stroke={palette.outer} strokeWidth="2.5" />
+        <rect x="22" y="22" width="76" height="76" rx="22" fill={`url(#${gradId})`} />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center text-white">
+        <FinanceCategoryIcon category={category} className="w-9 h-9 stroke-[2.2]" />
+      </div>
+    </div>
+  );
+};
 
   const gradId = `prioGrad_${priority}`;
   return (
@@ -1057,11 +1124,15 @@ export default function App() {
   const [financeMonthFilter, setFinanceMonthFilter] = useState(() => getTodayKey().slice(0, 7));
   const [financeTypeFilter, setFinanceTypeFilter] = useState('all'); // 'all' | 'expense' | 'income'
   const [financePriorityFilter, setFinancePriorityFilter] = useState('all'); // 'all' | 'high' | 'medium' | 'low'
+  const [financeStatusFilter, setFinanceStatusFilter] = useState('all'); // 'all' | 'pending' | 'paid'
   const [financeKind, setFinanceKind] = useState('expense'); // 'expense' | 'income'
   const [financeAmount, setFinanceAmount] = useState('');
   const [financeTitle, setFinanceTitle] = useState('');
   const [financeExpenseType, setFinanceExpenseType] = useState('essencial'); // 'essencial' | 'rotina' | 'objetivo'
   const [financePriority, setFinancePriority] = useState('high'); // 'high' | 'medium' | 'low'
+  const [financeDueDate, setFinanceDueDate] = useState(() => getTodayKey());
+  const [financeAlarmEnabled, setFinanceAlarmEnabled] = useState(false);
+  const [financeAlarmTime, setFinanceAlarmTime] = useState('09:00');
   const [financeRecurring, setFinanceRecurring] = useState(false);
   const [permStatus, setPermStatus] = useState({
     notifications: false,
@@ -2018,6 +2089,50 @@ export default function App() {
     { id: 'objetivo', label: 'Projetos', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' }
   ];
 
+  const formatFinanceDueLabel = (dueDateStr, paid) => {
+    if (!dueDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr)) return '';
+    const todayStr = getTodayKey();
+    const [y, m, d] = dueDateStr.split('-');
+    const shortBr = `${d}/${m}`;
+    if (paid) return `Venc. ${shortBr}`;
+    if (dueDateStr < todayStr) return `Vencida (${shortBr})`;
+    if (dueDateStr === todayStr) return `Vence hoje (${shortBr})`;
+    const tDate = new Date(Number(todayStr.slice(0, 4)), Number(todayStr.slice(5, 7)) - 1, Number(todayStr.slice(8, 10)));
+    const dDate = new Date(Number(y), Number(m) - 1, Number(d));
+    const diffDays = Math.round((dDate.getTime() - tDate.getTime()) / 86400000);
+    if (diffDays === 1) return `Vence amanhã (${shortBr})`;
+    return `Vence ${shortBr} (${diffDays}d)`;
+  };
+
+  const buildLinkedAlarmForFinance = ({ entryObj, existingAlarms = [] }) => {
+    const targetDate = entryObj.dueDate || entryObj.date || getTodayKey();
+    const [y, m, d] = targetDate.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    const dayIdx = dt.getDay();
+    const existing = existingAlarms.find((a) => a.linkedFinanceId === entryObj.id);
+    const catLabel = FINANCE_EXPENSE_TYPES.find((t) => t.id === entryObj.expenseType)?.label || 'Finanças';
+    const amountTxt = (Number(entryObj.amount) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    return {
+      id: existing?.id || ('al_fin_' + entryObj.id),
+      notiId: existing?.notiId || (9000 + Math.floor(Math.random() * 4000)),
+      linkedFinanceId: entryObj.id,
+      isFinanceAlarm: true,
+      financeCategory: entryObj.expenseType || 'essencial',
+      financePriority: entryObj.priority || 'medium',
+      financeAmount: Number(entryObj.amount) || 0,
+      label: `${entryObj.title} • ${amountTxt} (${catLabel})`,
+      time: entryObj.alarmTime || '09:00',
+      enabled: Boolean(entryObj.alarmEnabled && !entryObj.paid),
+      scheduleMode: 'calendar',
+      rotative: false,
+      weekADays: [dayIdx],
+      weekBDays: [dayIdx],
+      specificDates: [targetDate],
+      xpReward: 15
+    };
+  };
+
   const FINANCE_PRIORITIES = [
     { id: 'high', label: 'Alta', hint: 'Urgente / Não pode faltar', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30', bar: '#FB7185' },
     { id: 'medium', label: 'Média', hint: 'Planejada / Ajustável', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: '#FBBF24' },
@@ -2077,17 +2192,30 @@ export default function App() {
     );
     const now = new Date();
     const todayStr = getTodayKey(now);
-    const targetMonth = financeMonthFilter || todayStr.slice(0, 7);
-    const dateKey = targetMonth === todayStr.slice(0, 7) ? todayStr : `${targetMonth}-01`;
+    const validDue = /^\d{4}-\d{2}-\d{2}$/.test(String(financeDueDate || '')) ? financeDueDate : todayStr;
+    const targetMonth = financeKind === 'expense'
+      ? validDue.slice(0, 7)
+      : (financeMonthFilter || todayStr.slice(0, 7));
+    const dateKey = financeKind === 'expense'
+      ? validDue
+      : (targetMonth === todayStr.slice(0, 7) ? todayStr : `${targetMonth}-01`);
+
+    const isExpense = financeKind === 'expense';
+    const hasAlarm = Boolean(isExpense && financeAlarmEnabled && /^\d{2}:\d{2}$/.test(financeAlarmTime));
+    const initialPaid = isExpense ? (validDue <= todayStr && !hasAlarm) : true;
+
     const newEntry = {
       id: 'fin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       kind: financeKind,
       amount: Number(amount.toFixed(2)),
       title: cleanTitle,
-      expenseType: financeKind === 'expense' ? financeExpenseType : 'entrada',
-      priority: financeKind === 'expense' ? financePriority : 'medium',
+      expenseType: isExpense ? financeExpenseType : 'entrada',
+      priority: isExpense ? financePriority : 'medium',
+      dueDate: isExpense ? validDue : dateKey,
+      alarmEnabled: hasAlarm,
+      alarmTime: hasAlarm ? financeAlarmTime : '',
       recurring: Boolean(financeRecurring),
-      paid: true,
+      paid: initialPaid,
       date: dateKey,
       monthKey: targetMonth
     };
@@ -2097,9 +2225,20 @@ export default function App() {
       const prevTotal = Number(currentFin.totalBalance) || 0;
       const nextTotal = financeKind === 'income'
         ? Number((prevTotal + newEntry.amount).toFixed(2))
-        : Number((prevTotal - newEntry.amount).toFixed(2));
+        : (initialPaid ? Number((prevTotal - newEntry.amount).toFixed(2)) : prevTotal);
+
+      let updatedAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+      if (hasAlarm) {
+        const linkedAlarm = buildLinkedAlarmForFinance({
+          entryObj: newEntry,
+          existingAlarms: updatedAlarms
+        });
+        updatedAlarms = [...updatedAlarms, linkedAlarm];
+      }
+
       return {
         ...prev,
+        alarms: updatedAlarms,
         finances: {
           totalBalance: nextTotal,
           entries: [newEntry, ...(Array.isArray(currentFin.entries) ? currentFin.entries : [])]
@@ -2107,24 +2246,96 @@ export default function App() {
       };
     });
 
+    if (targetMonth !== financeMonthFilter) {
+      setFinanceMonthFilter(targetMonth);
+    }
     setFinanceAmount('');
     setFinanceTitle('');
+    setFinanceAlarmEnabled(false);
     setFinanceRecurring(false);
-    triggerToast(financeKind === 'income' ? 'Entrada adicionada' : 'Despesa adicionada');
+    triggerToast(
+      financeKind === 'income'
+        ? 'Entrada adicionada'
+        : hasAlarm
+          ? `Despesa salva com alarme (${financeAlarmTime})`
+          : 'Despesa adicionada'
+    );
   };
 
   const handleToggleFinancePaid = (entryId) => {
     setState((prev) => {
       const currentFin = prev.finances || { totalBalance: 0, entries: [] };
       const list = Array.isArray(currentFin.entries) ? currentFin.entries : [];
+      const target = list.find((item) => item.id === entryId);
+      if (!target) return prev;
+      const nextPaid = !target.paid;
+      let nextTotal = Number(currentFin.totalBalance) || 0;
+      if (target.kind === 'expense') {
+        nextTotal = nextPaid
+          ? Number((nextTotal - (Number(target.amount) || 0)).toFixed(2))
+          : Number((nextTotal + (Number(target.amount) || 0)).toFixed(2));
+      }
+
       const nextList = list.map((item) =>
-        item.id === entryId ? { ...item, paid: !item.paid } : item
+        item.id === entryId ? { ...item, paid: nextPaid } : item
       );
+
+      const updatedAlarms = (Array.isArray(prev.alarms) ? prev.alarms : []).map((al) => {
+        if (al.linkedFinanceId !== entryId) return al;
+        return {
+          ...al,
+          enabled: nextPaid ? false : Boolean(target.alarmEnabled)
+        };
+      });
+
       return {
         ...prev,
+        alarms: updatedAlarms,
         finances: {
           ...currentFin,
+          totalBalance: nextTotal,
           entries: nextList
+        }
+      };
+    });
+  };
+
+  const handleToggleFinanceEntryAlarm = (entryId) => {
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [] };
+      const list = Array.isArray(currentFin.entries) ? currentFin.entries : [];
+      const target = list.find((item) => item.id === entryId);
+      if (!target || target.kind !== 'expense') return prev;
+      const nextAlarmEnabled = !target.alarmEnabled;
+      const nextAlarmTime = target.alarmTime || '09:00';
+      const updatedEntry = {
+        ...target,
+        alarmEnabled: nextAlarmEnabled,
+        alarmTime: nextAlarmTime
+      };
+      const existingAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+      const hasLinked = existingAlarms.some((a) => a.linkedFinanceId === entryId);
+      let updatedAlarms;
+      if (nextAlarmEnabled) {
+        const built = buildLinkedAlarmForFinance({
+          entryObj: updatedEntry,
+          existingAlarms
+        });
+        updatedAlarms = hasLinked
+          ? existingAlarms.map((a) => (a.linkedFinanceId === entryId ? built : a))
+          : [...existingAlarms, built];
+      } else {
+        updatedAlarms = existingAlarms.map((a) =>
+          a.linkedFinanceId === entryId ? { ...a, enabled: false } : a
+        );
+      }
+
+      return {
+        ...prev,
+        alarms: updatedAlarms,
+        finances: {
+          ...currentFin,
+          entries: list.map((item) => (item.id === entryId ? updatedEntry : item))
         }
       };
     });
@@ -2137,12 +2348,17 @@ export default function App() {
       const target = list.find((item) => item.id === entryId);
       let nextTotal = Number(currentFin.totalBalance) || 0;
       if (target) {
-        nextTotal = target.kind === 'income'
-          ? Number((nextTotal - (Number(target.amount) || 0)).toFixed(2))
-          : Number((nextTotal + (Number(target.amount) || 0)).toFixed(2));
+        if (target.kind === 'income') {
+          nextTotal = Number((nextTotal - (Number(target.amount) || 0)).toFixed(2));
+        } else if (target.paid) {
+          nextTotal = Number((nextTotal + (Number(target.amount) || 0)).toFixed(2));
+        }
       }
       return {
         ...prev,
+        alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).filter(
+          (al) => al.linkedFinanceId !== entryId
+        ),
         finances: {
           totalBalance: nextTotal,
           entries: list.filter((item) => item.id !== entryId)
@@ -3775,15 +3991,27 @@ export default function App() {
             );
             if (alreadyDone) return;
           }
+          if (aid.startsWith('al_fin_')) {
+            const linkedFinId = aid.replace(/^al_fin_/, '');
+            const alreadyPaid = (Array.isArray(state.finances?.entries) ? state.finances.entries : []).some(
+              (f) => f.id === linkedFinId && f.paid
+            );
+            if (alreadyPaid) return;
+          }
+          const matchedAlarm = (Array.isArray(state.alarms) ? state.alarms : []).find((a) => a.id === aid);
           setSoundMuted(Boolean(res.muted));
           setRingingAlarm({
             id: aid,
             linkedTodoId: aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null,
+            linkedFinanceId: aid.startsWith('al_fin_') ? aid.replace(/^al_fin_/, '') : null,
             isTaskAlarm: aid.startsWith('al_todo_'),
+            isFinanceAlarm: aid.startsWith('al_fin_'),
+            financeCategory: matchedAlarm?.financeCategory || 'essencial',
+            financeAmount: matchedAlarm?.financeAmount || 0,
             taskPriority: res.priority || 'medium',
             label: res.title || '',
             time: res.time || '',
-            xpReward: aid.startsWith('al_todo_') ? 15 : 50
+            xpReward: (aid.startsWith('al_todo_') || aid.startsWith('al_fin_')) ? 15 : 50
           });
         }
       } catch (e) {}
@@ -5765,7 +5993,13 @@ export default function App() {
         const linkedTodo = ringingAlarm.linkedTodoId
           ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === ringingAlarm.linkedTodoId)
           : null;
+        const linkedFinance = ringingAlarm.linkedFinanceId
+          ? (Array.isArray(state.finances?.entries) ? state.finances.entries : []).find((f) => f.id === ringingAlarm.linkedFinanceId)
+          : null;
         const isTaskMode = Boolean(ringingAlarm.isTaskAlarm || ringingAlarm.linkedTodoId || linkedTodo);
+        const isFinanceMode = Boolean(ringingAlarm.isFinanceAlarm || ringingAlarm.linkedFinanceId || linkedFinance);
+        const finCatId = linkedFinance?.expenseType || ringingAlarm.financeCategory || 'essencial';
+        const finCatObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === finCatId) || FINANCE_EXPENSE_TYPES[0];
         const prioId = linkedTodo?.priority || ringingAlarm.taskPriority || 'medium';
         const prioVisual = {
           high: {
@@ -5805,7 +6039,16 @@ export default function App() {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
-            {isTaskMode ? (
+            {isFinanceMode ? (
+              <>
+                <div className="mb-3 flex items-center justify-center">
+                  <FinanceCategoryEmblemIcon category={finCatId} size={76} />
+                </div>
+                <span className={'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border mb-2 ' + finCatObj.badge}>
+                  Finanças • {finCatObj.label}
+                </span>
+              </>
+            ) : isTaskMode ? (
               <>
                 <div className="mb-3 flex items-center justify-center">
                   <PriorityEmblemIcon priority={prioId} size={76} />
@@ -5881,16 +6124,19 @@ export default function App() {
                 const sig = `${ringingAlarm.id || 'native'}|${ringingAlarm.time || ''}|${ringingAlarm.label || ''}`;
                 setDismissedAlarmKey(sig);
                 await dismissAlarmCompletely();
-                if (isTaskMode && linkedTodo && !linkedTodo.completed) {
+                if (isFinanceMode && linkedFinance && !linkedFinance.paid) {
+                  handleToggleFinancePaid(linkedFinance.id);
+                  addXp(ringingAlarm.xpReward || 15, 'Conta paga no prazo');
+                } else if (isTaskMode && linkedTodo && !linkedTodo.completed) {
                   handleToggleTodo(linkedTodo.id);
                 } else {
-                  addXp(ringingAlarm.xpReward || 50, isTaskMode ? 'Tarefa concluída' : 'Despertar pontual');
+                  addXp(ringingAlarm.xpReward || 50, isFinanceMode ? 'Lembrete financeiro concluído' : isTaskMode ? 'Tarefa concluída' : 'Despertar pontual');
                 }
                 setRingingAlarm(null);
               }}
               className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-base transition active:scale-95"
             >
-              {isTaskMode ? 'Tarefa Concluída.' : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
+              {isFinanceMode ? 'Marcar Conta como Paga' : isTaskMode ? 'Tarefa Concluída.' : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
             </button>
           </div>
         );
@@ -7709,9 +7955,18 @@ export default function App() {
                   .reduce((acc, it) => acc + (Number(it.amount) || 0), 0)
               }));
 
+              const pendingExpenseMonth = monthEntries
+                .filter((it) => it.kind === 'expense' && !it.paid)
+                .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+              const paidExpenseMonth = monthEntries
+                .filter((it) => it.kind === 'expense' && it.paid)
+                .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+
               const filteredEntries = monthEntries.filter((it) => {
                 if (financeTypeFilter !== 'all' && it.kind !== financeTypeFilter) return false;
                 if (financePriorityFilter !== 'all' && it.priority !== financePriorityFilter) return false;
+                if (financeStatusFilter === 'pending' && it.paid) return false;
+                if (financeStatusFilter === 'paid' && !it.paid) return false;
                 return true;
               });
 
@@ -7882,13 +8137,14 @@ export default function App() {
                                 key={t.id}
                                 type="button"
                                 onClick={() => setFinanceExpenseType(t.id)}
-                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold truncate transition flex items-center justify-center gap-1.5 ' + (
                                   financeExpenseType === t.id
                                     ? t.badge + ' ring-1 ring-white/15'
                                     : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
                                 )}
                               >
-                                {t.label}
+                                <FinanceCategoryIcon category={t.id} className="w-3.5 h-3.5 shrink-0" />
+                                <span>{t.label}</span>
                               </button>
                             ))}
                           </div>
@@ -7913,6 +8169,46 @@ export default function App() {
                                 {p.label}
                               </button>
                             ))}
+                          </div>
+                        </div>
+
+                        {/* Data de vencimento e Alarme exclusivo da despesa */}
+                        <div className="bg-zinc-950/80 border border-zinc-800/90 rounded-2xl p-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-sky-400" />
+                              <span>Data de vencimento</span>
+                            </span>
+                            <input
+                              type="date"
+                              value={financeDueDate}
+                              onChange={(e) => setFinanceDueDate(e.target.value)}
+                              className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-zinc-100 tabular-nums"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-800/70">
+                            <button
+                              type="button"
+                              onClick={() => setFinanceAlarmEnabled((prev) => !prev)}
+                              className={'flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition ' + (
+                                financeAlarmEnabled
+                                  ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                                  : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                              )}
+                            >
+                              <FinanceCategoryIcon category={financeExpenseType} className="w-3.5 h-3.5" />
+                              <span>{financeAlarmEnabled ? 'Alarme exclusivo: ON' : 'Alarme exclusivo'}</span>
+                            </button>
+
+                            {financeAlarmEnabled && (
+                              <input
+                                type="time"
+                                value={financeAlarmTime}
+                                onChange={(e) => setFinanceAlarmTime(e.target.value)}
+                                className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1 text-xs font-bold text-zinc-100 tabular-nums"
+                              />
+                            )}
                           </div>
                         </div>
                       </>
@@ -7941,16 +8237,24 @@ export default function App() {
                   {/* Resumo por Categoria e Prioridade */}
                   <section className="grid grid-cols-1 gap-3">
                     <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        Gastos por categoria
-                      </h3>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          Gastos por categoria
+                        </h3>
+                        <span className="text-[10px] text-zinc-400 tabular-nums">
+                          Pago: <strong className="text-emerald-300">{formatBRL(paidExpenseMonth)}</strong> • A pagar: <strong className="text-amber-300">{formatBRL(pendingExpenseMonth)}</strong>
+                        </span>
+                      </div>
                       <div className="space-y-2">
                         {expenseByType.map((row) => {
                           const pct = totalExpenseMonth > 0 ? Math.min(100, Math.round((row.sum / totalExpenseMonth) * 100)) : 0;
                           return (
                             <div key={row.id} className="space-y-1">
                               <div className="flex items-center justify-between text-xs tabular-nums">
-                                <span className="text-zinc-200 font-medium">{row.label}</span>
+                                <span className="text-zinc-200 font-medium flex items-center gap-1.5">
+                                  <FinanceCategoryIcon category={row.id} className="w-3.5 h-3.5 text-zinc-400" />
+                                  <span>{row.label}</span>
+                                </span>
                                 <span className="text-zinc-300 font-bold">{formatBRL(row.sum)} ({pct}%)</span>
                               </div>
                               <div className="h-1.5 rounded-full bg-zinc-950 overflow-hidden">
@@ -7985,7 +8289,7 @@ export default function App() {
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-zinc-100">Histórico do mês</h3>
-                      <div className="flex items-center gap-1.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <select
                           value={financeTypeFilter}
                           onChange={(e) => setFinanceTypeFilter(e.target.value)}
@@ -8005,6 +8309,15 @@ export default function App() {
                           <option value="medium">Média</option>
                           <option value="low">Baixa</option>
                         </select>
+                        <select
+                          value={financeStatusFilter}
+                          onChange={(e) => setFinanceStatusFilter(e.target.value)}
+                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
+                        >
+                          <option value="all">Status: Todos</option>
+                          <option value="pending">A pagar</option>
+                          <option value="paid">Pagos</option>
+                        </select>
                       </div>
                     </div>
 
@@ -8014,33 +8327,62 @@ export default function App() {
                           const tObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === item.expenseType);
                           const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
                           const isInc = item.kind === 'income';
+                          const effectiveDue = item.dueDate || item.date;
+                          const dueLabel = !isInc ? formatFinanceDueLabel(effectiveDue, item.paid) : '';
+                          const isOverdue = !isInc && !item.paid && effectiveDue && effectiveDue < getTodayKey();
                           return (
                             <div
                               key={item.id}
                               className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2.5"
                             >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={'text-xs font-bold truncate ' + (item.paid ? 'text-zinc-100' : 'text-zinc-400')}>
-                                    {item.title}
-                                  </span>
-                                  {!isInc && tObj && (
-                                    <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + tObj.badge}>
-                                      {tObj.label}
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                {!isInc && (
+                                  <div className={'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ' + (tObj ? tObj.badge : 'bg-zinc-900 border-zinc-800 text-zinc-300')}>
+                                    <FinanceCategoryIcon category={item.expenseType || 'essencial'} className="w-4 h-4" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className={'text-xs font-bold truncate ' + (item.paid ? 'text-zinc-100' : 'text-zinc-200')}>
+                                      {item.title}
                                     </span>
-                                  )}
-                                  {!isInc && pObj && (
-                                    <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + pObj.badge}>
-                                      {pObj.label}
+                                    {!isInc && tObj && (
+                                      <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + tObj.badge}>
+                                        {tObj.label}
+                                      </span>
+                                    )}
+                                    {!isInc && pObj && (
+                                      <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + pObj.badge}>
+                                        {pObj.label}
+                                      </span>
+                                    )}
+                                    {item.recurring && (
+                                      <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-semibold">
+                                        Fixa
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-2 flex-wrap mt-0.5 text-[10px] tabular-nums">
+                                    <span className={isOverdue ? 'text-rose-400 font-bold' : 'text-zinc-400'}>
+                                      {isInc ? item.date : (dueLabel || item.date)}
                                     </span>
-                                  )}
-                                  {item.recurring && (
-                                    <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-semibold">
-                                      Fixa
-                                    </span>
-                                  )}
+                                    {!isInc && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleFinanceEntryAlarm(item.id)}
+                                        className={'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-semibold transition ' + (
+                                          item.alarmEnabled
+                                            ? 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+                                            : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                                        )}
+                                        title="Ativar ou desativar alarme exclusivo"
+                                      >
+                                        <FinanceCategoryIcon category={item.expenseType || 'essencial'} className="w-2.5 h-2.5" />
+                                        <span>{item.alarmEnabled ? `Alarme ${item.alarmTime || '09:00'}` : 'Sem alarme'}</span>
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
-                                <span className="text-[10px] text-zinc-500 tabular-nums">{item.date}</span>
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0">
@@ -10430,7 +10772,15 @@ export default function App() {
                           >
                             {al.time}
                           </button>
-                          {isCalendarAlarm ? (
+                          {al.isFinanceAlarm ? (() => {
+                            const fCat = FINANCE_EXPENSE_TYPES.find((t) => t.id === al.financeCategory) || FINANCE_EXPENSE_TYPES[0];
+                            return (
+                              <span className={'text-[10px] font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1 ' + fCat.badge}>
+                                <FinanceCategoryIcon category={fCat.id} className="w-3 h-3" />
+                                <span>Finanças • {fCat.label}</span>
+                              </span>
+                            );
+                          })() : isCalendarAlarm ? (
                             <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30 flex items-center gap-1">
                               <Calendar className="w-3 h-3" />
                               <span>Calendário</span>
