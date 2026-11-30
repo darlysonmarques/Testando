@@ -1023,9 +1023,23 @@ export default function App() {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const audioPlayerRef = useRef(null);
-  const [appLocked, setAppLocked] = useState(false);
+  const [appLocked, setAppLocked] = useState(() => {
+    try {
+      const raw = localStorage.getItem('apexpulse_v69_state');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      const lockCfg = parsed && parsed.securityLock ? parsed.securityLock : { enabled: false, timeoutSeconds: 60 };
+      if (!lockCfg.enabled) return false;
+      const pendingFlag = localStorage.getItem('apexpulse_lock_pending') === '1';
+      const lastTs = Number(localStorage.getItem('apexpulse_last_bg_at') || '0');
+      const elapsedSec = lastTs > 0 ? Math.floor((Date.now() - lastTs) / 1000) : Number(lockCfg.timeoutSeconds || 0);
+      return pendingFlag || elapsedSec >= Number(lockCfg.timeoutSeconds || 0);
+    } catch (e) {
+      return false;
+    }
+  });
   const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
-  const lastBgTimeRef = useRef(Date.now());
+  const lastBgTimeRef = useRef(Number(localStorage.getItem('apexpulse_last_bg_at') || Date.now()));
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -3132,20 +3146,59 @@ export default function App() {
   };
 
   useEffect(() => {
+    const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+    if (lockCfg.enabled) {
+      try {
+        localStorage.setItem('apexpulse_lock_pending', '1');
+        if (!localStorage.getItem('apexpulse_last_bg_at')) {
+          localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
+        }
+      } catch (e) {}
+    } else {
+      try {
+        localStorage.removeItem('apexpulse_lock_pending');
+      } catch (e) {}
+    }
+
     const handleVisibilityChange = () => {
-      const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+      const cfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
       if (document.hidden) {
-        lastBgTimeRef.current = Date.now();
-      } else if (lockCfg.enabled) {
-        const elapsedSec = Math.floor((Date.now() - (lastBgTimeRef.current || Date.now())) / 1000);
-        if (elapsedSec >= Number(lockCfg.timeoutSeconds || 0)) {
+        const nowTs = Date.now();
+        lastBgTimeRef.current = nowTs;
+        try {
+          localStorage.setItem('apexpulse_last_bg_at', String(nowTs));
+          if (cfg.enabled) {
+            localStorage.setItem('apexpulse_lock_pending', '1');
+          }
+        } catch (e) {}
+      } else if (cfg.enabled) {
+        const storedTs = Number(localStorage.getItem('apexpulse_last_bg_at') || lastBgTimeRef.current || Date.now());
+        const elapsedSec = Math.floor((Date.now() - storedTs) / 1000);
+        if (elapsedSec >= Number(cfg.timeoutSeconds || 0)) {
           setAppLocked(true);
           setUnlockErrorMsg('');
         }
       }
     };
+
+    const handlePageHide = () => {
+      const cfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+      const nowTs = Date.now();
+      lastBgTimeRef.current = nowTs;
+      try {
+        localStorage.setItem('apexpulse_last_bg_at', String(nowTs));
+        if (cfg.enabled) {
+          localStorage.setItem('apexpulse_lock_pending', '1');
+        }
+      } catch (e) {}
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
   }, [state.securityLock]);
 
   useEffect(() => {
@@ -3154,6 +3207,10 @@ export default function App() {
     (async () => {
       const ok = await requestDeviceAuth('Desbloquear ApexPulse');
       if (!cancelled && ok) {
+        try {
+          localStorage.removeItem('apexpulse_lock_pending');
+          localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
+        } catch (e) {}
         setAppLocked(false);
         setUnlockErrorMsg('');
       }
@@ -5718,6 +5775,10 @@ export default function App() {
             onClick={async () => {
               const ok = await requestDeviceAuth('Desbloquear ApexPulse');
               if (ok) {
+                try {
+                  localStorage.removeItem('apexpulse_lock_pending');
+                  localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
+                } catch (e) {}
                 setAppLocked(false);
                 setUnlockErrorMsg('');
               } else {
