@@ -232,7 +232,52 @@ public class AlarmActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
 
         boolean isTaskAlarm = alarmId != null && alarmId.startsWith("al_todo_");
-        if (!isTaskAlarm) {
+        boolean isFinanceAlarm = alarmId != null && alarmId.startsWith("al_fin_");
+        if (isFinanceAlarm) {
+            String catBadge = "DESPESA • ESSENCIAL";
+            int catColor = Color.parseColor("#38BDF8");
+            int catBgColor = Color.parseColor("#0C4A6E");
+            String catSymbol = "🛡";
+            if ("rotina".equals(alarmPriority)) {
+                catBadge = "DESPESA • LAZER";
+                catColor = Color.parseColor("#E879F9");
+                catBgColor = Color.parseColor("#701A75");
+                catSymbol = "✨";
+            } else if ("objetivo".equals(alarmPriority)) {
+                catBadge = "DESPESA • PROJETOS";
+                catColor = Color.parseColor("#34D399");
+                catBgColor = Color.parseColor("#064E3B");
+                catSymbol = "⚡";
+            }
+
+            TextView iconCircle = new TextView(this);
+            iconCircle.setText(catSymbol);
+            iconCircle.setTextSize(32f);
+            iconCircle.setGravity(Gravity.CENTER);
+            GradientDrawable iconBg = new GradientDrawable();
+            iconBg.setColor(catBgColor);
+            iconBg.setStroke(dp(2), catColor);
+            iconBg.setCornerRadius(dp(24));
+            iconCircle.setBackground(iconBg);
+            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(78), dp(78));
+            iconLp.bottomMargin = dp(12);
+            root.addView(iconCircle, iconLp);
+
+            TextView finBadge = new TextView(this);
+            finBadge.setText(catBadge);
+            finBadge.setTextColor(catColor);
+            finBadge.setTextSize(12f);
+            finBadge.setTypeface(Typeface.DEFAULT_BOLD);
+            finBadge.setGravity(Gravity.CENTER);
+            finBadge.setLetterSpacing(0.1f);
+            GradientDrawable pillBg = new GradientDrawable();
+            pillBg.setColor(Color.parseColor("#18181B"));
+            pillBg.setStroke(dp(1), catColor);
+            pillBg.setCornerRadius(dp(999));
+            finBadge.setBackground(pillBg);
+            finBadge.setPadding(dp(14), dp(5), dp(14), dp(5));
+            root.addView(finBadge);
+        } else if (!isTaskAlarm) {
             String weekTag = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
                 .getString("week_label", "SEMANA A");
 
@@ -434,7 +479,7 @@ public class AlarmActivity extends Activity {
         root.addView(muteBtn, muteLp);
 
         Button dismissBtn = new Button(this);
-        dismissBtn.setText(isTaskAlarm ? "TAREFA CONCLUÍDA." : "CONFIRMAR DESPERTAR");
+        dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA." : "CONFIRMAR DESPERTAR"));
         dismissBtn.setTextColor(Color.parseColor("#09090B"));
         dismissBtn.setTextSize(16f);
         dismissBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -449,7 +494,13 @@ public class AlarmActivity extends Activity {
         dismissBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (isTaskAlarm && alarmId != null && alarmId.startsWith("al_todo_")) {
+                if (isFinanceAlarm && alarmId != null && alarmId.startsWith("al_fin_")) {
+                    String finId = alarmId.substring("al_fin_".length());
+                    getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString("paid_finance_id", finId)
+                        .apply();
+                } else if (isTaskAlarm && alarmId != null && alarmId.startsWith("al_todo_")) {
                     String todoId = alarmId.substring("al_todo_".length());
                     getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
                         .edit()
@@ -1321,6 +1372,10 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         if (!completedTodoId.isEmpty()) {
             prefs.edit().remove("completed_todo_id").apply();
         }
+        String paidFinanceId = prefs.getString("paid_finance_id", "");
+        if (!paidFinanceId.isEmpty()) {
+            prefs.edit().remove("paid_finance_id").apply();
+        }
         JSObject ret = new JSObject();
         ret.put("ringing", AlarmForegroundService.isRinging);
         ret.put("muted", AlarmForegroundService.isMuted);
@@ -1329,6 +1384,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         ret.put("title", AlarmForegroundService.activeTitle);
         ret.put("time", AlarmForegroundService.activeTime);
         ret.put("completedTodoId", completedTodoId);
+        ret.put("paidFinanceId", paidFinanceId);
         call.resolve(ret);
     }
 
