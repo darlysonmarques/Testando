@@ -66,7 +66,7 @@ import {
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v60_state';
+const STORAGE_KEY = 'apexpulse_v61_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -2203,11 +2203,17 @@ export default function App() {
     const dayIdx = dt.getDay();
     const existing = existingAlarms.find((a) => a.linkedTodoId === todoObj.id);
     const labelText = formatTodoWhatToDo(todoObj.title, todoObj.subtasks, todoObj.area);
+    const cleanSubs = Array.isArray(todoObj.subtasks)
+      ? todoObj.subtasks.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) }))
+      : [];
 
     return {
       id: existing?.id || ('al_todo_' + todoObj.id),
       notiId: existing?.notiId || (5000 + Math.floor(Math.random() * 4000)),
       linkedTodoId: todoObj.id,
+      isTaskAlarm: true,
+      taskPriority: todoObj.priority || 'medium',
+      taskSubtasks: cleanSubs,
       label: labelText,
       time: todoObj.dueTime,
       enabled: true,
@@ -2497,16 +2503,25 @@ export default function App() {
   const handleToggleSubtask = (todoId, subId) => {
     setState((prev) => {
       const list = Array.isArray(prev.todos) ? prev.todos : [];
+      let updatedSubs = null;
+      const nextList = list.map((t) => {
+        if (t.id !== todoId) return t;
+        const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
+        updatedSubs = subs.map((s) => (s.id === subId ? { ...s, done: !s.done } : s));
+        return {
+          ...t,
+          subtasks: updatedSubs
+        };
+      });
+      const nextAlarms = updatedSubs
+        ? (Array.isArray(prev.alarms) ? prev.alarms : []).map((al) =>
+            al.linkedTodoId === todoId ? { ...al, taskSubtasks: updatedSubs } : al
+          )
+        : prev.alarms;
       return {
         ...prev,
-        todos: list.map((t) => {
-          if (t.id !== todoId) return t;
-          const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
-          return {
-            ...t,
-            subtasks: subs.map((s) => (s.id === subId ? { ...s, done: !s.done } : s))
-          };
-        })
+        alarms: nextAlarms,
+        todos: nextList
       };
     });
   };
@@ -4833,50 +4848,146 @@ export default function App() {
         </div>
       )}
 
-      {ringingAlarm && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-24 h-24 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mb-6 animate-bounce">
-            <BellRing className="w-12 h-12 text-emerald-400" />
-          </div>
-          <span className="text-xs uppercase tracking-widest text-emerald-400 font-semibold mb-2">
-            SEMANA {state.currentRotationWeek}
-          </span>
-          <h2 className="text-5xl font-bold tabular-nums tracking-tight mb-2">
-            {ringingAlarm.time}
-          </h2>
-          {ringingAlarm.label && (
-            <p className="text-zinc-400 text-base mb-6">{ringingAlarm.label}</p>
-          )}
+      {ringingAlarm && (() => {
+        const linkedTodo = ringingAlarm.linkedTodoId
+          ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === ringingAlarm.linkedTodoId)
+          : null;
+        const isTaskMode = Boolean(ringingAlarm.isTaskAlarm || ringingAlarm.linkedTodoId || linkedTodo);
+        const prioId = linkedTodo?.priority || ringingAlarm.taskPriority || 'medium';
+        const prioVisual = {
+          high: {
+            label: 'Prioridade Alta',
+            badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+            circle: 'bg-rose-500/20 border-rose-500/45 text-rose-300',
+            symbol: '!'
+          },
+          medium: {
+            label: 'Prioridade Média',
+            badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+            circle: 'bg-amber-500/20 border-amber-500/45 text-amber-300',
+            symbol: '≈'
+          },
+          low: {
+            label: 'Prioridade Baixa',
+            badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/45',
+            circle: 'bg-zinc-800/80 border-zinc-600/50 text-zinc-300',
+            symbol: '•'
+          }
+        }[prioId] || {
+          label: 'Prioridade Média',
+          badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+          circle: 'bg-amber-500/20 border-amber-500/45 text-amber-300',
+          symbol: '≈'
+        };
 
-          <button
-            onClick={() => applyMuteState(!soundMuted)}
-            className="mb-6 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 flex items-center gap-2 active:scale-95"
-          >
-            {soundMuted ? (
+        const alarmSubs = Array.isArray(linkedTodo?.subtasks) && linkedTodo.subtasks.length > 0
+          ? linkedTodo.subtasks
+          : (Array.isArray(ringingAlarm.taskSubtasks) ? ringingAlarm.taskSubtasks : []);
+
+        const toggleRingingSubtask = (subId) => {
+          setRingingAlarm((prev) => {
+            if (!prev) return prev;
+            const currentSubs = Array.isArray(prev.taskSubtasks) ? prev.taskSubtasks : [];
+            return {
+              ...prev,
+              taskSubtasks: currentSubs.map((s) => (s.id === subId ? { ...s, done: !s.done } : s))
+            };
+          });
+          if (linkedTodo) {
+            handleToggleSubtask(linkedTodo.id, subId);
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
+            {isTaskMode ? (
               <>
-                <VolumeX className="w-4 h-4 text-rose-400" />
-                <span>Som silenciado (toque para ativar)</span>
+                <div className={'w-20 h-20 rounded-full border flex items-center justify-center mb-4 text-3xl font-black ' + prioVisual.circle}>
+                  {prioVisual.symbol}
+                </div>
+                <span className={'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border mb-2 ' + prioVisual.badge}>
+                  {prioVisual.label}
+                </span>
               </>
             ) : (
               <>
-                <Volume2 className="w-4 h-4 text-emerald-400" />
-                <span>Toque ativo (toque para silenciar)</span>
+                <div className="w-24 h-24 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mb-6 animate-bounce">
+                  <BellRing className="w-12 h-12 text-emerald-400" />
+                </div>
+                <span className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2">
+                  SEMANA {state.currentRotationWeek}
+                </span>
               </>
             )}
-          </button>
 
-          <button
-            onClick={async () => {
-              await dismissAlarmCompletely();
-              addXp(ringingAlarm.xpReward || 50, 'Despertar pontual');
-              setRingingAlarm(null);
-            }}
-            className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-base transition active:scale-95"
-          >
-            Confirmar Despertar (+{ringingAlarm.xpReward || 50} XP)
-          </button>
-        </div>
-      )}
+            <h2 className="text-5xl font-bold tabular-nums tracking-tight mb-2">
+              {ringingAlarm.time}
+            </h2>
+            {ringingAlarm.label && (
+              <p className="text-zinc-300 text-base mb-4 max-w-xs">{ringingAlarm.label}</p>
+            )}
+
+            {isTaskMode && alarmSubs.length > 0 && (
+              <div className="w-full max-w-xs bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5 mb-5 text-left space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                  Marcar o que já foi feito
+                </span>
+                {alarmSubs.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => toggleRingingSubtask(sub.id)}
+                    className="w-full flex items-center gap-2.5 py-1 text-left"
+                  >
+                    <span className={'w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ' + (
+                      sub.done
+                        ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                        : 'border-zinc-600 bg-zinc-950 text-transparent'
+                    )}>
+                      <Check className="w-3 h-3" />
+                    </span>
+                    <span className={'text-xs font-medium ' + (sub.done ? 'line-through text-zinc-500' : 'text-zinc-200')}>
+                      {sub.text}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button
+              onClick={() => applyMuteState(!soundMuted)}
+              className="mb-5 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 flex items-center gap-2 active:scale-95"
+            >
+              {soundMuted ? (
+                <>
+                  <VolumeX className="w-4 h-4 text-rose-400" />
+                  <span>Som silenciado (toque para ativar)</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-4 h-4 text-emerald-400" />
+                  <span>Toque ativo (toque para silenciar)</span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={async () => {
+                await dismissAlarmCompletely();
+                if (isTaskMode && linkedTodo && !linkedTodo.completed) {
+                  handleToggleTodo(linkedTodo.id);
+                } else {
+                  addXp(ringingAlarm.xpReward || 50, isTaskMode ? 'Tarefa concluída' : 'Despertar pontual');
+                }
+                setRingingAlarm(null);
+              }}
+              className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-base transition active:scale-95"
+            >
+              {isTaskMode ? 'Tarefa Concluída.' : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
+            </button>
+          </div>
+        );
+      })()}
 
       <header className="sticky top-0 z-30 bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4">
         <div className="flex items-center justify-between">
@@ -5449,15 +5560,16 @@ export default function App() {
                               handleAddDraftSubtask();
                             }
                           }}
-                          placeholder="Adicionar passo..."
+                          placeholder="Adicionar subtarefa"
                           className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                         />
                         <button
                           type="button"
                           onClick={handleAddDraftSubtask}
-                          className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 transition"
+                          title="Adicionar subtarefa"
+                          className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-extrabold text-zinc-200 transition"
                         >
-                          + Passo
+                          +
                         </button>
                       </div>
                       {todoDraftSubtasks.length > 0 && (
