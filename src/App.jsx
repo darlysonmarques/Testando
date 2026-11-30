@@ -2139,6 +2139,25 @@ export default function App() {
     const dateKey = cleanDueDate || (targetMonth === todayStr.slice(0, 7) ? todayStr : `${targetMonth}-01`);
     const cleanAlarmTime = /^\d{2}:\d{2}$/.test(financeAlarmTime || '') ? financeAlarmTime : '09:00';
     const hasExclusiveAlarm = financeKind === 'expense' && Boolean(financeAlarmEnabled);
+    if (hasExclusiveAlarm) {
+      const finConflictDate = getFinanceAlarmTriggerDateKey({
+        dueDate: cleanDueDate,
+        alarmAdvance: financeAlarmAdvance === '1_day_before' ? '1_day_before' : 'same_day',
+        date: dateKey
+      }, dateKey);
+      const conflict = findAlarmSlotConflict({
+        dateKey: finConflictDate,
+        timeHHMM: cleanAlarmTime,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos,
+        financesEntries: state.finances?.entries || []
+      });
+      if (conflict) {
+        triggerToast(formatAlarmConflictMessage(conflict));
+        return;
+      }
+    }
     const newEntry = {
       id: 'fin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       kind: financeKind,
@@ -2263,6 +2282,27 @@ export default function App() {
     const cleanTitle = (editFinanceTitle || '').trim() || 'Despesa';
     const cleanDue = /^\d{4}-\d{2}-\d{2}$/.test(editFinanceDueDate || '') ? editFinanceDueDate : '';
     const cleanTime = /^\d{2}:\d{2}$/.test(editFinanceAlarmTime || '') ? editFinanceAlarmTime : '09:00';
+    const existingFinEntry = (Array.isArray(state.finances?.entries) ? state.finances.entries : []).find((it) => it.id === entryId);
+    if (existingFinEntry && existingFinEntry.kind === 'expense' && editFinanceAlarmEnabled) {
+      const checkDateKey = getFinanceAlarmTriggerDateKey({
+        dueDate: cleanDue,
+        alarmAdvance: editFinanceAlarmAdvance === '1_day_before' ? '1_day_before' : 'same_day',
+        date: cleanDue || existingFinEntry.date || getTodayKey()
+      }, cleanDue || existingFinEntry.date || getTodayKey());
+      const conflict = findAlarmSlotConflict({
+        dateKey: checkDateKey,
+        timeHHMM: cleanTime,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos,
+        financesEntries: state.finances?.entries || [],
+        ignoreFinanceId: entryId
+      });
+      if (conflict) {
+        triggerToast(formatAlarmConflictMessage(conflict));
+        return;
+      }
+    }
 
     setState((prev) => {
       const currentFin = prev.finances || { totalBalance: 0, entries: [] };
@@ -2434,7 +2474,30 @@ export default function App() {
     return cleanTitle;
   };
 
-  const findAlarmSlotConflict = ({ dateKey, timeHHMM, weekType, alarmsList, todosList, ignoreLinkedTodoId = null }) => {
+  const getFinanceAlarmTriggerDateKey = (finEntry, fallbackDateKey = null) => {
+    if (!finEntry) return fallbackDateKey || getTodayKey();
+    const rawDue = /^\d{4}-\d{2}-\d{2}$/.test(finEntry.dueDate || '')
+      ? finEntry.dueDate
+      : (fallbackDateKey || getTodayKey());
+    const [y, m, d] = rawDue.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    if (finEntry.alarmAdvance === '1_day_before') {
+      dt.setDate(dt.getDate() - 1);
+    }
+    return getTodayKey(dt);
+  };
+
+  const findAlarmSlotConflict = ({
+    dateKey,
+    timeHHMM,
+    weekType,
+    alarmsList,
+    todosList,
+    financesEntries = [],
+    ignoreLinkedTodoId = null,
+    ignoreAlarmId = null,
+    ignoreFinanceId = null
+  }) => {
     if (!/^\d{2}:\d{2}$/.test(String(timeHHMM || ''))) return null;
     const targetDate = dateKey || getTodayKey();
     const [y, m, d] = targetDate.split('-').map(Number);
@@ -2444,10 +2507,13 @@ export default function App() {
     const activeAlarms = Array.isArray(alarmsList) ? alarmsList : [];
     for (const al of activeAlarms) {
       if (!al || !al.enabled || al.time !== timeHHMM) continue;
+      if (ignoreAlarmId && al.id === ignoreAlarmId) continue;
+      if (al.linkedTodoId && ignoreLinkedTodoId && al.linkedTodoId === ignoreLinkedTodoId) continue;
       if (al.scheduleMode === 'calendar') {
         if (Array.isArray(al.specificDates) && al.specificDates.includes(targetDate)) {
           return {
             source: 'alarm',
+            originLabel: 'aba Alarmes',
             name: al.label || 'Alarme',
             dateKey: targetDate,
             timeHHMM
@@ -2460,6 +2526,7 @@ export default function App() {
         if (Array.isArray(days) && days.includes(dayOfWeek)) {
           return {
             source: 'alarm',
+            originLabel: 'aba Alarmes',
             name: al.label || 'Alarme',
             dateKey: targetDate,
             timeHHMM
@@ -2475,6 +2542,7 @@ export default function App() {
       if ((td.dueDate || getTodayKey()) === targetDate) {
         return {
           source: 'task',
+          originLabel: 'Tarefas',
           name: td.title || 'Tarefa',
           dateKey: targetDate,
           timeHHMM
@@ -2482,7 +2550,42 @@ export default function App() {
       }
     }
 
+    const allFin = Array.isArray(financesEntries) ? financesEntries : [];
+    for (const fe of allFin) {
+      if (!fe || fe.kind !== 'expense' || !fe.alarmEnabled || fe.paid) continue;
+      if (ignoreFinanceId && fe.id === ignoreFinanceId) continue;
+      const feTime = /^\d{2}:\d{2}$/.test(fe.alarmTime || '') ? fe.alarmTime : '09:00';
+      if (feTime !== timeHHMM) continue;
+      const feTriggerDate = getFinanceAlarmTriggerDateKey(fe, fe.date || targetDate);
+      if (feTriggerDate === targetDate || (!fe.dueDate && !fe.recurring)) {
+        const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
+        return {
+          source: 'finance',
+          originLabel: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
+          name: fe.title || 'Despesa',
+          dateKey: targetDate,
+          timeHHMM
+        };
+      }
+    }
+
     return null;
+  };
+
+  const formatAlarmConflictMessage = (conflict) => {
+    if (!conflict) return '';
+    const where = conflict.originLabel || (
+      conflict.source === 'finance'
+        ? 'Finanças'
+        : conflict.source === 'task'
+          ? 'Tarefas'
+          : 'aba Alarmes'
+    );
+    const dateFmt = /^\d{4}-\d{2}-\d{2}$/.test(conflict.dateKey || '')
+      ? conflict.dateKey.split('-').reverse().join('/')
+      : '';
+    const datePart = dateFmt ? ` em ${dateFmt}` : '';
+    return `Já existe um alarme às ${conflict.timeHHMM}${datePart} em ${where} ("${conflict.name}"). Escolha outro horário.`;
   };
 
   const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A' }) => {
@@ -2574,7 +2677,8 @@ export default function App() {
         timeHHMM: cleanTime,
         weekType: state.currentRotationWeek,
         alarmsList: state.alarms,
-        todosList: state.todos
+        todosList: state.todos,
+        financesEntries: state.finances?.entries || []
       });
       if (conflict) {
         setAlarmConflictWarning({
@@ -2730,6 +2834,7 @@ export default function App() {
         weekType: state.currentRotationWeek,
         alarmsList: state.alarms,
         todosList: state.todos,
+        financesEntries: state.finances?.entries || [],
         ignoreLinkedTodoId: todoId
       });
       if (conflict) {
@@ -5226,6 +5331,26 @@ export default function App() {
   };
 
   const toggleAlarm = (id) => {
+    const target = (Array.isArray(state.alarms) ? state.alarms : []).find((al) => al.id === id);
+    if (target && !target.enabled && /^\d{2}:\d{2}$/.test(target.time || '')) {
+      const checkDate = target.scheduleMode === 'calendar' && Array.isArray(target.specificDates) && target.specificDates.length > 0
+        ? target.specificDates[0]
+        : getTodayKey();
+      const conflict = findAlarmSlotConflict({
+        dateKey: checkDate,
+        timeHHMM: target.time,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos,
+        financesEntries: state.finances?.entries || [],
+        ignoreAlarmId: id,
+        ignoreLinkedTodoId: target.linkedTodoId || null
+      });
+      if (conflict) {
+        triggerToast(formatAlarmConflictMessage(conflict));
+        return;
+      }
+    }
     setState((prev) => ({
       ...prev,
       alarms: prev.alarms.map((al) => (al.id === id ? { ...al, enabled: !al.enabled } : al))
@@ -5259,6 +5384,24 @@ export default function App() {
   const saveEditedAlarm = (alarmId) => {
     const cleanTime = editAlarmTime.trim();
     if (!/^\d{2}:\d{2}$/.test(cleanTime)) return;
+    const existingAlarm = (Array.isArray(state.alarms) ? state.alarms : []).find((a) => a.id === alarmId);
+    if (existingAlarm && existingAlarm.enabled) {
+      const checkDate = editAlarmMode === 'calendar' && editAlarmDates.length > 0 ? editAlarmDates[0] : getTodayKey();
+      const conflict = findAlarmSlotConflict({
+        dateKey: checkDate,
+        timeHHMM: cleanTime,
+        weekType: state.currentRotationWeek,
+        alarmsList: state.alarms,
+        todosList: state.todos,
+        financesEntries: state.finances?.entries || [],
+        ignoreAlarmId: alarmId,
+        ignoreLinkedTodoId: existingAlarm.linkedTodoId || null
+      });
+      if (conflict) {
+        triggerToast(formatAlarmConflictMessage(conflict));
+        return;
+      }
+    }
     setState((prev) => ({
       ...prev,
       alarms: prev.alarms.map((al) =>
@@ -5300,10 +5443,11 @@ export default function App() {
       timeHHMM: newAlarmTime,
       weekType: state.currentRotationWeek,
       alarmsList: state.alarms,
-      todosList: state.todos
+      todosList: state.todos,
+      financesEntries: state.finances?.entries || []
     });
     if (conflict) {
-      triggerToast(`Conflito às ${newAlarmTime}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
+      triggerToast(formatAlarmConflictMessage(conflict));
       return;
     }
     const alarm = {
