@@ -123,7 +123,7 @@ const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
 };
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v67_state';
+const STORAGE_KEY = 'apexpulse_v68_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -559,6 +559,11 @@ const DEFAULT_STATE = {
   onboardingCompleted: false,
   todos: [],
   notes: [],
+  recordings: [],
+  securityLock: {
+    enabled: false,
+    timeoutSeconds: 60
+  },
   finances: {
     totalBalance: 0,
     entries: []
@@ -1006,6 +1011,21 @@ export default function App() {
   const [editNoteTitle, setEditNoteTitle] = useState('');
   const [editNoteContent, setEditNoteContent] = useState('');
   const [editNoteArea, setEditNoteArea] = useState('estudos');
+  const [recTitle, setRecTitle] = useState('');
+  const [recArea, setRecArea] = useState('estudos');
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [isPausedVoice, setIsPausedVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [playingRecId, setPlayingRecId] = useState(null);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [recSearchQuery, setRecSearchQuery] = useState('');
+  const [recAreaFilter, setRecAreaFilter] = useState('all');
+  const [appLocked, setAppLocked] = useState(false);
+  const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const audioPlayerRef = useRef(null);
+  const lastBgTimeRef = useRef(Date.now());
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -2877,6 +2897,298 @@ export default function App() {
     }));
     setTasksSectionMode('tasks');
     triggerToast('Nota enviada para Tarefas de hoje');
+  };
+
+  useEffect(() => {
+    if (!isRecordingVoice || isPausedVoice) return;
+    const id = setInterval(() => {
+      setRecordingSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isRecordingVoice, isPausedVoice]);
+
+  const requestDeviceAuth = async (reasonText = 'Desbloquear ApexPulse') => {
+    if (!isNativeAndroid()) return true;
+    try {
+      if (typeof NativeAlarm.authenticateDevice === 'function') {
+        const res = await NativeAlarm.authenticateDevice({ reason: reasonText });
+        return Boolean(res && res.authenticated);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+      if (document.hidden) {
+        lastBgTimeRef.current = Date.now();
+      } else {
+        if (lockCfg.enabled) {
+          const elapsedSec = Math.floor((Date.now() - (lastBgTimeRef.current || Date.now())) / 1000);
+          if (elapsedSec >= Number(lockCfg.timeoutSeconds || 0)) {
+            setAppLocked(true);
+            setUnlockErrorMsg('');
+          }
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [state.securityLock]);
+
+  useEffect(() => {
+    if (!appLocked) return;
+    let cancelled = false;
+    (async () => {
+      const ok = await requestDeviceAuth('Desbloquear ApexPulse');
+      if (!cancelled && ok) {
+        setAppLocked(false);
+        setUnlockErrorMsg('');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [appLocked]);
+
+  const handleToggleSecurityLock = async () => {
+    const current = state.securityLock || { enabled: false, timeoutSeconds: 60 };
+    const nextEnabled = !current.enabled;
+    const verified = await requestDeviceAuth(
+      nextEnabled ? 'Confirmar digital ou senha para ativar o bloqueio' : 'Confirmar digital ou senha para desativar o bloqueio'
+    );
+    if (!verified) {
+      triggerToast('Autenticação não confirmada');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      securityLock: {
+        ...(prev.securityLock || { timeoutSeconds: 60 }),
+        enabled: nextEnabled
+      }
+    }));
+    triggerToast(nextEnabled ? 'Bloqueio por digital/senha ativado' : 'Bloqueio desativado');
+  };
+
+  const handleChangeLockTimeout = async (sec) => {
+    const parsed = Number(sec);
+    setState((prev) => ({
+      ...prev,
+      securityLock: {
+        ...(prev.securityLock || { enabled: false }),
+        timeoutSeconds: parsed
+      }
+    }));
+    triggerToast('Tempo de bloqueio atualizado');
+  };
+
+  const formatDurationMMSS = (totalSec = 0) => {
+    const sec = Math.max(0, Number(totalSec) || 0);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  };
+
+  const startVoiceRecording = async () => {
+    try {
+      if (isNativeAndroid() && typeof NativeAlarm.startBackgroundRecording === 'function') {
+        await NativeAlarm.startBackgroundRecording({
+          title: (recTitle || '').trim() || 'Gravação de voz',
+          area: recArea
+        });
+        setRecordingSeconds(0);
+        setIsPausedVoice(false);
+        setIsRecordingVoice(true);
+        triggerToast('Gravando em segundo plano');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        triggerToast('Microfone não disponível neste ambiente');
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const nowTs = Date.now();
+          const newRec = {
+            id: 'rec_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+            title: (recTitle || '').trim() || `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+            area: recArea,
+            durationSec: recordingSeconds,
+            audioDataUrl: reader.result,
+            createdAt: nowTs
+          };
+          setState((prev) => ({
+            ...prev,
+            recordings: [newRec, ...(Array.isArray(prev.recordings) ? prev.recordings : [])]
+          }));
+          setRecTitle('');
+          setRecordingSeconds(0);
+          triggerToast('Gravação salva no histórico');
+        };
+        reader.readAsDataURL(blob);
+        stream.getTracks().forEach((tr) => tr.stop());
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecordingSeconds(0);
+      setIsPausedVoice(false);
+      setIsRecordingVoice(true);
+      triggerToast('Gravação iniciada');
+    } catch (e) {
+      triggerToast('Permita o uso do microfone para gravar');
+    }
+  };
+
+  const togglePauseVoiceRecording = async () => {
+    if (!isRecordingVoice) return;
+    if (isNativeAndroid() && typeof NativeAlarm.pauseOrResumeRecording === 'function') {
+      const nextPaused = !isPausedVoice;
+      await NativeAlarm.pauseOrResumeRecording({ paused: nextPaused });
+      setIsPausedVoice(nextPaused);
+      triggerToast(nextPaused ? 'Gravação pausada' : 'Gravação retomada');
+      return;
+    }
+    if (mediaRecorderRef.current) {
+      if (!isPausedVoice && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.pause();
+        setIsPausedVoice(true);
+      } else if (isPausedVoice && mediaRecorderRef.current.state === 'paused') {
+        mediaRecorderRef.current.resume();
+        setIsPausedVoice(false);
+      }
+    }
+  };
+
+  const stopVoiceRecording = async () => {
+    if (!isRecordingVoice) return;
+    if (isNativeAndroid() && typeof NativeAlarm.stopBackgroundRecording === 'function') {
+      try {
+        const res = await NativeAlarm.stopBackgroundRecording();
+        const nowTs = Date.now();
+        const savedRec = {
+          id: 'rec_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+          title: (recTitle || '').trim() || `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+          area: recArea,
+          durationSec: Number(res?.durationSec || recordingSeconds || 0),
+          filePath: res?.filePath || '',
+          createdAt: nowTs
+        };
+        setState((prev) => ({
+          ...prev,
+          recordings: [savedRec, ...(Array.isArray(prev.recordings) ? prev.recordings : [])]
+        }));
+        setRecTitle('');
+        triggerToast('Áudio salvo em segundo plano');
+      } catch (e) {
+        triggerToast('Erro ao finalizar gravação');
+      }
+      setIsRecordingVoice(false);
+      setIsPausedVoice(false);
+      setRecordingSeconds(0);
+      return;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecordingVoice(false);
+    setIsPausedVoice(false);
+  };
+
+  const handleTogglePlayRecording = (rec) => {
+    if (!rec) return;
+    if (playingRecId === rec.id) {
+      if (audioPlayerRef.current) {
+        audioPlayerRef.current.pause();
+      }
+      setPlayingRecId(null);
+      return;
+    }
+    const srcUrl = rec.audioDataUrl || (rec.filePath ? Capacitor.convertFileSrc(rec.filePath) : '');
+    if (!srcUrl) {
+      triggerToast('Arquivo de áudio indisponível');
+      return;
+    }
+    if (!audioPlayerRef.current) {
+      audioPlayerRef.current = new Audio();
+      audioPlayerRef.current.onended = () => setPlayingRecId(null);
+    }
+    audioPlayerRef.current.src = srcUrl;
+    audioPlayerRef.current.playbackRate = playbackRate;
+    audioPlayerRef.current.play().then(() => {
+      setPlayingRecId(rec.id);
+    }).catch(() => {
+      triggerToast('Não foi possível reproduzir o áudio');
+    });
+  };
+
+  const handleDeleteRecording = (recId) => {
+    if (playingRecId === recId && audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      setPlayingRecId(null);
+    }
+    setState((prev) => ({
+      ...prev,
+      recordings: (Array.isArray(prev.recordings) ? prev.recordings : []).filter((r) => r.id !== recId)
+    }));
+    triggerToast('Gravação removida');
+  };
+
+  const handleConvertRecordingToNote = (rec) => {
+    if (!rec) return;
+    const nowTs = Date.now();
+    const newNote = {
+      id: 'note_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+      title: rec.title || 'Anotação de áudio',
+      content: `Gravação de voz (${formatDurationMMSS(rec.durationSec)}) registrada em ${new Date(rec.createdAt || nowTs).toLocaleString('pt-BR')}.`,
+      area: TODO_AREAS.some((a) => a.id === rec.area) ? rec.area : 'pessoal',
+      pinned: false,
+      createdAt: nowTs,
+      updatedAt: nowTs
+    };
+    setState((prev) => ({
+      ...prev,
+      notes: [newNote, ...(Array.isArray(prev.notes) ? prev.notes : [])]
+    }));
+    setTasksSectionMode('notes');
+    triggerToast('Referência enviada para Notas');
+  };
+
+  const handleConvertRecordingToTodo = (rec) => {
+    if (!rec) return;
+    const todayKey = getTodayKey();
+    const newTodo = {
+      id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      title: rec.title || 'Revisar gravação de voz',
+      area: TODO_AREAS.some((a) => a.id === rec.area) ? rec.area : 'pessoal',
+      priority: 'medium',
+      dueDate: todayKey,
+      dueTime: '',
+      alarmEnabled: false,
+      myDay: true,
+      repeat: 'none',
+      completed: false,
+      completedDate: '',
+      subtasks: [],
+      createdAt: Date.now()
+    };
+    setState((prev) => ({
+      ...prev,
+      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
+    }));
+    setTasksSectionMode('tasks');
+    triggerToast('Gravação enviada para Tarefas de hoje');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -5381,12 +5693,44 @@ export default function App() {
         );
       })()}
 
+      {appLocked && (
+        <div className="fixed inset-0 z-[60] bg-zinc-950/98 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300">
+            <ShieldCheck className="w-8 h-8" />
+          </div>
+          <div className="space-y-1 max-w-xs">
+            <h2 className="text-lg font-extrabold text-zinc-100">ApexPulse bloqueado</h2>
+            <p className="text-xs text-zinc-400">
+              Confirme sua impressão digital ou a senha do sistema para continuar.
+            </p>
+            {unlockErrorMsg && (
+              <p className="text-xs text-rose-300 font-semibold pt-1">{unlockErrorMsg}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await requestDeviceAuth('Desbloquear ApexPulse');
+              if (ok) {
+                setAppLocked(false);
+                setUnlockErrorMsg('');
+              } else {
+                setUnlockErrorMsg('Não foi possível autenticar. Tente novamente.');
+              }
+            }}
+            className="w-full max-w-xs py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-sm transition"
+          >
+            Desbloquear com digital ou senha
+          </button>
+        </div>
+      )}
+
       <header className="sticky top-0 z-30 bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setActiveTab('profile')}
-              className="relative w-12 h-12 rounded-full p-0.5 bg-gradient-to-tr from-emerald-500 to-teal-300 shrink-0"
+              className={"relative w-12 h-12 rounded-full p-0.5 bg-gradient-to-tr " + (state.profile.avatarGradient || "from-emerald-500 to-teal-700") + " shrink-0"}
             >
               <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
                 {state.profile.avatarUrl ? (
@@ -5760,12 +6104,12 @@ export default function App() {
 
               return (
                 <div className="space-y-4">
-                  {/* Alternador interno: Tarefas | Bloco de Notas */}
-                  <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                  {/* Alternador interno: Tarefas | Notas | Áudio */}
+                  <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
                     <button
                       type="button"
                       onClick={() => setTasksSectionMode('tasks')}
-                      className={'py-2 px-3 rounded-xl text-xs font-bold transition ' + (
+                      className={'py-2 px-2 rounded-xl text-xs font-bold truncate transition ' + (
                         tasksSectionMode === 'tasks'
                           ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -5776,17 +6120,248 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setTasksSectionMode('notes')}
-                      className={'py-2 px-3 rounded-xl text-xs font-bold transition ' + (
+                      className={'py-2 px-2 rounded-xl text-xs font-bold truncate transition ' + (
                         tasksSectionMode === 'notes'
                           ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
                           : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
-                      Bloco de Notas ({allNotes.length})
+                      Notas ({allNotes.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTasksSectionMode('audio')}
+                      className={'py-2 px-2 rounded-xl text-xs font-bold truncate transition ' + (
+                        tasksSectionMode === 'audio'
+                          ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      Áudio ({(Array.isArray(state.recordings) ? state.recordings : []).length})
                     </button>
                   </div>
 
-                  {tasksSectionMode === 'notes' ? (
+                  {tasksSectionMode === 'audio' ? (() => {
+                    const allRecs = Array.isArray(state.recordings) ? state.recordings : [];
+                    const filteredRecs = allRecs.filter((r) => {
+                      if (recAreaFilter !== 'all' && r.area !== recAreaFilter) return false;
+                      if (recSearchQuery.trim()) {
+                        const q = recSearchQuery.trim().toLowerCase();
+                        if (!String(r.title || '').toLowerCase().includes(q)) return false;
+                      }
+                      return true;
+                    });
+                    return (
+                      <div className="space-y-4">
+                        <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h3 className="text-sm font-bold text-zinc-100">Gravador em segundo plano</h3>
+                              <span className="text-[11px] text-zinc-400 block">
+                                Continua gravando com a tela bloqueada ou fora do app
+                              </span>
+                            </div>
+                            <span className={'px-2.5 py-1 rounded-xl text-xs font-extrabold tabular-nums border ' + (
+                              isRecordingVoice
+                                ? 'bg-rose-500/20 border-rose-500/45 text-rose-300'
+                                : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                            )}>
+                              {formatDurationMMSS(recordingSeconds)}
+                            </span>
+                          </div>
+
+                          <input
+                            type="text"
+                            value={recTitle}
+                            onChange={(e) => setRecTitle(e.target.value)}
+                            placeholder="Título da gravação (opcional)"
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                          />
+
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {TODO_AREAS.map((area) => (
+                              <button
+                                key={area.id}
+                                type="button"
+                                onClick={() => setRecArea(area.id)}
+                                className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                  recArea === area.id
+                                    ? area.badge + ' ring-1 ring-white/15'
+                                    : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                                )}
+                              >
+                                {area.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-1">
+                            {!isRecordingVoice ? (
+                              <button
+                                type="button"
+                                onClick={startVoiceRecording}
+                                className="flex-1 py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs transition"
+                              >
+                                Iniciar gravação
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={togglePauseVoiceRecording}
+                                  className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs transition"
+                                >
+                                  {isPausedVoice ? 'Retomar' : 'Pausar'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={stopVoiceRecording}
+                                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                                >
+                                  Salvar áudio
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </section>
+
+                        <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-zinc-100">Histórico de gravações</h3>
+                            <div className="flex items-center gap-1">
+                              {[1, 1.5, 2].map((spd) => (
+                                <button
+                                  key={spd}
+                                  type="button"
+                                  onClick={() => {
+                                    setPlaybackRate(spd);
+                                    if (audioPlayerRef.current) audioPlayerRef.current.playbackRate = spd;
+                                  }}
+                                  className={'px-2 py-0.5 rounded-lg text-[10px] font-bold border transition ' + (
+                                    playbackRate === spd
+                                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                      : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                                  )}
+                                >
+                                  {spd}x
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="relative">
+                              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                              <input
+                                type="text"
+                                value={recSearchQuery}
+                                onChange={(e) => setRecSearchQuery(e.target.value)}
+                                placeholder="Buscar gravação..."
+                                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                              />
+                            </div>
+
+                            <select
+                              value={recAreaFilter}
+                              onChange={(e) => setRecAreaFilter(e.target.value)}
+                              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-200"
+                            >
+                              <option value="all">Área: Todas</option>
+                              {TODO_AREAS.map((a) => (
+                                <option key={a.id} value={a.id}>{a.label}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {filteredRecs.length > 0 ? (
+                            <div className="space-y-2">
+                              {filteredRecs.map((rec) => {
+                                const areaObj = TODO_AREAS.find((a) => a.id === rec.area);
+                                const isPlaying = playingRecId === rec.id;
+                                const dt = new Date(rec.createdAt || Date.now());
+                                const dateLabel =
+                                  String(dt.getDate()).padStart(2, '0') +
+                                  '/' +
+                                  String(dt.getMonth() + 1).padStart(2, '0') +
+                                  ' ' +
+                                  String(dt.getHours()).padStart(2, '0') +
+                                  ':' +
+                                  String(dt.getMinutes()).padStart(2, '0');
+
+                                return (
+                                  <div
+                                    key={rec.id}
+                                    className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="min-w-0 flex-1">
+                                        <h4 className="text-xs font-bold text-zinc-100 truncate">
+                                          {rec.title || 'Gravação'}
+                                        </h4>
+                                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                          <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-bold tabular-nums">
+                                            {formatDurationMMSS(rec.durationSec)}
+                                          </span>
+                                          {areaObj && (
+                                            <span className={'px-1.5 py-0.5 rounded border text-[10px] font-bold ' + areaObj.badge}>
+                                              {areaObj.label}
+                                            </span>
+                                          )}
+                                          <span className="text-[10px] text-zinc-500 tabular-nums">{dateLabel}</span>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleTogglePlayRecording(rec)}
+                                          className={'px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                                            isPlaying
+                                              ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                                              : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                          )}
+                                        >
+                                          {isPlaying ? 'Pausar' : 'Ouvir'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteRecording(rec.id)}
+                                          className="px-2 py-1.5 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
+                                        >
+                                          ✕
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-zinc-800/60">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleConvertRecordingToNote(rec)}
+                                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-zinc-300 transition"
+                                      >
+                                        Virar nota
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleConvertRecordingToTodo(rec)}
+                                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-emerald-300 transition"
+                                      >
+                                        Virar tarefa
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-zinc-400 text-center py-4">
+                              Nenhuma gravação salva ainda.
+                            </p>
+                          )}
+                        </section>
+                      </div>
+                    );
+                  })() : tasksSectionMode === 'notes' ? (
                     <div className="space-y-4">
                       <form onSubmit={handleAddNote} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                         <div className="flex items-center justify-between">
@@ -9710,7 +10285,7 @@ export default function App() {
               </button>
 
               <div className="relative mb-4">
-                <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-emerald-500 to-teal-300">
+                <div className={"w-24 h-24 rounded-full p-1 bg-gradient-to-tr " + (state.profile.avatarGradient || "from-emerald-500 to-teal-700")}>
                   <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
                     {state.profile.avatarUrl ? (
                       <img
@@ -9762,20 +10337,36 @@ export default function App() {
                 {AVATAR_GRADIENTS.map((grad) => (
                   <button
                     key={grad}
+                    type="button"
                     onClick={() =>
                       setState((prev) => ({
                         ...prev,
-                        profile: { ...prev.profile, avatarUrl: '', avatarGradient: grad }
+                        profile: { ...prev.profile, avatarGradient: grad }
                       }))
                     }
-                    className={'w-6 h-6 rounded-full bg-gradient-to-br ' + grad + ' border-2 ' + (
-                      !state.profile.avatarUrl && state.profile.avatarGradient === grad
+                    title="Cor do aro do avatar"
+                    className={'w-6 h-6 rounded-full bg-gradient-to-br ' + grad + ' border-2 transition ' + (
+                      state.profile.avatarGradient === grad
                         ? 'border-white scale-110'
-                        : 'border-transparent opacity-70'
+                        : 'border-transparent opacity-75 hover:opacity-100'
                     )}
                   />
                 ))}
               </div>
+              {state.profile.avatarUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      profile: { ...prev.profile, avatarUrl: '' }
+                    }))
+                  }
+                  className="mt-2 text-[11px] text-zinc-400 hover:text-rose-300 transition"
+                >
+                  Remover foto da galeria
+                </button>
+              )}
             </section>
 
             {showAmbientPanel && (
@@ -9940,6 +10531,63 @@ export default function App() {
                   >
                     Fechar
                   </button>
+                </div>
+
+                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold text-zinc-100 block">
+                        Bloqueio por digital ou senha do sistema
+                      </span>
+                      <span className="text-[10px] text-zinc-400 block">
+                        Usa a biometria ou PIN/senha do aparelho ao voltar para o app
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleSecurityLock}
+                      className={'px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition shrink-0 ' + (
+                        (state.securityLock && state.securityLock.enabled)
+                          ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                          : 'bg-zinc-900 text-zinc-300 border-zinc-700'
+                      )}
+                    >
+                      {(state.securityLock && state.securityLock.enabled) ? 'Ativado' : 'Desativado'}
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1 border-t border-zinc-800/70">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                      Bloquear após ficar fora do app
+                    </span>
+                    <div className="grid grid-cols-5 gap-1">
+                      {[
+                        { label: 'Já', sec: 0 },
+                        { label: '1m', sec: 60 },
+                        { label: '5m', sec: 300 },
+                        { label: '15m', sec: 900 },
+                        { label: '30m', sec: 1800 }
+                      ].map((opt) => {
+                        const activeSec = Number((state.securityLock && state.securityLock.timeoutSeconds) ?? 60);
+                        const isSelected = activeSec === opt.sec;
+                        return (
+                          <button
+                            key={opt.sec}
+                            type="button"
+                            onClick={() => handleChangeLockTimeout(opt.sec)}
+                            className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                              isSelected
+                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
                 </div>
 
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
