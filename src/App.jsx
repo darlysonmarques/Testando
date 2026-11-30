@@ -63,10 +63,13 @@ import {
   CheckSquare,
   ListChecks,
   Search,
+  AlertTriangle,
+  AlertCircle,
+  Bookmark,
 } from 'lucide-react';
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v61_state';
+const STORAGE_KEY = 'apexpulse_v62_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -3019,9 +3022,14 @@ export default function App() {
           if (!al.enabled) continue;
           const nextDate = getNextAlarmOccurrence(al, state.currentRotationWeek);
           if (nextDate) {
+            const linkedTodoForSync = al.linkedTodoId
+              ? (Array.isArray(state.todos) ? state.todos : []).find((td) => td.id === al.linkedTodoId)
+              : null;
+            const resolvedPriority = linkedTodoForSync?.priority || al.taskPriority || 'medium';
             scheduledList.push({
               id: al.notiId || Math.floor(Math.random() * 100000),
               alarmId: al.id,
+              priority: resolvedPriority,
               title: al.label,
               time: al.time,
               triggerAtMillis: nextDate.getTime()
@@ -3038,7 +3046,7 @@ export default function App() {
     };
 
     syncNativeAlarms();
-  }, [state.alarms, state.currentRotationWeek]);
+  }, [state.alarms, state.todos, state.currentRotationWeek]);
 
   useEffect(() => {
     try {
@@ -4859,26 +4867,27 @@ export default function App() {
             label: 'Prioridade Alta',
             badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
             circle: 'bg-rose-500/20 border-rose-500/45 text-rose-300',
-            symbol: '!'
+            Icon: AlertTriangle
           },
           medium: {
             label: 'Prioridade Média',
             badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
             circle: 'bg-amber-500/20 border-amber-500/45 text-amber-300',
-            symbol: '≈'
+            Icon: AlertCircle
           },
           low: {
             label: 'Prioridade Baixa',
             badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/45',
             circle: 'bg-zinc-800/80 border-zinc-600/50 text-zinc-300',
-            symbol: '•'
+            Icon: Bookmark
           }
         }[prioId] || {
           label: 'Prioridade Média',
           badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
           circle: 'bg-amber-500/20 border-amber-500/45 text-amber-300',
-          symbol: '≈'
+          Icon: AlertCircle
         };
+        const PrioIcon = prioVisual.Icon;
 
         const alarmSubs = Array.isArray(linkedTodo?.subtasks) && linkedTodo.subtasks.length > 0
           ? linkedTodo.subtasks
@@ -4902,8 +4911,8 @@ export default function App() {
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
             {isTaskMode ? (
               <>
-                <div className={'w-20 h-20 rounded-full border flex items-center justify-center mb-4 text-3xl font-black ' + prioVisual.circle}>
-                  {prioVisual.symbol}
+                <div className={'w-20 h-20 rounded-full border flex items-center justify-center mb-4 ' + prioVisual.circle}>
+                  <PrioIcon className="w-10 h-10" />
                 </div>
                 <span className={'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border mb-2 ' + prioVisual.badge}>
                   {prioVisual.label}
