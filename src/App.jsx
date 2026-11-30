@@ -68,8 +68,62 @@ import {
   Bookmark,
 } from 'lucide-react';
 
+const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
+  const palette = {
+    high: {
+      outer: '#EF4444',
+      innerTop: '#F87171',
+      innerBottom: '#B91C1C',
+      glow: 'rgba(239, 68, 68, 0.38)'
+    },
+    medium: {
+      outer: '#F59E0B',
+      innerTop: '#FBBF24',
+      innerBottom: '#D97706',
+      glow: 'rgba(245, 158, 11, 0.38)'
+    },
+    low: {
+      outer: '#22C55E',
+      innerTop: '#4ADE80',
+      innerBottom: '#15803D',
+      glow: 'rgba(34, 197, 94, 0.38)'
+    }
+  }[priority] || {
+    outer: '#F59E0B',
+    innerTop: '#FBBF24',
+    innerBottom: '#D97706',
+    glow: 'rgba(245, 158, 11, 0.38)'
+  };
+
+  const gradId = `prioGrad_${priority}`;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ filter: `drop-shadow(0 0 14px ${palette.glow})` }}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="60" y1="12" x2="60" y2="108" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={palette.innerTop} />
+          <stop offset="100%" stopColor={palette.innerBottom} />
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="52" fill={`url(#${gradId})`} stroke={palette.outer} strokeWidth="6" />
+      <rect x="53" y="29" width="14" height="40" rx="7" fill="#FFFFFF" />
+      <circle cx="60" cy="83" r="7.5" fill="#FFFFFF" />
+      <rect x="24" y="45" width="16" height="6.5" rx="3.25" transform="rotate(24 24 45)" fill="#FFFFFF" fillOpacity="0.92" />
+      <rect x="22" y="65" width="16" height="6.5" rx="3.25" transform="rotate(-14 22 65)" fill="#FFFFFF" fillOpacity="0.92" />
+      <rect x="96" y="45" width="16" height="6.5" rx="3.25" transform="rotate(156 96 45)" fill="#FFFFFF" fillOpacity="0.92" />
+      <rect x="98" y="65" width="16" height="6.5" rx="3.25" transform="rotate(194 98 65)" fill="#FFFFFF" fillOpacity="0.92" />
+    </svg>
+  );
+};
+
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v64_state';
+const STORAGE_KEY = 'apexpulse_v65_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
@@ -2948,18 +3002,98 @@ export default function App() {
       if (!isNativeAndroid()) return;
       try {
         const res = await NativeAlarm.getActiveAlarm();
+        if (res && res.completedTodoId) {
+          const doneTodoId = String(res.completedTodoId);
+          setState((prev) => {
+            const list = Array.isArray(prev.todos) ? prev.todos : [];
+            const target = list.find((t) => t.id === doneTodoId);
+            if (!target || target.completed) {
+              return {
+                ...prev,
+                alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).map((al) =>
+                  al.linkedTodoId === doneTodoId ? { ...al, enabled: false } : al
+                )
+              };
+            }
+            const todayKey = getTodayKey();
+            const earned = target.xpAwarded ? 0 : 15;
+            let updatedTodos = list.map((t) =>
+              t.id === doneTodoId
+                ? {
+                    ...t,
+                    completed: true,
+                    completedDate: todayKey,
+                    alarmEnabled: false,
+                    xpAwarded: true
+                  }
+                : t
+            );
+            let updatedAlarms = (Array.isArray(prev.alarms) ? prev.alarms : []).map((al) =>
+              al.linkedTodoId === doneTodoId ? { ...al, enabled: false } : al
+            );
+            if (target.repeat && target.repeat !== 'none') {
+              const nextDue = getNextRecurringDateKey(target.dueDate || todayKey, target.repeat);
+              const alreadyExists = updatedTodos.some(
+                (item) => !item.completed && item.title === target.title && item.dueDate === nextDue
+              );
+              if (!alreadyExists && nextDue) {
+                const nextTodo = {
+                  ...target,
+                  id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                  dueDate: nextDue,
+                  myDay: nextDue === todayKey,
+                  completed: false,
+                  completedDate: '',
+                  alarmEnabled: Boolean(target.alarmEnabled && target.dueTime),
+                  xpAwarded: false,
+                  subtasks: Array.isArray(target.subtasks)
+                    ? target.subtasks.map((s) => ({ ...s, done: false }))
+                    : [],
+                  createdAt: Date.now()
+                };
+                updatedTodos = [nextTodo, ...updatedTodos];
+                if (nextTodo.alarmEnabled && nextTodo.dueTime) {
+                  updatedAlarms = [
+                    ...updatedAlarms,
+                    buildLinkedAlarmForTodo({
+                      todoObj: nextTodo,
+                      existingAlarms: updatedAlarms,
+                      weekType: prev.currentRotationWeek
+                    })
+                  ];
+                }
+              }
+            }
+            return {
+              ...prev,
+              xp: (Number(prev.xp) || 0) + earned,
+              alarms: updatedAlarms,
+              todos: updatedTodos
+            };
+          });
+          setRingingAlarm(null);
+          return;
+        }
         if (res && res.ringing) {
           const aid = res.alarmId || 'native';
           const signature = `${aid}|${res.time || ''}|${res.title || ''}`;
           if (signature === dismissedAlarmKey) return;
+          if (aid.startsWith('al_todo_')) {
+            const linkedId = aid.replace(/^al_todo_/, '');
+            const alreadyDone = (Array.isArray(state.todos) ? state.todos : []).some(
+              (t) => t.id === linkedId && t.completed
+            );
+            if (alreadyDone) return;
+          }
           setSoundMuted(Boolean(res.muted));
           setRingingAlarm({
             id: aid,
             linkedTodoId: aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null,
             isTaskAlarm: aid.startsWith('al_todo_'),
+            taskPriority: res.priority || 'medium',
             label: res.title || '',
             time: res.time || '',
-            xpReward: 50
+            xpReward: aid.startsWith('al_todo_') ? 15 : 50
           });
         }
       } catch (e) {}
@@ -4985,29 +5119,20 @@ export default function App() {
         const prioVisual = {
           high: {
             label: 'Prioridade Alta',
-            badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-            circle: 'bg-rose-500/20 border-rose-500/45 text-rose-300',
-            Icon: AlertTriangle
+            badge: 'bg-red-500/20 text-red-300 border-red-500/45'
           },
           medium: {
             label: 'Prioridade Média',
-            badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-            circle: 'bg-amber-500/20 border-amber-500/45 text-amber-300',
-            Icon: AlertCircle
+            badge: 'bg-amber-500/20 text-amber-300 border-amber-500/45'
           },
           low: {
             label: 'Prioridade Baixa',
-            badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/45',
-            circle: 'bg-zinc-800/80 border-zinc-600/50 text-zinc-300',
-            Icon: Bookmark
+            badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/45'
           }
         }[prioId] || {
           label: 'Prioridade Média',
-          badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-          circle: 'bg-amber-500/20 border-amber-500/45 text-amber-300',
-          Icon: AlertCircle
+          badge: 'bg-amber-500/20 text-amber-300 border-amber-500/45'
         };
-        const PrioIcon = prioVisual.Icon;
 
         const alarmSubs = Array.isArray(linkedTodo?.subtasks) && linkedTodo.subtasks.length > 0
           ? linkedTodo.subtasks
@@ -5031,8 +5156,8 @@ export default function App() {
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
             {isTaskMode ? (
               <>
-                <div className={'w-20 h-20 rounded-full border flex items-center justify-center mb-4 ' + prioVisual.circle}>
-                  <PrioIcon className="w-10 h-10" />
+                <div className="mb-3 flex items-center justify-center">
+                  <PriorityEmblemIcon priority={prioId} size={76} />
                 </div>
                 <span className={'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border mb-2 ' + prioVisual.badge}>
                   {prioVisual.label}
