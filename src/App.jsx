@@ -1078,6 +1078,16 @@ export default function App() {
   const [financeAlarmTime, setFinanceAlarmTime] = useState('09:00');
   const [financeAlarmAdvance, setFinanceAlarmAdvance] = useState('same_day'); // 'same_day' | '1_day_before'
   const [financeStatusFilter, setFinanceStatusFilter] = useState('all'); // 'all' | 'pending' | 'paid' | 'overdue'
+  const [editingFinanceId, setEditingFinanceId] = useState(null);
+  const [editFinanceTitle, setEditFinanceTitle] = useState('');
+  const [editFinanceAmount, setEditFinanceAmount] = useState('');
+  const [editFinanceExpenseType, setEditFinanceExpenseType] = useState('essencial');
+  const [editFinancePriority, setEditFinancePriority] = useState('high');
+  const [editFinanceDueDate, setEditFinanceDueDate] = useState('');
+  const [editFinanceRecurring, setEditFinanceRecurring] = useState(false);
+  const [editFinanceAlarmEnabled, setEditFinanceAlarmEnabled] = useState(false);
+  const [editFinanceAlarmTime, setEditFinanceAlarmTime] = useState('09:00');
+  const [editFinanceAlarmAdvance, setEditFinanceAlarmAdvance] = useState('same_day');
   const [permStatus, setPermStatus] = useState({
     notifications: false,
     exactAlarm: false,
@@ -2215,6 +2225,91 @@ export default function App() {
       };
     });
     triggerToast('Movimentação removida');
+  };
+
+  const startEditingFinanceEntry = (item) => {
+    if (!item) return;
+    setEditingFinanceId(item.id);
+    setEditFinanceTitle(item.title || '');
+    setEditFinanceAmount(String(item.amount ?? ''));
+    setEditFinanceExpenseType(item.expenseType || 'essencial');
+    setEditFinancePriority(item.priority || 'high');
+    setEditFinanceDueDate(item.dueDate || '');
+    setEditFinanceRecurring(Boolean(item.recurring));
+    setEditFinanceAlarmEnabled(Boolean(item.alarmEnabled));
+    setEditFinanceAlarmTime(/^\d{2}:\d{2}$/.test(item.alarmTime || '') ? item.alarmTime : '09:00');
+    setEditFinanceAlarmAdvance(item.alarmAdvance === '1_day_before' ? '1_day_before' : 'same_day');
+  };
+
+  const cancelEditingFinanceEntry = () => {
+    setEditingFinanceId(null);
+    setEditFinanceTitle('');
+    setEditFinanceAmount('');
+    setEditFinanceDueDate('');
+    setEditFinanceRecurring(false);
+    setEditFinanceAlarmEnabled(false);
+    setEditFinanceAlarmTime('09:00');
+    setEditFinanceAlarmAdvance('same_day');
+  };
+
+  const saveEditedFinanceEntry = (entryId) => {
+    const cleaned = String(editFinanceAmount || '').replace(',', '.').replace(/[^0-9.]/g, '');
+    const nextAmount = parseFloat(cleaned);
+    if (!Number.isFinite(nextAmount) || nextAmount <= 0) {
+      triggerToast('Informe um valor maior que zero');
+      return;
+    }
+    const roundedAmount = Number(nextAmount.toFixed(2));
+    const cleanTitle = (editFinanceTitle || '').trim() || 'Despesa';
+    const cleanDue = /^\d{4}-\d{2}-\d{2}$/.test(editFinanceDueDate || '') ? editFinanceDueDate : '';
+    const cleanTime = /^\d{2}:\d{2}$/.test(editFinanceAlarmTime || '') ? editFinanceAlarmTime : '09:00';
+
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [] };
+      const list = Array.isArray(currentFin.entries) ? currentFin.entries : [];
+      const target = list.find((it) => it.id === entryId);
+      if (!target) return prev;
+
+      const oldAmount = Number(target.amount) || 0;
+      const deltaSigned = target.kind === 'income'
+        ? (roundedAmount - oldAmount)
+        : (oldAmount - roundedAmount);
+      const nextTotal = Number(((Number(currentFin.totalBalance) || 0) + deltaSigned).toFixed(2));
+
+      const nextMonthKey = cleanDue ? cleanDue.slice(0, 7) : target.monthKey;
+      const nextDateKey = cleanDue || target.date;
+      const isExpense = target.kind === 'expense';
+
+      const nextList = list.map((it) => {
+        if (it.id !== entryId) return it;
+        return {
+          ...it,
+          title: cleanTitle,
+          amount: roundedAmount,
+          expenseType: isExpense ? editFinanceExpenseType : it.expenseType,
+          priority: isExpense ? editFinancePriority : it.priority,
+          dueDate: isExpense ? cleanDue : '',
+          recurring: Boolean(editFinanceRecurring),
+          alarmEnabled: isExpense ? Boolean(editFinanceAlarmEnabled) : false,
+          alarmTime: cleanTime,
+          alarmAdvance: editFinanceAlarmAdvance === '1_day_before' ? '1_day_before' : 'same_day',
+          alarmLastFiredKey: '',
+          date: nextDateKey,
+          monthKey: nextMonthKey
+        };
+      });
+
+      return {
+        ...prev,
+        finances: {
+          totalBalance: nextTotal,
+          entries: nextList
+        }
+      };
+    });
+
+    cancelEditingFinanceEntry();
+    triggerToast('Lançamento atualizado');
   };
 
   const handleSkipOnboarding = () => {
@@ -8237,10 +8332,8 @@ export default function App() {
                           const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
                           const isInc = item.kind === 'income';
                           return (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2.5"
-                            >
+                            <div key={item.id} className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2.5">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className={'text-xs font-bold truncate ' + (item.paid ? 'text-zinc-100' : 'text-zinc-400')}>
@@ -8306,6 +8399,18 @@ export default function App() {
                                 </button>
                                 <button
                                   type="button"
+                                  onClick={() =>
+                                    editingFinanceId === item.id
+                                      ? cancelEditingFinanceEntry()
+                                      : startEditingFinanceEntry(item)
+                                  }
+                                  className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-300 hover:border-emerald-500/40 transition"
+                                  title="Editar"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleDeleteFinanceEntry(item.id)}
                                   className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
                                   title="Excluir"
@@ -8313,9 +8418,206 @@ export default function App() {
                                   ✕
                                 </button>
                               </div>
-                            </div>
-                          );
-                        })}
+                              </div>
+
+                            {editingFinanceId === item.id && (
+                              <div className="bg-zinc-900/95 border border-emerald-500/35 rounded-2xl p-3 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                                    Editar lançamento
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={cancelEditingFinanceEntry}
+                                    className="text-[10px] text-zinc-400 hover:text-zinc-200"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={editFinanceAmount}
+                                    onChange={(e) => setEditFinanceAmount(e.target.value)}
+                                    placeholder="Valor (R$)"
+                                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editFinanceTitle}
+                                    onChange={(e) => setEditFinanceTitle(e.target.value)}
+                                    placeholder="Nome"
+                                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100"
+                                  />
+                                </div>
+
+                                {!isInc && (
+                                  <>
+                                    <div className="space-y-1">
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                        Categoria
+                                      </span>
+                                      <div className="grid grid-cols-3 gap-1.5">
+                                        {FINANCE_EXPENSE_TYPES.map((t) => (
+                                          <button
+                                            key={t.id}
+                                            type="button"
+                                            onClick={() => setEditFinanceExpenseType(t.id)}
+                                            className={'py-1.5 px-2 rounded-xl border text-[10px] font-bold truncate transition ' + (
+                                              editFinanceExpenseType === t.id
+                                                ? t.badge + ' ring-1 ring-white/15'
+                                                : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                                            )}
+                                          >
+                                            {t.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-1">
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                        Prioridade
+                                      </span>
+                                      <div className="grid grid-cols-3 gap-1.5">
+                                        {FINANCE_PRIORITIES.map((p) => (
+                                          <button
+                                            key={p.id}
+                                            type="button"
+                                            onClick={() => setEditFinancePriority(p.id)}
+                                            className={'py-1.5 px-2 rounded-xl border text-[10px] font-bold transition ' + (
+                                              editFinancePriority === p.id
+                                                ? p.badge + ' ring-1 ring-white/15'
+                                                : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                                            )}
+                                          >
+                                            {p.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-2 bg-zinc-950/80 border border-zinc-800 rounded-xl p-2.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
+                                          <Calendar className="w-3 h-3 text-sky-400" />
+                                          <span>Vencimento</span>
+                                        </span>
+                                        <div className="flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditFinanceDueDate(getTodayKey())}
+                                            className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-sky-300"
+                                          >
+                                            Hoje
+                                          </button>
+                                          {editFinanceDueDate && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setEditFinanceDueDate('')}
+                                              className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400"
+                                            >
+                                              Limpar
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div className="relative flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                                        <span className={'text-xs tabular-nums ' + (editFinanceDueDate ? 'text-zinc-100' : 'text-zinc-400')}>
+                                          {editFinanceDueDate ? editFinanceDueDate.split('-').reverse().join('/') : 'Sem vencimento'}
+                                        </span>
+                                        <Calendar className="w-3.5 h-3.5 text-sky-400" />
+                                        <input
+                                          type="date"
+                                          value={editFinanceDueDate}
+                                          onChange={(e) => setEditFinanceDueDate(e.target.value)}
+                                          style={{ colorScheme: 'dark' }}
+                                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                        />
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditFinanceAlarmEnabled((prev) => !prev)}
+                                        className={'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ' + (
+                                          editFinanceAlarmEnabled
+                                            ? 'bg-amber-500/15 border-amber-500/45 text-zinc-100'
+                                            : 'bg-zinc-900 border-zinc-800 text-zinc-300'
+                                        )}
+                                      >
+                                        <span className="flex items-center gap-1.5">
+                                          <FinanceCategoryIcon
+                                            categoryId={editFinanceExpenseType}
+                                            className={'w-3.5 h-3.5 ' + (editFinanceAlarmEnabled ? 'text-amber-300' : 'text-zinc-400')}
+                                          />
+                                          <span>Alarme</span>
+                                        </span>
+                                        <span className={'w-8 h-4 rounded-full p-0.5 flex items-center transition ' + (
+                                          editFinanceAlarmEnabled ? 'bg-amber-400 justify-end' : 'bg-zinc-800 justify-start'
+                                        )}>
+                                          <span className="w-3 h-3 rounded-full bg-zinc-950 block" />
+                                        </span>
+                                      </button>
+
+                                      {editFinanceAlarmEnabled && (
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <div>
+                                            <span className="text-[10px] text-zinc-400 block mb-0.5">Horário</span>
+                                            <input
+                                              type="time"
+                                              value={editFinanceAlarmTime}
+                                              onChange={(e) => setEditFinanceAlarmTime(e.target.value)}
+                                              style={{ colorScheme: 'dark' }}
+                                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100 tabular-nums"
+                                            />
+                                          </div>
+                                          <div>
+                                            <span className="text-[10px] text-zinc-400 block mb-0.5">Aviso</span>
+                                            <select
+                                              value={editFinanceAlarmAdvance}
+                                              onChange={(e) => setEditFinanceAlarmAdvance(e.target.value)}
+                                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100"
+                                            >
+                                              <option value="same_day">No dia</option>
+                                              <option value="1_day_before">1 dia antes</option>
+                                            </select>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </>
+                                )}
+
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditFinanceRecurring((prev) => !prev)}
+                                    className={'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition ' + (
+                                      editFinanceRecurring
+                                        ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                                        : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                                    )}
+                                  >
+                                    <Repeat className="w-3 h-3" />
+                                    <span>Repetir todo mês</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => saveEditedFinanceEntry(item.id)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs transition"
+                                  >
+                                    Salvar edição
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                       </div>
                     ) : (
                       <p className="text-xs text-zinc-400 text-center py-4">
