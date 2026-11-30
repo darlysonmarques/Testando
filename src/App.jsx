@@ -123,7 +123,7 @@ const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
 };
 
 const NativeAlarm = registerPlugin('NativeAlarm');
-const STORAGE_KEY = 'apexpulse_v68_state';
+const STORAGE_KEY = 'apexpulse_v69_state';
 
 const MIN_WATER_GOAL_ML = 250;
 const MAX_WATER_GOAL_ML = 7000;
