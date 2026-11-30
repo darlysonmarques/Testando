@@ -10588,7 +10588,6 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-                </div>
 
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center gap-2.5">
