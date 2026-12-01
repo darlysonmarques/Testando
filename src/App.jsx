@@ -50,8 +50,6 @@ import {
   Trophy,
   Star,
   ChevronDown,
-  ChevronUp,
-  Edit3,
   X,
   History,
   ShieldCheck,
@@ -1843,7 +1841,6 @@ export default function App() {
     ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, width, canvasHeight);
 
-    // Fundo escuro minimalista ApexPulse preenchendo toda a tela (reaproveitado entre quadros para máxima fluidez)
     if (cachedBackdrop) {
       ctx.drawImage(cachedBackdrop, 0, 0);
     } else {
@@ -1855,7 +1852,6 @@ export default function App() {
       ctx.fillRect(0, 0, width, canvasHeight);
     }
 
-    // Brilho esmeralda pulsante suave
     const glowPhase = 0.78 + 0.22 * Math.sin(p * Math.PI * 2);
     const glow = ctx.createRadialGradient(Math.round(width * 0.8), offsetY + 120, 20, Math.round(width * 0.8), offsetY + 120, 560);
     glow.addColorStop(0, `rgba(52, 211, 153, ${(0.20 * glowPhase).toFixed(3)})`);
@@ -1872,7 +1868,6 @@ export default function App() {
       ctx.fillRect(0, 0, width, canvasHeight);
     }
 
-    // Entrada suave da moldura principal (0.00 -> 0.22) com coordenadas arredondadas para nitidez total
     const frameP = easeOut(p / 0.22);
     ctx.save();
     ctx.globalAlpha = frameP;
@@ -1885,7 +1880,6 @@ export default function App() {
     ctx.strokeStyle = 'rgba(63, 63, 70, 0.88)';
     ctx.stroke();
 
-    // Selo superior: TREINO #N + APEXPULSE
     drawRoundedRectCanvas(ctx, 88, 92, 230, 50, 25);
     ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
     ctx.fill();
@@ -1903,7 +1897,6 @@ export default function App() {
     ctx.font = '700 22px system-ui, -apple-system, sans-serif';
     ctx.fillText('APEXPULSE', width - 88, 125);
 
-    // Título da ficha e data (0.08 -> 0.30)
     const titleP = easeOut((p - 0.08) / 0.22);
     ctx.save();
     ctx.globalAlpha = frameP * titleP;
@@ -1920,7 +1913,6 @@ export default function App() {
     ctx.fillText(dateText, 88, 260);
     ctx.restore();
 
-    // 3 Cards de métricas com contagem progressiva (0.18 -> 0.56)
     const cardTop = 305;
     const cardGap = 20;
     const cardW = Math.round((width - 176 - cardGap * 2) / 3);
@@ -1977,7 +1969,6 @@ export default function App() {
       ctx.restore();
     });
 
-    // Cabeçalho da lista de exercícios (0.34 -> 0.50)
     const listHeaderP = easeOut((p - 0.34) / 0.16);
     const listStartY = 515;
     ctx.save();
@@ -2055,7 +2046,6 @@ export default function App() {
       }
     }
 
-    // Rodapé discreto
     const footerP = easeOut((p - 0.25) / 0.25);
     ctx.save();
     ctx.globalAlpha = frameP * footerP;
@@ -2165,7 +2155,6 @@ export default function App() {
         throw new Error('captureStream indisponível');
       }
 
-      // Pré-renderiza o gradiente base uma única vez para evitar engasgos durante os 7s
       const backdropCanvas = document.createElement('canvas');
       backdropCanvas.width = width;
       backdropCanvas.height = height;
@@ -2232,7 +2221,7 @@ export default function App() {
       pushFrame(0);
       recorder.start();
 
-      // 7.0s totais: 4.2s de animação fluida + 2.8s de leitura estável, sincronizado ao relógio real
+      // 7.0s totais: 4.2s de animação fluida + 2.8s de leitura estável, sincronizado ao relógio real (30fps)
       const animDurationMs = 4200;
       const holdDurationMs = 2800;
       const totalDurationMs = animDurationMs + holdDurationMs;
@@ -5460,14 +5449,15 @@ export default function App() {
     const r = Number(editTplNewExReps) || 10;
 
     setState((prev) => {
-      const exists = prev.userExercises.some(
-        (u) => u.name.toLowerCase() === cleanName.toLowerCase()
+      const list = Array.isArray(prev.userExercises) ? prev.userExercises : [];
+      const exists = list.some(
+        (u) => u && String(u.name || '').toLowerCase() === cleanName.toLowerCase()
       );
       if (exists) return prev;
       return {
         ...prev,
         userExercises: [
-          ...prev.userExercises,
+          ...list,
           {
             id: 'uex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
             name: cleanName,
@@ -5496,12 +5486,13 @@ export default function App() {
       return;
     }
     const cleanFocus = (editTemplateFocus || '').trim() || 'Treino Completo';
-    const sanitizedExercises = editTemplateExercises.map((ex) => ({
-      ...ex,
+    const sanitizedExercises = (Array.isArray(editTemplateExercises) ? editTemplateExercises : []).map((ex) => ({
+      id: ex.id || ('ex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
       name: (ex.name || '').trim() || 'Exercício',
       muscle: (ex.muscle || '').trim() || 'Geral',
       sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
-        ...s,
+        id: s.id || ('s-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+        type: s.type === 'AQ' ? 'AQ' : 'SV',
         weight: Number(s.weight) || 0,
         reps: Number(s.reps) || 0,
         rir: clampRirValue(s.rir),
@@ -6980,7 +6971,7 @@ export default function App() {
                           title="Mover para cima"
                           className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 disabled:opacity-30"
                         >
-                          <ChevronUp className="w-3.5 h-3.5" />
+                          <ChevronLeft className="w-3.5 h-3.5 rotate-90" />
                         </button>
                         <button
                           type="button"
@@ -6989,7 +6980,7 @@ export default function App() {
                           title="Mover para baixo"
                           className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 disabled:opacity-30"
                         >
-                          <ChevronDown className="w-3.5 h-3.5" />
+                          <ChevronRight className="w-3.5 h-3.5 rotate-90" />
                         </button>
                         <button
                           type="button"
@@ -7095,7 +7086,7 @@ export default function App() {
                 Adicionar exercícios ao template
               </span>
 
-              {state.userExercises.length > 0 && (
+              {Array.isArray(state.userExercises) && state.userExercises.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                   {state.userExercises.map((item) => (
                     <button
@@ -11790,7 +11781,7 @@ export default function App() {
                       title="Editar template da ficha"
                       className="px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold flex items-center gap-1 transition"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+                      <Pencil className="w-3.5 h-3.5 text-emerald-400" />
                       <span>Editar</span>
                     </button>
                     <button
