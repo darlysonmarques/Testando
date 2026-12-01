@@ -10641,10 +10641,10 @@ export default function App() {
                                 </div>
                                 <span className="block text-[10px] text-zinc-500 truncate">
                                   {fm.totalProjected <= 0
-                                    ? 'Sem lançamentos'
+                                    ? 'Sem gastos'
                                     : fm.scheduledOneOff > 0
-                                      ? `+${formatBRL(fm.scheduledOneOff)} avulsos`
-                                      : 'Despesas fixas'}
+                                      ? '+ Avulsos'
+                                      : 'Fixas'}
                                 </span>
                               </div>
                             );
@@ -11256,7 +11256,7 @@ export default function App() {
                           : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
-                      Gramas
+                      gramas
                     </button>
                     <button
                       type="button"
@@ -11382,7 +11382,7 @@ export default function App() {
                             : 'text-zinc-400 hover:text-zinc-200'
                         )}
                       >
-                        Gramas
+                        gramas
                       </button>
                       <button
                         type="button"
