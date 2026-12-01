@@ -1003,6 +1003,7 @@ export default function App() {
   const [todoDueTime, setTodoDueTime] = useState('');
   const [todoAlarmEnabled, setTodoAlarmEnabled] = useState(false);
   const [alarmConflictWarning, setAlarmConflictWarning] = useState(null);
+  const [alarmConflictBanner, setAlarmConflictBanner] = useState(null);
   const [editingTodoId, setEditingTodoId] = useState(null);
   const [editTodoTitle, setEditTodoTitle] = useState('');
   const [editTodoArea, setEditTodoArea] = useState('estudos');
@@ -2154,7 +2155,7 @@ export default function App() {
         financesEntries: state.finances?.entries || []
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        presentAlarmConflict(conflict, false, null);
         return;
       }
     }
@@ -2299,7 +2300,7 @@ export default function App() {
         ignoreFinanceId: entryId
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        presentAlarmConflict(conflict, false, null);
         return;
       }
     }
@@ -2572,6 +2573,15 @@ export default function App() {
     return null;
   };
 
+  const presentAlarmConflict = (conflict, allowSaveWithoutAlarm = false, onSaveWithoutAlarm = null) => {
+    if (!conflict) return;
+    setAlarmConflictBanner({
+      ...conflict,
+      allowSaveWithoutAlarm: Boolean(allowSaveWithoutAlarm && typeof onSaveWithoutAlarm === 'function'),
+      onSaveWithoutAlarm: typeof onSaveWithoutAlarm === 'function' ? onSaveWithoutAlarm : null
+    });
+  };
+
   const formatAlarmConflictMessage = (conflict) => {
     if (!conflict) return '';
     const rawOrigin = conflict.originLabel || (
@@ -2690,6 +2700,10 @@ export default function App() {
         setAlarmConflictWarning({
           ...conflict,
           pendingPayload: { clean, dueDate, cleanTime }
+        });
+        presentAlarmConflict(conflict, true, () => {
+          setAlarmConflictBanner(null);
+          commitTodoCreation(false);
         });
         return;
       }
@@ -5353,7 +5367,7 @@ export default function App() {
         ignoreLinkedTodoId: target.linkedTodoId || null
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        presentAlarmConflict(conflict, false, null);
         return;
       }
     }
@@ -5404,7 +5418,7 @@ export default function App() {
         ignoreLinkedTodoId: existingAlarm.linkedTodoId || null
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        presentAlarmConflict(conflict, false, null);
         return;
       }
     }
@@ -6398,6 +6412,50 @@ export default function App() {
       </header>
 
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
+        {alarmConflictBanner && (
+          <section className="bg-rose-950/65 border border-rose-500/50 rounded-3xl p-4 space-y-3 shadow-lg">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
+                  Conflito de horário — Alarme bloqueado
+                </span>
+                <p className="text-xs text-zinc-100 leading-relaxed">
+                  {formatAlarmConflictMessage(alarmConflictBanner)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAlarmConflictBanner(null)}
+                className="p-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-zinc-400 hover:text-zinc-100 shrink-0"
+                title="Fechar aviso"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-bold">
+              {alarmConflictBanner.allowSaveWithoutAlarm && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fn = alarmConflictBanner.onSaveWithoutAlarm;
+                    setAlarmConflictBanner(null);
+                    if (fn) fn();
+                  }}
+                  className="py-2 px-3 rounded-xl bg-emerald-500/20 border border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/30 transition"
+                >
+                  Salvar sem alarme
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAlarmConflictBanner(null)}
+                className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
+              >
+                Entendi
+              </button>
+            </div>
+          </section>
+        )}
         {activeTab === 'today' && (
           <div className="space-y-5">
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2">
@@ -11370,111 +11428,7 @@ export default function App() {
                               );
                             })}
                           </div>
-
-            {(() => {
-              const linkedTaskAlarms = (Array.isArray(state.todos) ? state.todos : [])
-                .filter((td) => td && !td.completed && td.alarmEnabled && td.dueTime)
-                .map((td) => ({
-                  id: 'mirror_todo_' + td.id,
-                  source: 'task',
-                  originLabel: 'Tarefas',
-                  title: td.title || 'Tarefa',
-                  time: td.dueTime,
-                  dateLabel: td.dueDate ? td.dueDate.split('-').reverse().join('/') : 'Hoje',
-                  badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-                  onEdit: () => {
-                    setActiveTab('today');
-                    setTodaySubTab('tasks');
-                    setTasksSectionMode('tasks');
-                    startEditingTodo(td);
-                  }
-                }));
-
-              const linkedFinanceAlarms = (Array.isArray(state.finances?.entries) ? state.finances.entries : [])
-                .filter((fe) => fe && fe.kind === 'expense' && fe.alarmEnabled && !fe.paid)
-                .map((fe) => {
-                  const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
-                  return {
-                    id: 'mirror_fin_' + fe.id,
-                    source: 'finance',
-                    originLabel: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
-                    expenseType: fe.expenseType || 'essencial',
-                    title: fe.title || 'Despesa',
-                    subtitle: formatBRL(fe.amount),
-                    time: /^\d{2}:\d{2}$/.test(fe.alarmTime || '') ? fe.alarmTime : '09:00',
-                    dateLabel: fe.dueDate ? `Venc. ${fe.dueDate.split('-').reverse().join('/')}` : (fe.date ? fe.date.split('-').reverse().join('/') : ''),
-                    badgeClass: catObj ? catObj.badge : 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-                    onEdit: () => {
-                      if (fe.monthKey) setFinanceMonthFilter(fe.monthKey);
-                      setActiveTab('today');
-                      setTodaySubTab('finance');
-                      startEditingFinanceEntry(fe);
-                    }
-                  };
-                });
-
-              const mirrorItems = [...linkedTaskAlarms, ...linkedFinanceAlarms];
-              if (mirrorItems.length === 0) return null;
-
-              return (
-                <div className="pt-3 space-y-3 border-t border-zinc-800/90">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h4 className="font-bold text-sm text-zinc-200">
-                        Alarmes de Tarefas e Finanças
-                      </h4>
-                      <p className="text-[11px] text-zinc-400">
-                        Visualização de horários ocupados em outras abas (sem apagar aqui).
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 tabular-nums">
-                      {mirrorItems.length}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {mirrorItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xl font-extrabold tabular-nums text-zinc-100">
-                              {item.time}
-                            </span>
-                            <span className={'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ' + item.badgeClass}>
-                              {item.source === 'finance' && (
-                                <FinanceCategoryIcon categoryId={item.expenseType} className="w-3 h-3" />
-                              )}
-                              <span>{item.originLabel}</span>
-                            </span>
-                            {item.dateLabel && (
-                              <span className="text-[10px] text-zinc-400 tabular-nums">
-                                {item.dateLabel}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs font-bold text-zinc-200 truncate">
-                            {item.title}
-                            {item.subtitle ? ` • ${item.subtitle}` : ''}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={item.onEdit}
-                          className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0 transition"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>Editar</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
+)}
                         </div>
 
                         {al.rotative && (
@@ -11531,6 +11485,112 @@ export default function App() {
               })}
             </div>
           </>
+
+            {(() => {
+              const taskItems = (Array.isArray(state.todos) ? state.todos : [])
+                .filter((td) => td && !td.completed && td.alarmEnabled && td.dueTime)
+                .map((td) => ({
+                  id: 'tab_ref_todo_' + td.id,
+                  source: 'task',
+                  origin: 'Tarefas',
+                  title: td.title || 'Tarefa',
+                  time: td.dueTime,
+                  meta: td.dueDate ? td.dueDate.split('-').reverse().join('/') : 'Hoje',
+                  badgeStyle: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                  onGoEdit: () => {
+                    setActiveTab('today');
+                    setTodaySubTab('tasks');
+                    setTasksSectionMode('tasks');
+                    startEditingTodo(td);
+                  }
+                }));
+
+              const financeItems = (Array.isArray(state.finances?.entries) ? state.finances.entries : [])
+                .filter((fe) => fe && fe.kind === 'expense' && fe.alarmEnabled && !fe.paid)
+                .map((fe) => {
+                  const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
+                  return {
+                    id: 'tab_ref_fin_' + fe.id,
+                    source: 'finance',
+                    origin: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
+                    categoryId: fe.expenseType || 'essencial',
+                    title: fe.title || 'Despesa',
+                    amountLabel: formatBRL(fe.amount),
+                    time: /^\d{2}:\d{2}$/.test(fe.alarmTime || '') ? fe.alarmTime : '09:00',
+                    meta: fe.dueDate ? `Venc. ${fe.dueDate.split('-').reverse().join('/')}` : '',
+                    badgeStyle: catObj ? catObj.badge : 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                    onGoEdit: () => {
+                      if (fe.monthKey) setFinanceMonthFilter(fe.monthKey);
+                      setActiveTab('today');
+                      setTodaySubTab('finance');
+                      startEditingFinanceEntry(fe);
+                    }
+                  };
+                });
+
+              const combinedOtherAlarms = [...taskItems, ...financeItems];
+              if (combinedOtherAlarms.length === 0) return null;
+
+              return (
+                <section className="pt-4 mt-2 border-t-2 border-zinc-800 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400 block">
+                        Outras abas
+                      </span>
+                      <h4 className="font-bold text-sm text-zinc-100">
+                        Alarmes de Tarefas e Finanças
+                      </h4>
+                    </div>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 tabular-nums">
+                      {combinedOtherAlarms.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {combinedOtherAlarms.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="bg-zinc-900/50 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-2xl font-extrabold tabular-nums text-zinc-100">
+                              {entry.time}
+                            </span>
+                            <span className={'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ' + entry.badgeStyle}>
+                              {entry.source === 'finance' && (
+                                <FinanceCategoryIcon categoryId={entry.categoryId} className="w-3 h-3" />
+                              )}
+                              <span>{entry.origin}</span>
+                            </span>
+                            {entry.meta && (
+                              <span className="text-[10px] text-zinc-400 tabular-nums">
+                                {entry.meta}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-bold text-zinc-200 break-words">
+                            {entry.title}
+                            {entry.amountLabel ? ` • ${entry.amountLabel}` : ''}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={entry.onGoEdit}
+                          className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            })()}
+          </div>
         )}
 
         {activeTab === 'profile' && (
