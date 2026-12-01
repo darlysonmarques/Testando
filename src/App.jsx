@@ -987,14 +987,14 @@ export default function App() {
   );
 
   const [quickFoodName, setQuickFoodName] = useState('');
-  const [quickFoodMode, setQuickFoodMode] = useState('grams'); // 'grams' | 'kcal'
+  const [quickFoodMode, setQuickFoodMode] = useState('grams');
   const [quickFoodGramsDraft, setQuickFoodGramsDraft] = useState('');
   const [quickFoodKcal100Draft, setQuickFoodKcal100Draft] = useState('');
   const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
 
   const [showCustomMealForm, setShowCustomMealForm] = useState(false);
   const [customMealName, setCustomMealName] = useState('');
-  const [customMealInputMode, setCustomMealInputMode] = useState('grams'); // 'grams' | 'kcal'
+  const [customMealInputMode, setCustomMealInputMode] = useState('grams');
   const [customMealGramsDraft, setCustomMealGramsDraft] = useState('200');
   const [customMealKcal100Draft, setCustomMealKcal100Draft] = useState('175');
   const [customMealKcalDraft, setCustomMealKcalDraft] = useState('350');
@@ -1004,7 +1004,7 @@ export default function App() {
 
   const [editingMealPresetId, setEditingMealPresetId] = useState(null);
   const [editMealName, setEditMealName] = useState('');
-  const [editMealInputMode, setEditMealInputMode] = useState('kcal'); // 'grams' | 'kcal'
+  const [editMealInputMode, setEditMealInputMode] = useState('kcal');
   const [editMealGramsDraft, setEditMealGramsDraft] = useState('200');
   const [editMealKcal100Draft, setEditMealKcal100Draft] = useState('150');
   const [editMealKcalDraft, setEditMealKcalDraft] = useState('300');
