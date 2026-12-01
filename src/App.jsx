@@ -10132,7 +10132,7 @@ export default function App() {
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-xs text-zinc-200 flex items-center gap-1.5">
                   <Flame className="w-3.5 h-3.5 text-orange-400" />
-                  <span>Registro rápido (alimento avulso)</span>
+                  <span>Registro rápido</span>
                 </h3>
                 <span className="text-[10px] text-zinc-500">Soma direto no dia</span>
               </div>
