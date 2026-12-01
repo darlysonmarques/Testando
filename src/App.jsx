@@ -1003,7 +1003,6 @@ export default function App() {
   const [todoDueTime, setTodoDueTime] = useState('');
   const [todoAlarmEnabled, setTodoAlarmEnabled] = useState(false);
   const [alarmConflictWarning, setAlarmConflictWarning] = useState(null);
-  const [globalAlarmConflictCard, setGlobalAlarmConflictCard] = useState(null);
   const [editingTodoId, setEditingTodoId] = useState(null);
   const [editTodoTitle, setEditTodoTitle] = useState('');
   const [editTodoArea, setEditTodoArea] = useState('estudos');
@@ -2155,7 +2154,7 @@ export default function App() {
         financesEntries: state.finances?.entries || []
       });
       if (conflict) {
-        setGlobalAlarmConflictCard(conflict);
+        triggerToast(formatAlarmConflictMessage(conflict));
         return;
       }
     }
@@ -2300,7 +2299,7 @@ export default function App() {
         ignoreFinanceId: entryId
       });
       if (conflict) {
-        setGlobalAlarmConflictCard(conflict);
+        triggerToast(formatAlarmConflictMessage(conflict));
         return;
       }
     }
@@ -2845,10 +2844,7 @@ export default function App() {
         ignoreLinkedTodoId: todoId
       });
       if (conflict) {
-        setAlarmConflictWarning({
-          ...conflict,
-          pendingPayload: null
-        });
+        triggerToast(`Conflito às ${conflict.timeHHMM}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
         return;
       }
     }
@@ -5357,7 +5353,7 @@ export default function App() {
         ignoreLinkedTodoId: target.linkedTodoId || null
       });
       if (conflict) {
-        setGlobalAlarmConflictCard(conflict);
+        triggerToast(formatAlarmConflictMessage(conflict));
         return;
       }
     }
@@ -5408,7 +5404,7 @@ export default function App() {
         ignoreLinkedTodoId: existingAlarm.linkedTodoId || null
       });
       if (conflict) {
-        setGlobalAlarmConflictCard(conflict);
+        triggerToast(formatAlarmConflictMessage(conflict));
         return;
       }
     }
@@ -5457,7 +5453,7 @@ export default function App() {
       financesEntries: state.finances?.entries || []
     });
     if (conflict) {
-      setGlobalAlarmConflictCard(conflict);
+      triggerToast(formatAlarmConflictMessage(conflict));
       return;
     }
     const alarm = {
@@ -7491,15 +7487,13 @@ export default function App() {
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                        {alarmConflictWarning.pendingPayload && (
-                          <button
-                            type="button"
-                            onClick={() => commitTodoCreation(false)}
-                            className="py-2 px-3 rounded-xl bg-zinc-900 border border-emerald-500/35 text-emerald-300 hover:bg-zinc-800 transition"
-                          >
-                            Salvar sem alarme
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => commitTodoCreation(false)}
+                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-emerald-500/35 text-emerald-300 hover:bg-zinc-800 transition"
+                        >
+                          Salvar sem alarme
+                        </button>
                         <button
                           type="button"
                           onClick={() => setAlarmConflictWarning(null)}
@@ -8244,28 +8238,6 @@ export default function App() {
                       </div>
                     </div>
                   </section>
-
-                  {globalAlarmConflictCard && (
-                    <section className="bg-rose-950/60 border border-rose-500/50 rounded-3xl p-4 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
-                            Horário bloqueado por conflito
-                          </span>
-                          <p className="text-xs text-zinc-100 leading-relaxed">
-                            {formatAlarmConflictMessage(globalAlarmConflictCard)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setGlobalAlarmConflictCard(null)}
-                          className="px-2.5 py-1 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0"
-                        >
-                          Fechar
-                        </button>
-                      </div>
-                    </section>
-                  )}
 
                   {/* Novo lançamento */}
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -11055,28 +11027,6 @@ export default function App() {
               </div>
             </section>
 
-            {globalAlarmConflictCard && (
-              <section className="bg-rose-950/60 border border-rose-500/50 rounded-3xl p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
-                      Horário bloqueado por conflito
-                    </span>
-                    <p className="text-xs text-zinc-100 leading-relaxed">
-                      {formatAlarmConflictMessage(globalAlarmConflictCard)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setGlobalAlarmConflictCard(null)}
-                    className="px-2.5 py-1 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              </section>
-            )}
-
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-zinc-100">Meus Alarmes</h3>
               <button
@@ -11477,10 +11427,10 @@ export default function App() {
             </div>
 
             {(() => {
-              const linkedTaskAlarms = (Array.isArray(state.todos) ? state.todos : [])
+              const taskMirrors = (Array.isArray(state.todos) ? state.todos : [])
                 .filter((td) => td && !td.completed && Boolean(td.alarmEnabled) && /^\d{2}:\d{2}$/.test(String(td.dueTime || '').trim()))
                 .map((td) => ({
-                  id: 'mirror_todo_' + td.id,
+                  id: 'other_tab_todo_' + td.id,
                   source: 'task',
                   originLabel: 'Tarefas',
                   title: td.title || 'Tarefa',
@@ -11495,13 +11445,13 @@ export default function App() {
                   }
                 }));
 
-              const linkedFinanceAlarms = (Array.isArray(state.finances?.entries) ? state.finances.entries : [])
+              const financeMirrors = (Array.isArray(state.finances?.entries) ? state.finances.entries : [])
                 .filter((fe) => fe && fe.kind === 'expense' && Boolean(fe.alarmEnabled) && !fe.paid)
                 .map((fe) => {
                   const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
                   const cleanTime = /^\d{2}:\d{2}$/.test(String(fe.alarmTime || '').trim()) ? String(fe.alarmTime).trim() : '09:00';
                   return {
-                    id: 'mirror_fin_' + fe.id,
+                    id: 'other_tab_fin_' + fe.id,
                     source: 'finance',
                     originLabel: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
                     expenseType: fe.expenseType || 'essencial',
@@ -11521,8 +11471,8 @@ export default function App() {
                   };
                 });
 
-              const mirrorItems = [...linkedTaskAlarms, ...linkedFinanceAlarms];
-              if (mirrorItems.length === 0) return null;
+              const allOtherTabAlarms = [...taskMirrors, ...financeMirrors];
+              if (allOtherTabAlarms.length === 0) return null;
 
               return (
                 <div className="pt-4 mt-2 space-y-3 border-t border-zinc-800">
@@ -11532,16 +11482,16 @@ export default function App() {
                         Alarmes de outras abas
                       </h4>
                       <p className="text-[11px] text-zinc-400">
-                        Horários ocupados em Tarefas e Finanças. Para editar ou remover, abra a aba de origem.
+                        Horários ocupados em Tarefas e Finanças. Toque em Editar para abrir na aba de origem.
                       </p>
                     </div>
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 tabular-nums shrink-0">
-                      {mirrorItems.length}
+                      {allOtherTabAlarms.length}
                     </span>
                   </div>
 
                   <div className="space-y-2.5">
-                    {mirrorItems.map((item) => (
+                    {allOtherTabAlarms.map((item) => (
                       <div
                         key={item.id}
                         className="bg-zinc-900/75 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between gap-3"
