@@ -50,6 +50,8 @@ import {
   Trophy,
   Star,
   ChevronDown,
+  ChevronUp,
+  Edit3,
   X,
   History,
   ShieldCheck,
@@ -5509,8 +5511,8 @@ export default function App() {
 
     setState((prev) => ({
       ...prev,
-      routines: prev.routines.map((r) =>
-        r.id === editingRoutineTemplateId
+      routines: (Array.isArray(prev.routines) ? prev.routines : []).map((r) =>
+        r && r.id === editingRoutineTemplateId
           ? {
               ...r,
               name: cleanName,
