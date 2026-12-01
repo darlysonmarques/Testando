@@ -542,7 +542,7 @@ public class AlarmActivity extends Activity {
                     boxMark.setTypeface(Typeface.DEFAULT_BOLD);
                     GradientDrawable markBg = new GradientDrawable();
                     markBg.setColor(Color.parseColor("#09090B"));
-                    markBg.setStroke(dp(1.5), Color.parseColor("#52525B"));
+                    markBg.setStroke(dp(2), Color.parseColor("#52525B"));
                     markBg.setCornerRadius(dp(6));
                     boxMark.setBackground(markBg);
                     LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(dp(22), dp(22));
@@ -570,14 +570,14 @@ public class AlarmActivity extends Activity {
                             GradientDrawable updatedMarkBg = new GradientDrawable();
                             if (nowChecked) {
                                 updatedMarkBg.setColor(Color.parseColor("#10B981"));
-                                updatedMarkBg.setStroke(dp(1.5), Color.parseColor("#34D399"));
+                                updatedMarkBg.setStroke(dp(2), Color.parseColor("#34D399"));
                                 boxMark.setText("✓");
                                 boxMark.setTextColor(Color.parseColor("#09090B"));
                                 labelTv.setTextColor(Color.parseColor("#71717A"));
                                 labelTv.setPaintFlags(labelTv.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
                             } else {
                                 updatedMarkBg.setColor(Color.parseColor("#09090B"));
-                                updatedMarkBg.setStroke(dp(1.5), Color.parseColor("#52525B"));
+                                updatedMarkBg.setStroke(dp(2), Color.parseColor("#52525B"));
                                 boxMark.setText("");
                                 boxMark.setTextColor(Color.parseColor("#F4F4F5"));
                                 labelTv.setTextColor(Color.parseColor("#E4E4E7"));
