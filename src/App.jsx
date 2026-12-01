@@ -1486,6 +1486,50 @@ export default function App() {
   const [customExReps, setCustomExReps] = useState(10);
 
   const [showAddAlarm, setShowAddAlarm] = useState(false);
+  const [alarmSubTab, setAlarmSubTab] = useState('alarms');
+  // Stopwatch state
+  const [swRunning, setSwRunning] = useState(false);
+  const [swElapsedMs, setSwElapsedMs] = useState(0);
+  const [swStartedAt, setSwStartedAt] = useState(null);
+  const [swLaps, setSwLaps] = useState([]);
+  // Countdown timer state
+  const [cdDurationSec, setCdDurationSec] = useState(300);
+  const [cdRemainingMs, setCdRemainingMs] = useState(300000);
+  const [cdRunning, setCdRunning] = useState(false);
+  const [cdEndsAt, setCdEndsAt] = useState(null);
+  const [cdCustomMin, setCdCustomMin] = useState('5');
+  const [cdCustomSec, setCdCustomSec] = useState('0');
+  const [cdFinishedBanner, setCdFinishedBanner] = useState(false);
+
+  useEffect(() => {
+    if (!swRunning || !swStartedAt) return;
+    const id = setInterval(() => {
+      setSwElapsedMs(Date.now() - swStartedAt);
+    }, 45);
+    return () => clearInterval(id);
+  }, [swRunning, swStartedAt]);
+
+  useEffect(() => {
+    if (!cdRunning || !cdEndsAt) return;
+    const id = setInterval(() => {
+      const rem = cdEndsAt - Date.now();
+      if (rem <= 0) {
+        setCdRemainingMs(0);
+        setCdRunning(false);
+        setCdEndsAt(null);
+        setCdFinishedBanner(true);
+        try {
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            navigator.vibrate([300, 150, 300, 150, 400]);
+          }
+        } catch {}
+        triggerToast('Temporizador concluído!');
+      } else {
+        setCdRemainingMs(rem);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, [cdRunning, cdEndsAt]);
   const [newAlarmLabel, setNewAlarmLabel] = useState('');
   const [newAlarmTime, setNewAlarmTime] = useState('07:00');
   const [newAlarmMode, setNewAlarmMode] = useState('weekly');
@@ -12554,20 +12598,40 @@ export default function App() {
               const drinkTotals = todayLogs.reduce(
                 (acc, item) => {
                   const m = estimateDrinkMetrics(item);
+                  const lowerName = String(item.name || '').toLowerCase();
+                  const isPureWater =
+                    item.icon === 'water' ||
+                    item.icon === 'bottle' ||
+                    ((lowerName.includes('água') || lowerName.includes('agua')) &&
+                      !lowerName.includes('coco') &&
+                      !lowerName.includes('tônica') &&
+                      !lowerName.includes('tonica'));
                   return {
+                    pureWaterMl: acc.pureWaterMl + (isPureWater ? (Number(item.amountMl) || 0) : 0),
                     sugarG: acc.sugarG + m.sugarG,
-                    liquidKcal: acc.liquidKcal + m.liquidKcal,
                     caffeineMg: acc.caffeineMg + m.caffeineMg
                   };
                 },
-                { sugarG: 0, liquidKcal: 0, caffeineMg: 0 }
+                { pureWaterMl: 0, sugarG: 0, caffeineMg: 0 }
               );
 
+              const pureWaterCurrentLabel =
+                drinkTotals.pureWaterMl === 0
+                  ? `0 / ${formatVolumeLabel(state.waterGoal)}`
+                  : `${formatVolumeLabel(drinkTotals.pureWaterMl)} / ${formatVolumeLabel(state.waterGoal)}`;
               const sugarTargetG = Math.max(25, Math.round((calorieGoalSafe * 0.05) / 4));
-              const liquidKcalTarget = Math.max(200, Math.round(calorieGoalSafe * 0.12));
               const caffeineTargetMg = Math.min(400, Math.max(200, Math.round((parseFloat(state.profile.weight) || 69) * 5.5)));
 
               const drinkMetricRows = [
+                {
+                  id: 'pure_water',
+                  label: 'Água pura',
+                  currentLabel: pureWaterCurrentLabel,
+                  pct: Math.min(100, Math.round((drinkTotals.pureWaterMl / Math.max(1, state.waterGoal)) * 100)),
+                  barColor: '#38BDF8',
+                  iconColor: 'text-sky-400',
+                  IconComp: Droplets
+                },
                 {
                   id: 'sugar',
                   label: 'Açúcares',
@@ -12576,15 +12640,6 @@ export default function App() {
                   barColor: '#F43F5E',
                   iconColor: 'text-rose-400',
                   IconComp: Cookie
-                },
-                {
-                  id: 'liquid_kcal',
-                  label: 'Calorias líquidas',
-                  currentLabel: `${Math.round(drinkTotals.liquidKcal)} / ${liquidKcalTarget} kcal`,
-                  pct: Math.min(100, Math.round((drinkTotals.liquidKcal / Math.max(1, liquidKcalTarget)) * 100)),
-                  barColor: '#38BDF8',
-                  iconColor: 'text-sky-400',
-                  IconComp: Flame
                 },
                 {
                   id: 'caffeine',
@@ -14019,6 +14074,297 @@ export default function App() {
 
         {activeTab === 'alarms' && (
           <>
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-900/90 border border-zinc-800 rounded-2xl">
+              {[
+                { id: 'alarms', label: 'Alarmes' },
+                { id: 'stopwatch', label: 'Cronômetro' },
+                { id: 'timer', label: 'Temporizador' }
+              ].map((tabItem) => (
+                <button
+                  key={tabItem.id}
+                  type="button"
+                  onClick={() => setAlarmSubTab(tabItem.id)}
+                  className={'py-2 rounded-xl text-xs font-bold transition ' + (
+                    alarmSubTab === tabItem.id
+                      ? 'bg-emerald-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  {tabItem.label}
+                </button>
+              ))}
+            </div>
+
+            {alarmSubTab === 'stopwatch' && (() => {
+              const totalMs = Math.max(0, swElapsedMs);
+              const mins = Math.floor(totalMs / 60000);
+              const secs = Math.floor((totalMs % 60000) / 1000);
+              const centis = Math.floor((totalMs % 1000) / 10);
+              const fmtSw =
+                String(mins).padStart(2, '0') +
+                ':' +
+                String(secs).padStart(2, '0') +
+                '.' +
+                String(centis).padStart(2, '0');
+
+              return (
+                <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-emerald-400" />
+                      <h2 className="font-semibold text-sm text-zinc-100">Cronômetro</h2>
+                    </div>
+                    <span className="text-[11px] text-zinc-400">
+                      {swLaps.length > 0 ? `${swLaps.length} volta(s)` : 'Precisão contínua'}
+                    </span>
+                  </div>
+
+                  <div className="bg-zinc-950 border border-zinc-800/80 rounded-2xl py-7 px-4 text-center">
+                    <span className="text-4xl font-extrabold tabular-nums tracking-tight text-zinc-100">
+                      {fmtSw}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (swRunning) {
+                          setSwElapsedMs(Date.now() - swStartedAt);
+                          setSwRunning(false);
+                          setSwStartedAt(null);
+                        } else {
+                          setSwStartedAt(Date.now() - swElapsedMs);
+                          setSwRunning(true);
+                        }
+                      }}
+                      className={'py-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 ' + (
+                        swRunning
+                          ? 'bg-amber-500 text-zinc-950'
+                          : 'bg-emerald-500 text-zinc-950'
+                      )}
+                    >
+                      {swRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                      <span>{swRunning ? 'Pausar' : swElapsedMs > 0 ? 'Retomar' : 'Iniciar'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (swRunning) {
+                          const prevTotal = swLaps.length > 0 ? swLaps[0].totalMs : 0;
+                          setSwLaps((prev) => [
+                            {
+                              id: Date.now(),
+                              index: prev.length + 1,
+                              lapMs: Math.max(0, totalMs - prevTotal),
+                              totalMs
+                            },
+                            ...prev
+                          ]);
+                        } else {
+                          setSwRunning(false);
+                          setSwStartedAt(null);
+                          setSwElapsedMs(0);
+                          setSwLaps([]);
+                        }
+                      }}
+                      className="py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
+                    >
+                      {swRunning ? <Bookmark className="w-4 h-4 text-emerald-400" /> : <RotateCcw className="w-4 h-4 text-zinc-400" />}
+                      <span>{swRunning ? 'Marcar volta' : 'Zerar'}</span>
+                    </button>
+                  </div>
+
+                  {swLaps.length > 0 && (
+                    <div className="space-y-1.5 max-h-56 overflow-y-auto pt-1">
+                      {swLaps.map((lap) => {
+                        const lMin = Math.floor(lap.lapMs / 60000);
+                        const lSec = Math.floor((lap.lapMs % 60000) / 1000);
+                        const lCen = Math.floor((lap.lapMs % 1000) / 10);
+                        const tMin = Math.floor(lap.totalMs / 60000);
+                        const tSec = Math.floor((lap.totalMs % 60000) / 1000);
+                        const tCen = Math.floor((lap.totalMs % 1000) / 10);
+                        return (
+                          <div
+                            key={lap.id}
+                            className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80 text-xs tabular-nums"
+                          >
+                            <span className="font-bold text-zinc-400">Volta {lap.index}</span>
+                            <span className="font-semibold text-emerald-300">
+                              +{String(lMin).padStart(2, '0')}:{String(lSec).padStart(2, '0')}.{String(lCen).padStart(2, '0')}
+                            </span>
+                            <span className="font-bold text-zinc-100">
+                              {String(tMin).padStart(2, '0')}:{String(tSec).padStart(2, '0')}.{String(tCen).padStart(2, '0')}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
+
+            {alarmSubTab === 'timer' && (() => {
+              const totalMs = Math.max(0, cdRemainingMs);
+              const totalSec = Math.ceil(totalMs / 1000);
+              const mins = Math.floor(totalSec / 60);
+              const secs = totalSec % 60;
+              const fmtCd = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+              const pctLeft = cdDurationSec > 0 ? Math.min(100, Math.max(0, Math.round((totalMs / (cdDurationSec * 1000)) * 100))) : 0;
+
+              const applyTimerSeconds = (secVal) => {
+                const clamped = Math.max(5, Math.min(7200, Math.round(secVal)));
+                setCdRunning(false);
+                setCdEndsAt(null);
+                setCdFinishedBanner(false);
+                setCdDurationSec(clamped);
+                setCdRemainingMs(clamped * 1000);
+                setCdCustomMin(String(Math.floor(clamped / 60)));
+                setCdCustomSec(String(clamped % 60));
+              };
+
+              return (
+                <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <AlarmClock className="w-4 h-4 text-emerald-400" />
+                      <h2 className="font-semibold text-sm text-zinc-100">Temporizador</h2>
+                    </div>
+                    <span className="text-[11px] text-zinc-400 tabular-nums">
+                      Meta: {Math.floor(cdDurationSec / 60)}m {cdDurationSec % 60 > 0 ? `${cdDurationSec % 60}s` : ''}
+                    </span>
+                  </div>
+
+                  {cdFinishedBanner && (
+                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200 font-bold">
+                      <span>Tempo encerrado!</span>
+                      <button
+                        type="button"
+                        onClick={() => setCdFinishedBanner(false)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-extrabold text-[11px]"
+                      >
+                        OK
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="bg-zinc-950 border border-zinc-800/80 rounded-2xl py-6 px-4 text-center space-y-3">
+                    <span className="block text-4xl font-extrabold tabular-nums tracking-tight text-zinc-100">
+                      {fmtCd}
+                    </span>
+                    <div className="h-2 rounded-full bg-zinc-900 overflow-hidden max-w-xs mx-auto">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: pctLeft + '%' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[
+                      { label: '1 min', sec: 60 },
+                      { label: '3 min', sec: 180 },
+                      { label: '5 min', sec: 300 },
+                      { label: '10 min', sec: 600 },
+                      { label: '15 min', sec: 900 }
+                    ].map((preset) => (
+                      <button
+                        key={preset.sec}
+                        type="button"
+                        onClick={() => applyTimerSeconds(preset.sec)}
+                        className={'py-2 rounded-xl text-[11px] font-bold border transition ' + (
+                          cdDurationSec === preset.sec && !cdRunning
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 flex-1">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={cdCustomMin}
+                        onChange={(e) => setCdCustomMin(e.target.value)}
+                        className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">min</span>
+                    </div>
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 flex-1">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={cdCustomSec}
+                        onChange={(e) => setCdCustomSec(e.target.value)}
+                        className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">seg</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const m = Math.max(0, parseInt(cdCustomMin, 10) || 0);
+                        const s = Math.max(0, parseInt(cdCustomSec, 10) || 0);
+                        applyTimerSeconds(m * 60 + s);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-emerald-300 transition shrink-0"
+                    >
+                      Definir
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCdFinishedBanner(false);
+                        if (cdRunning) {
+                          setCdRemainingMs(Math.max(0, cdEndsAt - Date.now()));
+                          setCdRunning(false);
+                          setCdEndsAt(null);
+                        } else {
+                          const startFrom = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
+                          setCdRemainingMs(startFrom);
+                          setCdEndsAt(Date.now() + startFrom);
+                          setCdRunning(true);
+                        }
+                      }}
+                      className={'py-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 ' + (
+                        cdRunning
+                          ? 'bg-amber-500 text-zinc-950'
+                          : 'bg-emerald-500 text-zinc-950'
+                      )}
+                    >
+                      {cdRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                      <span>{cdRunning ? 'Pausar' : cdRemainingMs < cdDurationSec * 1000 && cdRemainingMs > 0 ? 'Retomar' : 'Iniciar'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCdRunning(false);
+                        setCdEndsAt(null);
+                        setCdFinishedBanner(false);
+                        setCdRemainingMs(cdDurationSec * 1000);
+                      }}
+                      className="py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
+                    >
+                      <RotateCcw className="w-4 h-4 text-zinc-400" />
+                      <span>Reiniciar</span>
+                    </button>
+                  </div>
+                </section>
+              );
+            })()}
+
+            {alarmSubTab === 'alarms' && (
+              <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -14555,6 +14901,8 @@ export default function App() {
                 </div>
               );
             })()}
+              </>
+            )}
           </>
         )}
 
