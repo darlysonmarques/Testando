@@ -505,13 +505,37 @@ public class AlarmActivity extends Activity {
                 subsBox.setBackground(boxBg);
                 subsBox.setPadding(dp(14), dp(12), dp(14), dp(12));
 
-                for (String rawSub : subsPart.split(",")) {
+                final java.util.List<android.widget.CheckBox> createdCheckBoxes = new java.util.ArrayList<android.widget.CheckBox>();
+                final String targetTodoIdForSubs = (isTaskAlarm && alarmId != null && alarmId.startsWith("al_todo_"))
+                    ? alarmId.substring("al_todo_".length())
+                    : "";
+
+                for (String rawSub : subsPart.split("\\|\\|")) {
                     String sTrim = rawSub.trim();
                     if (sTrim.isEmpty()) continue;
-                    android.widget.CheckBox cb = new android.widget.CheckBox(this);
+                    final android.widget.CheckBox cb = new android.widget.CheckBox(this);
                     cb.setText(sTrim);
                     cb.setTextColor(Color.parseColor("#E4E4E7"));
                     cb.setTextSize(14f);
+                    createdCheckBoxes.add(cb);
+                    cb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                        @Override
+                        public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                            if (targetTodoIdForSubs.isEmpty()) return;
+                            StringBuilder sbChecked = new StringBuilder();
+                            for (android.widget.CheckBox itemCb : createdCheckBoxes) {
+                                if (itemCb.isChecked()) {
+                                    if (sbChecked.length() > 0) sbChecked.append("||");
+                                    sbChecked.append(itemCb.getText().toString().trim());
+                                }
+                            }
+                            getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                                .edit()
+                                .putString("checked_subtasks_todo_id", targetTodoIdForSubs)
+                                .putString("checked_subtasks_texts", sbChecked.toString())
+                                .apply();
+                        }
+                    });
                     subsBox.addView(cb);
                 }
 
@@ -1448,6 +1472,14 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         if (!paidFinanceId.isEmpty()) {
             prefs.edit().remove("paid_finance_id").apply();
         }
+        String checkedSubtasksTodoId = prefs.getString("checked_subtasks_todo_id", "");
+        String checkedSubtasksTexts = prefs.getString("checked_subtasks_texts", "");
+        if (!checkedSubtasksTodoId.isEmpty()) {
+            prefs.edit()
+                .remove("checked_subtasks_todo_id")
+                .remove("checked_subtasks_texts")
+                .apply();
+        }
         JSObject ret = new JSObject();
         ret.put("ringing", AlarmForegroundService.isRinging);
         ret.put("muted", AlarmForegroundService.isMuted);
@@ -1457,6 +1489,8 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         ret.put("time", AlarmForegroundService.activeTime);
         ret.put("completedTodoId", completedTodoId);
         ret.put("paidFinanceId", paidFinanceId);
+        ret.put("checkedSubtasksTodoId", checkedSubtasksTodoId);
+        ret.put("checkedSubtasksTexts", checkedSubtasksTexts);
         call.resolve(ret);
     }
 
