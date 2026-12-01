@@ -5637,7 +5637,11 @@ export default function App() {
       const amt = Number(fe.amount) || 0;
       const amtFmt = `R$ ${amt.toFixed(2).replace('.', ',')}`;
       const kindLabel = fe.kind === 'income' ? 'Entrada' : 'Despesa';
-      const extraMeta = [fe.expenseType, fe.dueDate, fe.dateKey].filter(Boolean).join(' • ');
+      const linkedFinAlarm = fe.id && Array.isArray(state.alarms)
+        ? state.alarms.find((al) => al && al.linkedFinanceId === fe.id)
+        : null;
+      const finTime = linkedFinAlarm && linkedFinAlarm.time ? String(linkedFinAlarm.time).trim() : '';
+      const extraMeta = [fe.expenseType, fe.dueDate, fe.dateKey, finTime].filter(Boolean).join(' • ');
       pushUnique({
         id: 'gs-fin-' + (fe.id || idx),
         category: 'expenses',
@@ -5650,20 +5654,24 @@ export default function App() {
       });
     });
 
+    const alarmsList = Array.isArray(state.alarms) ? state.alarms : [];
+
     // 4. Tarefas
     const todosList = Array.isArray(state.todos) ? state.todos : [];
     todosList.forEach((td, idx) => {
       if (!td) return;
       const title = String(td.title || 'Tarefa').trim();
       const statusTxt = td.done ? 'Concluída' : 'Pendente';
-      const meta = [statusTxt, td.area, td.priority, td.dueDate].filter(Boolean).join(' • ');
+      const linkedAlarm = td.id ? alarmsList.find((al) => al && al.linkedTodoId === td.id) : null;
+      const reminderTime = linkedAlarm && linkedAlarm.time ? String(linkedAlarm.time).trim() : String(td.reminderTime || '').trim();
+      const meta = [statusTxt, td.area, td.priority, td.dueDate, reminderTime].filter(Boolean).join(' • ');
       pushUnique({
         id: 'gs-todo-' + (td.id || idx),
         category: 'tasks',
         categoryLabel: 'Tarefa',
         title,
         subtitle: meta || 'Tarefa',
-        searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${td.priority || ''} ${td.dueDate || ''} tarefa`),
+        searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${td.priority || ''} ${td.dueDate || ''} ${reminderTime} tarefa lembrete`),
         targetTab: 'today',
         targetTodaySubTab: 'tasks',
         editTodoObj: td
@@ -5708,10 +5716,9 @@ export default function App() {
       });
     });
 
-    // 7. Alarmes
-    const alarmsList = Array.isArray(state.alarms) ? state.alarms : [];
+    // 7. Alarmes (apenas alarmes próprios, ignorando lembretes vinculados a tarefas/finanças)
     alarmsList.forEach((al, idx) => {
-      if (!al) return;
+      if (!al || al.linkedTodoId || al.linkedFinanceId) return;
       const label = String(al.label || 'Alarme').trim();
       const timeTxt = String(al.time || '').trim();
       const statusTxt = al.enabled ? 'Ativo' : 'Desativado';
