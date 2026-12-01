@@ -266,6 +266,53 @@ const MEAL_ICONS = [
   { id: 'snack', label: 'Lanche' }
 ];
 
+const COMMON_FOODS_100G = [
+  { id: 'cf-arroz-branco', name: 'Arroz branco cozido', kcalPer100g: 128, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-arroz-integral', name: 'Arroz integral cozido', kcalPer100g: 124, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-feijao-carioca', name: 'Feijão carioca cozido', kcalPer100g: 76, defaultGrams: 120, group: 'Leguminosas' },
+  { id: 'cf-feijao-preto', name: 'Feijão preto cozido', kcalPer100g: 77, defaultGrams: 120, group: 'Leguminosas' },
+  { id: 'cf-macarrao', name: 'Macarrão cozido', kcalPer100g: 131, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-batata-doce', name: 'Batata-doce cozida', kcalPer100g: 77, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-batata-inglesa', name: 'Batata inglesa cozida', kcalPer100g: 52, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-mandioca', name: 'Mandioca / Aipim cozido', kcalPer100g: 125, defaultGrams: 120, group: 'Carboidratos' },
+  { id: 'cf-cuscuz', name: 'Cuscuz de milho cozido', kcalPer100g: 113, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-frango-peito', name: 'Peito de frango grelhado', kcalPer100g: 159, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-frango-coxa', name: 'Coxa / Sobrecoxa de frango', kcalPer100g: 215, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-carne-patinho', name: 'Carne bovina (patinho) cozida', kcalPer100g: 219, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-carne-acem', name: 'Carne bovina (acém) cozida', kcalPer100g: 215, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-carne-moida', name: 'Carne moída refogada', kcalPer100g: 212, defaultGrams: 120, group: 'Proteínas' },
+  { id: 'cf-tilapia', name: 'Filé de tilápia / peixe', kcalPer100g: 128, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-ovo-cozido', name: 'Ovo cozido', kcalPer100g: 155, defaultGrams: 100, group: 'Proteínas' },
+  { id: 'cf-ovo-mexido', name: 'Ovo mexido', kcalPer100g: 166, defaultGrams: 100, group: 'Proteínas' },
+  { id: 'cf-whey', name: 'Whey protein (em pó)', kcalPer100g: 400, defaultGrams: 30, group: 'Proteínas' },
+  { id: 'cf-banana-prata', name: 'Banana prata / nanica', kcalPer100g: 89, defaultGrams: 100, group: 'Frutas' },
+  { id: 'cf-maca', name: 'Maçã', kcalPer100g: 56, defaultGrams: 130, group: 'Frutas' },
+  { id: 'cf-mamao', name: 'Mamão papaia / formosa', kcalPer100g: 43, defaultGrams: 150, group: 'Frutas' },
+  { id: 'cf-abacate', name: 'Abacate', kcalPer100g: 160, defaultGrams: 100, group: 'Frutas' },
+  { id: 'cf-laranja', name: 'Laranja', kcalPer100g: 47, defaultGrams: 140, group: 'Frutas' },
+  { id: 'cf-morango', name: 'Morango', kcalPer100g: 32, defaultGrams: 120, group: 'Frutas' },
+  { id: 'cf-azeite', name: 'Azeite de oliva', kcalPer100g: 884, defaultGrams: 15, group: 'Gorduras' },
+  { id: 'cf-manteiga', name: 'Manteiga', kcalPer100g: 717, defaultGrams: 15, group: 'Gorduras' },
+  { id: 'cf-amendoim-pasta', name: 'Pasta de amendoim', kcalPer100g: 588, defaultGrams: 30, group: 'Gorduras' },
+  { id: 'cf-castanha-caju', name: 'Castanha de caju / Pará', kcalPer100g: 570, defaultGrams: 30, group: 'Gorduras' },
+  { id: 'cf-pao-frances', name: 'Pão francês', kcalPer100g: 300, defaultGrams: 50, group: 'Pães e Grãos' },
+  { id: 'cf-pao-forma', name: 'Pão de forma integral / branco', kcalPer100g: 253, defaultGrams: 50, group: 'Pães e Grãos' },
+  { id: 'cf-aveia-flocos', name: 'Aveia em flocos', kcalPer100g: 394, defaultGrams: 40, group: 'Pães e Grãos' },
+  { id: 'cf-cacau-po', name: 'Cacau em pó (100%)', kcalPer100g: 228, defaultGrams: 15, group: 'Pães e Grãos' },
+  { id: 'cf-chia', name: 'Semente de chia', kcalPer100g: 486, defaultGrams: 20, group: 'Pães e Grãos' },
+  { id: 'cf-linhaca', name: 'Linhaça dourada / marrom', kcalPer100g: 534, defaultGrams: 20, group: 'Pães e Grãos' },
+  { id: 'cf-farinha-amendoas', name: 'Farinha de amêndoas', kcalPer100g: 571, defaultGrams: 30, group: 'Pães e Grãos' },
+  { id: 'cf-farinha-amendoim', name: 'Farinha de amendoim', kcalPer100g: 410, defaultGrams: 30, group: 'Pães e Grãos' },
+  { id: 'cf-tapioca', name: 'Goma de tapioca hidratada', kcalPer100g: 240, defaultGrams: 60, group: 'Pães e Grãos' },
+  { id: 'cf-leite-integral', name: 'Leite integral', kcalPer100g: 61, defaultGrams: 200, group: 'Laticínios' },
+  { id: 'cf-leite-desnatado', name: 'Leite desnatado', kcalPer100g: 35, defaultGrams: 200, group: 'Laticínios' },
+  { id: 'cf-iogurte-natural', name: 'Iogurte natural', kcalPer100g: 61, defaultGrams: 170, group: 'Laticínios' },
+  { id: 'cf-queijo-mucarela', name: 'Queijo muçarela', kcalPer100g: 330, defaultGrams: 30, group: 'Laticínios' },
+  { id: 'cf-requeijao', name: 'Requeijão cremoso', kcalPer100g: 257, defaultGrams: 30, group: 'Laticínios' },
+  { id: 'cf-brocolis', name: 'Brócolis cozido', kcalPer100g: 35, defaultGrams: 100, group: 'Vegetais' },
+  { id: 'cf-alface-tomate', name: 'Salada (alface e tomate)', kcalPer100g: 18, defaultGrams: 100, group: 'Vegetais' }
+];
+
 const MEAL_COLOR_PALETTE = [
   { hex: '#FB923C', name: 'Laranja Energia' },
   { hex: '#F59E0B', name: 'Âmbar Grãos' },
@@ -559,6 +606,7 @@ const DEFAULT_STATE = {
   calorieDate: getTodayKey(),
   calorieLogs: [],
   mealPresets: DEFAULT_MEAL_PRESETS,
+  customFoods100g: [],
   calorieRingColorMode: 'segments',
   hydrationReminder: {
     enabled: true,
@@ -987,6 +1035,12 @@ export default function App() {
   );
 
   const [quickFoodName, setQuickFoodName] = useState('');
+  const [foodSearchOpen, setFoodSearchOpen] = useState(false);
+  const [foodSearchQuery, setFoodSearchQuery] = useState('');
+  const [foodCreatorOpen, setFoodCreatorOpen] = useState(false);
+  const [newFoodName, setNewFoodName] = useState('');
+  const [newFoodKcal100, setNewFoodKcal100] = useState('');
+  const [newFoodGrams, setNewFoodGrams] = useState('100');
   const [quickFoodMode, setQuickFoodMode] = useState('grams');
   const [quickFoodGramsDraft, setQuickFoodGramsDraft] = useState('');
   const [quickFoodKcal100Draft, setQuickFoodKcal100Draft] = useState('');
@@ -4944,6 +4998,55 @@ export default function App() {
     return clampRange(Math.round((g / 100) * k100), MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL);
   };
 
+  const handleCreateCustomFood100g = () => {
+    const cleanName = String(newFoodName || '').trim();
+    const k100 = parseFloat(String(newFoodKcal100 || '').replace(',', '.'));
+    const defG = Math.max(10, Math.min(2000, Math.round(parseFloat(String(newFoodGrams || '').replace(',', '.')) || 100)));
+    if (!cleanName) {
+      triggerToast('Informe o nome do alimento');
+      return;
+    }
+    if (!Number.isFinite(k100) || k100 <= 0) {
+      triggerToast('Informe as calorias por 100g');
+      return;
+    }
+    const item = {
+      id: 'cfood-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+      name: cleanName,
+      kcalPer100g: Math.round(k100),
+      defaultGrams: defG,
+      group: 'Meus alimentos'
+    };
+    setState((prev) => ({
+      ...prev,
+      customFoods100g: [item, ...(Array.isArray(prev.customFoods100g) ? prev.customFoods100g : [])]
+    }));
+    setNewFoodName('');
+    setNewFoodKcal100('');
+    setNewFoodGrams('100');
+    setFoodCreatorOpen(false);
+    triggerToast(`Alimento salvo (${item.kcalPer100g} kcal/100g)`);
+  };
+
+  const handleDeleteCustomFood100g = (foodId) => {
+    setState((prev) => ({
+      ...prev,
+      customFoods100g: (Array.isArray(prev.customFoods100g) ? prev.customFoods100g : []).filter((f) => f.id !== foodId)
+    }));
+    triggerToast('Alimento removido');
+  };
+
+  const handleSelectFoodFromSearch = (food) => {
+    if (!food) return;
+    setQuickFoodName(food.name);
+    setQuickFoodMode('grams');
+    setQuickFoodGramsDraft(String(food.defaultGrams || 100));
+    setQuickFoodKcal100Draft(String(food.kcalPer100g || 100));
+    setFoodSearchOpen(false);
+    setFoodSearchQuery('');
+    triggerToast(`${food.name} (${food.kcalPer100g} kcal/100g)`);
+  };
+
   const handleQuickFoodSubmit = () => {
     const baseName = quickFoodName.trim() || 'Alimento avulso';
     if (quickFoodMode === 'grams') {
@@ -5985,6 +6088,8 @@ export default function App() {
   const lastBackPressRef = React.useRef(0);
   const backStateRef = React.useRef({
     globalSearchOpen: false,
+    foodSearchOpen: false,
+    foodCreatorOpen: false,
     editingRoutineTemplateId: null,
     workoutSharePreviewLog: null,
     workoutCelebration: null,
@@ -5997,6 +6102,8 @@ export default function App() {
 
   backStateRef.current = {
     globalSearchOpen,
+    foodSearchOpen,
+    foodCreatorOpen,
     editingRoutineTemplateId,
     workoutSharePreviewLog,
     workoutCelebration,
@@ -6015,6 +6122,14 @@ export default function App() {
 
       const cur = backStateRef.current;
 
+      if (cur.foodCreatorOpen) {
+        setFoodCreatorOpen(false);
+        return 'closed_modal';
+      }
+      if (cur.foodSearchOpen) {
+        setFoodSearchOpen(false);
+        return 'closed_modal';
+      }
       if (cur.globalSearchOpen) {
         setGlobalSearchOpen(false);
         return 'closed_modal';
@@ -7980,6 +8095,176 @@ export default function App() {
                   Nenhum exercício criado ainda. Use o formulário acima para cadastrar seus exercícios.
                 </p>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {foodSearchOpen && (() => {
+        const userFoods = Array.isArray(state.customFoods100g) ? state.customFoods100g : [];
+        const allFoods = [...userFoods, ...COMMON_FOODS_100G];
+        const qNorm = normalizeSearchText(foodSearchQuery);
+        const filteredFoods = qNorm
+          ? allFoods.filter((f) => normalizeSearchText(`${f.name} ${f.group || ''} ${f.kcalPer100g}`).includes(qNorm))
+          : allFoods;
+
+        return (
+          <div
+            onClick={() => setFoodSearchOpen(false)}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 pt-6 overflow-y-auto"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-4 space-y-3 my-auto shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-zinc-100">Buscar alimentos (por 100g)</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Toque para preencher peso e kcal/100g no registro rápido
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFoodSearchOpen(false)}
+                  title="Fechar"
+                  className="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 focus-within:border-orange-500/60 rounded-2xl px-3 py-2">
+                <Search className="w-4 h-4 text-orange-400 shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder="Ex: arroz, frango, aveia, azeite..."
+                  value={foodSearchQuery}
+                  onChange={(e) => setFoodSearchQuery(e.target.value)}
+                  className="w-full bg-transparent text-xs text-zinc-100 focus:outline-none"
+                />
+                {foodSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setFoodSearchQuery('')}
+                    className="text-[10px] font-bold text-zinc-400 hover:text-zinc-200"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5 max-h-80 overflow-y-auto pr-0.5">
+                {filteredFoods.length > 0 ? (
+                  filteredFoods.map((fd) => (
+                    <div
+                      key={fd.id}
+                      onClick={() => handleSelectFoodFromSearch(fd)}
+                      className="flex items-center justify-between gap-2 bg-zinc-900/80 hover:bg-zinc-900 border border-zinc-800 hover:border-orange-500/40 rounded-2xl px-3 py-2.5 cursor-pointer transition"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-zinc-100 truncate">{fd.name}</p>
+                        <p className="text-[10px] text-zinc-400 tabular-nums">
+                          {fd.group || 'Alimento'} • Padrão {fd.defaultGrams || 100} g
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2.5 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 text-[11px] font-extrabold tabular-nums">
+                          {fd.kcalPer100g} kcal/100g
+                        </span>
+                        {String(fd.id).startsWith('cfood-') && (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              handleDeleteCustomFood100g(fd.id);
+                            }}
+                            title="Apagar alimento criado"
+                            className="p-1.5 rounded-full bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-zinc-500 text-center py-4">
+                    Nenhum alimento encontrado para "{foodSearchQuery}".
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {foodCreatorOpen && (
+        <div
+          onClick={() => setFoodCreatorOpen(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-4 space-y-3 my-auto shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold text-zinc-100">Criar alimento por 100g</h3>
+                <p className="text-[11px] text-zinc-400">
+                  Defina quantas calorias o alimento tem a cada 100 g
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFoodCreatorOpen(false)}
+                title="Fechar"
+                className="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <input
+                type="text"
+                placeholder="Nome do alimento (ex: Cuscuz temperado)"
+                value={newFoodName}
+                onChange={(e) => setNewFoodName(e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-orange-500 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center bg-zinc-900 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Ex: 150"
+                    value={newFoodKcal100}
+                    onChange={(e) => setNewFoodKcal100(e.target.value)}
+                    className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                  />
+                  <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap">kcal/100g</span>
+                </div>
+                <div className="flex items-center bg-zinc-900 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="100"
+                    value={newFoodGrams}
+                    onChange={(e) => setNewFoodGrams(e.target.value)}
+                    className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                  />
+                  <span className="text-[11px] text-zinc-400 ml-1">g padrão</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCreateCustomFood100g}
+                className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+              >
+                Salvar alimento por 100g
+              </button>
             </div>
           </div>
         </div>
@@ -11234,7 +11519,23 @@ export default function App() {
                   <Flame className="w-3.5 h-3.5 text-orange-400" />
                   <span>Registro rápido</span>
                 </h3>
-                <span className="text-[10px] text-zinc-500">Soma direto no dia</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFoodCreatorOpen(true)}
+                    className="px-2.5 py-1 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-orange-300 transition"
+                  >
+                    + Alimento 100g
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFoodSearchOpen(true)}
+                    title="Buscar alimentos por 100g"
+                    className="p-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 hover:text-orange-300 transition"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -11352,7 +11653,7 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-sm text-zinc-100 flex items-center gap-1.5">
                     <Palette className="w-4 h-4 text-orange-400" />
-                    <span>Nova Refeição / Porção</span>
+                    <span>Nova porção</span>
                   </h3>
                   <button
                     type="button"
