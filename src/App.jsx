@@ -1256,6 +1256,14 @@ export default function App() {
   const [showRestEditor, setShowRestEditor] = useState(false);
 
   const [showNewRoutineModal, setShowNewRoutineModal] = useState(false);
+  const [editingRoutineTemplateId, setEditingRoutineTemplateId] = useState(null);
+  const [editTemplateName, setEditTemplateName] = useState('');
+  const [editTemplateFocus, setEditTemplateFocus] = useState('');
+  const [editTemplateExercises, setEditTemplateExercises] = useState([]);
+  const [editTplNewExName, setEditTplNewExName] = useState('');
+  const [editTplNewExMuscle, setEditTplNewExMuscle] = useState('');
+  const [editTplNewExWeight, setEditTplNewExWeight] = useState('20');
+  const [editTplNewExReps, setEditTplNewExReps] = useState('10');
   const [newRoutineName, setNewRoutineName] = useState('');
   const [newRoutineFocus, setNewRoutineFocus] = useState('');
   const [selectedUserExerciseIds, setSelectedUserExerciseIds] = useState([]);
@@ -1815,7 +1823,7 @@ export default function App() {
     return trimmed + '…';
   };
 
-    const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 1) => {
+    const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 1, cachedBackdrop = null) => {
     const p = Math.max(0, Math.min(1, Number(progress)));
     const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
@@ -1833,38 +1841,43 @@ export default function App() {
     ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, width, canvasHeight);
 
-    // Fundo escuro minimalista ApexPulse preenchendo toda a tela (1:1 ou 9:16)
-    const bgGrad = ctx.createLinearGradient(0, 0, width, canvasHeight);
-    bgGrad.addColorStop(0, '#07090B');
-    bgGrad.addColorStop(0.5, '#0D1318');
-    bgGrad.addColorStop(1, '#07090B');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, canvasHeight);
+    // Fundo escuro minimalista ApexPulse preenchendo toda a tela (reaproveitado entre quadros para máxima fluidez)
+    if (cachedBackdrop) {
+      ctx.drawImage(cachedBackdrop, 0, 0);
+    } else {
+      const bgGrad = ctx.createLinearGradient(0, 0, width, canvasHeight);
+      bgGrad.addColorStop(0, '#07090B');
+      bgGrad.addColorStop(0.5, '#0D1318');
+      bgGrad.addColorStop(1, '#07090B');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, canvasHeight);
+    }
 
-    // Brilho esmeralda pulsante no topo e base
-    const glowPhase = 0.75 + 0.25 * Math.sin(p * Math.PI * 2);
-    const glow = ctx.createRadialGradient(width * 0.8, offsetY + 120, 20, width * 0.8, offsetY + 120, 560);
+    // Brilho esmeralda pulsante suave
+    const glowPhase = 0.78 + 0.22 * Math.sin(p * Math.PI * 2);
+    const glow = ctx.createRadialGradient(Math.round(width * 0.8), offsetY + 120, 20, Math.round(width * 0.8), offsetY + 120, 560);
     glow.addColorStop(0, `rgba(52, 211, 153, ${(0.20 * glowPhase).toFixed(3)})`);
     glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, canvasHeight);
 
     if (offsetY > 0) {
-      const bottomGlow = ctx.createRadialGradient(width * 0.22, canvasHeight - offsetY * 0.55, 20, width * 0.22, canvasHeight - offsetY * 0.55, 520);
+      const bottomY = Math.round(canvasHeight - offsetY * 0.55);
+      const bottomGlow = ctx.createRadialGradient(Math.round(width * 0.22), bottomY, 20, Math.round(width * 0.22), bottomY, 520);
       bottomGlow.addColorStop(0, `rgba(16, 185, 129, ${(0.12 * glowPhase).toFixed(3)})`);
       bottomGlow.addColorStop(1, 'rgba(16, 185, 129, 0)');
       ctx.fillStyle = bottomGlow;
       ctx.fillRect(0, 0, width, canvasHeight);
     }
 
-    // Entrada suave da moldura principal (0.00 -> 0.22) centralizada na área segura
+    // Entrada suave da moldura principal (0.00 -> 0.22) com coordenadas arredondadas para nitidez total
     const frameP = easeOut(p / 0.22);
     ctx.save();
     ctx.globalAlpha = frameP;
-    ctx.translate(0, offsetY + (1 - frameP) * 26);
+    ctx.translate(0, Math.round(offsetY + (1 - frameP) * 26));
 
     drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
-    ctx.fillStyle = 'rgba(24, 24, 27, 0.82)';
+    ctx.fillStyle = 'rgba(24, 24, 27, 0.84)';
     ctx.fill();
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = 'rgba(63, 63, 70, 0.88)';
@@ -1892,7 +1905,7 @@ export default function App() {
     const titleP = easeOut((p - 0.08) / 0.22);
     ctx.save();
     ctx.globalAlpha = frameP * titleP;
-    ctx.translate(0, (1 - titleP) * 16);
+    ctx.translate(0, Math.round((1 - titleP) * 16));
     ctx.textAlign = 'left';
     ctx.fillStyle = '#F4F4F5';
     ctx.font = '800 54px system-ui, -apple-system, sans-serif';
@@ -1905,10 +1918,10 @@ export default function App() {
     ctx.fillText(dateText, 88, 260);
     ctx.restore();
 
-    // 3 Cards de métricas com contagem progressiva (0.18 -> 0.55)
+    // 3 Cards de métricas com contagem progressiva (0.18 -> 0.56)
     const cardTop = 305;
     const cardGap = 20;
-    const cardW = (width - 176 - cardGap * 2) / 3;
+    const cardW = Math.round((width - 176 - cardGap * 2) / 3);
     const cardH = 148;
     const countP = easeOut((p - 0.18) / 0.38);
 
@@ -1941,7 +1954,7 @@ export default function App() {
       const cardReveal = easeOut((p - (0.16 + idx * 0.05)) / 0.24);
       ctx.save();
       ctx.globalAlpha = frameP * cardReveal;
-      ctx.translate(0, (1 - cardReveal) * 18);
+      ctx.translate(0, Math.round((1 - cardReveal) * 18));
 
       const cx = 88 + idx * (cardW + cardGap);
       drawRoundedRectCanvas(ctx, cx, cardTop, cardW, cardH, 28);
@@ -1976,7 +1989,7 @@ export default function App() {
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(88, listStartY + 18);
-    ctx.lineTo(88 + (width - 176) * listHeaderP, listStartY + 18);
+    ctx.lineTo(Math.round(88 + (width - 176) * listHeaderP), listStartY + 18);
     ctx.stroke();
     ctx.restore();
 
@@ -1995,7 +2008,7 @@ export default function App() {
         const rowP = easeOut((p - rowStart) / 0.18);
         ctx.save();
         ctx.globalAlpha = frameP * rowP;
-        ctx.translate((1 - rowP) * -22, 0);
+        ctx.translate(Math.round((1 - rowP) * -22), 0);
 
         if (i > 0) {
           ctx.strokeStyle = 'rgba(39, 39, 42, 0.7)';
@@ -2016,7 +2029,7 @@ export default function App() {
         ctx.fillStyle = '#E4E4E7';
         ctx.font = '600 26px system-ui, -apple-system, sans-serif';
         const exName = truncateCanvasText(ctx, ex.name || 'Exercício', 520 - prefixW);
-        ctx.fillText(exName, 88 + prefixW, rowY);
+        ctx.fillText(exName, Math.round(88 + prefixW), rowY);
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#F4F4F5';
@@ -2138,23 +2151,29 @@ export default function App() {
     }
     setSharingAnimatedVideo(true);
     try {
-      const doneExercises = Array.isArray(log.exerciseSummaries)
-        ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
-        : [];
-      const visibleRows = doneExercises.slice(0, 8);
-      const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
-
       const width = 1080;
       const height = 1920;
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { alpha: false });
 
       if (typeof canvas.captureStream !== 'function') {
         throw new Error('captureStream indisponível');
       }
+
+      // Pré-renderiza o gradiente base uma única vez para evitar engasgos durante os 7s
+      const backdropCanvas = document.createElement('canvas');
+      backdropCanvas.width = width;
+      backdropCanvas.height = height;
+      const bCtx = backdropCanvas.getContext('2d', { alpha: false });
+      const bgGrad = bCtx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, '#07090B');
+      bgGrad.addColorStop(0.5, '#0D1318');
+      bgGrad.addColorStop(1, '#07090B');
+      bCtx.fillStyle = bgGrad;
+      bCtx.fillRect(0, 0, width, height);
 
       const preferredTypes = [
         'video/mp4;codecs=avc1.640028',
@@ -2198,7 +2217,7 @@ export default function App() {
       });
 
       const pushFrame = (progressVal) => {
-        drawWorkoutShareFrame(ctx, width, height, log, progressVal);
+        drawWorkoutShareFrame(ctx, width, height, log, progressVal, backdropCanvas);
         if (videoTrack && typeof videoTrack.requestFrame === 'function') {
           try {
             videoTrack.requestFrame();
@@ -2211,18 +2230,24 @@ export default function App() {
       pushFrame(0);
       recorder.start();
 
-      const animDurationMs = 3400;
-      const holdDurationMs = 2600;
+      // 7.0s totais: 4.2s de animação fluida + 2.8s de leitura estável, sincronizado ao relógio real
+      const animDurationMs = 4200;
+      const holdDurationMs = 2800;
       const totalDurationMs = animDurationMs + holdDurationMs;
-      const frameIntervalMs = 1000 / 30;
-      const totalFrames = Math.round(totalDurationMs / frameIntervalMs);
+      const targetIntervalMs = 1000 / 30;
+      const startTime = performance.now();
 
-      for (let fIdx = 1; fIdx <= totalFrames; fIdx++) {
-        const elapsed = Math.min(totalDurationMs, fIdx * frameIntervalMs);
+      while (true) {
+        const now = performance.now();
+        const elapsed = now - startTime;
         const progress = Math.min(1, elapsed / animDurationMs);
         pushFrame(progress);
-        await new Promise((r) => setTimeout(r, frameIntervalMs));
+        if (elapsed >= totalDurationMs) break;
+        const nextFrameTarget = startTime + Math.ceil((elapsed + 1) / targetIntervalMs) * targetIntervalMs;
+        const waitMs = Math.max(4, Math.min(targetIntervalMs, nextFrameTarget - performance.now()));
+        await new Promise((r) => setTimeout(r, waitMs));
       }
+
       pushFrame(1);
       await new Promise((r) => setTimeout(r, 120));
 
@@ -5317,6 +5342,189 @@ export default function App() {
     triggerToast('Treino removido');
   };
 
+  const openEditRoutineTemplate = (routine) => {
+    if (!routine) return;
+    setEditingRoutineTemplateId(routine.id);
+    setEditTemplateName(routine.name || '');
+    setEditTemplateFocus(routine.focus || '');
+    setEditTemplateExercises(
+      (Array.isArray(routine.exercises) ? routine.exercises : []).map((ex) => ({
+        ...ex,
+        sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({ ...s }))
+      }))
+    );
+    setEditTplNewExName('');
+    setEditTplNewExMuscle('');
+    setEditTplNewExWeight('20');
+    setEditTplNewExReps('10');
+  };
+
+  const closeEditRoutineTemplate = () => {
+    setEditingRoutineTemplateId(null);
+    setEditTemplateName('');
+    setEditTemplateFocus('');
+    setEditTemplateExercises([]);
+  };
+
+  const moveEditTemplateExercise = (index, direction) => {
+    setEditTemplateExercises((prev) => {
+      const targetIdx = index + direction;
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(index, 1);
+      copy.splice(targetIdx, 0, moved);
+      return copy;
+    });
+  };
+
+  const removeEditTemplateExercise = (exId) => {
+    setEditTemplateExercises((prev) => prev.filter((ex) => ex.id !== exId));
+  };
+
+  const updateEditTemplateExerciseField = (exId, field, val) => {
+    setEditTemplateExercises((prev) =>
+      prev.map((ex) => (ex.id === exId ? { ...ex, [field]: val } : ex))
+    );
+  };
+
+  const updateEditTemplateSetField = (exId, setId, field, val) => {
+    setEditTemplateExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== exId) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s) =>
+            s.id === setId ? { ...s, [field]: field === 'type' ? val : Number(val) || 0 } : s
+          )
+        };
+      })
+    );
+  };
+
+  const addEditTemplateSet = (exId, type = 'SV') => {
+    setEditTemplateExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== exId) return ex;
+        const last = ex.sets[ex.sets.length - 1];
+        return {
+          ...ex,
+          sets: [
+            ...ex.sets,
+            {
+              id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+              type,
+              weight: last ? last.weight : 20,
+              reps: last ? last.reps : 10,
+              rir: type === 'AQ' ? 3 : 0,
+              done: false
+            }
+          ]
+        };
+      })
+    );
+  };
+
+  const removeEditTemplateSet = (exId, setId) => {
+    setEditTemplateExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== exId || ex.sets.length <= 1) return ex;
+        return { ...ex, sets: ex.sets.filter((s) => s.id !== setId) };
+      })
+    );
+  };
+
+  const addSavedExerciseToEditTemplate = (savedEx) => {
+    if (!savedEx) return;
+    setEditTemplateExercises((prev) => [
+      ...prev,
+      createExerciseItem(
+        savedEx.name,
+        savedEx.muscle,
+        savedEx.defaultWeight || 20,
+        savedEx.defaultReps || 10
+      )
+    ]);
+    triggerToast(savedEx.name + ' adicionado ao template');
+  };
+
+  const addCustomExerciseToEditTemplate = () => {
+    const cleanName = (editTplNewExName || '').trim();
+    if (!cleanName) {
+      triggerToast('Informe o nome do exercício');
+      return;
+    }
+    const cleanMuscle = (editTplNewExMuscle || '').trim() || 'Geral';
+    const w = Number(editTplNewExWeight) || 20;
+    const r = Number(editTplNewExReps) || 10;
+
+    setState((prev) => {
+      const exists = prev.userExercises.some(
+        (u) => u.name.toLowerCase() === cleanName.toLowerCase()
+      );
+      if (exists) return prev;
+      return {
+        ...prev,
+        userExercises: [
+          ...prev.userExercises,
+          {
+            id: 'uex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            name: cleanName,
+            muscle: cleanMuscle,
+            defaultWeight: w,
+            defaultReps: r
+          }
+        ]
+      };
+    });
+
+    setEditTemplateExercises((prev) => [
+      ...prev,
+      createExerciseItem(cleanName, cleanMuscle, w, r)
+    ]);
+    setEditTplNewExName('');
+    setEditTplNewExMuscle('');
+    triggerToast('Exercício adicionado ao template');
+  };
+
+  const saveEditedRoutineTemplate = () => {
+    if (!editingRoutineTemplateId) return;
+    const cleanName = (editTemplateName || '').trim();
+    if (!cleanName) {
+      triggerToast('Informe o nome da ficha');
+      return;
+    }
+    const cleanFocus = (editTemplateFocus || '').trim() || 'Treino Completo';
+    const sanitizedExercises = editTemplateExercises.map((ex) => ({
+      ...ex,
+      name: (ex.name || '').trim() || 'Exercício',
+      muscle: (ex.muscle || '').trim() || 'Geral',
+      sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
+        ...s,
+        weight: Number(s.weight) || 0,
+        reps: Number(s.reps) || 0,
+        rir: clampRirValue(s.rir),
+        done: Boolean(s.done)
+      }))
+    }));
+
+    setState((prev) => ({
+      ...prev,
+      routines: prev.routines.map((r) =>
+        r.id === editingRoutineTemplateId
+          ? {
+              ...r,
+              name: cleanName,
+              focus: cleanFocus,
+              exercises: sanitizedExercises
+            }
+          : r
+      )
+    }));
+
+    closeEditRoutineTemplate();
+    triggerToast('Template de treino atualizado');
+  };
+
   const playWorkoutSoundFx = (type) => {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -6678,6 +6886,291 @@ export default function App() {
           </div>
         );
       })()}
+
+      {editingRoutineTemplateId && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+          <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-4 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-800">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 block">
+                  Editor de Ficha
+                </span>
+                <h3 className="text-base font-extrabold text-zinc-100">Editar Template de Treino</h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditRoutineTemplate}
+                className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <div>
+                <label className="text-[11px] font-bold text-zinc-400 block mb-1">
+                  Nome da ficha
+                </label>
+                <input
+                  type="text"
+                  value={editTemplateName}
+                  onChange={(e) => setEditTemplateName(e.target.value)}
+                  placeholder="Ex: Full Body A, Push, Upper..."
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-zinc-400 block mb-1">
+                  Foco / Descrição
+                </label>
+                <input
+                  type="text"
+                  value={editTemplateFocus}
+                  onChange={(e) => setEditTemplateFocus(e.target.value)}
+                  placeholder="Ex: Corpo todo • Heavy Duty"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-zinc-200">
+                  Exercícios do template ({editTemplateExercises.length})
+                </span>
+              </div>
+
+              {editTemplateExercises.length === 0 ? (
+                <p className="text-xs text-zinc-500 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-3">
+                  Nenhum exercício na ficha ainda. Adicione exercícios abaixo.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {editTemplateExercises.map((ex, idx) => (
+                    <div
+                      key={ex.id}
+                      className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3 space-y-2.5"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={ex.name}
+                          onChange={(e) =>
+                            updateEditTemplateExerciseField(ex.id, 'name', e.target.value)
+                          }
+                          placeholder="Nome do exercício"
+                          className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs font-bold text-zinc-100"
+                        />
+                        <input
+                          type="text"
+                          value={ex.muscle}
+                          onChange={(e) =>
+                            updateEditTemplateExerciseField(ex.id, 'muscle', e.target.value)
+                          }
+                          placeholder="Grupo"
+                          className="w-20 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-[11px] text-zinc-300"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => moveEditTemplateExercise(idx, -1)}
+                          disabled={idx === 0}
+                          title="Mover para cima"
+                          className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 disabled:opacity-30"
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveEditTemplateExercise(idx, 1)}
+                          disabled={idx === editTemplateExercises.length - 1}
+                          title="Mover para baixo"
+                          className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 disabled:opacity-30"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeEditTemplateExercise(ex.id)}
+                          title="Remover exercício"
+                          className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-500 hover:text-rose-400"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {ex.sets.map((s) => (
+                          <div
+                            key={s.id}
+                            className="flex items-center gap-1.5 text-[11px] bg-zinc-950/90 border border-zinc-800/80 rounded-xl px-2 py-1.5"
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateEditTemplateSetField(
+                                  ex.id,
+                                  s.id,
+                                  'type',
+                                  s.type === 'AQ' ? 'SV' : 'AQ'
+                                )
+                              }
+                              className={
+                                'px-2 py-0.5 rounded-md font-extrabold text-[10px] ' +
+                                (s.type === 'AQ'
+                                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30')
+                              }
+                            >
+                              {s.type}
+                            </button>
+                            <input
+                              type="number"
+                              value={s.weight}
+                              onChange={(e) =>
+                                updateEditTemplateSetField(ex.id, s.id, 'weight', e.target.value)
+                              }
+                              className="w-14 bg-zinc-900 border border-zinc-800 rounded-md px-1.5 py-0.5 text-center text-zinc-100 tabular-nums"
+                            />
+                            <span className="text-zinc-500">kg</span>
+                            <input
+                              type="number"
+                              value={s.reps}
+                              onChange={(e) =>
+                                updateEditTemplateSetField(ex.id, s.id, 'reps', e.target.value)
+                              }
+                              className="w-12 bg-zinc-900 border border-zinc-800 rounded-md px-1.5 py-0.5 text-center text-zinc-100 tabular-nums"
+                            />
+                            <span className="text-zinc-500">reps</span>
+                            <span className="text-zinc-500 ml-0.5">RIR</span>
+                            <input
+                              type="number"
+                              min="0"
+                              max="6"
+                              value={s.rir}
+                              onChange={(e) =>
+                                updateEditTemplateSetField(ex.id, s.id, 'rir', e.target.value)
+                              }
+                              className="w-10 bg-zinc-900 border border-zinc-800 rounded-md px-1 py-0.5 text-center text-zinc-100 tabular-nums"
+                            />
+                            {ex.sets.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removeEditTemplateSet(ex.id, s.id)}
+                                className="ml-auto text-zinc-500 hover:text-rose-400 px-1"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => addEditTemplateSet(ex.id, 'AQ')}
+                          className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-amber-300"
+                        >
+                          + Série AQ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => addEditTemplateSet(ex.id, 'SV')}
+                          className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-emerald-300"
+                        >
+                          + Série Válida
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+              <span className="text-xs font-bold text-zinc-200 block">
+                Adicionar exercícios ao template
+              </span>
+
+              {state.userExercises.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                  {state.userExercises.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => addSavedExerciseToEditTemplate(item)}
+                      className="px-2.5 py-1 rounded-xl bg-zinc-950 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 text-[11px] text-zinc-200 font-medium transition"
+                    >
+                      + {item.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-zinc-800/80 space-y-2">
+                <span className="text-[11px] text-zinc-400 block">Ou criar novo exercício:</span>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Nome do exercício"
+                    value={editTplNewExName}
+                    onChange={(e) => setEditTplNewExName(e.target.value)}
+                    className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Grupo"
+                    value={editTplNewExMuscle}
+                    onChange={(e) => setEditTplNewExMuscle(e.target.value)}
+                    className="w-20 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-100"
+                  />
+                </div>
+                <div className="flex gap-1.5 items-center">
+                  <input
+                    type="number"
+                    value={editTplNewExWeight}
+                    onChange={(e) => setEditTplNewExWeight(e.target.value)}
+                    className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
+                  />
+                  <span className="text-[10px] text-zinc-500">kg</span>
+                  <input
+                    type="number"
+                    value={editTplNewExReps}
+                    onChange={(e) => setEditTplNewExReps(e.target.value)}
+                    className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
+                  />
+                  <span className="text-[10px] text-zinc-500">reps</span>
+                  <button
+                    type="button"
+                    onClick={addCustomExerciseToEditTemplate}
+                    className="ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs"
+                  >
+                    + Adicionar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={closeEditRoutineTemplate}
+                className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs transition"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={saveEditedRoutineTemplate}
+                className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition"
+              >
+                Salvar Alterações
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {workoutSharePreviewLog && (() => {
         const wLog = workoutSharePreviewLog;
@@ -11288,7 +11781,16 @@ export default function App() {
                       {activeRoutine.focus} • AQ = Aquecimento • SV = Série Válida
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() => openEditRoutineTemplate(activeRoutine)}
+                      title="Editar template da ficha"
+                      className="px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold flex items-center gap-1 transition"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Editar</span>
+                    </button>
                     <button
                       onClick={resetWorkoutChecks}
                       title="Reiniciar séries"
