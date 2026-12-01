@@ -1139,6 +1139,7 @@ export default function App() {
   const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
   const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
   const [showMetabolismHelp, setShowMetabolismHelp] = useState(false);
+  const [showMacrosHelp, setShowMacrosHelp] = useState(false);
   const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
     String(state.phaseCalorieTargets.cutting)
   );
@@ -1501,6 +1502,79 @@ export default function App() {
   const [cdCustomSec, setCdCustomSec] = useState('0');
   const [cdFinishedBanner, setCdFinishedBanner] = useState(false);
 
+  const STOPWATCH_NOTIF_ID = 9201;
+  const TIMER_ACTIVE_NOTIF_ID = 9202;
+  const TIMER_DONE_NOTIF_ID = 9203;
+
+  const formatCompactClock = (msVal) => {
+    const totalSec = Math.max(0, Math.round(msVal / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  };
+
+  const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0) => {
+    try {
+      await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
+    } catch {}
+    if (!running) return;
+    try {
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm?.display !== 'granted') {
+        await LocalNotifications.requestPermissions();
+      }
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: STOPWATCH_NOTIF_ID,
+            title: 'ApexPulse • Cronômetro ativo',
+            body: `Contagem em andamento (${formatCompactClock(elapsedMsNow)}). Toque para abrir.`,
+            schedule: { at: new Date(Date.now() + 500) },
+            ongoing: true,
+            autoCancel: false,
+            extra: { type: 'stopwatch_active' }
+          }
+        ]
+      });
+    } catch {}
+  };
+
+  const syncCountdownSystemNotifications = async (running, endsAtTs = null) => {
+    try {
+      await LocalNotifications.cancel({
+        notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
+      });
+    } catch {}
+    if (!running || !endsAtTs || endsAtTs <= Date.now()) return;
+    try {
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm?.display !== 'granted') {
+        await LocalNotifications.requestPermissions();
+      }
+      const remStr = formatCompactClock(endsAtTs - Date.now());
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: TIMER_ACTIVE_NOTIF_ID,
+            title: 'ApexPulse • Temporizador ativo',
+            body: `Contagem regressiva de ${remStr} em andamento.`,
+            schedule: { at: new Date(Date.now() + 500) },
+            ongoing: true,
+            autoCancel: false,
+            extra: { type: 'timer_active' }
+          },
+          {
+            id: TIMER_DONE_NOTIF_ID,
+            title: 'ApexPulse • Temporizador concluído',
+            body: 'O tempo definido no temporizador chegou ao fim!',
+            schedule: { at: new Date(endsAtTs), allowWhileIdle: true },
+            extra: { type: 'timer_done' }
+          }
+        ]
+      });
+    } catch {}
+  };
+
   useEffect(() => {
     if (!swRunning || !swStartedAt) return;
     const id = setInterval(() => {
@@ -1518,6 +1592,9 @@ export default function App() {
         setCdRunning(false);
         setCdEndsAt(null);
         setCdFinishedBanner(true);
+        try {
+          LocalNotifications.cancel({ notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }] });
+        } catch {}
         try {
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
             navigator.vibrate([300, 150, 300, 150, 400]);
@@ -14130,12 +14207,15 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         if (swRunning) {
-                          setSwElapsedMs(Date.now() - swStartedAt);
+                          const curElapsed = Date.now() - swStartedAt;
+                          setSwElapsedMs(curElapsed);
                           setSwRunning(false);
                           setSwStartedAt(null);
+                          syncStopwatchSystemNotification(false, curElapsed);
                         } else {
                           setSwStartedAt(Date.now() - swElapsedMs);
                           setSwRunning(true);
+                          syncStopwatchSystemNotification(true, swElapsedMs);
                         }
                       }}
                       className={'py-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 ' + (
@@ -14167,6 +14247,7 @@ export default function App() {
                           setSwStartedAt(null);
                           setSwElapsedMs(0);
                           setSwLaps([]);
+                          syncStopwatchSystemNotification(false, 0);
                         }
                       }}
                       className="py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
@@ -14221,6 +14302,7 @@ export default function App() {
                 setCdFinishedBanner(false);
                 setCdDurationSec(clamped);
                 setCdRemainingMs(clamped * 1000);
+                syncCountdownSystemNotifications(false, null);
                 setCdCustomMin(String(Math.floor(clamped / 60)));
                 setCdCustomSec(String(clamped % 60));
               };
@@ -14233,7 +14315,7 @@ export default function App() {
                       <h2 className="font-semibold text-sm text-zinc-100">Temporizador</h2>
                     </div>
                     <span className="text-[11px] text-zinc-400 tabular-nums">
-                      Meta: {Math.floor(cdDurationSec / 60)}m {cdDurationSec % 60 > 0 ? `${cdDurationSec % 60}s` : ''}
+                      Duração: {Math.floor(cdDurationSec / 60)}m {cdDurationSec % 60 > 0 ? `${cdDurationSec % 60}s` : ''}
                     </span>
                   </div>
 
@@ -14328,11 +14410,14 @@ export default function App() {
                           setCdRemainingMs(Math.max(0, cdEndsAt - Date.now()));
                           setCdRunning(false);
                           setCdEndsAt(null);
+                          syncCountdownSystemNotifications(false, null);
                         } else {
                           const startFrom = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
+                          const targetEnd = Date.now() + startFrom;
                           setCdRemainingMs(startFrom);
-                          setCdEndsAt(Date.now() + startFrom);
+                          setCdEndsAt(targetEnd);
                           setCdRunning(true);
+                          syncCountdownSystemNotifications(true, targetEnd);
                         }
                       }}
                       className={'py-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 ' + (
@@ -14352,6 +14437,7 @@ export default function App() {
                         setCdEndsAt(null);
                         setCdFinishedBanner(false);
                         setCdRemainingMs(cdDurationSec * 1000);
+                        syncCountdownSystemNotifications(false, null);
                       }}
                       className="py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
                     >
@@ -15699,6 +15785,89 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {(() => {
+                const profMacros = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
+                const protKcal = profMacros.proteinG * 4;
+                const carbKcal = profMacros.carbsG * 4;
+                const fatKcal = profMacros.fatG * 9;
+                const totalMacroKcal = Math.max(1, protKcal + carbKcal + fatKcal);
+                const protPct = Math.round((protKcal / totalMacroKcal) * 100);
+                const carbPct = Math.round((carbKcal / totalMacroKcal) * 100);
+                const fatPct = Math.max(5, 100 - protPct - carbPct);
+                const protPerKg = (profMacros.proteinG / Math.max(40, parseFloat(state.profile.weight) || 69)).toFixed(1).replace('.', ',');
+
+                return (
+                  <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
+                          <Utensils className="w-3.5 h-3.5 text-orange-400" />
+                          <span>Metas Diárias de Macros</span>
+                        </span>
+                        <span className="text-[10px] text-zinc-500 block">
+                          Média pelo peso ({state.profile.weight} kg) e IMC ({bmi})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowMacrosHelp((prev) => !prev)}
+                        title="Como a média de macros é calculada"
+                        aria-label="Como a média de macros é calculada"
+                        className="p-1 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-zinc-900 transition shrink-0"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {showMacrosHelp && (
+                      <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-[10px] text-zinc-300 space-y-1.5 leading-snug">
+                        <p>
+                          <strong className="text-sky-300">Proteínas ({protPerKg} g/kg):</strong> Calculadas pelo peso corporal ajustado à faixa de IMC (1,9 g/kg na faixa normal; 1,85 g/kg abaixo de 18,5; 1,65 g/kg a partir de 25,0 para não inflar com excesso de peso), limitadas a até 28% das calorias totais.
+                        </p>
+                        <p>
+                          <strong className="text-purple-300">Gorduras ({fatPct}%):</strong> Definidas entre 22% e 25% da meta diária de calorias (9 kcal/g) para suporte hormonal e absorção de nutrientes.
+                        </p>
+                        <p>
+                          <strong className="text-orange-300">Carboidratos ({carbPct}%):</strong> Recebem o restante das calorias diárias (4 kcal/g) para sustentar energia e rendimento nos treinos.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] font-semibold text-sky-300 block">Proteínas</span>
+                        <span className="text-sm font-extrabold tabular-nums text-zinc-100 block mt-0.5">
+                          {profMacros.proteinG} g
+                        </span>
+                        <span className="text-[9px] text-zinc-400 tabular-nums block mt-0.5">
+                          {protPct}% • {protPerKg} g/kg
+                        </span>
+                      </div>
+
+                      <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] font-semibold text-orange-300 block">Carboidratos</span>
+                        <span className="text-sm font-extrabold tabular-nums text-zinc-100 block mt-0.5">
+                          {profMacros.carbsG} g
+                        </span>
+                        <span className="text-[9px] text-zinc-400 tabular-nums block mt-0.5">
+                          {carbPct}% • {profMacros.carbsG * 4} kcal
+                        </span>
+                      </div>
+
+                      <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] font-semibold text-purple-300 block">Gorduras</span>
+                        <span className="text-sm font-extrabold tabular-nums text-zinc-100 block mt-0.5">
+                          {profMacros.fatG} g
+                        </span>
+                        <span className="text-[9px] text-zinc-400 tabular-nums block mt-0.5">
+                          {fatPct}% • {profMacros.fatG * 9} kcal
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between">
