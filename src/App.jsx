@@ -5824,6 +5824,7 @@ export default function App() {
     globalSearchOpen: false,
     editingRoutineTemplateId: null,
     workoutSharePreviewLog: null,
+    workoutCelebration: null,
     showNewRoutineModal: false,
     showExercisePicker: false,
     editingNoteId: null,
@@ -5834,6 +5835,7 @@ export default function App() {
     globalSearchOpen,
     editingRoutineTemplateId,
     workoutSharePreviewLog,
+    workoutCelebration,
     showNewRoutineModal,
     showExercisePicker,
     editingNoteId,
@@ -5858,6 +5860,10 @@ export default function App() {
       }
       if (cur.workoutSharePreviewLog) {
         setWorkoutSharePreviewLog(null);
+        return 'closed_modal';
+      }
+      if (cur.workoutCelebration) {
+        setWorkoutCelebration(null);
         return 'closed_modal';
       }
       if (cur.showNewRoutineModal) {
