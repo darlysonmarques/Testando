@@ -15656,7 +15656,7 @@ export default function App() {
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300"
                   >
-                    IMC ({recommendedWater} ml)
+                    IMC ({recommendedWater.toLocaleString('pt-BR')} ml)
                   </button>
                 </div>
 
@@ -15713,22 +15713,22 @@ export default function App() {
               </div>
 
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <label
                       htmlFor="profile-calorie-goal-input"
-                      className="text-[11px] text-zinc-400 flex items-center gap-1"
+                      className="text-[11px] text-zinc-400 flex items-center gap-1 whitespace-nowrap"
                     >
-                      <Utensils className="w-3 h-3 text-orange-400" />
+                      <Utensils className="w-3 h-3 text-orange-400 shrink-0" />
                       <span>Meta Diária de Calorias (kcal)</span>
                     </label>
-                    <span className="text-[10px] text-zinc-500 block">
+                    <span className="text-[10px] text-zinc-500 block mt-0.5 whitespace-nowrap">
                       {formatKcalLabel(state.calorieGoal)} • Fase: {activePhaseObj.label}
                     </span>
                   </div>
 
-                  <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-orange-300">
-                    Média IMC: {bmiGuidance.suggestedLabel}
+                  <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-orange-300 whitespace-nowrap shrink-0">
+                    IMC: {bmiGuidance.suggestedLabel}
                   </span>
                 </div>
 
@@ -15884,9 +15884,10 @@ export default function App() {
                     </span>
                   </div>
                 </div>
-                <p className="text-[10px] text-zinc-500">
-                  Meta atual ({formatKcalLabel(state.calorieGoal)}) equivale a uma faixa de{' '}
-                  <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para {state.profile.weight} kg.
+                <p className="text-[10px] text-zinc-500 leading-snug">
+                  Meta atual ({formatKcalLabel(state.calorieGoal)}) equivale à faixa de{' '}
+                  <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para{' '}
+                  <span className="whitespace-nowrap">{state.profile.weight} kg</span>.
                 </p>
               </div>
               </>
