@@ -4024,6 +4024,28 @@ export default function App() {
       if (!isNativeAndroid()) return;
       try {
         const res = await NativeAlarm.getActiveAlarm();
+        if (res && res.checkedSubtasksTodoId) {
+          const subTodoId = String(res.checkedSubtasksTodoId);
+          const checkedSet = new Set(
+            String(res.checkedSubtasksTexts || '')
+              .split('||')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          );
+          setState((prev) => ({
+            ...prev,
+            todos: (Array.isArray(prev.todos) ? prev.todos : []).map((td) => {
+              if (td.id !== subTodoId) return td;
+              const subs = Array.isArray(td.subtasks) ? td.subtasks : [];
+              return {
+                ...td,
+                subtasks: subs.map((s) =>
+                  checkedSet.has(String(s.text || '').trim()) ? { ...s, done: true } : s
+                )
+              };
+            })
+          }));
+        }
         if (res && res.paidFinanceId) {
           const paidFinId = String(res.paidFinanceId);
           setState((prev) => {
@@ -4328,11 +4350,20 @@ export default function App() {
               ? (Array.isArray(state.todos) ? state.todos : []).find((td) => td.id === al.linkedTodoId)
               : null;
             const resolvedPriority = linkedTodoForSync?.priority || al.taskPriority || 'medium';
+            const cleanBaseTitle = String(linkedTodoForSync?.title || al.label || 'Tarefa').split(' — Fazer:')[0].trim();
+            const pendingSubsForNative = Array.isArray(linkedTodoForSync?.subtasks)
+              ? linkedTodoForSync.subtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
+              : (Array.isArray(al.taskSubtasks)
+                  ? al.taskSubtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
+                  : []);
+            const nativeTitlePayload = (linkedTodoForSync || al.isTaskAlarm) && pendingSubsForNative.length > 0
+              ? `${cleanBaseTitle} — Fazer: ${pendingSubsForNative.join(' || ')}`
+              : cleanBaseTitle;
             scheduledList.push({
               id: al.notiId || Math.floor(Math.random() * 100000),
               alarmId: al.id,
               priority: resolvedPriority,
-              title: al.label,
+              title: nativeTitlePayload,
               time: al.time,
               triggerAtMillis: nextDate.getTime()
             });
@@ -8096,16 +8127,6 @@ export default function App() {
                                       <div className="space-y-1.5">
                                         {editTodoSubtasks.map((sub, sIdx) => (
                                           <div key={sub.id || sIdx} className="flex items-center gap-1.5">
-                                            <input
-                                              type="checkbox"
-                                              checked={Boolean(sub.done)}
-                                              onChange={() =>
-                                                setEditTodoSubtasks((prev) =>
-                                                  prev.map((x, idx) => (idx === sIdx ? { ...x, done: !x.done } : x))
-                                                )
-                                              }
-                                              className="accent-emerald-500 w-3.5 h-3.5 shrink-0"
-                                            />
                                             <input
                                               type="text"
                                               value={sub.text}
