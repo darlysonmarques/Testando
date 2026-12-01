@@ -499,44 +499,117 @@ public class AlarmActivity extends Activity {
                 LinearLayout subsBox = new LinearLayout(this);
                 subsBox.setOrientation(LinearLayout.VERTICAL);
                 GradientDrawable boxBg = new GradientDrawable();
-                boxBg.setColor(Color.parseColor("#18181B"));
+                boxBg.setColor(Color.parseColor("#111114"));
                 boxBg.setStroke(dp(1), Color.parseColor("#27272A"));
-                boxBg.setCornerRadius(dp(16));
+                boxBg.setCornerRadius(dp(18));
                 subsBox.setBackground(boxBg);
                 subsBox.setPadding(dp(14), dp(12), dp(14), dp(12));
 
-                final java.util.List<android.widget.CheckBox> createdCheckBoxes = new java.util.ArrayList<android.widget.CheckBox>();
+                TextView subsHeader = new TextView(this);
+                subsHeader.setText("MARCAR O QUE JÁ FOI FEITO");
+                subsHeader.setTextColor(Color.parseColor("#A1A1AA"));
+                subsHeader.setTextSize(10.5f);
+                subsHeader.setTypeface(Typeface.DEFAULT_BOLD);
+                subsHeader.setLetterSpacing(0.08f);
+                LinearLayout.LayoutParams shLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                shLp.bottomMargin = dp(10);
+                subsBox.addView(subsHeader, shLp);
+
+                final java.util.List<String> subTextsList = new java.util.ArrayList<String>();
+                final java.util.List<Boolean> subCheckedList = new java.util.ArrayList<Boolean>();
+                final java.util.List<TextView> subBoxViews = new java.util.ArrayList<TextView>();
+                final java.util.List<TextView> subLabelViews = new java.util.ArrayList<TextView>();
                 final String targetTodoIdForSubs = (isTaskAlarm && alarmId != null && alarmId.startsWith("al_todo_"))
                     ? alarmId.substring("al_todo_".length())
                     : "";
 
                 for (String rawSub : subsPart.split(";")) {
-                    String sTrim = rawSub.trim();
+                    final String sTrim = rawSub.trim();
                     if (sTrim.isEmpty()) continue;
-                    final android.widget.CheckBox cb = new android.widget.CheckBox(this);
-                    cb.setText(sTrim);
-                    cb.setTextColor(Color.parseColor("#E4E4E7"));
-                    cb.setTextSize(14f);
-                    createdCheckBoxes.add(cb);
-                    cb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                    final int itemIdx = subTextsList.size();
+                    subTextsList.add(sTrim);
+                    subCheckedList.add(false);
+
+                    LinearLayout rowLayout = new LinearLayout(this);
+                    rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+                    rowLayout.setGravity(Gravity.CENTER_VERTICAL);
+                    rowLayout.setPadding(0, dp(5), 0, dp(5));
+
+                    final TextView checkSquare = new TextView(this);
+                    checkSquare.setGravity(Gravity.CENTER);
+                    checkSquare.setText("");
+                    checkSquare.setTextColor(Color.parseColor("#09090B"));
+                    checkSquare.setTextSize(12f);
+                    checkSquare.setTypeface(Typeface.DEFAULT_BOLD);
+                    GradientDrawable sqBg = new GradientDrawable();
+                    sqBg.setColor(Color.parseColor("#18181B"));
+                    sqBg.setStroke(dp(1.5f), Color.parseColor("#52525B"));
+                    sqBg.setCornerRadius(dp(6));
+                    checkSquare.setBackground(sqBg);
+                    LinearLayout.LayoutParams sqLp = new LinearLayout.LayoutParams(dp(22), dp(22));
+                    sqLp.rightMargin = dp(10);
+                    rowLayout.addView(checkSquare, sqLp);
+
+                    final TextView subLabel = new TextView(this);
+                    subLabel.setText(sTrim);
+                    subLabel.setTextColor(Color.parseColor("#E4E4E7"));
+                    subLabel.setTextSize(14f);
+                    subLabel.setTypeface(Typeface.DEFAULT);
+                    rowLayout.addView(subLabel, new LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    ));
+
+                    subBoxViews.add(checkSquare);
+                    subLabelViews.add(subLabel);
+
+                    rowLayout.setOnClickListener(new View.OnClickListener() {
                         @Override
-                        public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
-                            if (targetTodoIdForSubs.isEmpty()) return;
-                            StringBuilder sbChecked = new StringBuilder();
-                            for (android.widget.CheckBox itemCb : createdCheckBoxes) {
-                                if (itemCb.isChecked()) {
-                                    if (sbChecked.length() > 0) sbChecked.append(";");
-                                    sbChecked.append(itemCb.getText().toString().trim());
-                                }
+                        public void onClick(View v) {
+                            boolean nowChecked = !subCheckedList.get(itemIdx);
+                            subCheckedList.set(itemIdx, nowChecked);
+
+                            TextView sq = subBoxViews.get(itemIdx);
+                            TextView lbl = subLabelViews.get(itemIdx);
+                            GradientDrawable updatedBg = new GradientDrawable();
+                            if (nowChecked) {
+                                updatedBg.setColor(Color.parseColor("#10B981"));
+                                updatedBg.setStroke(dp(1.5f), Color.parseColor("#34D399"));
+                                sq.setText("✓");
+                                lbl.setTextColor(Color.parseColor("#A1A1AA"));
+                                lbl.setPaintFlags(lbl.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+                            } else {
+                                updatedBg.setColor(Color.parseColor("#18181B"));
+                                updatedBg.setStroke(dp(1.5f), Color.parseColor("#52525B"));
+                                sq.setText("");
+                                lbl.setTextColor(Color.parseColor("#E4E4E7"));
+                                lbl.setPaintFlags(lbl.getPaintFlags() & (~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG));
                             }
-                            getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
-                                .edit()
-                                .putString("checked_subtasks_todo_id", targetTodoIdForSubs)
-                                .putString("checked_subtasks_texts", sbChecked.toString())
-                                .apply();
+                            updatedBg.setCornerRadius(dp(6));
+                            sq.setBackground(updatedBg);
+
+                            if (!targetTodoIdForSubs.isEmpty()) {
+                                StringBuilder sbChecked = new StringBuilder();
+                                for (int k = 0; k < subTextsList.size(); k++) {
+                                    if (subCheckedList.get(k)) {
+                                        if (sbChecked.length() > 0) sbChecked.append(";");
+                                        sbChecked.append(subTextsList.get(k));
+                                    }
+                                }
+                                getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putString("checked_subtasks_todo_id", targetTodoIdForSubs)
+                                    .putString("checked_subtasks_texts", sbChecked.toString())
+                                    .apply();
+                            }
                         }
                     });
-                    subsBox.addView(cb);
+
+                    subsBox.addView(rowLayout);
                 }
 
                 LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
