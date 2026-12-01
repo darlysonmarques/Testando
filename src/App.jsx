@@ -261,8 +261,8 @@ const DRINK_COLOR_PALETTE = [
 
 const MEAL_ICONS = [
   { id: 'meal', label: 'Refeição' },
-  { id: 'protein', label: 'Ovos / Prot.' },
-  { id: 'fruit', label: 'Fruta / Leve' },
+  { id: 'protein', label: 'Proteínas' },
+  { id: 'fruit', label: 'Fruta' },
   { id: 'snack', label: 'Lanche' }
 ];
 
@@ -987,9 +987,16 @@ export default function App() {
   );
 
   const [quickFoodName, setQuickFoodName] = useState('');
+  const [quickFoodMode, setQuickFoodMode] = useState('grams'); // 'grams' | 'kcal'
+  const [quickFoodGramsDraft, setQuickFoodGramsDraft] = useState('');
+  const [quickFoodKcal100Draft, setQuickFoodKcal100Draft] = useState('');
   const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
+
   const [showCustomMealForm, setShowCustomMealForm] = useState(false);
   const [customMealName, setCustomMealName] = useState('');
+  const [customMealInputMode, setCustomMealInputMode] = useState('grams'); // 'grams' | 'kcal'
+  const [customMealGramsDraft, setCustomMealGramsDraft] = useState('200');
+  const [customMealKcal100Draft, setCustomMealKcal100Draft] = useState('175');
   const [customMealKcalDraft, setCustomMealKcalDraft] = useState('350');
   const [customMealIcon, setCustomMealIcon] = useState('meal');
   const [customMealColor, setCustomMealColor] = useState('#FB923C');
@@ -997,6 +1004,9 @@ export default function App() {
 
   const [editingMealPresetId, setEditingMealPresetId] = useState(null);
   const [editMealName, setEditMealName] = useState('');
+  const [editMealInputMode, setEditMealInputMode] = useState('kcal'); // 'grams' | 'kcal'
+  const [editMealGramsDraft, setEditMealGramsDraft] = useState('200');
+  const [editMealKcal100Draft, setEditMealKcal100Draft] = useState('150');
   const [editMealKcalDraft, setEditMealKcalDraft] = useState('300');
   const [editMealIcon, setEditMealIcon] = useState('meal');
   const [editMealColor, setEditMealColor] = useState('#FB923C');
@@ -4927,13 +4937,40 @@ export default function App() {
     triggerToast('+' + amount + ' kcal • ' + (name || 'Refeição'));
   };
 
+  const calcKcalFromGrams = (gramsRaw, kcal100Raw) => {
+    const g = parseFloat(String(gramsRaw ?? '').replace(',', '.'));
+    const k100 = parseFloat(String(kcal100Raw ?? '').replace(',', '.'));
+    if (!Number.isFinite(g) || g <= 0 || !Number.isFinite(k100) || k100 <= 0) return 0;
+    return clampRange(Math.round((g / 100) * k100), MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL);
+  };
+
   const handleQuickFoodSubmit = () => {
+    const baseName = quickFoodName.trim() || 'Alimento avulso';
+    if (quickFoodMode === 'grams') {
+      const gVal = Math.round(parseFloat(String(quickFoodGramsDraft ?? '').replace(',', '.')));
+      const k100Val = parseFloat(String(quickFoodKcal100Draft ?? '').replace(',', '.'));
+      if (!Number.isFinite(gVal) || gVal <= 0 || !Number.isFinite(k100Val) || k100Val <= 0) {
+        triggerToast('Informe as gramas e kcal/100g');
+        return;
+      }
+      const computedKcal = calcKcalFromGrams(gVal, k100Val);
+      consumeCalories({
+        name: `${baseName} (${gVal}g)`,
+        kcal: computedKcal,
+        icon: 'fruit',
+        color: '#22C55E'
+      });
+      setQuickFoodName('');
+      setQuickFoodGramsDraft('');
+      return;
+    }
+
     const trimmed = String(quickFoodKcalDraft ?? '').trim();
     if (!trimmed) return;
     const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
     const cleanKcal = clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 100);
     consumeCalories({
-      name: quickFoodName.trim() || 'Alimento avulso',
+      name: baseName,
       kcal: cleanKcal,
       icon: 'fruit',
       color: '#22C55E'
@@ -4950,9 +4987,15 @@ export default function App() {
   };
 
   const createCustomMealPreset = (rawKcal = customMealKcalDraft) => {
+    const isGrams = customMealInputMode === 'grams';
+    const gParsed = Math.max(10, Math.round(parseFloat(String(customMealGramsDraft ?? '').replace(',', '.')) || 200));
+    const k100Parsed = Math.max(1, parseFloat(String(customMealKcal100Draft ?? '').replace(',', '.')) || 175);
     const trimmed = String(rawKcal ?? '').trim();
     const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const kcal = clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300);
+    const kcal = isGrams
+      ? calcKcalFromGrams(gParsed, k100Parsed)
+      : clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300);
+
     const preset = {
       id: 'mp-' + Date.now(),
       name:
@@ -4960,12 +5003,15 @@ export default function App() {
         MEAL_ICONS.find((i) => i.id === customMealIcon)?.label ||
         'Refeição',
       kcal,
+      ...(isGrams ? { grams: gParsed, kcalPer100g: k100Parsed } : {}),
       icon: customMealIcon,
       color: customMealColor,
       favorite: false
     };
     setState((prev) => ({ ...prev, mealPresets: [...prev.mealPresets, preset] }));
     setCustomMealName('');
+    setCustomMealGramsDraft('200');
+    setCustomMealKcal100Draft('175');
     setCustomMealKcalDraft('350');
     setShowCustomMealForm(false);
     triggerToast('Refeição adicionada aos atalhos');
@@ -4975,6 +5021,10 @@ export default function App() {
   const startEditingMealPreset = (preset) => {
     setEditingMealPresetId(preset.id);
     setEditMealName(preset.name);
+    const hasGramsBase = Number(preset.grams) > 0 && Number(preset.kcalPer100g) > 0;
+    setEditMealInputMode(hasGramsBase ? 'grams' : 'kcal');
+    setEditMealGramsDraft(String(hasGramsBase ? preset.grams : 200));
+    setEditMealKcal100Draft(String(hasGramsBase ? preset.kcalPer100g : Math.round((Number(preset.kcal) || 300) / 2)));
     setEditMealKcalDraft(String(preset.kcal));
     setEditMealIcon(preset.icon);
     setEditMealColor(preset.color);
@@ -4982,11 +5032,16 @@ export default function App() {
 
   const saveEditedMealPreset = (presetId) => {
     const currentPreset = state.mealPresets.find((p) => p.id === presetId);
+    const isGrams = editMealInputMode === 'grams';
+    const gParsed = Math.max(10, Math.round(parseFloat(String(editMealGramsDraft ?? '').replace(',', '.')) || 200));
+    const k100Parsed = Math.max(1, parseFloat(String(editMealKcal100Draft ?? '').replace(',', '.')) || 150);
     const trimmed = String(editMealKcalDraft ?? '').trim();
     const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const cleanKcal = trimmed
-      ? clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL)
-      : currentPreset?.kcal || 300;
+    const cleanKcal = isGrams
+      ? calcKcalFromGrams(gParsed, k100Parsed)
+      : trimmed
+        ? clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL)
+        : currentPreset?.kcal || 300;
 
     setState((prev) => ({
       ...prev,
@@ -4996,6 +5051,8 @@ export default function App() {
               ...p,
               name: editMealName.trim() || p.name,
               kcal: cleanKcal,
+              grams: isGrams ? gParsed : undefined,
+              kcalPer100g: isGrams ? k100Parsed : undefined,
               icon: editMealIcon,
               color: editMealColor
             }
@@ -5006,22 +5063,31 @@ export default function App() {
     triggerToast('Refeição atualizada');
   };
 
-  const adjustMealPresetDirect = (presetId, deltaKcal) => {
+  const adjustMealPresetDirect = (presetId, deltaAmount) => {
     setState((prev) => ({
       ...prev,
-      mealPresets: prev.mealPresets.map((p) =>
-        p.id === presetId
-          ? {
-              ...p,
-              kcal: clampRange(
-                (Number(p.kcal) || 200) + deltaKcal,
-                MIN_MEAL_KCAL,
-                MAX_MEAL_KCAL,
-                MIN_MEAL_KCAL
-              )
-            }
-          : p
-      )
+      mealPresets: prev.mealPresets.map((p) => {
+        if (p.id !== presetId) return p;
+        const hasGramsBase = Number(p.grams) > 0 && Number(p.kcalPer100g) > 0;
+        if (hasGramsBase) {
+          const nextGrams = Math.max(10, Math.min(3000, Math.round((Number(p.grams) || 100) + deltaAmount)));
+          const nextKcal = calcKcalFromGrams(nextGrams, p.kcalPer100g);
+          return {
+            ...p,
+            grams: nextGrams,
+            kcal: nextKcal
+          };
+        }
+        return {
+          ...p,
+          kcal: clampRange(
+            (Number(p.kcal) || 200) + deltaAmount,
+            MIN_MEAL_KCAL,
+            MAX_MEAL_KCAL,
+            MIN_MEAL_KCAL
+          )
+        };
+      })
     }));
   };
 
@@ -10475,6 +10541,131 @@ export default function App() {
                     </div>
                   </form>
 
+                  {/* Previsão Financeira (Próximos 3 meses) */}
+                  {(() => {
+                    const baseParts = String(financeMonthFilter || '').split('-');
+                    const baseYear = Number(baseParts[0]) || new Date().getFullYear();
+                    const baseMonthIdx = (Number(baseParts[1]) || (new Date().getMonth() + 1)) - 1;
+                    const monthNamesPt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+                    const recurringExpenses = allEntries.filter(
+                      (it) => it && it.kind === 'expense' && Boolean(it.recurring)
+                    );
+                    const recurringTotal = recurringExpenses.reduce(
+                      (acc, it) => acc + (Number(it.amount) || 0),
+                      0
+                    );
+
+                    const forecastMonths = [1, 2, 3].map((offset) => {
+                      const d = new Date(baseYear, baseMonthIdx + offset, 1);
+                      const y = d.getFullYear();
+                      const m = String(d.getMonth() + 1).padStart(2, '0');
+                      const mKey = `${y}-${m}`;
+                      const label = `${monthNamesPt[d.getMonth()]}/${String(y).slice(2)}`;
+
+                      const scheduledOneOff = allEntries
+                        .filter(
+                          (it) =>
+                            it &&
+                            it.kind === 'expense' &&
+                            !it.recurring &&
+                            (it.monthKey === mKey || String(it.dueDate || '').startsWith(mKey))
+                        )
+                        .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+
+                      const totalProjected = recurringTotal + scheduledOneOff;
+                      return {
+                        mKey,
+                        label,
+                        recurringTotal,
+                        scheduledOneOff,
+                        totalProjected
+                      };
+                    });
+
+                    const maxProjected = Math.max(1, ...forecastMonths.map((fm) => fm.totalProjected));
+                    const total3Months = forecastMonths.reduce((acc, fm) => acc + fm.totalProjected, 0);
+                    const peakMonth = forecastMonths.reduce(
+                      (best, cur) => (cur.totalProjected > best.totalProjected ? cur : best),
+                      forecastMonths[0]
+                    );
+                    const currentBalance = Number(finData.totalBalance) || 0;
+
+                    return (
+                      <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                              Previsão financeira (próximos 3 meses)
+                            </h3>
+                            <p className="text-[11px] text-zinc-400 mt-0.5">
+                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês) e vencimentos futuros agendados
+                            </p>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-extrabold tabular-nums shrink-0">
+                            {formatBRL(total3Months)}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 tabular-nums">
+                          {forecastMonths.map((fm) => {
+                            const barPct = fm.totalProjected > 0
+                              ? Math.min(100, Math.max(8, Math.round((fm.totalProjected / maxProjected) * 100)))
+                              : 0;
+                            const isPeak = peakMonth && peakMonth.totalProjected > 0 && fm.mKey === peakMonth.mKey;
+                            return (
+                              <div
+                                key={fm.mKey}
+                                className={'rounded-2xl p-2.5 border space-y-1.5 ' + (
+                                  isPeak
+                                    ? 'bg-amber-500/10 border-amber-500/35'
+                                    : 'bg-zinc-950/80 border-zinc-800/80'
+                                )}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[11px] font-bold text-zinc-200">{fm.label}</span>
+                                  {isPeak && (
+                                    <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                                      Pico
+                                    </span>
+                                  )}
+                                </div>
+                                <strong className="block text-xs font-extrabold text-zinc-100 truncate">
+                                  {formatBRL(fm.totalProjected)}
+                                </strong>
+                                <div className="h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+                                  <div
+                                    className={'h-full rounded-full ' + (isPeak ? 'bg-amber-400' : 'bg-emerald-400')}
+                                    style={{ width: barPct + '%' }}
+                                  />
+                                </div>
+                                <span className="block text-[10px] text-zinc-500 truncate">
+                                  {fm.scheduledOneOff > 0
+                                    ? `+${formatBRL(fm.scheduledOneOff)} avulso`
+                                    : 'Só fixas'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {peakMonth && peakMonth.totalProjected > 0 && (
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/80 text-[11px] tabular-nums">
+                            <span className="text-zinc-400">
+                              Próximo mês ({forecastMonths[0].label}):{' '}
+                              <strong className="text-zinc-200">{formatBRL(forecastMonths[0].totalProjected)}</strong>
+                            </span>
+                            <span className={currentBalance >= forecastMonths[0].totalProjected ? 'text-emerald-300 font-semibold' : 'text-rose-300 font-semibold'}>
+                              {currentBalance >= forecastMonths[0].totalProjected
+                                ? `Coberto pelo saldo (+${formatBRL(currentBalance - forecastMonths[0].totalProjected)})`
+                                : `Faltam ${formatBRL(forecastMonths[0].totalProjected - currentBalance)}`}
+                            </span>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })()}
+
                   {/* Resumo por Categoria e Prioridade */}
                   <section className="grid grid-cols-1 gap-3">
                     <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
@@ -11044,37 +11235,113 @@ export default function App() {
                 <span className="text-[10px] text-zinc-500">Soma direto no dia</span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Alimento (ex: Banana, Pão)"
-                  value={quickFoodName}
-                  onChange={(e) => setQuickFoodName(e.target.value)}
-                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
-                />
-                <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 w-24">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
                   <input
                     type="text"
-                    inputMode="numeric"
-                    placeholder="g"
-                    value={quickFoodKcalDraft}
-                    onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleQuickFoodSubmit();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    placeholder="Alimento (ex: Arroz, Frango, Banana)"
+                    value={quickFoodName}
+                    onChange={(e) => setQuickFoodName(e.target.value)}
+                    className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
+                  <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 text-[10px] font-bold shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setQuickFoodMode('grams')}
+                      className={'px-2.5 py-1 rounded-lg transition ' + (
+                        quickFoodMode === 'grams'
+                          ? 'bg-orange-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      g / 100g
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickFoodMode('kcal')}
+                      className={'px-2.5 py-1 rounded-lg transition ' + (
+                        quickFoodMode === 'kcal'
+                          ? 'bg-orange-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      kcal
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleQuickFoodSubmit}
-                  className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95"
-                >
-                  + Somar
-                </button>
+
+                {quickFoodMode === 'grams' ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Peso"
+                        value={quickFoodGramsDraft}
+                        onChange={(e) => setQuickFoodGramsDraft(e.target.value)}
+                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">g</span>
+                    </div>
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Por 100g"
+                        value={quickFoodKcal100Draft}
+                        onChange={(e) => setQuickFoodKcal100Draft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            handleQuickFoodSubmit();
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap">kcal/100g</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickFoodSubmit}
+                      className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95 shrink-0"
+                    >
+                      + Somar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Calorias"
+                        value={quickFoodKcalDraft}
+                        onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            handleQuickFoodSubmit();
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickFoodSubmit}
+                      className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95 shrink-0"
+                    >
+                      + Somar
+                    </button>
+                  </div>
+                )}
+
+                {quickFoodMode === 'grams' && calcKcalFromGrams(quickFoodGramsDraft, quickFoodKcal100Draft) > 0 && (
+                  <p className="text-[11px] text-orange-300 font-semibold tabular-nums">
+                    Equivalente no gráfico: {calcKcalFromGrams(quickFoodGramsDraft, quickFoodKcal100Draft)} kcal
+                  </p>
+                )}
               </div>
             </section>
 
@@ -11094,35 +11361,92 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Nome (ex: Pós-treino)"
-                    value={customMealName}
-                    onChange={(e) => setCustomMealName(e.target.value)}
-                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
-                  />
-                  <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      inputMode="numeric"
-                      value={customMealKcalDraft}
-                      onChange={(e) => setCustomMealKcalDraft(e.target.value)}
-                      onBlur={(e) => {
-                        const trimmed = e.target.value.trim();
-                        if (!trimmed) {
-                          setCustomMealKcalDraft('300');
-                          return;
-                        }
-                        const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-                        setCustomMealKcalDraft(
-                          String(clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300))
-                        );
-                      }}
-                      className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      placeholder="Nome (ex: Pós-treino, Frango)"
+                      value={customMealName}
+                      onChange={(e) => setCustomMealName(e.target.value)}
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                     />
-                    <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                    <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 text-[10px] font-bold shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCustomMealInputMode('grams')}
+                        className={'px-2.5 py-1.5 rounded-lg transition ' + (
+                          customMealInputMode === 'grams'
+                            ? 'bg-orange-500 text-zinc-950'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        Gramas (g)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCustomMealInputMode('kcal')}
+                        className={'px-2.5 py-1.5 rounded-lg transition ' + (
+                          customMealInputMode === 'kcal'
+                            ? 'bg-orange-500 text-zinc-950'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        kcal
+                      </button>
+                    </div>
                   </div>
+
+                  {customMealInputMode === 'grams' ? (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={customMealGramsDraft}
+                            onChange={(e) => setCustomMealGramsDraft(e.target.value)}
+                            className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                          />
+                          <span className="text-[11px] text-zinc-400 ml-1">g</span>
+                        </div>
+                        <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={customMealKcal100Draft}
+                            onChange={(e) => setCustomMealKcal100Draft(e.target.value)}
+                            className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                          />
+                          <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap">kcal/100g</span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-orange-300 font-semibold tabular-nums">
+                        Total calculado para o gráfico: {calcKcalFromGrams(customMealGramsDraft, customMealKcal100Draft) || 0} kcal
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={customMealKcalDraft}
+                        onChange={(e) => setCustomMealKcalDraft(e.target.value)}
+                        onBlur={(e) => {
+                          const trimmed = e.target.value.trim();
+                          if (!trimmed) {
+                            setCustomMealKcalDraft('300');
+                            return;
+                          }
+                          const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+                          setCustomMealKcalDraft(
+                            String(clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300))
+                          );
+                        }}
+                        className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -11373,7 +11697,15 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => consumeCalories(preset)}
+                      onClick={() =>
+                        consumeCalories({
+                          ...preset,
+                          name:
+                            Number(preset.grams) > 0 && Number(preset.kcalPer100g) > 0
+                              ? `${preset.name} (${preset.grams}g)`
+                              : preset.name
+                        })
+                      }
                       className="flex flex-col items-center py-1 active:scale-95 transition"
                     >
                       <MealIcon
@@ -11381,9 +11713,20 @@ export default function App() {
                         className="w-7 h-7 mb-1.5"
                         color={preset.color}
                       />
-                      <span className="text-sm font-bold tabular-nums text-zinc-100">
-                        {formatKcalLabel(preset.kcal)}
-                      </span>
+                      {Number(preset.grams) > 0 && Number(preset.kcalPer100g) > 0 ? (
+                        <>
+                          <span className="text-sm font-bold tabular-nums text-zinc-100">
+                            {preset.grams} g
+                          </span>
+                          <span className="text-[11px] font-semibold tabular-nums text-orange-300">
+                            {formatKcalLabel(preset.kcal)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-sm font-bold tabular-nums text-zinc-100">
+                          {formatKcalLabel(preset.kcal)}
+                        </span>
+                      )}
                     </button>
 
                     <div className="flex items-center justify-between gap-1 mt-1.5 pt-1.5 border-t border-zinc-800/60">
@@ -11392,14 +11735,14 @@ export default function App() {
                         onClick={() => adjustMealPresetDirect(preset.id, -50)}
                         className="flex-1 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-[10px] font-bold tabular-nums text-zinc-400"
                       >
-                        -50 kcal
+                        {Number(preset.grams) > 0 && Number(preset.kcalPer100g) > 0 ? '-50 g' : '-50 kcal'}
                       </button>
                       <button
                         type="button"
                         onClick={() => adjustMealPresetDirect(preset.id, 50)}
                         className="flex-1 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-[10px] font-bold tabular-nums text-zinc-300"
                       >
-                        +50 kcal
+                        {Number(preset.grams) > 0 && Number(preset.kcalPer100g) > 0 ? '+50 g' : '+50 kcal'}
                       </button>
                     </div>
                   </div>
