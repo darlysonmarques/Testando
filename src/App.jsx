@@ -1815,7 +1815,7 @@ export default function App() {
     return trimmed + '…';
   };
 
-    const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => {
+    const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 1) => {
     const p = Math.max(0, Math.min(1, Number(progress)));
     const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
@@ -1825,29 +1825,41 @@ export default function App() {
     const visibleRows = doneExercises.slice(0, 8);
     const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
 
-    ctx.clearRect(0, 0, width, height);
+    const cardBaseH = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
+    const height = Math.max(1080, Math.min(1620, cardBaseH));
+    const offsetY = canvasHeight > height ? Math.round((canvasHeight - height) / 2) : 0;
 
-    // Fundo escuro minimalista ApexPulse
-    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-    bgGrad.addColorStop(0, '#09090B');
-    bgGrad.addColorStop(0.55, '#0D1117');
-    bgGrad.addColorStop(1, '#09090B');
+    ctx.clearRect(0, 0, width, canvasHeight);
+
+    // Fundo escuro minimalista ApexPulse preenchendo toda a tela (1:1 ou 9:16)
+    const bgGrad = ctx.createLinearGradient(0, 0, width, canvasHeight);
+    bgGrad.addColorStop(0, '#07090B');
+    bgGrad.addColorStop(0.5, '#0D1318');
+    bgGrad.addColorStop(1, '#07090B');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, width, canvasHeight);
 
-    // Brilho esmeralda pulsante sutil no topo direito
+    // Brilho esmeralda pulsante no topo e base
     const glowPhase = 0.75 + 0.25 * Math.sin(p * Math.PI * 2);
-    const glow = ctx.createRadialGradient(width * 0.82, 120, 20, width * 0.82, 120, 480);
-    glow.addColorStop(0, `rgba(52, 211, 153, ${(0.18 * glowPhase).toFixed(3)})`);
+    const glow = ctx.createRadialGradient(width * 0.8, offsetY + 120, 20, width * 0.8, offsetY + 120, 560);
+    glow.addColorStop(0, `rgba(52, 211, 153, ${(0.20 * glowPhase).toFixed(3)})`);
     glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, width, canvasHeight);
 
-    // Entrada suave da moldura principal (0.00 -> 0.22)
+    if (offsetY > 0) {
+      const bottomGlow = ctx.createRadialGradient(width * 0.22, canvasHeight - offsetY * 0.55, 20, width * 0.22, canvasHeight - offsetY * 0.55, 520);
+      bottomGlow.addColorStop(0, `rgba(16, 185, 129, ${(0.12 * glowPhase).toFixed(3)})`);
+      bottomGlow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = bottomGlow;
+      ctx.fillRect(0, 0, width, canvasHeight);
+    }
+
+    // Entrada suave da moldura principal (0.00 -> 0.22) centralizada na área segura
     const frameP = easeOut(p / 0.22);
     ctx.save();
     ctx.globalAlpha = frameP;
-    ctx.translate(0, (1 - frameP) * 26);
+    ctx.translate(0, offsetY + (1 - frameP) * 26);
 
     drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
     ctx.fillStyle = 'rgba(24, 24, 27, 0.82)';
@@ -2131,8 +2143,7 @@ export default function App() {
       const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
 
       const width = 1080;
-      const baseHeight = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
-      const height = Math.max(1080, Math.min(1620, baseHeight));
+      const height = 1920;
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
