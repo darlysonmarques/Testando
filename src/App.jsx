@@ -5542,70 +5542,35 @@ export default function App() {
       items.push(entry);
     };
 
-    // 1. Exercícios (salvos, fichas/templates e histórico de treinos)
-    const userExList = Array.isArray(state.userExercises) ? state.userExercises : [];
-    userExList.forEach((uex) => {
-      if (!uex) return;
-      const name = String(uex.name || '').trim() || 'Exercício';
-      const muscle = String(uex.muscle || 'Geral').trim();
-      const meta = `${muscle} • ${Number(uex.defaultWeight) || 0} kg × ${Number(uex.defaultReps) || 0} reps`;
-      pushUnique({
-        id: 'gs-uex-' + (uex.id || name),
-        category: 'exercises',
-        categoryLabel: 'Exercício',
-        title: name,
-        subtitle: `Banco de exercícios • ${meta}`,
-        searchBlob: normalizeSearchText(`${name} ${muscle} ${uex.defaultWeight || ''} ${uex.defaultReps || ''} banco exercicio`),
-        targetTab: 'workout',
-        targetWorkoutSubTab: 'workout',
-        routineId: null
-      });
-    });
-
+    // 1. Fichas de treino completas (inclui exercícios internos na busca sem poluir com itens avulsos)
     const routinesList = Array.isArray(state.routines) ? state.routines : [];
-    routinesList.forEach((rt) => {
+    routinesList.forEach((rt, idx) => {
       if (!rt) return;
-      const rtName = String(rt.name || 'Ficha').trim();
+      const rtName = String(rt.name || 'Ficha de treino').trim();
       const rtFocus = String(rt.focus || '').trim();
       const rtExs = Array.isArray(rt.exercises) ? rt.exercises : [];
-      rtExs.forEach((ex, idx) => {
-        if (!ex) return;
-        const exName = String(ex.name || 'Exercício').trim();
-        const muscle = String(ex.muscle || 'Geral').trim();
-        const setsCount = Array.isArray(ex.sets) ? ex.sets.length : 0;
-        pushUnique({
-          id: `gs-rtex-${rt.id || rtName}-${ex.id || idx}`,
-          category: 'exercises',
-          categoryLabel: 'Exercício',
-          title: exName,
-          subtitle: `Ficha: ${rtName}${rtFocus ? ` (${rtFocus})` : ''} • ${muscle} • ${setsCount} série(s)`,
-          searchBlob: normalizeSearchText(`${exName} ${muscle} ${rtName} ${rtFocus} ficha treino`),
-          targetTab: 'workout',
-          targetWorkoutSubTab: 'workout',
-          routineId: rt.id || null
-        });
-      });
-    });
-
-    const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
-    wLogs.forEach((lg, lIdx) => {
-      if (!lg) return;
-      const exSummaries = Array.isArray(lg.exerciseSummaries) ? lg.exerciseSummaries : [];
-      exSummaries.forEach((es, eIdx) => {
-        if (!es) return;
-        const esName = String(es.name || '').trim();
-        if (!esName) return;
-        pushUnique({
-          id: `gs-wlog-${lg.id || lIdx}-${eIdx}-${esName}`,
-          category: 'exercises',
-          categoryLabel: 'Exercício',
-          title: esName,
-          subtitle: `Treino #${lg.workoutNumber || ''} • ${lg.routineName || 'Histórico'} ${es.bestSetLabel ? `• ${es.bestSetLabel}` : ''}`,
-          searchBlob: normalizeSearchText(`${esName} ${lg.routineName || ''} ${es.bestSetLabel || ''} historico treino`),
-          targetTab: 'workout',
-          targetWorkoutSubTab: 'history',
-          routineId: null
-        });
+      const exNames = rtExs.map((ex) => String(ex?.name || '').trim()).filter(Boolean);
+      const exMuscles = rtExs.map((ex) => String(ex?.muscle || '').trim()).filter(Boolean);
+      const previewExs = exNames.slice(0, 3).join(', ');
+      const extraCount = exNames.length > 3 ? ` +${exNames.length - 3}` : '';
+      const metaParts = [
+        rtFocus || 'Ficha completa',
+        `${rtExs.length} exercício(s)`,
+        previewExs ? `${previewExs}${extraCount}` : ''
+      ].filter(Boolean);
+      pushUnique({
+        id: 'gs-routine-' + (rt.id || idx),
+        category: 'exercises',
+        categoryLabel: 'Treino',
+        title: rtName,
+        subtitle: metaParts.join(' • '),
+        searchBlob: normalizeSearchText(
+          `${rtName} ${rtFocus} ${exNames.join(' ')} ${exMuscles.join(' ')} ficha treino exercicio`
+        ),
+        targetTab: 'workout',
+        targetWorkoutSubTab: 'workout',
+        routineId: rt.id || null,
+        routineObj: rt
       });
     });
 
@@ -5749,9 +5714,7 @@ export default function App() {
 
     return items;
   }, [
-    state.userExercises,
     state.routines,
-    state.workoutLogs,
     state.notes,
     state.finances,
     state.todos,
@@ -5828,6 +5791,34 @@ export default function App() {
     triggerToast(`Abrindo: ${item.title}`);
   };
 
+  const handleStartRoutineFromSearch = (e, routine) => {
+    if (e && typeof e.stopPropagation === 'function') {
+      e.stopPropagation();
+    }
+    if (!routine) return;
+    setActiveTab('workout');
+    setWorkoutSubTab('workout');
+    setState((prev) => ({ ...prev, selectedRoutineId: routine.id }));
+    setGlobalSearchOpen(false);
+    if (typeof startActiveWorkoutSession === 'function') {
+      startActiveWorkoutSession(routine);
+    }
+  };
+
+  const handleEditRoutineFromSearch = (e, routine) => {
+    if (e && typeof e.stopPropagation === 'function') {
+      e.stopPropagation();
+    }
+    if (!routine) return;
+    setActiveTab('workout');
+    setWorkoutSubTab('workout');
+    setState((prev) => ({ ...prev, selectedRoutineId: routine.id }));
+    setGlobalSearchOpen(false);
+    if (typeof openEditRoutineTemplate === 'function') {
+      openEditRoutineTemplate(routine);
+    }
+  };
+
   const lastBackPressRef = React.useRef(0);
   const backStateRef = React.useRef({
     globalSearchOpen: false,
@@ -5883,6 +5874,10 @@ export default function App() {
       }
       if (cur.editingTodoId) {
         setEditingTodoId(null);
+        return 'closed_modal';
+      }
+      if (activeSession && !activeSession.minimized) {
+        setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null));
         return 'closed_modal';
       }
 
@@ -7641,27 +7636,55 @@ export default function App() {
                 </div>
               ) : (
                 filteredGlobalSearch.map((res) => (
-                  <button
+                  <div
                     key={res.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleOpenGlobalSearchResult(res)}
-                    className="w-full text-left bg-zinc-900/85 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/35 rounded-2xl p-3 transition flex items-start justify-between gap-2.5"
+                    onKeyDown={(ev) => {
+                      if (ev.key === 'Enter' || ev.key === ' ') {
+                        ev.preventDefault();
+                        handleOpenGlobalSearchResult(res);
+                      }
+                    }}
+                    className="w-full text-left bg-zinc-900/85 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/35 rounded-2xl p-3 transition flex flex-col gap-2.5 cursor-pointer"
                   >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                          {res.categoryLabel}
-                        </span>
-                        <span className="text-xs font-bold text-zinc-100 truncate">
-                          {res.title}
-                        </span>
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0">
+                            {res.categoryLabel}
+                          </span>
+                          <span className="text-xs font-bold text-zinc-100 truncate">
+                            {res.title}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400 line-clamp-2 break-words">
+                          {res.subtitle}
+                        </p>
                       </div>
-                      <p className="text-[11px] text-zinc-400 line-clamp-2 break-words">
-                        {res.subtitle}
-                      </p>
+                      <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0 mt-1" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0 mt-1" />
-                  </button>
+
+                    {res.routineObj && (
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={(ev) => handleStartRoutineFromSearch(ev, res.routineObj)}
+                          className="px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold transition active:scale-95"
+                        >
+                          Iniciar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(ev) => handleEditRoutineFromSearch(ev, res.routineObj)}
+                          className="px-3 py-1 rounded-full bg-zinc-800/90 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 text-[11px] font-bold transition active:scale-95"
+                        >
+                          Editar
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))
               )}
             </div>
