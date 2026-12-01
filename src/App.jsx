@@ -1277,6 +1277,7 @@ export default function App() {
   const [createExReps, setCreateExReps] = useState(10);
 
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [showExerciseManagerModal, setShowExerciseManagerModal] = useState(false);
   const [customExName, setCustomExName] = useState('');
   const [customExMuscle, setCustomExMuscle] = useState('');
   const [customExWeight, setCustomExWeight] = useState(20);
@@ -5107,6 +5108,7 @@ export default function App() {
       userExercises: prev.userExercises.filter((e) => e.id !== exId)
     }));
     setSelectedUserExerciseIds((prev) => prev.filter((id) => id !== exId));
+    triggerToast('Exercício excluído do banco');
   };
 
   const updateActiveRoutineExercises = (updater) => {
@@ -5827,6 +5829,7 @@ export default function App() {
     workoutCelebration: null,
     showNewRoutineModal: false,
     showExercisePicker: false,
+    showExerciseManagerModal: false,
     editingNoteId: null,
     editingTodoId: null
   });
@@ -5838,6 +5841,7 @@ export default function App() {
     workoutCelebration,
     showNewRoutineModal,
     showExercisePicker,
+    showExerciseManagerModal,
     editingNoteId,
     editingTodoId
   };
@@ -5868,6 +5872,10 @@ export default function App() {
       }
       if (cur.showNewRoutineModal) {
         setShowNewRoutineModal(false);
+        return 'closed_modal';
+      }
+      if (cur.showExerciseManagerModal) {
+        setShowExerciseManagerModal(false);
         return 'closed_modal';
       }
       if (cur.showExercisePicker) {
@@ -7551,6 +7559,120 @@ export default function App() {
               >
                 Salvar Alterações
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showExerciseManagerModal && (
+        <div
+          onClick={() => setShowExerciseManagerModal(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-4 space-y-4 my-auto shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <Dumbbell className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-zinc-100">Meus Exercícios</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Crie e gerencie seu banco pessoal ({state.userExercises.length})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExerciseManagerModal(false)}
+                title="Fechar"
+                className="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3 space-y-2.5">
+              <span className="text-xs font-bold text-zinc-200 block">
+                Novo exercício no banco
+              </span>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Nome do exercício (ex: Supino reto)"
+                  value={createExName}
+                  onChange={(e) => setCreateExName(e.target.value)}
+                  className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Grupo"
+                  value={createExMuscle}
+                  onChange={(e) => setCreateExMuscle(e.target.value)}
+                  className="w-24 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                />
+              </div>
+              <div className="flex gap-2 items-center">
+                <input
+                  type="number"
+                  value={createExWeight}
+                  onChange={(e) => setCreateExWeight(e.target.value)}
+                  className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
+                />
+                <span className="text-[11px] text-zinc-400">kg</span>
+                <input
+                  type="number"
+                  value={createExReps}
+                  onChange={(e) => setCreateExReps(e.target.value)}
+                  className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
+                />
+                <span className="text-[11px] text-zinc-400">reps</span>
+                <button
+                  type="button"
+                  onClick={createSavedExercise}
+                  className="ml-auto px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                >
+                  + Criar
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-zinc-300 block">
+                Exercícios salvos ({state.userExercises.length})
+              </span>
+              {state.userExercises.length > 0 ? (
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                  {state.userExercises.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 bg-zinc-900/75 border border-zinc-800/90 rounded-2xl px-3 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-zinc-100 truncate">{item.name}</p>
+                        <p className="text-[11px] text-zinc-400">
+                          {item.muscle || 'Geral'} • {Number(item.defaultWeight) || 0} kg × {Number(item.defaultReps) || 0} reps
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteSavedExercise(item.id)}
+                        title={`Apagar ${item.name}`}
+                        className="p-2 rounded-xl bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/40 text-zinc-400 hover:text-rose-400 transition active:scale-95 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-zinc-500 bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3 text-center">
+                  Nenhum exercício criado ainda. Use o formulário acima para cadastrar seus exercícios.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -12143,13 +12265,24 @@ export default function App() {
                   <Layers className="w-4 h-4 text-violet-400" />
                   <h2 className="font-bold text-sm text-zinc-100">Treinos Completos</h2>
                 </div>
-                <button
-                  onClick={() => setShowNewRoutineModal(!showNewRoutineModal)}
-                  className="px-3 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Novo Treino</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowExerciseManagerModal(true)}
+                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition"
+                  >
+                    <Dumbbell className="w-3.5 h-3.5" />
+                    <span>Meus Exercícios</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewRoutineModal(!showNewRoutineModal)}
+                    className="px-3 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Novo Treino</span>
+                  </button>
+                </div>
               </div>
 
               {state.routines.length > 0 ? (
@@ -12354,20 +12487,41 @@ export default function App() {
 
                 {showExercisePicker && (
                   <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                    <span className="text-xs font-semibold text-zinc-200 block">
-                      Seus exercícios criados:
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-200">
+                        Seus exercícios criados:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowExerciseManagerModal(true)}
+                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
+                      >
+                        Gerenciar banco ({state.userExercises.length})
+                      </button>
+                    </div>
                     {state.userExercises.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
                         {state.userExercises.map((item) => (
-                          <button
+                          <div
                             key={item.id}
-                            type="button"
-                            onClick={() => addSavedExerciseToActiveRoutine(item)}
-                            className="px-2.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 text-[11px] text-zinc-200 font-medium transition"
+                            className="inline-flex items-center rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden"
                           >
-                            + {item.name}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => addSavedExerciseToActiveRoutine(item)}
+                              className="px-2.5 py-1.5 hover:bg-emerald-500/15 text-[11px] text-zinc-200 font-medium transition"
+                            >
+                              + {item.name}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteSavedExercise(item.id)}
+                              title={`Apagar ${item.name}`}
+                              className="px-2 py-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 border-l border-zinc-800/80 transition"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         ))}
                       </div>
                     ) : (
