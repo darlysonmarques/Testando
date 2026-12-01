@@ -499,29 +499,27 @@ public class AlarmActivity extends Activity {
                 LinearLayout subsBox = new LinearLayout(this);
                 subsBox.setOrientation(LinearLayout.VERTICAL);
                 GradientDrawable boxBg = new GradientDrawable();
-                boxBg.setColor(Color.parseColor("#111114"));
+                boxBg.setColor(Color.parseColor("#18181B"));
                 boxBg.setStroke(dp(1), Color.parseColor("#27272A"));
-                boxBg.setCornerRadius(dp(18));
+                boxBg.setCornerRadius(dp(16));
                 subsBox.setBackground(boxBg);
-                subsBox.setPadding(dp(14), dp(12), dp(14), dp(12));
+                subsBox.setPadding(dp(16), dp(14), dp(16), dp(14));
 
-                TextView subsHeader = new TextView(this);
-                subsHeader.setText("MARCAR O QUE JÁ FOI FEITO");
-                subsHeader.setTextColor(Color.parseColor("#A1A1AA"));
-                subsHeader.setTextSize(10.5f);
-                subsHeader.setTypeface(Typeface.DEFAULT_BOLD);
-                subsHeader.setLetterSpacing(0.08f);
-                LinearLayout.LayoutParams shLp = new LinearLayout.LayoutParams(
+                TextView subsTitleTv = new TextView(this);
+                subsTitleTv.setText("MARCAR O QUE JÁ FOI FEITO");
+                subsTitleTv.setTextColor(Color.parseColor("#A1A1AA"));
+                subsTitleTv.setTextSize(10.5f);
+                subsTitleTv.setTypeface(Typeface.DEFAULT_BOLD);
+                subsTitleTv.setLetterSpacing(0.08f);
+                LinearLayout.LayoutParams subsTitleLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 );
-                shLp.bottomMargin = dp(10);
-                subsBox.addView(subsHeader, shLp);
+                subsTitleLp.bottomMargin = dp(10);
+                subsBox.addView(subsTitleTv, subsTitleLp);
 
                 final java.util.List<String> subTextsList = new java.util.ArrayList<String>();
                 final java.util.List<Boolean> subCheckedList = new java.util.ArrayList<Boolean>();
-                final java.util.List<TextView> subBoxViews = new java.util.ArrayList<TextView>();
-                final java.util.List<TextView> subLabelViews = new java.util.ArrayList<TextView>();
                 final String targetTodoIdForSubs = (isTaskAlarm && alarmId != null && alarmId.startsWith("al_todo_"))
                     ? alarmId.substring("al_todo_".length())
                     : "";
@@ -531,41 +529,37 @@ public class AlarmActivity extends Activity {
                     if (sTrim.isEmpty()) continue;
                     final int itemIdx = subTextsList.size();
                     subTextsList.add(sTrim);
-                    subCheckedList.add(false);
+                    subCheckedList.add(Boolean.FALSE);
 
                     LinearLayout rowLayout = new LinearLayout(this);
                     rowLayout.setOrientation(LinearLayout.HORIZONTAL);
                     rowLayout.setGravity(Gravity.CENTER_VERTICAL);
-                    rowLayout.setPadding(0, dp(5), 0, dp(5));
+                    rowLayout.setPadding(dp(2), dp(6), dp(2), dp(6));
 
-                    final TextView checkSquare = new TextView(this);
-                    checkSquare.setGravity(Gravity.CENTER);
-                    checkSquare.setText("");
-                    checkSquare.setTextColor(Color.parseColor("#09090B"));
-                    checkSquare.setTextSize(12f);
-                    checkSquare.setTypeface(Typeface.DEFAULT_BOLD);
-                    GradientDrawable sqBg = new GradientDrawable();
-                    sqBg.setColor(Color.parseColor("#18181B"));
-                    sqBg.setStroke(dp(1.5f), Color.parseColor("#52525B"));
-                    sqBg.setCornerRadius(dp(6));
-                    checkSquare.setBackground(sqBg);
-                    LinearLayout.LayoutParams sqLp = new LinearLayout.LayoutParams(dp(22), dp(22));
-                    sqLp.rightMargin = dp(10);
-                    rowLayout.addView(checkSquare, sqLp);
+                    final TextView boxMark = new TextView(this);
+                    boxMark.setGravity(Gravity.CENTER);
+                    boxMark.setTextSize(13f);
+                    boxMark.setTypeface(Typeface.DEFAULT_BOLD);
+                    GradientDrawable markBg = new GradientDrawable();
+                    markBg.setColor(Color.parseColor("#09090B"));
+                    markBg.setStroke(dp(1.5), Color.parseColor("#52525B"));
+                    markBg.setCornerRadius(dp(6));
+                    boxMark.setBackground(markBg);
+                    LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(dp(22), dp(22));
+                    markLp.rightMargin = dp(12);
+                    rowLayout.addView(boxMark, markLp);
 
-                    final TextView subLabel = new TextView(this);
-                    subLabel.setText(sTrim);
-                    subLabel.setTextColor(Color.parseColor("#E4E4E7"));
-                    subLabel.setTextSize(14f);
-                    subLabel.setTypeface(Typeface.DEFAULT);
-                    rowLayout.addView(subLabel, new LinearLayout.LayoutParams(
+                    final TextView labelTv = new TextView(this);
+                    labelTv.setText(sTrim);
+                    labelTv.setTextColor(Color.parseColor("#E4E4E7"));
+                    labelTv.setTextSize(14.5f);
+                    labelTv.setTypeface(Typeface.DEFAULT);
+                    LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(
                         0,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         1f
-                    ));
-
-                    subBoxViews.add(checkSquare);
-                    subLabelViews.add(subLabel);
+                    );
+                    rowLayout.addView(labelTv, lblLp);
 
                     rowLayout.setOnClickListener(new View.OnClickListener() {
                         @Override
@@ -573,24 +567,24 @@ public class AlarmActivity extends Activity {
                             boolean nowChecked = !subCheckedList.get(itemIdx);
                             subCheckedList.set(itemIdx, nowChecked);
 
-                            TextView sq = subBoxViews.get(itemIdx);
-                            TextView lbl = subLabelViews.get(itemIdx);
-                            GradientDrawable updatedBg = new GradientDrawable();
+                            GradientDrawable updatedMarkBg = new GradientDrawable();
                             if (nowChecked) {
-                                updatedBg.setColor(Color.parseColor("#10B981"));
-                                updatedBg.setStroke(dp(1.5f), Color.parseColor("#34D399"));
-                                sq.setText("✓");
-                                lbl.setTextColor(Color.parseColor("#A1A1AA"));
-                                lbl.setPaintFlags(lbl.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+                                updatedMarkBg.setColor(Color.parseColor("#10B981"));
+                                updatedMarkBg.setStroke(dp(1.5), Color.parseColor("#34D399"));
+                                boxMark.setText("✓");
+                                boxMark.setTextColor(Color.parseColor("#09090B"));
+                                labelTv.setTextColor(Color.parseColor("#71717A"));
+                                labelTv.setPaintFlags(labelTv.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
                             } else {
-                                updatedBg.setColor(Color.parseColor("#18181B"));
-                                updatedBg.setStroke(dp(1.5f), Color.parseColor("#52525B"));
-                                sq.setText("");
-                                lbl.setTextColor(Color.parseColor("#E4E4E7"));
-                                lbl.setPaintFlags(lbl.getPaintFlags() & (~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG));
+                                updatedMarkBg.setColor(Color.parseColor("#09090B"));
+                                updatedMarkBg.setStroke(dp(1.5), Color.parseColor("#52525B"));
+                                boxMark.setText("");
+                                boxMark.setTextColor(Color.parseColor("#F4F4F5"));
+                                labelTv.setTextColor(Color.parseColor("#E4E4E7"));
+                                labelTv.setPaintFlags(labelTv.getPaintFlags() & (~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG));
                             }
-                            updatedBg.setCornerRadius(dp(6));
-                            sq.setBackground(updatedBg);
+                            updatedMarkBg.setCornerRadius(dp(6));
+                            boxMark.setBackground(updatedMarkBg);
 
                             if (!targetTodoIdForSubs.isEmpty()) {
                                 StringBuilder sbChecked = new StringBuilder();
