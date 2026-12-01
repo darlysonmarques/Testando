@@ -11466,7 +11466,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="relative w-52 h-52 flex items-center justify-center my-1">
+              <div className="relative w-40 h-40 flex items-center justify-center my-0.5">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
                   <circle
                     cx="104"
@@ -11474,7 +11474,7 @@ export default function App() {
                     r={ringRadius}
                     fill="none"
                     stroke="#18181B"
-                    strokeWidth="14"
+                    strokeWidth="12"
                   />
 
                   {state.calorieRingColorMode === 'segments' ? (
@@ -11486,7 +11486,7 @@ export default function App() {
                         r={ringRadius}
                         fill="none"
                         stroke={seg.color}
-                        strokeWidth="14"
+                        strokeWidth="12"
                         strokeLinecap="round"
                         strokeDasharray={seg.dashArray}
                         strokeDashoffset={seg.dashOffset}
@@ -11499,19 +11499,19 @@ export default function App() {
                       r={ringRadius}
                       fill="none"
                       stroke={lastMealColor}
-                      strokeWidth="14"
+                      strokeWidth="12"
                       strokeLinecap="round"
                       strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
                     />
                   )}
                 </svg>
 
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-                  <span className="text-3xl font-bold tabular-nums text-zinc-100">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                  <span className="text-2xl font-bold tabular-nums text-zinc-100 leading-tight">
                     {totalCaloriesToday.toLocaleString('pt-BR')}
                   </span>
-                  <span className="text-sm font-medium text-orange-300 mt-0.5">kcal hoje</span>
-                  <span className="text-[11px] text-zinc-400 mt-1 tabular-nums">
+                  <span className="text-xs font-medium text-orange-300">kcal hoje</span>
+                  <span className="text-[10px] text-zinc-400 mt-0.5 tabular-nums leading-tight">
                     de {formatKcalLabel(state.calorieGoal)} • restam {remainingCalories}
                   </span>
                 </div>
@@ -11520,10 +11520,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowCustomMealForm(!showCustomMealForm)}
-                className="mt-4 w-12 h-12 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
-                title="Criar atalho de refeição"
+                className="mt-2 w-10 h-10 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
+                title="Criar porção personalizada"
               >
-                <Plus className="w-6 h-6 stroke-[2.5]" />
+                <Plus className="w-5 h-5 stroke-[2.5]" />
               </button>
             </section>
 
@@ -12368,7 +12368,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="relative w-52 h-52 flex items-center justify-center my-1">
+              <div className="relative w-40 h-40 flex items-center justify-center my-0.5">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
                   <circle
                     cx="104"
@@ -12376,7 +12376,7 @@ export default function App() {
                     r={ringRadius}
                     fill="none"
                     stroke="#18181B"
-                    strokeWidth="14"
+                    strokeWidth="12"
                   />
 
                   {state.ringColorMode === 'segments' ? (
@@ -12388,7 +12388,7 @@ export default function App() {
                         r={ringRadius}
                         fill="none"
                         stroke={seg.color}
-                        strokeWidth="14"
+                        strokeWidth="12"
                         strokeLinecap="round"
                         strokeDasharray={seg.dashArray}
                         strokeDashoffset={seg.dashOffset}
@@ -12401,19 +12401,19 @@ export default function App() {
                       r={ringRadius}
                       fill="none"
                       stroke={lastDrinkColor}
-                      strokeWidth="14"
+                      strokeWidth="12"
                       strokeLinecap="round"
                       strokeDasharray={(waterPercent / 100) * ringCircumference + ' ' + ringCircumference}
                     />
                   )}
                 </svg>
 
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-                  <span className="text-3xl font-bold tabular-nums text-zinc-100">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                  <span className="text-2xl font-bold tabular-nums text-zinc-100 leading-tight">
                     {totalWaterMl} ml
                   </span>
-                  <span className="text-sm font-medium text-zinc-300 mt-0.5">bebido</span>
-                  <span className="text-[11px] text-zinc-400 mt-1 tabular-nums">
+                  <span className="text-xs font-medium text-zinc-300">bebido</span>
+                  <span className="text-[10px] text-zinc-400 mt-0.5 tabular-nums leading-tight">
                     de um total de {formatVolumeLabel(state.waterGoal)}
                   </span>
                 </div>
@@ -12422,10 +12422,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowCustomDrinkForm(!showCustomDrinkForm)}
-                className="mt-4 w-12 h-12 rounded-full bg-sky-500 hover:bg-sky-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
-                title="Criar nova bebida"
+                className="mt-2 w-10 h-10 rounded-full bg-sky-500 hover:bg-sky-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
+                title="Criar bebida personalizada"
               >
-                <Plus className="w-6 h-6 stroke-[2.5]" />
+                <Plus className="w-5 h-5 stroke-[2.5]" />
               </button>
             </section>
 
