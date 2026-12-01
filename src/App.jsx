@@ -2174,10 +2174,19 @@ export default function App() {
         }
       }) || '';
 
-      const stream = canvas.captureStream(30);
-      const recorder = chosenMime
-        ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 8000000 })
-        : new MediaRecorder(stream, { videoBitsPerSecond: 8000000 });
+      const stream = canvas.captureStream(0);
+      const videoTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+      const recorderOptions = { videoBitsPerSecond: 12000000 };
+      if (chosenMime) recorderOptions.mimeType = chosenMime;
+
+      let recorder;
+      try {
+        recorder = new MediaRecorder(stream, recorderOptions);
+      } catch (e) {
+        recorder = chosenMime
+          ? new MediaRecorder(stream, { mimeType: chosenMime })
+          : new MediaRecorder(stream);
+      }
 
       const chunks = [];
       recorder.ondataavailable = (ev) => {
@@ -2188,32 +2197,34 @@ export default function App() {
         recorder.onstop = () => resolve();
       });
 
-      drawWorkoutShareFrame(ctx, width, height, log, 0);
-      recorder.start(100);
+      const pushFrame = (progressVal) => {
+        drawWorkoutShareFrame(ctx, width, height, log, progressVal);
+        if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+          try {
+            videoTrack.requestFrame();
+          } catch (e) {
+            // ignore if manual requestFrame is unsupported
+          }
+        }
+      };
 
-      const animDurationMs = 3200;
-      const holdDurationMs = 2300;
+      pushFrame(0);
+      recorder.start();
+
+      const animDurationMs = 3400;
+      const holdDurationMs = 2600;
       const totalDurationMs = animDurationMs + holdDurationMs;
-      const startTime = performance.now();
-      let lastDrawTime = 0;
+      const frameIntervalMs = 1000 / 30;
+      const totalFrames = Math.round(totalDurationMs / frameIntervalMs);
 
-      await new Promise((resolve) => {
-        const step = (now) => {
-          const elapsed = now - startTime;
-          if (now - lastDrawTime >= 30 || elapsed >= totalDurationMs) {
-            lastDrawTime = now;
-            const progress = Math.min(1, elapsed / animDurationMs);
-            drawWorkoutShareFrame(ctx, width, height, log, progress);
-          }
-          if (elapsed < totalDurationMs) {
-            requestAnimationFrame(step);
-          } else {
-            drawWorkoutShareFrame(ctx, width, height, log, 1);
-            resolve();
-          }
-        };
-        requestAnimationFrame(step);
-      });
+      for (let fIdx = 1; fIdx <= totalFrames; fIdx++) {
+        const elapsed = Math.min(totalDurationMs, fIdx * frameIntervalMs);
+        const progress = Math.min(1, elapsed / animDurationMs);
+        pushFrame(progress);
+        await new Promise((r) => setTimeout(r, frameIntervalMs));
+      }
+      pushFrame(1);
+      await new Promise((r) => setTimeout(r, 120));
 
       recorder.stop();
       await stoppedPromise;
