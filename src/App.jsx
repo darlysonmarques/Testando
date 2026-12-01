@@ -1003,6 +1003,7 @@ export default function App() {
   const [todoDueTime, setTodoDueTime] = useState('');
   const [todoAlarmEnabled, setTodoAlarmEnabled] = useState(false);
   const [alarmConflictWarning, setAlarmConflictWarning] = useState(null);
+  const [redConflictCard, setRedConflictCard] = useState(null);
   const [editingTodoId, setEditingTodoId] = useState(null);
   const [editTodoTitle, setEditTodoTitle] = useState('');
   const [editTodoArea, setEditTodoArea] = useState('estudos');
@@ -2461,17 +2462,7 @@ export default function App() {
 
   const formatTodoWhatToDo = (title, subtasks = [], areaId = '') => {
     const cleanTitle = String(title || 'Tarefa').trim();
-    const pendingSubs = Array.isArray(subtasks)
-      ? subtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
-      : [];
-    const areaLabel = TODO_AREAS.find((a) => a.id === areaId)?.label || '';
-    if (pendingSubs.length > 0) {
-      return `${cleanTitle} — Fazer: ${pendingSubs.slice(0, 3).join(', ')}`;
-    }
-    if (areaLabel) {
-      return `${cleanTitle} (${areaLabel})`;
-    }
-    return cleanTitle;
+    return cleanTitle || 'Tarefa';
   };
 
   const getFinanceAlarmTriggerDateKey = (finEntry, fallbackDateKey = null) => {
@@ -2570,6 +2561,44 @@ export default function App() {
     }
 
     return null;
+  };
+
+
+  const renderRedConflictCard = (conflictObj, onClose, extraAction = null) => {
+    if (!conflictObj) return null;
+    const rawOrigin = conflictObj.originLabel || (
+      conflictObj.source === 'finance'
+        ? 'Finanças'
+        : conflictObj.source === 'task'
+          ? 'Tarefas'
+          : 'aba Alarmes'
+    );
+    const whereText = rawOrigin === 'aba Alarmes'
+      ? 'na aba Alarmes'
+      : `em ${rawOrigin}`;
+    return (
+      <section className="bg-rose-950/50 border border-rose-500/45 rounded-3xl p-4 space-y-3">
+        <div className="space-y-1">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
+            Horário bloqueado por conflito
+          </span>
+          <p className="text-xs text-zinc-100 leading-relaxed">
+            Já existe um alarme às <strong className="tabular-nums text-rose-200">{conflictObj.timeHHMM}</strong>{' '}
+            <strong>{whereText}</strong> ({conflictObj.name}). Para evitar conflitos e toques simultâneos, o alarme neste horário está bloqueado.
+          </p>
+        </div>
+        <div className={extraAction ? 'grid grid-cols-2 gap-2 text-xs font-bold' : 'flex justify-end text-xs font-bold'}>
+          {extraAction}
+          <button
+            type="button"
+            onClick={onClose}
+            className="py-2 px-3.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
+          >
+            Ajustar horário
+          </button>
+        </div>
+      </section>
+    );
   };
 
   const formatAlarmConflictMessage = (conflict) => {
@@ -2991,7 +3020,7 @@ export default function App() {
     setEditTodoCustomDate(cDate);
     setEditTodoDueTime(todoItem.dueTime || '');
     setEditTodoRepeat(todoItem.repeat || 'none');
-    setEditTodoAlarmEnabled(Boolean(todoItem.alarmEnabled && todoItem.dueTime));
+    setEditTodoAlarmEnabled(Boolean(todoItem.alarmEnabled && !todoItem.completed && todoItem.dueTime));
   };
 
   const handleSaveEditedTodo = (e) => {
@@ -5453,7 +5482,7 @@ export default function App() {
       financesEntries: state.finances?.entries || []
     });
     if (conflict) {
-      triggerToast(formatAlarmConflictMessage(conflict));
+      setRedConflictCard(conflict);
       return;
     }
     const alarm = {
@@ -6124,8 +6153,19 @@ export default function App() {
               taskSubtasks: currentSubs.map((s) => (s.id === subId ? { ...s, done: !s.done } : s))
             };
           });
-          if (linkedTodo) {
-            handleToggleSubtask(linkedTodo.id, subId);
+          const targetTodoId = linkedTodo?.id || ringingAlarm?.linkedTodoId || ringingAlarm?.todoId;
+          if (targetTodoId) {
+            setState((prev) => ({
+              ...prev,
+              todos: (Array.isArray(prev.todos) ? prev.todos : []).map((td) => {
+                if (td.id !== targetTodoId) return td;
+                const subs = Array.isArray(td.subtasks) ? td.subtasks : [];
+                return {
+                  ...td,
+                  subtasks: subs.map((s) => (s.id === subId ? { ...s, done: !s.done } : s))
+                };
+              })
+            }));
           }
         };
 
@@ -6181,7 +6221,9 @@ export default function App() {
               </div>
             ) : (
               ringingAlarm.label && (
-                <p className="text-zinc-300 text-base mb-4 max-w-xs">{ringingAlarm.label}</p>
+                <p className="text-zinc-200 font-semibold text-base mb-4 max-w-xs">
+                  {String(ringingAlarm.label).split(' — Fazer:')[0]}
+                </p>
               )
             )}
 
@@ -8238,6 +8280,8 @@ export default function App() {
                       </div>
                     </div>
                   </section>
+
+                  {renderRedConflictCard(redConflictCard, () => setRedConflictCard(null))}
 
                   {/* Novo lançamento */}
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -11026,6 +11070,8 @@ export default function App() {
                 ))}
               </div>
             </section>
+
+            {renderRedConflictCard(redConflictCard, () => setRedConflictCard(null))}
 
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-zinc-100">Meus Alarmes</h3>
