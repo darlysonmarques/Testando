@@ -1013,6 +1013,8 @@ export default function App() {
   const [editTodoDueTime, setEditTodoDueTime] = useState('');
   const [editTodoRepeat, setEditTodoRepeat] = useState('none');
   const [editTodoAlarmEnabled, setEditTodoAlarmEnabled] = useState(false);
+  const [editTodoSubtasks, setEditTodoSubtasks] = useState([]);
+  const [editTodoSubtaskDraft, setEditTodoSubtaskDraft] = useState('');
   const [dismissedAlarmKey, setDismissedAlarmKey] = useState('');
   const [tasksSectionMode, setTasksSectionMode] = useState('tasks'); // 'tasks' | 'notes'
   const [noteTitle, setNoteTitle] = useState('');
@@ -2155,7 +2157,7 @@ export default function App() {
         financesEntries: state.finances?.entries || []
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        setRedConflictCard(conflict);
         return;
       }
     }
@@ -2300,7 +2302,7 @@ export default function App() {
         ignoreFinanceId: entryId
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        setRedConflictCard(conflict);
         return;
       }
     }
@@ -2873,7 +2875,10 @@ export default function App() {
         ignoreLinkedTodoId: todoId
       });
       if (conflict) {
-        triggerToast(`Conflito às ${conflict.timeHHMM}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
+        setAlarmConflictWarning({
+          ...conflict,
+          pendingPayload: null
+        });
         return;
       }
     }
@@ -3021,6 +3026,12 @@ export default function App() {
     setEditTodoDueTime(todoItem.dueTime || '');
     setEditTodoRepeat(todoItem.repeat || 'none');
     setEditTodoAlarmEnabled(Boolean(todoItem.alarmEnabled && !todoItem.completed && todoItem.dueTime));
+    setEditTodoSubtasks(
+      Array.isArray(todoItem.subtasks)
+        ? todoItem.subtasks.map((s) => ({ ...s }))
+        : []
+    );
+    setEditTodoSubtaskDraft('');
   };
 
   const handleSaveEditedTodo = (e) => {
@@ -3056,10 +3067,14 @@ export default function App() {
         weekType: state.currentRotationWeek,
         alarmsList: state.alarms,
         todosList: state.todos,
+        financesEntries: state.finances?.entries || [],
         ignoreLinkedTodoId: editingTodoId
       });
       if (conflict) {
-        triggerToast(`Conflito às ${cleanTime}: já existe em ${conflict.source === 'alarm' ? 'Alarme' : 'Tarefa'} "${conflict.name}"`);
+        setAlarmConflictWarning({
+          ...conflict,
+          pendingPayload: null
+        });
         return;
       }
     }
@@ -3071,6 +3086,15 @@ export default function App() {
       let updatedTodoObj = null;
       const nextTodos = list.map((t) => {
         if (t.id !== editingTodoId) return t;
+        const pendingDraft = String(editTodoSubtaskDraft || '').trim();
+        const finalSubtasks = [
+          ...(Array.isArray(editTodoSubtasks) ? editTodoSubtasks : [])
+            .map((s) => ({ ...s, text: String(s.text || '').trim() }))
+            .filter((s) => s.text.length > 0),
+          ...(pendingDraft
+            ? [{ id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), text: pendingDraft, done: false }]
+            : [])
+        ];
         updatedTodoObj = {
           ...t,
           title: cleanTitle,
@@ -3082,7 +3106,8 @@ export default function App() {
           completed: false,
           completedDate: '',
           myDay: editTodoDueMode === 'today' || dueDate === todayKey,
-          repeat: editTodoRepeat
+          repeat: editTodoRepeat,
+          subtasks: finalSubtasks
         };
         return updatedTodoObj;
       });
@@ -4106,18 +4131,31 @@ export default function App() {
             );
             if (alreadyPaid) return;
           }
+          const matchedAlarmObj = (Array.isArray(state.alarms) ? state.alarms : []).find((a) => a.id === aid);
+          const resolvedTodoId = matchedAlarmObj?.linkedTodoId
+            || (aid.startsWith('alarm-todo-') ? aid.replace(/^alarm-todo-/, '') : null)
+            || (aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null);
+          const resolvedFinId = matchedAlarmObj?.linkedFinanceId
+            || (aid.startsWith('al_fin_') ? aid.replace(/^al_fin_/, '') : null);
+          const matchedTodoObj = resolvedTodoId
+            ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === resolvedTodoId)
+            : (Array.isArray(state.todos)
+                ? state.todos.find((t) => !t.completed && t.alarmEnabled && t.dueTime === (res.time || '') && String(res.title || '').startsWith(String(t.title || '')))
+                : null);
+          const finalTodoId = resolvedTodoId || matchedTodoObj?.id || null;
           setSoundMuted(Boolean(res.muted));
           setRingingAlarm({
             id: aid,
-            linkedTodoId: aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null,
-            linkedFinanceId: aid.startsWith('al_fin_') ? aid.replace(/^al_fin_/, '') : null,
-            isTaskAlarm: aid.startsWith('al_todo_'),
-            isFinanceAlarm: aid.startsWith('al_fin_'),
-            financeCategory: aid.startsWith('al_fin_') ? (res.priority || 'essencial') : null,
-            taskPriority: res.priority || 'medium',
-            label: res.title || '',
+            linkedTodoId: finalTodoId,
+            linkedFinanceId: resolvedFinId,
+            isTaskAlarm: Boolean(finalTodoId),
+            isFinanceAlarm: Boolean(resolvedFinId),
+            financeCategory: resolvedFinId ? (res.priority || 'essencial') : null,
+            taskPriority: matchedTodoObj?.priority || res.priority || 'medium',
+            taskSubtasks: Array.isArray(matchedTodoObj?.subtasks) ? matchedTodoObj.subtasks : [],
+            label: matchedTodoObj?.title || String(res.title || '').split(' — Fazer:')[0],
             time: res.time || '',
-            xpReward: aid.startsWith('al_todo_') ? 15 : 50
+            xpReward: finalTodoId ? 15 : 50
           });
         }
       } catch (e) {}
@@ -5382,7 +5420,7 @@ export default function App() {
         ignoreLinkedTodoId: target.linkedTodoId || null
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        setRedConflictCard(conflict);
         return;
       }
     }
@@ -5433,7 +5471,7 @@ export default function App() {
         ignoreLinkedTodoId: existingAlarm.linkedTodoId || null
       });
       if (conflict) {
-        triggerToast(formatAlarmConflictMessage(conflict));
+        setRedConflictCard(conflict);
         return;
       }
     }
@@ -6111,13 +6149,22 @@ export default function App() {
       
 
       {ringingAlarm && (() => {
-        const linkedTodo = ringingAlarm.linkedTodoId
-          ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === ringingAlarm.linkedTodoId)
-          : null;
+        const rawAlarmId = String(ringingAlarm.id || '');
+        const inferredTodoId = ringingAlarm.linkedTodoId
+          || (rawAlarmId.startsWith('alarm-todo-') ? rawAlarmId.replace(/^alarm-todo-/, '') : null)
+          || (rawAlarmId.startsWith('al_todo_') ? rawAlarmId.replace(/^al_todo_/, '') : null);
+        const cleanRingLabel = String(ringingAlarm.label || '').split(' — Fazer:')[0].trim();
+        const linkedTodo = inferredTodoId
+          ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === inferredTodoId)
+          : (Array.isArray(state.todos)
+              ? state.todos.find((t) => !t.completed && t.alarmEnabled && t.dueTime === ringingAlarm.time && cleanRingLabel && String(t.title || '').trim() === cleanRingLabel)
+              : null);
         const linkedFinance = ringingAlarm.linkedFinanceId
           ? (Array.isArray(state.finances?.entries) ? state.finances.entries : []).find((en) => en.id === ringingAlarm.linkedFinanceId)
           : null;
-        const isTaskMode = Boolean(ringingAlarm.isTaskAlarm || ringingAlarm.linkedTodoId || linkedTodo);
+        const hasAnySubtasks = (Array.isArray(linkedTodo?.subtasks) && linkedTodo.subtasks.length > 0)
+          || (Array.isArray(ringingAlarm.taskSubtasks) && ringingAlarm.taskSubtasks.length > 0);
+        const isTaskMode = Boolean(ringingAlarm.isTaskAlarm || inferredTodoId || linkedTodo || hasAnySubtasks);
         const isFinanceMode = Boolean(ringingAlarm.isFinanceAlarm || ringingAlarm.linkedFinanceId || linkedFinance);
         const finCatId = linkedFinance?.expenseType || ringingAlarm.financeCategory || 'essencial';
         const finCatObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === finCatId) || FINANCE_EXPENSE_TYPES[0];
@@ -7528,18 +7575,20 @@ export default function App() {
                           ({alarmConflictWarning.name}). Para evitar conflitos e toques simultâneos, o alarme neste horário está bloqueado.
                         </p>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                        <button
-                          type="button"
-                          onClick={() => commitTodoCreation(false)}
-                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-emerald-500/35 text-emerald-300 hover:bg-zinc-800 transition"
-                        >
-                          Salvar sem alarme
-                        </button>
+                      <div className={alarmConflictWarning.pendingPayload ? 'grid grid-cols-2 gap-2 text-xs font-bold' : 'flex justify-end text-xs font-bold'}>
+                        {alarmConflictWarning.pendingPayload && (
+                          <button
+                            type="button"
+                            onClick={() => commitTodoCreation(false)}
+                            className="py-2 px-3 rounded-xl bg-zinc-900 border border-emerald-500/35 text-emerald-300 hover:bg-zinc-800 transition"
+                          >
+                            Salvar sem alarme
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setAlarmConflictWarning(null)}
-                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
+                          className="py-2 px-3.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
                         >
                           Ajustar horário
                         </button>
@@ -8037,6 +8086,91 @@ export default function App() {
                                     />
                                   )}
 
+                                  {/* Subtarefas na edição da tarefa */}
+                                  <div className="bg-zinc-900/80 border border-zinc-800 rounded-xl p-2.5 space-y-2">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                      Subtarefas ({editTodoSubtasks.length})
+                                    </span>
+
+                                    {editTodoSubtasks.length > 0 && (
+                                      <div className="space-y-1.5">
+                                        {editTodoSubtasks.map((sub, sIdx) => (
+                                          <div key={sub.id || sIdx} className="flex items-center gap-1.5">
+                                            <input
+                                              type="checkbox"
+                                              checked={Boolean(sub.done)}
+                                              onChange={() =>
+                                                setEditTodoSubtasks((prev) =>
+                                                  prev.map((x, idx) => (idx === sIdx ? { ...x, done: !x.done } : x))
+                                                )
+                                              }
+                                              className="accent-emerald-500 w-3.5 h-3.5 shrink-0"
+                                            />
+                                            <input
+                                              type="text"
+                                              value={sub.text}
+                                              onChange={(e) => {
+                                                const val = e.target.value;
+                                                setEditTodoSubtasks((prev) =>
+                                                  prev.map((x, idx) => (idx === sIdx ? { ...x, text: val } : x))
+                                                );
+                                              }}
+                                              placeholder="Texto da subtarefa"
+                                              className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-[11px] text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setEditTodoSubtasks((prev) => prev.filter((_, idx) => idx !== sIdx))
+                                              }
+                                              title="Remover subtarefa"
+                                              className="px-1.5 py-1 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300"
+                                            >
+                                              ✕
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        value={editTodoSubtaskDraft}
+                                        onChange={(e) => setEditTodoSubtaskDraft(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            const txt = String(editTodoSubtaskDraft || '').trim();
+                                            if (!txt) return;
+                                            setEditTodoSubtasks((prev) => [
+                                              ...prev,
+                                              { id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), text: txt, done: false }
+                                            ]);
+                                            setEditTodoSubtaskDraft('');
+                                          }
+                                        }}
+                                        placeholder="Adicionar nova subtarefa..."
+                                        className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const txt = String(editTodoSubtaskDraft || '').trim();
+                                          if (!txt) return;
+                                          setEditTodoSubtasks((prev) => [
+                                            ...prev,
+                                            { id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), text: txt, done: false }
+                                          ]);
+                                          setEditTodoSubtaskDraft('');
+                                        }}
+                                        className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-emerald-300 text-xs font-bold"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  </div>
+
                                   <div className="flex items-center justify-between gap-2 pt-0.5">
                                     <button
                                       type="button"
@@ -8046,9 +8180,9 @@ export default function App() {
                                         ? 'bg-zinc-900 border-zinc-800 text-zinc-600 cursor-not-allowed'
                                         : editTodoAlarmEnabled
                                         ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                                        : 'bg-zinc-900 border-zinc-700 text-zinc-400')}
+                                        : 'bg-zinc-900 border-zinc-700 text-rose-300')}
                                     >
-                                      {editTodoAlarmEnabled ? 'Alarme ativo' : 'Alarme desligado'}
+                                      {editTodoAlarmEnabled ? 'Alarme ativo' : 'Alarme desativado'}
                                     </button>
 
                                     <div className="flex items-center gap-1.5">
