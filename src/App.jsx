@@ -1829,6 +1829,8 @@ export default function App() {
     const height = Math.max(1080, Math.min(1620, cardBaseH));
     const offsetY = canvasHeight > height ? Math.round((canvasHeight - height) / 2) : 0;
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, width, canvasHeight);
 
     // Fundo escuro minimalista ApexPulse preenchendo toda a tela (1:1 ou 9:16)
@@ -2155,6 +2157,9 @@ export default function App() {
       }
 
       const preferredTypes = [
+        'video/mp4;codecs=avc1.640028',
+        'video/mp4;codecs=avc1.4D401F',
+        'video/mp4;codecs=avc1.42E01E',
         'video/mp4;codecs=avc1',
         'video/mp4',
         'video/webm;codecs=vp9',
@@ -2171,8 +2176,8 @@ export default function App() {
 
       const stream = canvas.captureStream(30);
       const recorder = chosenMime
-        ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 3500000 })
-        : new MediaRecorder(stream);
+        ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 8000000 })
+        : new MediaRecorder(stream, { videoBitsPerSecond: 8000000 });
 
       const chunks = [];
       recorder.ondataavailable = (ev) => {
@@ -2186,19 +2191,24 @@ export default function App() {
       drawWorkoutShareFrame(ctx, width, height, log, 0);
       recorder.start(100);
 
-      const animDurationMs = 2600;
-      const holdDurationMs = 1200;
+      const animDurationMs = 3200;
+      const holdDurationMs = 2300;
       const totalDurationMs = animDurationMs + holdDurationMs;
       const startTime = performance.now();
+      let lastDrawTime = 0;
 
       await new Promise((resolve) => {
         const step = (now) => {
           const elapsed = now - startTime;
-          const progress = Math.min(1, elapsed / animDurationMs);
-          drawWorkoutShareFrame(ctx, width, height, log, progress);
+          if (now - lastDrawTime >= 30 || elapsed >= totalDurationMs) {
+            lastDrawTime = now;
+            const progress = Math.min(1, elapsed / animDurationMs);
+            drawWorkoutShareFrame(ctx, width, height, log, progress);
+          }
           if (elapsed < totalDurationMs) {
             requestAnimationFrame(step);
           } else {
+            drawWorkoutShareFrame(ctx, width, height, log, 1);
             resolve();
           }
         };
