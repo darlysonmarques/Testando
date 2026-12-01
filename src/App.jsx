@@ -5657,21 +5657,32 @@ export default function App() {
     const alarmsList = Array.isArray(state.alarms) ? state.alarms : [];
 
     // 4. Tarefas
+    const priorityMap = {
+      high: 'Alta',
+      alta: 'Alta',
+      medium: 'Média',
+      media: 'Média',
+      média: 'Média',
+      low: 'Baixa',
+      baixa: 'Baixa'
+    };
     const todosList = Array.isArray(state.todos) ? state.todos : [];
     todosList.forEach((td, idx) => {
       if (!td) return;
       const title = String(td.title || 'Tarefa').trim();
       const statusTxt = td.done ? 'Concluída' : 'Pendente';
+      const rawPrio = String(td.priority || '').trim();
+      const prioLabel = priorityMap[rawPrio.toLowerCase()] || rawPrio;
       const linkedAlarm = td.id ? alarmsList.find((al) => al && al.linkedTodoId === td.id) : null;
       const reminderTime = linkedAlarm && linkedAlarm.time ? String(linkedAlarm.time).trim() : String(td.reminderTime || '').trim();
-      const meta = [statusTxt, td.area, td.priority, td.dueDate, reminderTime].filter(Boolean).join(' • ');
+      const meta = [statusTxt, td.area, prioLabel, td.dueDate, reminderTime].filter(Boolean).join(' • ');
       pushUnique({
         id: 'gs-todo-' + (td.id || idx),
         category: 'tasks',
         categoryLabel: 'Tarefa',
         title,
         subtitle: meta || 'Tarefa',
-        searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${td.priority || ''} ${td.dueDate || ''} ${reminderTime} tarefa lembrete`),
+        searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${prioLabel} ${rawPrio} ${td.dueDate || ''} ${reminderTime} tarefa lembrete`),
         targetTab: 'today',
         targetTodaySubTab: 'tasks',
         editTodoObj: td
@@ -5816,6 +5827,82 @@ export default function App() {
     setGlobalSearchOpen(false);
     triggerToast(`Abrindo: ${item.title}`);
   };
+
+  const lastBackPressRef = React.useRef(0);
+
+  React.useEffect(() => {
+    const handleAndroidBackButton = (e) => {
+      if (e && typeof e.preventDefault === 'function') {
+        e.preventDefault();
+      }
+
+      if (globalSearchOpen) {
+        setGlobalSearchOpen(false);
+        return;
+      }
+      if (editingRoutineTemplateId) {
+        closeEditRoutineTemplate();
+        return;
+      }
+      if (workoutSharePreviewLog) {
+        setWorkoutSharePreviewLog(null);
+        return;
+      }
+      if (showNewRoutineModal) {
+        setShowNewRoutineModal(false);
+        return;
+      }
+      if (showExercisePicker) {
+        setShowExercisePicker(false);
+        return;
+      }
+      if (typeof editingNoteId !== 'undefined' && editingNoteId) {
+        setEditingNoteId(null);
+        return;
+      }
+      if (typeof editingTodoId !== 'undefined' && editingTodoId) {
+        setEditingTodoId(null);
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        lastBackPressRef.current = 0;
+        try {
+          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
+            window.Capacitor.Plugins.App.exitApp();
+            return;
+          }
+        } catch (err) {
+          // fallback below
+        }
+        try {
+          if (typeof NativeAlarm !== 'undefined' && NativeAlarm && typeof NativeAlarm.minimizeApp === 'function') {
+            NativeAlarm.minimizeApp();
+            return;
+          }
+        } catch (err) {
+          // fallback below
+        }
+      } else {
+        lastBackPressRef.current = now;
+        triggerToast('Pressione voltar novamente para sair');
+      }
+    };
+
+    document.addEventListener('backbutton', handleAndroidBackButton, false);
+    return () => {
+      document.removeEventListener('backbutton', handleAndroidBackButton, false);
+    };
+  }, [
+    globalSearchOpen,
+    editingRoutineTemplateId,
+    workoutSharePreviewLog,
+    showNewRoutineModal,
+    showExercisePicker,
+    editingNoteId,
+    editingTodoId
+  ]);
 
   const playWorkoutSoundFx = (type) => {
     try {
