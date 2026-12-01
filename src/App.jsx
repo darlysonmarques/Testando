@@ -6769,9 +6769,9 @@ export default function App() {
                   type="button"
                   onClick={() => handleShareAnimatedWorkoutVideo(wLog)}
                   disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
-                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/90 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
-                  <Play className="w-4 h-4 text-emerald-400" />
+                  <Play className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>{sharingAnimatedVideo ? 'Gravando vídeo...' : 'Enviar Vídeo Animado'}</span>
                 </button>
 
@@ -6779,9 +6779,9 @@ export default function App() {
                   type="button"
                   onClick={() => handleShareWorkoutLog(wLog)}
                   disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
-                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/90 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
-                  <Share2 className="w-4 h-4 text-emerald-400" />
+                  <Share2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>{sharingWorkoutId === wLog.id ? 'Gerando...' : 'Enviar Imagem'}</span>
                 </button>
               </div>
@@ -6792,7 +6792,7 @@ export default function App() {
                   onClick={() => setWorkoutShareAnimTick((prev) => prev + 1)}
                   className="py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
                 >
-                  <Repeat className="w-3.5 h-3.5 text-zinc-400" />
+                  <Repeat className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                   <span>Repetir Animação</span>
                 </button>
 
