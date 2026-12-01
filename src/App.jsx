@@ -1256,6 +1256,9 @@ export default function App() {
   const [showRestEditor, setShowRestEditor] = useState(false);
 
   const [showNewRoutineModal, setShowNewRoutineModal] = useState(false);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const [globalSearchCategory, setGlobalSearchCategory] = useState('all');
   const [editingRoutineTemplateId, setEditingRoutineTemplateId] = useState(null);
   const [editTemplateName, setEditTemplateName] = useState('');
   const [editTemplateFocus, setEditTemplateFocus] = useState('');
@@ -5518,6 +5521,273 @@ export default function App() {
     triggerToast('Template de treino atualizado');
   };
 
+  const normalizeSearchText = (val) => {
+    try {
+      return String(val ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    } catch (e) {
+      return String(val ?? '').toLowerCase().trim();
+    }
+  };
+
+  const globalSearchItems = React.useMemo(() => {
+    const items = [];
+    const seenIds = new Set();
+    const pushUnique = (entry) => {
+      if (!entry || !entry.id || seenIds.has(entry.id)) return;
+      seenIds.add(entry.id);
+      items.push(entry);
+    };
+
+    // 1. Exercícios (salvos, fichas/templates e histórico de treinos)
+    const userExList = Array.isArray(state.userExercises) ? state.userExercises : [];
+    userExList.forEach((uex) => {
+      if (!uex) return;
+      const name = String(uex.name || '').trim() || 'Exercício';
+      const muscle = String(uex.muscle || 'Geral').trim();
+      const meta = `${muscle} • ${Number(uex.defaultWeight) || 0} kg × ${Number(uex.defaultReps) || 0} reps`;
+      pushUnique({
+        id: 'gs-uex-' + (uex.id || name),
+        category: 'exercises',
+        categoryLabel: 'Exercício',
+        title: name,
+        subtitle: `Banco de exercícios • ${meta}`,
+        searchBlob: normalizeSearchText(`${name} ${muscle} ${uex.defaultWeight || ''} ${uex.defaultReps || ''} banco exercicio`),
+        targetTab: 'workout',
+        targetWorkoutSubTab: 'workout',
+        routineId: null
+      });
+    });
+
+    const routinesList = Array.isArray(state.routines) ? state.routines : [];
+    routinesList.forEach((rt) => {
+      if (!rt) return;
+      const rtName = String(rt.name || 'Ficha').trim();
+      const rtFocus = String(rt.focus || '').trim();
+      const rtExs = Array.isArray(rt.exercises) ? rt.exercises : [];
+      rtExs.forEach((ex, idx) => {
+        if (!ex) return;
+        const exName = String(ex.name || 'Exercício').trim();
+        const muscle = String(ex.muscle || 'Geral').trim();
+        const setsCount = Array.isArray(ex.sets) ? ex.sets.length : 0;
+        pushUnique({
+          id: `gs-rtex-${rt.id || rtName}-${ex.id || idx}`,
+          category: 'exercises',
+          categoryLabel: 'Exercício',
+          title: exName,
+          subtitle: `Ficha: ${rtName}${rtFocus ? ` (${rtFocus})` : ''} • ${muscle} • ${setsCount} série(s)`,
+          searchBlob: normalizeSearchText(`${exName} ${muscle} ${rtName} ${rtFocus} ficha treino`),
+          targetTab: 'workout',
+          targetWorkoutSubTab: 'workout',
+          routineId: rt.id || null
+        });
+      });
+    });
+
+    const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
+    wLogs.forEach((lg, lIdx) => {
+      if (!lg) return;
+      const exSummaries = Array.isArray(lg.exerciseSummaries) ? lg.exerciseSummaries : [];
+      exSummaries.forEach((es, eIdx) => {
+        if (!es) return;
+        const esName = String(es.name || '').trim();
+        if (!esName) return;
+        pushUnique({
+          id: `gs-wlog-${lg.id || lIdx}-${eIdx}-${esName}`,
+          category: 'exercises',
+          categoryLabel: 'Exercício',
+          title: esName,
+          subtitle: `Treino #${lg.workoutNumber || ''} • ${lg.routineName || 'Histórico'} ${es.bestSetLabel ? `• ${es.bestSetLabel}` : ''}`,
+          searchBlob: normalizeSearchText(`${esName} ${lg.routineName || ''} ${es.bestSetLabel || ''} historico treino`),
+          targetTab: 'workout',
+          targetWorkoutSubTab: 'history',
+          routineId: null
+        });
+      });
+    });
+
+    // 2. Notas
+    const notesList = Array.isArray(state.notes) ? state.notes : [];
+    notesList.forEach((n, idx) => {
+      if (!n) return;
+      const title = String(n.title || 'Nota sem título').trim();
+      const content = String(n.content || '').trim();
+      const area = String(n.area || '').trim();
+      pushUnique({
+        id: 'gs-note-' + (n.id || idx),
+        category: 'notes',
+        categoryLabel: 'Nota',
+        title,
+        subtitle: content ? `${area ? `[${area}] ` : ''}${content}` : (area ? `Área: ${area}` : 'Nota salva'),
+        searchBlob: normalizeSearchText(`${title} ${content} ${area} nota`),
+        targetTab: 'today',
+        targetTodaySubTab: 'notes',
+        editNoteObj: n
+      });
+    });
+
+    // 3. Despesas / Lançamentos financeiros
+    const finEntries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
+    finEntries.forEach((fe, idx) => {
+      if (!fe) return;
+      const title = String(fe.title || (fe.kind === 'income' ? 'Entrada' : 'Despesa')).trim();
+      const amt = Number(fe.amount) || 0;
+      const amtFmt = `R$ ${amt.toFixed(2).replace('.', ',')}`;
+      const kindLabel = fe.kind === 'income' ? 'Entrada' : 'Despesa';
+      const extraMeta = [fe.expenseType, fe.dueDate, fe.dateKey].filter(Boolean).join(' • ');
+      pushUnique({
+        id: 'gs-fin-' + (fe.id || idx),
+        category: 'expenses',
+        categoryLabel: kindLabel,
+        title: `${title} • ${amtFmt}`,
+        subtitle: extraMeta ? `${kindLabel} • ${extraMeta}` : `${kindLabel} financeira`,
+        searchBlob: normalizeSearchText(`${title} ${amt} ${amtFmt} ${kindLabel} ${fe.expenseType || ''} ${fe.dueDate || ''} ${fe.dateKey || ''} despesa financa`),
+        targetTab: 'today',
+        targetTodaySubTab: 'finances'
+      });
+    });
+
+    // 4. Tarefas
+    const todosList = Array.isArray(state.todos) ? state.todos : [];
+    todosList.forEach((td, idx) => {
+      if (!td) return;
+      const title = String(td.title || 'Tarefa').trim();
+      const statusTxt = td.done ? 'Concluída' : 'Pendente';
+      const meta = [statusTxt, td.area, td.priority, td.dueDate].filter(Boolean).join(' • ');
+      pushUnique({
+        id: 'gs-todo-' + (td.id || idx),
+        category: 'tasks',
+        categoryLabel: 'Tarefa',
+        title,
+        subtitle: meta || 'Tarefa',
+        searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${td.priority || ''} ${td.dueDate || ''} tarefa`),
+        targetTab: 'today',
+        targetTodaySubTab: 'tasks',
+        editTodoObj: td
+      });
+    });
+
+    // 5. Alimentos / Refeições
+    const calLogs = Array.isArray(state.calorieLogs) ? state.calorieLogs : [];
+    calLogs.forEach((cl, idx) => {
+      if (!cl) return;
+      const name = String(cl.name || 'Alimento').trim();
+      const kcal = Number(cl.kcal) || 0;
+      const timeStr = cl.time ? ` às ${cl.time}` : '';
+      pushUnique({
+        id: 'gs-food-' + (cl.id || idx),
+        category: 'foods',
+        categoryLabel: 'Alimento',
+        title: `${name} • ${kcal} kcal`,
+        subtitle: `Registro alimentar${timeStr}`,
+        searchBlob: normalizeSearchText(`${name} ${kcal} kcal ${cl.time || ''} alimento refeicao nutricao`),
+        targetTab: 'nutrition',
+        targetNutritionSubTab: 'calories'
+      });
+    });
+
+    // 6. Gravações
+    const recList = Array.isArray(state.recordings) ? state.recordings : [];
+    recList.forEach((rec, idx) => {
+      if (!rec) return;
+      const title = String(rec.title || 'Gravação de voz').trim();
+      const dur = Number(rec.durationSec) || 0;
+      const meta = [rec.area, dur > 0 ? `${dur}s` : ''].filter(Boolean).join(' • ');
+      pushUnique({
+        id: 'gs-rec-' + (rec.id || idx),
+        category: 'recordings',
+        categoryLabel: 'Gravação',
+        title,
+        subtitle: meta ? `Gravação de áudio • ${meta}` : 'Gravação de áudio',
+        searchBlob: normalizeSearchText(`${title} ${rec.area || ''} ${dur}s gravacao audio voz`),
+        targetTab: 'today',
+        targetTodaySubTab: 'notes'
+      });
+    });
+
+    return items;
+  }, [
+    state.userExercises,
+    state.routines,
+    state.workoutLogs,
+    state.notes,
+    state.finances,
+    state.todos,
+    state.calorieLogs,
+    state.recordings
+  ]);
+
+  const filteredGlobalSearch = React.useMemo(() => {
+    const q = normalizeSearchText(globalSearchQuery);
+    const base = globalSearchCategory === 'all'
+      ? globalSearchItems
+      : globalSearchItems.filter((it) => it.category === globalSearchCategory);
+
+    if (!q) {
+      return base.slice(0, 24);
+    }
+
+    const terms = q.split(/\s+/).filter(Boolean);
+    const scored = [];
+    for (let i = 0; i < base.length; i++) {
+      const it = base[i];
+      const titleNorm = normalizeSearchText(it.title);
+      const blob = it.searchBlob || titleNorm;
+      const matchesAll = terms.every((t) => blob.includes(t));
+      if (!matchesAll) continue;
+      let score = 1;
+      if (titleNorm.startsWith(q)) score = 4;
+      else if (titleNorm.includes(q)) score = 3;
+      else if (blob.includes(q)) score = 2;
+      scored.push({ it, score, idx: i });
+    }
+
+    scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+    return scored.slice(0, 40).map((s) => s.it);
+  }, [globalSearchItems, globalSearchQuery, globalSearchCategory]);
+
+  const handleOpenGlobalSearchResult = (item) => {
+    if (!item) return;
+    if (item.targetTab) {
+      setActiveTab(item.targetTab);
+    }
+    if (item.targetWorkoutSubTab) {
+      setWorkoutSubTab(item.targetWorkoutSubTab);
+    }
+    if (item.routineId) {
+      setState((prev) => ({ ...prev, selectedRoutineId: item.routineId }));
+    }
+    if (item.targetNutritionSubTab) {
+      setNutritionSubTab(item.targetNutritionSubTab);
+    }
+    if (item.targetTodaySubTab && typeof setTodaySubTab === 'function') {
+      try {
+        setTodaySubTab(item.targetTodaySubTab);
+      } catch (e) {
+        // ignore if subtab setter differs
+      }
+    }
+    if (item.editNoteObj && typeof startEditingNote === 'function') {
+      try {
+        startEditingNote(item.editNoteObj);
+      } catch (e) {
+        // ignore
+      }
+    }
+    if (item.editTodoObj && typeof startEditingTodo === 'function') {
+      try {
+        startEditingTodo(item.editTodoObj);
+      } catch (e) {
+        // ignore
+      }
+    }
+    setGlobalSearchOpen(false);
+    triggerToast(`Abrindo: ${item.title}`);
+  };
+
   const playWorkoutSoundFx = (type) => {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -7165,6 +7435,119 @@ export default function App() {
         </div>
       )}
 
+      {globalSearchOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 pt-6 overflow-y-auto">
+          <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-4 space-y-3.5 max-h-[88vh] flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-800">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center">
+                  <Search className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-zinc-100">Busca Global</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Exercícios, notas, despesas, tarefas, alimentos e gravações
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGlobalSearchOpen(false)}
+                className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative flex items-center">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 pointer-events-none" />
+              <input
+                type="text"
+                autoFocus
+                value={globalSearchQuery}
+                onChange={(e) => setGlobalSearchQuery(e.target.value)}
+                placeholder="Digite o que deseja encontrar..."
+                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-xl pl-9 pr-9 py-2.5 text-xs text-zinc-100 focus:outline-none"
+              />
+              {globalSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setGlobalSearchQuery('')}
+                  aria-label="Limpar busca"
+                  className="absolute right-2.5 p-1 rounded-lg text-zinc-400 hover:text-zinc-200"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {[
+                { id: 'all', label: 'Tudo' },
+                { id: 'exercises', label: 'Exercícios' },
+                { id: 'notes', label: 'Notas' },
+                { id: 'expenses', label: 'Despesas' },
+                { id: 'tasks', label: 'Tarefas' },
+                { id: 'foods', label: 'Alimentos' },
+                { id: 'recordings', label: 'Gravações' }
+              ].map((cat) => {
+                const active = globalSearchCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setGlobalSearchCategory(cat.id)}
+                    className={
+                      'px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border transition ' +
+                      (active
+                        ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                    }
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[180px]">
+              {filteredGlobalSearch.length === 0 ? (
+                <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 text-center space-y-1">
+                  <p className="text-xs font-bold text-zinc-300">Nenhum resultado encontrado</p>
+                  <p className="text-[11px] text-zinc-500">
+                    Tente outro termo ou altere a categoria selecionada.
+                  </p>
+                </div>
+              ) : (
+                filteredGlobalSearch.map((res) => (
+                  <button
+                    key={res.id}
+                    type="button"
+                    onClick={() => handleOpenGlobalSearchResult(res)}
+                    className="w-full text-left bg-zinc-900/85 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/35 rounded-2xl p-3 transition flex items-start justify-between gap-2.5"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                          {res.categoryLabel}
+                        </span>
+                        <span className="text-xs font-bold text-zinc-100 truncate">
+                          {res.title}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 line-clamp-2 break-words">
+                        {res.subtitle}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0 mt-1" />
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {workoutSharePreviewLog && (() => {
         const wLog = workoutSharePreviewLog;
         const doneExercises = Array.isArray(wLog.exerciseSummaries)
@@ -7413,11 +7796,22 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-zinc-900/90 border border-zinc-800/80 px-3 py-1.5 rounded-full">
-            <Flame className="w-4 h-4 text-orange-400 fill-orange-400/20" />
-            <span className="text-xs font-bold tabular-nums text-zinc-100">
-              {state.streak}d
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGlobalSearchOpen(true)}
+              aria-label="Busca global"
+              title="Busca global"
+              className="w-9 h-9 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-1.5 bg-zinc-900/90 border border-zinc-800/80 px-3 py-1.5 rounded-full">
+              <Flame className="w-4 h-4 text-orange-400 fill-orange-400/20" />
+              <span className="text-xs font-bold tabular-nums text-zinc-100">
+                {state.streak}d
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -10149,7 +10543,7 @@ export default function App() {
                   <input
                     type="text"
                     inputMode="numeric"
-                    placeholder="kcal"
+                    placeholder="g"
                     value={quickFoodKcalDraft}
                     onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
                     onKeyDown={(e) => {
