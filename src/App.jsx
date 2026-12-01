@@ -267,50 +267,50 @@ const MEAL_ICONS = [
 ];
 
 const COMMON_FOODS_100G = [
-  { id: 'cf-arroz-branco', name: 'Arroz branco cozido', kcalPer100g: 128, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-arroz-integral', name: 'Arroz integral cozido', kcalPer100g: 124, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-feijao-carioca', name: 'Feijão carioca cozido', kcalPer100g: 76, defaultGrams: 120, group: 'Leguminosas' },
-  { id: 'cf-feijao-preto', name: 'Feijão preto cozido', kcalPer100g: 77, defaultGrams: 120, group: 'Leguminosas' },
-  { id: 'cf-macarrao', name: 'Macarrão cozido', kcalPer100g: 131, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-batata-doce', name: 'Batata-doce cozida', kcalPer100g: 77, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-batata-inglesa', name: 'Batata inglesa cozida', kcalPer100g: 52, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-mandioca', name: 'Mandioca / Aipim cozido', kcalPer100g: 125, defaultGrams: 120, group: 'Carboidratos' },
-  { id: 'cf-cuscuz', name: 'Cuscuz de milho cozido', kcalPer100g: 113, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-frango-peito', name: 'Peito de frango grelhado', kcalPer100g: 159, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-frango-coxa', name: 'Coxa / Sobrecoxa de frango', kcalPer100g: 215, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-carne-patinho', name: 'Carne bovina (patinho) cozida', kcalPer100g: 219, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-carne-acem', name: 'Carne bovina (acém) cozida', kcalPer100g: 215, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-carne-moida', name: 'Carne moída refogada', kcalPer100g: 212, defaultGrams: 120, group: 'Proteínas' },
-  { id: 'cf-tilapia', name: 'Filé de tilápia / peixe', kcalPer100g: 128, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-ovo-cozido', name: 'Ovo cozido', kcalPer100g: 155, defaultGrams: 100, group: 'Proteínas' },
-  { id: 'cf-ovo-mexido', name: 'Ovo mexido', kcalPer100g: 166, defaultGrams: 100, group: 'Proteínas' },
-  { id: 'cf-whey', name: 'Whey protein (em pó)', kcalPer100g: 400, defaultGrams: 30, group: 'Proteínas' },
-  { id: 'cf-banana-prata', name: 'Banana prata / nanica', kcalPer100g: 89, defaultGrams: 100, group: 'Frutas' },
-  { id: 'cf-maca', name: 'Maçã', kcalPer100g: 56, defaultGrams: 130, group: 'Frutas' },
-  { id: 'cf-mamao', name: 'Mamão papaia / formosa', kcalPer100g: 43, defaultGrams: 150, group: 'Frutas' },
-  { id: 'cf-abacate', name: 'Abacate', kcalPer100g: 160, defaultGrams: 100, group: 'Frutas' },
-  { id: 'cf-laranja', name: 'Laranja', kcalPer100g: 47, defaultGrams: 140, group: 'Frutas' },
-  { id: 'cf-morango', name: 'Morango', kcalPer100g: 32, defaultGrams: 120, group: 'Frutas' },
-  { id: 'cf-azeite', name: 'Azeite de oliva', kcalPer100g: 884, defaultGrams: 15, group: 'Gorduras' },
-  { id: 'cf-manteiga', name: 'Manteiga', kcalPer100g: 717, defaultGrams: 15, group: 'Gorduras' },
-  { id: 'cf-amendoim-pasta', name: 'Pasta de amendoim', kcalPer100g: 588, defaultGrams: 30, group: 'Gorduras' },
-  { id: 'cf-castanha-caju', name: 'Castanha de caju / Pará', kcalPer100g: 570, defaultGrams: 30, group: 'Gorduras' },
-  { id: 'cf-pao-frances', name: 'Pão francês', kcalPer100g: 300, defaultGrams: 50, group: 'Pães e Grãos' },
-  { id: 'cf-pao-forma', name: 'Pão de forma integral / branco', kcalPer100g: 253, defaultGrams: 50, group: 'Pães e Grãos' },
-  { id: 'cf-aveia-flocos', name: 'Aveia em flocos', kcalPer100g: 394, defaultGrams: 40, group: 'Pães e Grãos' },
-  { id: 'cf-cacau-po', name: 'Cacau em pó (100%)', kcalPer100g: 228, defaultGrams: 15, group: 'Pães e Grãos' },
-  { id: 'cf-chia', name: 'Semente de chia', kcalPer100g: 486, defaultGrams: 20, group: 'Pães e Grãos' },
-  { id: 'cf-linhaca', name: 'Linhaça dourada / marrom', kcalPer100g: 534, defaultGrams: 20, group: 'Pães e Grãos' },
-  { id: 'cf-farinha-amendoas', name: 'Farinha de amêndoas', kcalPer100g: 571, defaultGrams: 30, group: 'Pães e Grãos' },
-  { id: 'cf-farinha-amendoim', name: 'Farinha de amendoim', kcalPer100g: 410, defaultGrams: 30, group: 'Pães e Grãos' },
-  { id: 'cf-tapioca', name: 'Goma de tapioca hidratada', kcalPer100g: 240, defaultGrams: 60, group: 'Pães e Grãos' },
-  { id: 'cf-leite-integral', name: 'Leite integral', kcalPer100g: 61, defaultGrams: 200, group: 'Laticínios' },
-  { id: 'cf-leite-desnatado', name: 'Leite desnatado', kcalPer100g: 35, defaultGrams: 200, group: 'Laticínios' },
-  { id: 'cf-iogurte-natural', name: 'Iogurte natural', kcalPer100g: 61, defaultGrams: 170, group: 'Laticínios' },
-  { id: 'cf-queijo-mucarela', name: 'Queijo muçarela', kcalPer100g: 330, defaultGrams: 30, group: 'Laticínios' },
-  { id: 'cf-requeijao', name: 'Requeijão cremoso', kcalPer100g: 257, defaultGrams: 30, group: 'Laticínios' },
-  { id: 'cf-brocolis', name: 'Brócolis cozido', kcalPer100g: 35, defaultGrams: 100, group: 'Vegetais' },
-  { id: 'cf-alface-tomate', name: 'Salada (alface e tomate)', kcalPer100g: 18, defaultGrams: 100, group: 'Vegetais' }
+  { id: 'cf-arroz-branco', name: 'Arroz branco cozido', kcalPer100g: 128, protein100: 2.5, carbs100: 28.1, fat100: 0.2, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-arroz-integral', name: 'Arroz integral cozido', kcalPer100g: 124, protein100: 2.6, carbs100: 25.8, fat100: 1.0, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-feijao-carioca', name: 'Feijão carioca cozido', kcalPer100g: 76, protein100: 4.8, carbs100: 13.6, fat100: 0.5, defaultGrams: 120, group: 'Leguminosas' },
+  { id: 'cf-feijao-preto', name: 'Feijão preto cozido', kcalPer100g: 77, protein100: 4.5, carbs100: 14.0, fat100: 0.5, defaultGrams: 120, group: 'Leguminosas' },
+  { id: 'cf-macarrao', name: 'Macarrão cozido', kcalPer100g: 131, protein100: 5.0, carbs100: 25.0, fat100: 1.1, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-batata-doce', name: 'Batata-doce cozida', kcalPer100g: 77, protein100: 0.6, carbs100: 18.4, fat100: 0.1, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-batata-inglesa', name: 'Batata inglesa cozida', kcalPer100g: 52, protein100: 1.2, carbs100: 11.9, fat100: 0.1, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-mandioca', name: 'Mandioca / Aipim cozido', kcalPer100g: 125, protein100: 0.6, carbs100: 30.1, fat100: 0.3, defaultGrams: 120, group: 'Carboidratos' },
+  { id: 'cf-cuscuz', name: 'Cuscuz de milho cozido', kcalPer100g: 113, protein100: 2.2, carbs100: 25.3, fat100: 0.7, defaultGrams: 150, group: 'Carboidratos' },
+  { id: 'cf-frango-peito', name: 'Peito de frango grelhado', kcalPer100g: 159, protein100: 32.0, carbs100: 0.0, fat100: 2.5, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-frango-coxa', name: 'Coxa / Sobrecoxa de frango', kcalPer100g: 215, protein100: 26.0, carbs100: 0.0, fat100: 11.5, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-carne-patinho', name: 'Carne bovina (patinho) cozida', kcalPer100g: 219, protein100: 35.9, carbs100: 0.0, fat100: 7.3, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-carne-acem', name: 'Carne bovina (acém) cozida', kcalPer100g: 215, protein100: 26.7, carbs100: 0.0, fat100: 11.0, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-carne-moida', name: 'Carne moída refogada', kcalPer100g: 212, protein100: 26.0, carbs100: 0.0, fat100: 11.2, defaultGrams: 120, group: 'Proteínas' },
+  { id: 'cf-tilapia', name: 'Filé de tilápia / peixe', kcalPer100g: 128, protein100: 26.2, carbs100: 0.0, fat100: 2.7, defaultGrams: 150, group: 'Proteínas' },
+  { id: 'cf-ovo-cozido', name: 'Ovo cozido', kcalPer100g: 155, protein100: 13.0, carbs100: 1.1, fat100: 10.6, defaultGrams: 100, group: 'Proteínas' },
+  { id: 'cf-ovo-mexido', name: 'Ovo mexido', kcalPer100g: 166, protein100: 11.5, carbs100: 1.6, fat100: 12.2, defaultGrams: 100, group: 'Proteínas' },
+  { id: 'cf-whey', name: 'Whey protein (em pó)', kcalPer100g: 400, protein100: 80.0, carbs100: 10.0, fat100: 4.5, defaultGrams: 30, group: 'Proteínas' },
+  { id: 'cf-banana-prata', name: 'Banana prata / nanica', kcalPer100g: 89, protein100: 1.3, carbs100: 22.8, fat100: 0.1, defaultGrams: 100, group: 'Frutas' },
+  { id: 'cf-maca', name: 'Maçã', kcalPer100g: 56, protein100: 0.3, carbs100: 14.8, fat100: 0.1, defaultGrams: 130, group: 'Frutas' },
+  { id: 'cf-mamao', name: 'Mamão papaia / formosa', kcalPer100g: 43, protein100: 0.5, carbs100: 10.8, fat100: 0.1, defaultGrams: 150, group: 'Frutas' },
+  { id: 'cf-abacate', name: 'Abacate', kcalPer100g: 160, protein100: 2.0, carbs100: 8.5, fat100: 14.7, defaultGrams: 100, group: 'Frutas' },
+  { id: 'cf-laranja', name: 'Laranja', kcalPer100g: 47, protein100: 0.9, carbs100: 11.8, fat100: 0.1, defaultGrams: 140, group: 'Frutas' },
+  { id: 'cf-morango', name: 'Morango', kcalPer100g: 32, protein100: 0.7, carbs100: 7.7, fat100: 0.3, defaultGrams: 120, group: 'Frutas' },
+  { id: 'cf-azeite', name: 'Azeite de oliva', kcalPer100g: 884, protein100: 0.0, carbs100: 0.0, fat100: 100.0, defaultGrams: 15, group: 'Gorduras' },
+  { id: 'cf-manteiga', name: 'Manteiga', kcalPer100g: 717, protein100: 0.9, carbs100: 0.1, fat100: 81.1, defaultGrams: 15, group: 'Gorduras' },
+  { id: 'cf-amendoim-pasta', name: 'Pasta de amendoim', kcalPer100g: 588, protein100: 25.0, carbs100: 20.0, fat100: 50.0, defaultGrams: 30, group: 'Gorduras' },
+  { id: 'cf-castanha-caju', name: 'Castanha de caju / Pará', kcalPer100g: 570, protein100: 18.0, carbs100: 29.0, fat100: 44.0, defaultGrams: 30, group: 'Gorduras' },
+  { id: 'cf-pao-frances', name: 'Pão francês', kcalPer100g: 300, protein100: 8.0, carbs100: 58.6, fat100: 3.1, defaultGrams: 50, group: 'Pães e Grãos' },
+  { id: 'cf-pao-forma', name: 'Pão de forma integral / branco', kcalPer100g: 253, protein100: 9.4, carbs100: 49.0, fat100: 3.0, defaultGrams: 50, group: 'Pães e Grãos' },
+  { id: 'cf-aveia-flocos', name: 'Aveia em flocos', kcalPer100g: 394, protein100: 13.9, carbs100: 66.6, fat100: 8.5, defaultGrams: 40, group: 'Pães e Grãos' },
+  { id: 'cf-cacau-po', name: 'Cacau em pó (100%)', kcalPer100g: 228, protein100: 19.6, carbs100: 57.9, fat100: 13.7, defaultGrams: 15, group: 'Pães e Grãos' },
+  { id: 'cf-chia', name: 'Semente de chia', kcalPer100g: 486, protein100: 16.5, carbs100: 42.1, fat100: 30.7, defaultGrams: 20, group: 'Pães e Grãos' },
+  { id: 'cf-linhaca', name: 'Linhaça dourada / marrom', kcalPer100g: 534, protein100: 18.3, carbs100: 28.9, fat100: 42.2, defaultGrams: 20, group: 'Pães e Grãos' },
+  { id: 'cf-farinha-amendoas', name: 'Farinha de amêndoas', kcalPer100g: 571, protein100: 21.0, carbs100: 21.5, fat100: 50.0, defaultGrams: 30, group: 'Pães e Grãos' },
+  { id: 'cf-farinha-amendoim', name: 'Farinha de amendoim', kcalPer100g: 410, protein100: 34.0, carbs100: 30.0, fat100: 16.0, defaultGrams: 30, group: 'Pães e Grãos' },
+  { id: 'cf-tapioca', name: 'Goma de tapioca hidratada', kcalPer100g: 240, protein100: 0.2, carbs100: 60.0, fat100: 0.0, defaultGrams: 60, group: 'Pães e Grãos' },
+  { id: 'cf-leite-integral', name: 'Leite integral', kcalPer100g: 61, protein100: 3.2, carbs100: 4.7, fat100: 3.3, defaultGrams: 200, group: 'Laticínios' },
+  { id: 'cf-leite-desnatado', name: 'Leite desnatado', kcalPer100g: 35, protein100: 3.4, carbs100: 4.9, fat100: 0.2, defaultGrams: 200, group: 'Laticínios' },
+  { id: 'cf-iogurte-natural', name: 'Iogurte natural', kcalPer100g: 61, protein100: 4.1, carbs100: 6.0, fat100: 2.3, defaultGrams: 170, group: 'Laticínios' },
+  { id: 'cf-queijo-mucarela', name: 'Queijo muçarela', kcalPer100g: 330, protein100: 22.6, carbs100: 3.0, fat100: 25.2, defaultGrams: 30, group: 'Laticínios' },
+  { id: 'cf-requeijao', name: 'Requeijão cremoso', kcalPer100g: 257, protein100: 9.6, carbs100: 2.4, fat100: 23.4, defaultGrams: 30, group: 'Laticínios' },
+  { id: 'cf-brocolis', name: 'Brócolis cozido', kcalPer100g: 35, protein100: 2.4, carbs100: 7.2, fat100: 0.4, defaultGrams: 100, group: 'Vegetais' },
+  { id: 'cf-alface-tomate', name: 'Salada (alface e tomate)', kcalPer100g: 18, protein100: 1.0, carbs100: 3.5, fat100: 0.2, defaultGrams: 100, group: 'Vegetais' }
 ];
 
 const MEAL_COLOR_PALETTE = [
@@ -419,6 +419,121 @@ const computeCalculatedPhaseTargets = ({
     maintenance,
     bulking: round10(maintenance * 1.12)
   };
+};
+
+const getBmiMacroTargets = (weightKg, bmiVal, calorieGoal) => {
+  const w = Math.max(40, Math.min(220, parseFloat(weightKg) || 69));
+  const bmiNum = parseFloat(bmiVal) || 22.5;
+  const kcal = Math.max(1200, Math.round(Number(calorieGoal) || 2500));
+
+  const proteinPerKg = bmiNum < 18.5 ? 1.85 : bmiNum >= 25.0 ? 1.65 : 1.9;
+  const rawProteinG = Math.round(w * proteinPerKg);
+  const maxProteinG = Math.round((kcal * 0.28) / 4);
+  const proteinG = Math.max(85, Math.min(rawProteinG, maxProteinG));
+
+  const fatPct = bmiNum >= 25.0 ? 0.25 : 0.22;
+  const fatG = Math.max(40, Math.round((kcal * fatPct) / 9));
+
+  const remainingKcal = Math.max(200, kcal - proteinG * 4 - fatG * 9);
+  const carbsG = Math.max(80, Math.round(remainingKcal / 4));
+
+  return {
+    proteinG,
+    carbsG,
+    fatG
+  };
+};
+
+const estimateMacrosForEntry = ({ name = '', kcal = 0, icon = 'meal' }) => {
+  const k = Math.max(0, Number(kcal) || 0);
+  if (k <= 0) return { protein: 0, carbs: 0, fat: 0 };
+  const lower = String(name || '').toLowerCase();
+
+  const matchedFood = COMMON_FOODS_100G.find((f) => {
+    const fn = f.name.toLowerCase();
+    return lower.startsWith(fn) || fn.startsWith(lower.split('(')[0].trim());
+  });
+  if (matchedFood && matchedFood.kcalPer100g > 0) {
+    const ratio = k / matchedFood.kcalPer100g;
+    return {
+      protein: Math.round((matchedFood.protein100 || 0) * ratio * 10) / 10,
+      carbs: Math.round((matchedFood.carbs100 || 0) * ratio * 10) / 10,
+      fat: Math.round((matchedFood.fat100 || 0) * ratio * 10) / 10
+    };
+  }
+
+  const split =
+    icon === 'protein'
+      ? { p: 0.48, c: 0.14, f: 0.38 }
+      : icon === 'fruit'
+        ? { p: 0.06, c: 0.86, f: 0.08 }
+        : icon === 'snack'
+          ? { p: 0.16, c: 0.58, f: 0.26 }
+          : { p: 0.26, c: 0.50, f: 0.24 };
+
+  return {
+    protein: Math.round(((k * split.p) / 4) * 10) / 10,
+    carbs: Math.round(((k * split.c) / 4) * 10) / 10,
+    fat: Math.round(((k * split.f) / 9) * 10) / 10
+  };
+};
+
+const estimateDrinkMetrics = ({ name = '', amountMl = 0, icon = 'water', sugarG, liquidKcal, caffeineMg }) => {
+  const ml = Math.max(0, Number(amountMl) || 0);
+  if (
+    Number.isFinite(Number(sugarG)) &&
+    Number.isFinite(Number(liquidKcal)) &&
+    Number.isFinite(Number(caffeineMg))
+  ) {
+    return {
+      sugarG: Math.max(0, Number(sugarG)),
+      liquidKcal: Math.max(0, Number(liquidKcal)),
+      caffeineMg: Math.max(0, Number(caffeineMg))
+    };
+  }
+
+  const lower = String(name || '').toLowerCase();
+  if (icon === 'water' || lower.includes('água') || lower.includes('agua')) {
+    return { sugarG: 0, liquidKcal: 0, caffeineMg: 0 };
+  }
+  if (icon === 'coffee' || lower.includes('café') || lower.includes('cafe') || lower.includes('expresso')) {
+    return {
+      sugarG: lower.includes('adoç') || lower.includes('leite') ? Math.round((ml / 100) * 4 * 10) / 10 : 0,
+      liquidKcal: lower.includes('leite') ? Math.round((ml / 100) * 35) : Math.round((ml / 100) * 2),
+      caffeineMg: Math.round((ml / 100) * 55)
+    };
+  }
+  if (lower.includes('energético') || lower.includes('energetico') || lower.includes('pré-treino') || lower.includes('pre-treino')) {
+    return {
+      sugarG: lower.includes('zero') ? 0 : Math.round((ml / 100) * 11 * 10) / 10,
+      liquidKcal: lower.includes('zero') ? 4 : Math.round((ml / 100) * 45),
+      caffeineMg: Math.round((ml / 100) * 32)
+    };
+  }
+  if (icon === 'soda' || lower.includes('refrigerante') || lower.includes('cola')) {
+    const isZero = lower.includes('zero') || lower.includes('diet');
+    const isCola = lower.includes('cola') || lower.includes('coca') || lower.includes('pepsi');
+    return {
+      sugarG: isZero ? 0 : Math.round((ml / 100) * 10.6 * 10) / 10,
+      liquidKcal: isZero ? 0 : Math.round((ml / 100) * 42),
+      caffeineMg: isCola ? Math.round((ml / 100) * 10) : 0
+    };
+  }
+  if (icon === 'juice' || lower.includes('suco') || lower.includes('vitamina') || lower.includes('leite') || lower.includes('iogurte')) {
+    return {
+      sugarG: Math.round((ml / 100) * 9.5 * 10) / 10,
+      liquidKcal: Math.round((ml / 100) * 46),
+      caffeineMg: 0
+    };
+  }
+  if (lower.includes('chá') || lower.includes('cha') || lower.includes('mate') || lower.includes('verde')) {
+    return {
+      sugarG: 0,
+      liquidKcal: 2,
+      caffeineMg: Math.round((ml / 100) * 20)
+    };
+  }
+  return { sugarG: 0, liquidKcal: 0, caffeineMg: 0 };
 };
 
 const getBmiCalorieGuidance = (bmiVal, currentGoal, phaseTargets) => {
@@ -4821,9 +4936,10 @@ export default function App() {
   const waterPercent = Math.min(100, Math.round((totalWaterMl / Math.max(1, state.waterGoal)) * 100));
   const lastDrinkColor = todayLogs.length > 0 ? todayLogs[0].color : '#38BDF8';
 
-  const consumeDrink = ({ name, amountMl, icon, color }) => {
+  const consumeDrink = ({ name, amountMl, icon, color, sugarG, liquidKcal, caffeineMg }) => {
     const ml = Number(amountMl) || 0;
     if (ml <= 0) return;
+    const metrics = estimateDrinkMetrics({ name, amountMl: ml, icon, sugarG, liquidKcal, caffeineMg });
     const now = new Date();
     const timeStr =
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
@@ -4831,6 +4947,9 @@ export default function App() {
       id: 'wlog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
       name: name || 'Bebida',
       amountMl: ml,
+      sugarG: metrics.sugarG,
+      liquidKcal: metrics.liquidKcal,
+      caffeineMg: metrics.caffeineMg,
       icon: icon || 'water',
       color: color || '#38BDF8',
       time: timeStr
@@ -4960,9 +5079,13 @@ export default function App() {
   const remainingCalories = Math.max(0, calorieGoalSafe - totalCaloriesToday);
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
 
-  const consumeCalories = ({ name, kcal, icon, color }) => {
+  const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
     const amount = Math.round(Number(kcal) || 0);
     if (amount <= 0) return;
+    const est = estimateMacrosForEntry({ name, kcal: amount, icon });
+    const cleanProtein = Number.isFinite(Number(protein)) ? Math.round(Number(protein) * 10) / 10 : est.protein;
+    const cleanCarbs = Number.isFinite(Number(carbs)) ? Math.round(Number(carbs) * 10) / 10 : est.carbs;
+    const cleanFat = Number.isFinite(Number(fat)) ? Math.round(Number(fat) * 10) / 10 : est.fat;
     const now = new Date();
     const timeStr =
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
@@ -4970,6 +5093,9 @@ export default function App() {
       id: 'clog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
       name: name || 'Refeição',
       kcal: amount,
+      protein: cleanProtein,
+      carbs: cleanCarbs,
+      fat: cleanFat,
       icon: icon || 'meal',
       color: color || '#FB923C',
       time: timeStr
@@ -5057,9 +5183,20 @@ export default function App() {
         return;
       }
       const computedKcal = calcKcalFromGrams(gVal, k100Val);
+      const matchedDbFood = [...(Array.isArray(state.customFoods100g) ? state.customFoods100g : []), ...COMMON_FOODS_100G].find(
+        (f) => f.name.toLowerCase() === baseName.toLowerCase()
+      );
+      const macroProps = matchedDbFood && Number.isFinite(Number(matchedDbFood.protein100))
+        ? {
+            protein: Math.round(((gVal / 100) * matchedDbFood.protein100) * 10) / 10,
+            carbs: Math.round(((gVal / 100) * matchedDbFood.carbs100) * 10) / 10,
+            fat: Math.round(((gVal / 100) * matchedDbFood.fat100) * 10) / 10
+          }
+        : {};
       consumeCalories({
         name: `${baseName} (${gVal}g)`,
         kcal: computedKcal,
+        ...macroProps,
         icon: 'fruit',
         color: '#22C55E'
       });
@@ -11447,85 +11584,176 @@ export default function App() {
               {renderPhaseTargetsAndActivityBlock()}
             </section>
 
-            <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-6 flex flex-col items-center">
-              <div className="w-full flex items-center justify-between mb-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      calorieRingColorMode:
-                        prev.calorieRingColorMode === 'segments' ? 'lastMeal' : 'segments'
-                    }))
-                  }
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300"
-                >
-                  {state.calorieRingColorMode === 'segments'
-                    ? 'Anel: Cores das refeições'
-                    : 'Anel: Última refeição'}
-                </button>
-              </div>
+            {(() => {
+              const macroTargets = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
+              const macroTotals = todayCalorieLogs.reduce(
+                (acc, item) => {
+                  const est =
+                    Number.isFinite(Number(item.protein)) &&
+                    Number.isFinite(Number(item.carbs)) &&
+                    Number.isFinite(Number(item.fat))
+                      ? {
+                          protein: Number(item.protein) || 0,
+                          carbs: Number(item.carbs) || 0,
+                          fat: Number(item.fat) || 0
+                        }
+                      : estimateMacrosForEntry(item);
+                  return {
+                    protein: acc.protein + est.protein,
+                    carbs: acc.carbs + est.carbs,
+                    fat: acc.fat + est.fat
+                  };
+                },
+                { protein: 0, carbs: 0, fat: 0 }
+              );
 
-              <div className="relative w-40 h-40 flex items-center justify-center my-0.5">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
-                  <circle
-                    cx="104"
-                    cy="104"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="#18181B"
-                    strokeWidth="12"
-                  />
+              const macroRows = [
+                {
+                  id: 'protein',
+                  label: 'Proteínas',
+                  current: Math.round(macroTotals.protein),
+                  target: macroTargets.proteinG,
+                  barColor: '#38BDF8',
+                  iconColor: 'text-sky-400',
+                  IconComp: Utensils
+                },
+                {
+                  id: 'carbs',
+                  label: 'Carboidratos',
+                  current: Math.round(macroTotals.carbs),
+                  target: macroTargets.carbsG,
+                  barColor: '#FB923C',
+                  iconColor: 'text-orange-400',
+                  IconComp: Sparkles
+                },
+                {
+                  id: 'fat',
+                  label: 'Gorduras',
+                  current: Math.round(macroTotals.fat),
+                  target: macroTargets.fatG,
+                  barColor: '#A855F7',
+                  iconColor: 'text-purple-400',
+                  IconComp: Droplets
+                }
+              ];
 
-                  {state.calorieRingColorMode === 'segments' ? (
-                    calorieRingSegments.map((seg) => (
-                      <circle
-                        key={seg.id}
-                        cx="104"
-                        cy="104"
-                        r={ringRadius}
-                        fill="none"
-                        stroke={seg.color}
-                        strokeWidth="12"
-                        strokeLinecap="round"
-                        strokeDasharray={seg.dashArray}
-                        strokeDashoffset={seg.dashOffset}
-                      />
-                    ))
-                  ) : (
-                    <circle
-                      cx="104"
-                      cy="104"
-                      r={ringRadius}
-                      fill="none"
-                      stroke={lastMealColor}
-                      strokeWidth="12"
-                      strokeLinecap="round"
-                      strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
-                    />
-                  )}
-                </svg>
+              return (
+                <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          calorieRingColorMode:
+                            prev.calorieRingColorMode === 'segments' ? 'lastMeal' : 'segments'
+                        }))
+                      }
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300"
+                    >
+                      {state.calorieRingColorMode === 'segments'
+                        ? 'Anel: Cores das refeições'
+                        : 'Anel: Última refeição'}
+                    </button>
 
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                  <span className="text-2xl font-bold tabular-nums text-zinc-100 leading-tight">
-                    {totalCaloriesToday.toLocaleString('pt-BR')}
-                  </span>
-                  <span className="text-xs font-medium text-orange-300">kcal hoje</span>
-                  <span className="text-[10px] text-zinc-400 mt-0.5 tabular-nums leading-tight">
-                    de {formatKcalLabel(state.calorieGoal)} • restam {remainingCalories}
-                  </span>
-                </div>
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomMealForm(!showCustomMealForm)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 font-extrabold text-[11px] transition active:scale-95"
+                      title="Criar nova porção"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Nova porção</span>
+                    </button>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setShowCustomMealForm(!showCustomMealForm)}
-                className="mt-2 w-10 h-10 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
-                title="Criar porção personalizada"
-              >
-                <Plus className="w-5 h-5 stroke-[2.5]" />
-              </button>
-            </section>
+                  <div className="flex items-center gap-3.5">
+                    <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                      <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
+                        <circle
+                          cx="104"
+                          cy="104"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="#18181B"
+                          strokeWidth="14"
+                        />
+
+                        {state.calorieRingColorMode === 'segments' ? (
+                          calorieRingSegments.map((seg) => (
+                            <circle
+                              key={seg.id}
+                              cx="104"
+                              cy="104"
+                              r={ringRadius}
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth="14"
+                              strokeLinecap="round"
+                              strokeDasharray={seg.dashArray}
+                              strokeDashoffset={seg.dashOffset}
+                            />
+                          ))
+                        ) : (
+                          <circle
+                            cx="104"
+                            cy="104"
+                            r={ringRadius}
+                            fill="none"
+                            stroke={lastMealColor}
+                            strokeWidth="14"
+                            strokeLinecap="round"
+                            strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
+                          />
+                        )}
+                      </svg>
+
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                        <Flame className="w-4 h-4 text-orange-400 mb-0.5" />
+                        <span className="text-xl font-extrabold tabular-nums text-zinc-100 leading-none">
+                          {totalCaloriesToday.toLocaleString('pt-BR')}
+                        </span>
+                        <span className="text-[11px] font-semibold text-zinc-300 mt-0.5 leading-none">
+                          kcal
+                        </span>
+                        <span className="text-[10px] text-zinc-400 mt-1 tabular-nums leading-none">
+                          de {formatKcalLabel(state.calorieGoal)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 min-w-0 pl-3 border-l border-zinc-800/80 space-y-2.5">
+                      {macroRows.map((mr) => {
+                        const pct = mr.target > 0 ? Math.min(100, Math.round((mr.current / mr.target) * 100)) : 0;
+                        const IconEl = mr.IconComp;
+                        return (
+                          <div key={mr.id} className="space-y-1">
+                            <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
+                                <IconEl className={'w-3.5 h-3.5 shrink-0 ' + mr.iconColor} />
+                                <span className="truncate">{mr.label}</span>
+                              </span>
+                              <span className="font-bold text-zinc-100 shrink-0">
+                                {mr.current} / {mr.target} g
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{ width: pct + '%', backgroundColor: mr.barColor }}
+                              />
+                            </div>
+                            <div className="text-right text-[10px] font-semibold text-zinc-400 tabular-nums leading-none">
+                              {pct}%
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
 
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -12322,112 +12550,197 @@ export default function App() {
               )}
             </section>
 
-            <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-6 flex flex-col items-center">
-              <div className="w-full flex items-center justify-between mb-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      ringColorMode:
-                        prev.ringColorMode === 'segments' ? 'lastDrink' : 'segments'
-                    }))
-                  }
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300"
-                >
-                  {state.ringColorMode === 'segments'
-                    ? 'Anel: Cores das bebidas'
-                    : 'Anel: Última bebida'}
-                </button>
+            {(() => {
+              const drinkTotals = todayLogs.reduce(
+                (acc, item) => {
+                  const m = estimateDrinkMetrics(item);
+                  return {
+                    sugarG: acc.sugarG + m.sugarG,
+                    liquidKcal: acc.liquidKcal + m.liquidKcal,
+                    caffeineMg: acc.caffeineMg + m.caffeineMg
+                  };
+                },
+                { sugarG: 0, liquidKcal: 0, caffeineMg: 0 }
+              );
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        waterGoal: clampWaterGoal(prev.waterGoal - 250)
-                      }))
-                    }
-                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        waterGoal: clampWaterGoal(prev.waterGoal + 250)
-                      }))
-                    }
-                    className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+              const sugarTargetG = Math.max(25, Math.round((calorieGoalSafe * 0.05) / 4));
+              const liquidKcalTarget = Math.max(200, Math.round(calorieGoalSafe * 0.12));
+              const caffeineTargetMg = Math.min(400, Math.max(200, Math.round((parseFloat(state.profile.weight) || 69) * 5.5)));
 
-              <div className="relative w-40 h-40 flex items-center justify-center my-0.5">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
-                  <circle
-                    cx="104"
-                    cy="104"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="#18181B"
-                    strokeWidth="12"
-                  />
+              const drinkMetricRows = [
+                {
+                  id: 'sugar',
+                  label: 'Açúcares',
+                  currentLabel: `${Math.round(drinkTotals.sugarG)} / ${sugarTargetG} g`,
+                  pct: Math.min(100, Math.round((drinkTotals.sugarG / Math.max(1, sugarTargetG)) * 100)),
+                  barColor: '#F43F5E',
+                  iconColor: 'text-rose-400',
+                  IconComp: Cookie
+                },
+                {
+                  id: 'liquid_kcal',
+                  label: 'Calorias líquidas',
+                  currentLabel: `${Math.round(drinkTotals.liquidKcal)} / ${liquidKcalTarget} kcal`,
+                  pct: Math.min(100, Math.round((drinkTotals.liquidKcal / Math.max(1, liquidKcalTarget)) * 100)),
+                  barColor: '#38BDF8',
+                  iconColor: 'text-sky-400',
+                  IconComp: Flame
+                },
+                {
+                  id: 'caffeine',
+                  label: 'Cafeína',
+                  currentLabel: `${Math.round(drinkTotals.caffeineMg)} / ${caffeineTargetMg} mg`,
+                  pct: Math.min(100, Math.round((drinkTotals.caffeineMg / Math.max(1, caffeineTargetMg)) * 100)),
+                  barColor: '#F59E0B',
+                  iconColor: 'text-amber-400',
+                  IconComp: Coffee
+                }
+              ];
 
-                  {state.ringColorMode === 'segments' ? (
-                    ringSegments.map((seg) => (
-                      <circle
-                        key={seg.id}
-                        cx="104"
-                        cy="104"
-                        r={ringRadius}
-                        fill="none"
-                        stroke={seg.color}
-                        strokeWidth="12"
-                        strokeLinecap="round"
-                        strokeDasharray={seg.dashArray}
-                        strokeDashoffset={seg.dashOffset}
-                      />
-                    ))
-                  ) : (
-                    <circle
-                      cx="104"
-                      cy="104"
-                      r={ringRadius}
-                      fill="none"
-                      stroke={lastDrinkColor}
-                      strokeWidth="12"
-                      strokeLinecap="round"
-                      strokeDasharray={(waterPercent / 100) * ringCircumference + ' ' + ringCircumference}
-                    />
-                  )}
-                </svg>
+              return (
+                <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          ringColorMode:
+                            prev.ringColorMode === 'segments' ? 'lastDrink' : 'segments'
+                        }))
+                      }
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300"
+                    >
+                      {state.ringColorMode === 'segments'
+                        ? 'Anel: Cores das bebidas'
+                        : 'Anel: Última bebida'}
+                    </button>
 
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                  <span className="text-2xl font-bold tabular-nums text-zinc-100 leading-tight">
-                    {totalWaterMl} ml
-                  </span>
-                  <span className="text-xs font-medium text-zinc-300">bebido</span>
-                  <span className="text-[10px] text-zinc-400 mt-0.5 tabular-nums leading-tight">
-                    de um total de {formatVolumeLabel(state.waterGoal)}
-                  </span>
-                </div>
-              </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            waterGoal: clampWaterGoal(prev.waterGoal - 250)
+                          }))
+                        }
+                        className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
+                        title="Reduzir meta de água"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            waterGoal: clampWaterGoal(prev.waterGoal + 250)
+                          }))
+                        }
+                        className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
+                        title="Aumentar meta de água"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomDrinkForm(!showCustomDrinkForm)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500 hover:bg-sky-400 text-zinc-950 font-extrabold text-[11px] transition active:scale-95"
+                        title="Criar bebida personalizada"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>Bebida</span>
+                      </button>
+                    </div>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setShowCustomDrinkForm(!showCustomDrinkForm)}
-                className="mt-2 w-10 h-10 rounded-full bg-sky-500 hover:bg-sky-400 text-zinc-950 flex items-center justify-center shadow-lg transition active:scale-95"
-                title="Criar bebida personalizada"
-              >
-                <Plus className="w-5 h-5 stroke-[2.5]" />
-              </button>
-            </section>
+                  <div className="flex items-center gap-3.5">
+                    <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                      <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
+                        <circle
+                          cx="104"
+                          cy="104"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="#18181B"
+                          strokeWidth="14"
+                        />
+
+                        {state.ringColorMode === 'segments' ? (
+                          ringSegments.map((seg) => (
+                            <circle
+                              key={seg.id}
+                              cx="104"
+                              cy="104"
+                              r={ringRadius}
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth="14"
+                              strokeLinecap="round"
+                              strokeDasharray={seg.dashArray}
+                              strokeDashoffset={seg.dashOffset}
+                            />
+                          ))
+                        ) : (
+                          <circle
+                            cx="104"
+                            cy="104"
+                            r={ringRadius}
+                            fill="none"
+                            stroke={lastDrinkColor}
+                            strokeWidth="14"
+                            strokeLinecap="round"
+                            strokeDasharray={(waterPercent / 100) * ringCircumference + ' ' + ringCircumference}
+                          />
+                        )}
+                      </svg>
+
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                        <Droplets className="w-4 h-4 text-sky-400 mb-0.5" />
+                        <span className="text-xl font-extrabold tabular-nums text-zinc-100 leading-none">
+                          {totalWaterMl}
+                        </span>
+                        <span className="text-[11px] font-semibold text-sky-300 mt-0.5 leading-none">
+                          ml
+                        </span>
+                        <span className="text-[10px] text-zinc-400 mt-1 tabular-nums leading-none">
+                          de {formatVolumeLabel(state.waterGoal)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 min-w-0 pl-3 border-l border-zinc-800/80 space-y-2.5">
+                      {drinkMetricRows.map((dm) => {
+                        const IconEl = dm.IconComp;
+                        return (
+                          <div key={dm.id} className="space-y-1">
+                            <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
+                                <IconEl className={'w-3.5 h-3.5 shrink-0 ' + dm.iconColor} />
+                                <span className="truncate">{dm.label}</span>
+                              </span>
+                              <span className="font-bold text-zinc-100 shrink-0">
+                                {dm.currentLabel}
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{ width: dm.pct + '%', backgroundColor: dm.barColor }}
+                              />
+                            </div>
+                            <div className="text-right text-[10px] font-semibold text-zinc-400 tabular-nums leading-none">
+                              {dm.pct}%
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
 
             {showCustomDrinkForm && (
               <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
