@@ -5838,48 +5838,48 @@ export default function App() {
 
       if (globalSearchOpen) {
         setGlobalSearchOpen(false);
-        return;
+        return 'closed_modal';
       }
       if (editingRoutineTemplateId) {
         closeEditRoutineTemplate();
-        return;
+        return 'closed_modal';
       }
       if (workoutSharePreviewLog) {
         setWorkoutSharePreviewLog(null);
-        return;
+        return 'closed_modal';
       }
       if (showNewRoutineModal) {
         setShowNewRoutineModal(false);
-        return;
+        return 'closed_modal';
       }
       if (showExercisePicker) {
         setShowExercisePicker(false);
-        return;
+        return 'closed_modal';
       }
       if (typeof editingNoteId !== 'undefined' && editingNoteId) {
         setEditingNoteId(null);
-        return;
+        return 'closed_modal';
       }
       if (typeof editingTodoId !== 'undefined' && editingTodoId) {
         setEditingTodoId(null);
-        return;
+        return 'closed_modal';
       }
 
       const now = Date.now();
       if (now - lastBackPressRef.current < 2000) {
         lastBackPressRef.current = 0;
         try {
-          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
-            window.Capacitor.Plugins.App.exitApp();
-            return;
+          if (typeof NativeAlarm !== 'undefined' && NativeAlarm && typeof NativeAlarm.minimizeApp === 'function') {
+            NativeAlarm.minimizeApp();
+            return 'exited';
           }
         } catch (err) {
           // fallback below
         }
         try {
-          if (typeof NativeAlarm !== 'undefined' && NativeAlarm && typeof NativeAlarm.minimizeApp === 'function') {
-            NativeAlarm.minimizeApp();
-            return;
+          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
+            window.Capacitor.Plugins.App.exitApp();
+            return 'exited';
           }
         } catch (err) {
           // fallback below
@@ -5887,12 +5887,27 @@ export default function App() {
       } else {
         lastBackPressRef.current = now;
         triggerToast('Pressione voltar novamente para sair');
+        return 'prompted_exit';
       }
+      return 'handled';
     };
+
+    try {
+      window.__apexpulseHandleBack = handleAndroidBackButton;
+    } catch (err) {
+      // ignore
+    }
 
     document.addEventListener('backbutton', handleAndroidBackButton, false);
     return () => {
       document.removeEventListener('backbutton', handleAndroidBackButton, false);
+      try {
+        if (window.__apexpulseHandleBack === handleAndroidBackButton) {
+          delete window.__apexpulseHandleBack;
+        }
+      } catch (err) {
+        // ignore
+      }
     };
   }, [
     globalSearchOpen,
