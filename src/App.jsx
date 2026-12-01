@@ -10640,9 +10640,11 @@ export default function App() {
                                   />
                                 </div>
                                 <span className="block text-[10px] text-zinc-500 truncate">
-                                  {fm.scheduledOneOff > 0
-                                    ? `+${formatBRL(fm.scheduledOneOff)} avulso`
-                                    : 'Só fixas'}
+                                  {fm.totalProjected <= 0
+                                    ? 'Sem lançamentos'
+                                    : fm.scheduledOneOff > 0
+                                      ? `+${formatBRL(fm.scheduledOneOff)} avulsos`
+                                      : 'Despesas fixas'}
                                 </span>
                               </div>
                             );
@@ -11254,7 +11256,7 @@ export default function App() {
                           : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
-                      g / 100g
+                      Gramas
                     </button>
                     <button
                       type="button"
@@ -11272,22 +11274,22 @@ export default function App() {
 
                 {quickFoodMode === 'grams' ? (
                   <div className="flex items-center gap-2">
-                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1 min-w-0">
                       <input
                         type="text"
                         inputMode="numeric"
                         placeholder="Peso"
                         value={quickFoodGramsDraft}
                         onChange={(e) => setQuickFoodGramsDraft(e.target.value)}
-                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                        className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
-                      <span className="text-[11px] text-zinc-400 ml-1">g</span>
+                      <span className="text-[11px] text-zinc-400 ml-1 shrink-0">g</span>
                     </div>
-                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1 min-w-0">
                       <input
                         type="text"
                         inputMode="numeric"
-                        placeholder="Por 100g"
+                        placeholder="Ex: 130"
                         value={quickFoodKcal100Draft}
                         onChange={(e) => setQuickFoodKcal100Draft(e.target.value)}
                         onKeyDown={(e) => {
@@ -11296,9 +11298,9 @@ export default function App() {
                             e.currentTarget.blur();
                           }
                         }}
-                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                        className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
-                      <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap">kcal/100g</span>
+                      <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap shrink-0">kcal/100g</span>
                     </div>
                     <button
                       type="button"
@@ -11380,7 +11382,7 @@ export default function App() {
                             : 'text-zinc-400 hover:text-zinc-200'
                         )}
                       >
-                        Gramas (g)
+                        Gramas
                       </button>
                       <button
                         type="button"
