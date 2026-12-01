@@ -2239,6 +2239,65 @@ public class MainActivity extends BridgeActivity {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
         requestFirstLaunchPermissionsIfNeeded();
+
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            private long lastBackPressMs = 0L;
+
+            @Override
+            public void handleOnBackPressed() {
+                try {
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().evaluateJavascript(
+                            "(function(){ try { if (typeof window.__apexpulseHandleBack === 'function') { return String(window.__apexpulseHandleBack()); } } catch(e){} return 'none'; })()",
+                            value -> {
+                                if (value != null && value.contains("closed_modal")) {
+                                    lastBackPressMs = 0L;
+                                    return;
+                                }
+                                long now = System.currentTimeMillis();
+                                if (now - lastBackPressMs < 2000L) {
+                                    lastBackPressMs = 0L;
+                                    try {
+                                        moveTaskToBack(true);
+                                    } catch (Exception ignored) {
+                                        finish();
+                                    }
+                                } else {
+                                    lastBackPressMs = now;
+                                    try {
+                                        android.widget.Toast.makeText(
+                                            MainActivity.this,
+                                            "Pressione voltar novamente para sair",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show();
+                                    } catch (Exception ignored) {}
+                                }
+                            }
+                        );
+                        return;
+                    }
+                } catch (Exception ignored) {}
+
+                long now = System.currentTimeMillis();
+                if (now - lastBackPressMs < 2000L) {
+                    lastBackPressMs = 0L;
+                    try {
+                        moveTaskToBack(true);
+                    } catch (Exception ignored) {
+                        finish();
+                    }
+                } else {
+                    lastBackPressMs = now;
+                    try {
+                        android.widget.Toast.makeText(
+                            MainActivity.this,
+                            "Pressione voltar novamente para sair",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show();
+                    } catch (Exception ignored) {}
+                }
+            }
+        });
     }
 
     private void requestFirstLaunchPermissionsIfNeeded() {
