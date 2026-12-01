@@ -8134,25 +8134,39 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 focus-within:border-orange-500/60 rounded-2xl px-3 py-2">
-                <Search className="w-4 h-4 text-orange-400 shrink-0" />
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="Ex: arroz, frango, aveia, azeite..."
-                  value={foodSearchQuery}
-                  onChange={(e) => setFoodSearchQuery(e.target.value)}
-                  className="w-full bg-transparent text-xs text-zinc-100 focus:outline-none"
-                />
-                {foodSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setFoodSearchQuery('')}
-                    className="text-[10px] font-bold text-zinc-400 hover:text-zinc-200"
-                  >
-                    Limpar
-                  </button>
-                )}
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0 flex items-center gap-2 bg-zinc-900 border border-zinc-800 focus-within:border-orange-500/60 rounded-2xl px-3 py-2">
+                  <Search className="w-4 h-4 text-orange-400 shrink-0" />
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Ex: arroz, frango, aveia..."
+                    value={foodSearchQuery}
+                    onChange={(e) => setFoodSearchQuery(e.target.value)}
+                    className="w-full min-w-0 bg-transparent text-xs text-zinc-100 focus:outline-none"
+                  />
+                  {foodSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setFoodSearchQuery('')}
+                      className="text-[10px] font-bold text-zinc-400 hover:text-zinc-200 shrink-0"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (foodSearchQuery.trim() && !newFoodName.trim()) {
+                      setNewFoodName(foodSearchQuery.trim());
+                    }
+                    setFoodCreatorOpen(true);
+                  }}
+                  className="px-3 py-2 rounded-2xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-extrabold text-xs transition active:scale-95 shrink-0"
+                >
+                  Novo alimento
+                </button>
               </div>
 
               <div className="space-y-1.5 max-h-80 overflow-y-auto pr-0.5">
@@ -11519,23 +11533,14 @@ export default function App() {
                   <Flame className="w-3.5 h-3.5 text-orange-400" />
                   <span>Registro rápido</span>
                 </h3>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setFoodCreatorOpen(true)}
-                    className="px-2.5 py-1 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-orange-300 transition"
-                  >
-                    + Alimento 100g
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFoodSearchOpen(true)}
-                    title="Buscar alimentos por 100g"
-                    className="p-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 hover:text-orange-300 transition"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setFoodSearchOpen(true)}
+                  title="Buscar alimentos por 100g"
+                  className="p-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 hover:text-orange-300 transition"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <div className="space-y-2">
