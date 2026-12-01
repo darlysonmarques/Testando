@@ -5708,6 +5708,27 @@ export default function App() {
       });
     });
 
+    // 7. Alarmes
+    const alarmsList = Array.isArray(state.alarms) ? state.alarms : [];
+    alarmsList.forEach((al, idx) => {
+      if (!al) return;
+      const label = String(al.label || 'Alarme').trim();
+      const timeTxt = String(al.time || '').trim();
+      const statusTxt = al.enabled ? 'Ativo' : 'Desativado';
+      const rotativeTxt = al.rotative ? 'Semana A/B' : 'Semanal';
+      const title = timeTxt ? `${label} • ${timeTxt}` : label;
+      const subtitle = `Alarme • ${statusTxt} • ${rotativeTxt}`;
+      pushUnique({
+        id: 'gs-alarm-' + (al.id || al.notiId || idx),
+        category: 'alarms',
+        categoryLabel: 'Alarme',
+        title,
+        subtitle,
+        searchBlob: normalizeSearchText(`${label} ${timeTxt} ${statusTxt} ${rotativeTxt} alarme despertar hora`),
+        targetTab: 'alarms'
+      });
+    });
+
     return items;
   }, [
     state.userExercises,
@@ -5717,7 +5738,8 @@ export default function App() {
     state.finances,
     state.todos,
     state.calorieLogs,
-    state.recordings
+    state.recordings,
+    state.alarms
   ]);
 
   const filteredGlobalSearch = React.useMemo(() => {
@@ -7446,7 +7468,7 @@ export default function App() {
                 <div>
                   <h3 className="text-sm font-extrabold text-zinc-100">Busca Global</h3>
                   <p className="text-[11px] text-zinc-400">
-                    Exercícios, notas, despesas, tarefas, alimentos e gravações
+                    Exercícios, notas, despesas, tarefas, alimentos, gravações e alarmes
                   </p>
                 </div>
               </div>
@@ -7489,7 +7511,8 @@ export default function App() {
                 { id: 'expenses', label: 'Despesas' },
                 { id: 'tasks', label: 'Tarefas' },
                 { id: 'foods', label: 'Alimentos' },
-                { id: 'recordings', label: 'Gravações' }
+                { id: 'recordings', label: 'Gravações' },
+                { id: 'alarms', label: 'Alarmes' }
               ].map((cat) => {
                 const active = globalSearchCategory === cat.id;
                 return (
