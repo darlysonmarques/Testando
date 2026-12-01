@@ -983,6 +983,9 @@ export default function App() {
   const [showPermissionsDrawer, setShowPermissionsDrawer] = useState(false);
   const [refreshingPerms, setRefreshingPerms] = useState(false);
   const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
+  const [workoutSharePreviewLog, setWorkoutSharePreviewLog] = useState(null);
+  const [workoutShareAnimTick, setWorkoutShareAnimTick] = useState(0);
+  const [sharingAnimatedVideo, setSharingAnimatedVideo] = useState(false);
   const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
   const [financePrivacy, setFinancePrivacy] = useState(false);
   const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
@@ -1812,6 +1815,247 @@ export default function App() {
     return trimmed + '…';
   };
 
+    const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => {
+    const p = Math.max(0, Math.min(1, Number(progress)));
+    const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+
+    const doneExercises = Array.isArray(log.exerciseSummaries)
+      ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
+      : [];
+    const visibleRows = doneExercises.slice(0, 8);
+    const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
+
+    ctx.clearRect(0, 0, width, height);
+
+    // Fundo escuro minimalista ApexPulse
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, '#09090B');
+    bgGrad.addColorStop(0.55, '#0D1117');
+    bgGrad.addColorStop(1, '#09090B');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Brilho esmeralda pulsante sutil no topo direito
+    const glowPhase = 0.75 + 0.25 * Math.sin(p * Math.PI * 2);
+    const glow = ctx.createRadialGradient(width * 0.82, 120, 20, width * 0.82, 120, 480);
+    glow.addColorStop(0, `rgba(52, 211, 153, ${(0.18 * glowPhase).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+
+    // Entrada suave da moldura principal (0.00 -> 0.22)
+    const frameP = easeOut(p / 0.22);
+    ctx.save();
+    ctx.globalAlpha = frameP;
+    ctx.translate(0, (1 - frameP) * 26);
+
+    drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
+    ctx.fillStyle = 'rgba(24, 24, 27, 0.82)';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(63, 63, 70, 0.88)';
+    ctx.stroke();
+
+    // Selo superior: TREINO #N + APEXPULSE
+    drawRoundedRectCanvas(ctx, 88, 92, 230, 50, 25);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#34D399';
+    ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`TREINO #${log.workoutNumber || 1}`, 203, 125);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText('APEXPULSE', width - 88, 125);
+
+    // Título da ficha e data (0.08 -> 0.30)
+    const titleP = easeOut((p - 0.08) / 0.22);
+    ctx.save();
+    ctx.globalAlpha = frameP * titleP;
+    ctx.translate(0, (1 - titleP) * 16);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#F4F4F5';
+    ctx.font = '800 54px system-ui, -apple-system, sans-serif';
+    const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino Concluído', width - 176);
+    ctx.fillText(titleLine, 88, 215);
+
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = '500 26px system-ui, -apple-system, sans-serif';
+    const dateText = truncateCanvasText(ctx, log.dateLabel || '', width - 176);
+    ctx.fillText(dateText, 88, 260);
+    ctx.restore();
+
+    // 3 Cards de métricas com contagem progressiva (0.18 -> 0.55)
+    const cardTop = 305;
+    const cardGap = 20;
+    const cardW = (width - 176 - cardGap * 2) / 3;
+    const cardH = 148;
+    const countP = easeOut((p - 0.18) / 0.38);
+
+    const targetSec = Math.max(0, Number(log.elapsedSeconds) || 0);
+    const animSec = Math.round(targetSec * countP);
+    const targetVol = Math.max(0, Number(log.totalVolumeKg) || 0);
+    const animVol = Math.round(targetVol * countP);
+    const targetPrs = Math.max(0, Number(log.prsCount) || 0);
+    const animPrs = Math.round(targetPrs * countP);
+
+    const metrics = [
+      {
+        label: 'DURAÇÃO',
+        value: formatDurationSummary(p >= 0.99 ? targetSec : animSec),
+        accent: '#F4F4F5'
+      },
+      {
+        label: 'VOLUME TOTAL',
+        value: `${p >= 0.99 ? targetVol : animVol} kg`,
+        accent: '#34D399'
+      },
+      {
+        label: 'RECORDES',
+        value: `${p >= 0.99 ? targetPrs : animPrs} PR${(p >= 0.99 ? targetPrs : animPrs) === 1 ? '' : 's'}`,
+        accent: targetPrs > 0 ? '#FBBF24' : '#E4E4E7'
+      }
+    ];
+
+    metrics.forEach((m, idx) => {
+      const cardReveal = easeOut((p - (0.16 + idx * 0.05)) / 0.24);
+      ctx.save();
+      ctx.globalAlpha = frameP * cardReveal;
+      ctx.translate(0, (1 - cardReveal) * 18);
+
+      const cx = 88 + idx * (cardW + cardGap);
+      drawRoundedRectCanvas(ctx, cx, cardTop, cardW, cardH, 28);
+      ctx.fillStyle = '#09090B';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#27272A';
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#71717A';
+      ctx.font = '700 19px system-ui, -apple-system, sans-serif';
+      ctx.fillText(m.label, cx + 24, cardTop + 48);
+
+      ctx.fillStyle = m.accent;
+      ctx.font = '800 34px system-ui, -apple-system, sans-serif';
+      ctx.fillText(truncateCanvasText(ctx, m.value, cardW - 44), cx + 24, cardTop + 105);
+      ctx.restore();
+    });
+
+    // Cabeçalho da lista de exercícios (0.34 -> 0.50)
+    const listHeaderP = easeOut((p - 0.34) / 0.16);
+    const listStartY = 515;
+    ctx.save();
+    ctx.globalAlpha = frameP * listHeaderP;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#71717A';
+    ctx.font = '800 20px system-ui, -apple-system, sans-serif';
+    ctx.fillText('RESUMO DOS EXERCÍCIOS', 88, listStartY);
+
+    ctx.strokeStyle = '#27272A';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(88, listStartY + 18);
+    ctx.lineTo(88 + (width - 176) * listHeaderP, listStartY + 18);
+    ctx.stroke();
+    ctx.restore();
+
+    let rowY = listStartY + 72;
+    if (visibleRows.length === 0) {
+      ctx.save();
+      ctx.globalAlpha = frameP * listHeaderP;
+      ctx.fillStyle = '#A1A1AA';
+      ctx.font = '500 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Sessão registrada no histórico.', 88, rowY);
+      ctx.restore();
+    } else {
+      visibleRows.forEach((ex, i) => {
+        const rowStart = 0.40 + i * 0.055;
+        const rowP = easeOut((p - rowStart) / 0.18);
+        ctx.save();
+        ctx.globalAlpha = frameP * rowP;
+        ctx.translate((1 - rowP) * -22, 0);
+
+        if (i > 0) {
+          ctx.strokeStyle = 'rgba(39, 39, 42, 0.7)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(88, rowY - 44);
+          ctx.lineTo(width - 88, rowY - 44);
+          ctx.stroke();
+        }
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#34D399';
+        ctx.font = '800 25px system-ui, -apple-system, sans-serif';
+        const setsPrefix = `${ex.setsCount || 1}× `;
+        ctx.fillText(setsPrefix, 88, rowY);
+        const prefixW = ctx.measureText(setsPrefix).width;
+
+        ctx.fillStyle = '#E4E4E7';
+        ctx.font = '600 26px system-ui, -apple-system, sans-serif';
+        const exName = truncateCanvasText(ctx, ex.name || 'Exercício', 520 - prefixW);
+        ctx.fillText(exName, 88 + prefixW, rowY);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#F4F4F5';
+        ctx.font = '700 25px system-ui, -apple-system, sans-serif';
+        const bestTxt = truncateCanvasText(ctx, ex.bestSetLabel || '', 340);
+        ctx.fillText(bestTxt, width - 88, rowY);
+
+        ctx.restore();
+        rowY += 76;
+      });
+
+      if (extraCount > 0) {
+        const extraP = easeOut((p - 0.78) / 0.16);
+        ctx.save();
+        ctx.globalAlpha = frameP * extraP;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#A1A1AA';
+        ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`+ ${extraCount} exercício(s) concluído(s)`, 88, rowY - 12);
+        ctx.restore();
+      }
+    }
+
+    // Rodapé discreto
+    const footerP = easeOut((p - 0.25) / 0.25);
+    ctx.save();
+    ctx.globalAlpha = frameP * footerP;
+    ctx.strokeStyle = '#27272A';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(88, height - 132);
+    ctx.lineTo(width - 88, height - 132);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#34D399';
+    ctx.font = '800 24px system-ui, -apple-system, sans-serif';
+    ctx.fillText('ApexPulse', 88, height - 84);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#71717A';
+    ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Treino concluído • RIR / Heavy Duty', width - 88, height - 84);
+    ctx.restore();
+
+    ctx.restore();
+  };
+
+  const openWorkoutShareModal = (log) => {
+    if (!log) return;
+    setWorkoutSharePreviewLog(log);
+    setWorkoutShareAnimTick((prev) => prev + 1);
+  };
+
   const handleShareWorkoutLog = async (log) => {
     if (!log || sharingWorkoutId === log.id) return;
     setSharingWorkoutId(log.id);
@@ -1830,178 +2074,7 @@ export default function App() {
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d');
-
-      // Fundo escuro minimalista ApexPulse
-      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-      bgGrad.addColorStop(0, '#09090B');
-      bgGrad.addColorStop(0.55, '#0D1117');
-      bgGrad.addColorStop(1, '#09090B');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Brilho sutil esmeralda no topo
-      const glow = ctx.createRadialGradient(width * 0.82, 120, 20, width * 0.82, 120, 460);
-      glow.addColorStop(0, 'rgba(52, 211, 153, 0.16)');
-      glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, width, height);
-
-      // Moldura principal
-      drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
-      ctx.fillStyle = 'rgba(24, 24, 27, 0.78)';
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = 'rgba(63, 63, 70, 0.85)';
-      ctx.stroke();
-
-      // Selo superior: APEXPULSE + Treino #N
-      drawRoundedRectCanvas(ctx, 88, 92, 230, 50, 25);
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
-      ctx.stroke();
-
-      ctx.fillStyle = '#34D399';
-      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`TREINO #${log.workoutNumber || 1}`, 203, 125);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#A1A1AA';
-      ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText('APEXPULSE', width - 88, 125);
-
-      // Título da ficha e data
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#F4F4F5';
-      ctx.font = '800 54px system-ui, -apple-system, sans-serif';
-      const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino Concluído', width - 176);
-      ctx.fillText(titleLine, 88, 215);
-
-      ctx.fillStyle = '#A1A1AA';
-      ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-      const dateText = truncateCanvasText(ctx, log.dateLabel || '', width - 176);
-      ctx.fillText(dateText, 88, 260);
-
-      // 3 Cards de métricas (Duração, Volume Total, PRs)
-      const cardTop = 305;
-      const cardGap = 20;
-      const cardW = (width - 176 - cardGap * 2) / 3;
-      const cardH = 148;
-      const metrics = [
-        {
-          label: 'DURAÇÃO',
-          value: formatDurationSummary(log.elapsedSeconds),
-          accent: '#F4F4F5'
-        },
-        {
-          label: 'VOLUME TOTAL',
-          value: `${log.totalVolumeKg || 0} kg`,
-          accent: '#34D399'
-        },
-        {
-          label: 'RECORDES',
-          value: `${log.prsCount || 0} PR${Number(log.prsCount) === 1 ? '' : 's'}`,
-          accent: Number(log.prsCount) > 0 ? '#FBBF24' : '#E4E4E7'
-        }
-      ];
-
-      metrics.forEach((m, idx) => {
-        const cx = 88 + idx * (cardW + cardGap);
-        drawRoundedRectCanvas(ctx, cx, cardTop, cardW, cardH, 28);
-        ctx.fillStyle = '#09090B';
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#27272A';
-        ctx.stroke();
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#71717A';
-        ctx.font = '700 19px system-ui, -apple-system, sans-serif';
-        ctx.fillText(m.label, cx + 24, cardTop + 48);
-
-        ctx.fillStyle = m.accent;
-        ctx.font = '800 34px system-ui, -apple-system, sans-serif';
-        ctx.fillText(truncateCanvasText(ctx, m.value, cardW - 44), cx + 24, cardTop + 105);
-      });
-
-      // Cabeçalho da lista de exercícios
-      const listStartY = 515;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#71717A';
-      ctx.font = '800 20px system-ui, -apple-system, sans-serif';
-      ctx.fillText('RESUMO DOS EXERCÍCIOS', 88, listStartY);
-
-      ctx.strokeStyle = '#27272A';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(88, listStartY + 18);
-      ctx.lineTo(width - 88, listStartY + 18);
-      ctx.stroke();
-
-      let rowY = listStartY + 72;
-      if (visibleRows.length === 0) {
-        ctx.fillStyle = '#A1A1AA';
-        ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-        ctx.fillText('Sessão registrada no histórico.', 88, rowY);
-      } else {
-        visibleRows.forEach((ex, i) => {
-          if (i > 0) {
-            ctx.strokeStyle = 'rgba(39, 39, 42, 0.7)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(88, rowY - 44);
-            ctx.lineTo(width - 88, rowY - 44);
-            ctx.stroke();
-          }
-
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#34D399';
-          ctx.font = '800 25px system-ui, -apple-system, sans-serif';
-          const setsPrefix = `${ex.setsCount || 1}× `;
-          ctx.fillText(setsPrefix, 88, rowY);
-          const prefixW = ctx.measureText(setsPrefix).width;
-
-          ctx.fillStyle = '#E4E4E7';
-          ctx.font = '600 26px system-ui, -apple-system, sans-serif';
-          const exName = truncateCanvasText(ctx, ex.name || 'Exercício', 520 - prefixW);
-          ctx.fillText(exName, 88 + prefixW, rowY);
-
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#F4F4F5';
-          ctx.font = '700 25px system-ui, -apple-system, sans-serif';
-          const bestTxt = truncateCanvasText(ctx, ex.bestSetLabel || '', 340);
-          ctx.fillText(bestTxt, width - 88, rowY);
-
-          rowY += 76;
-        });
-
-        if (extraCount > 0) {
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#A1A1AA';
-          ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-          ctx.fillText(`+ ${extraCount} exercício(s) concluído(s)`, 88, rowY - 12);
-        }
-      }
-
-      // Rodapé discreto
-      ctx.strokeStyle = '#27272A';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(88, height - 132);
-      ctx.lineTo(width - 88, height - 132);
-      ctx.stroke();
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#34D399';
-      ctx.font = '800 24px system-ui, -apple-system, sans-serif';
-      ctx.fillText('ApexPulse', 88, height - 84);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#71717A';
-      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText('Treino concluído • RIR / Heavy Duty', width - 88, height - 84);
+      drawWorkoutShareFrame(ctx, width, height, log, 1);
 
       const dataUrl = canvas.toDataURL('image/png');
       const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.png`;
@@ -2011,6 +2084,7 @@ export default function App() {
         await NativeAlarm.shareWorkoutImage({
           base64: dataUrl,
           filename,
+          mimeType: 'image/png',
           text: shareText
         });
       } else {
@@ -2034,9 +2108,145 @@ export default function App() {
         }
       }
     } catch (err) {
-      triggerToast('Não foi possível compartilhar o treino agora');
+      triggerToast('Não foi possível compartilhar a imagem agora');
     } finally {
       setSharingWorkoutId(null);
+    }
+  };
+
+  const handleShareAnimatedWorkoutVideo = async (log) => {
+    if (!log || sharingAnimatedVideo) return;
+    if (typeof MediaRecorder === 'undefined') {
+      triggerToast('Vídeo não suportado neste aparelho; enviando imagem');
+      await handleShareWorkoutLog(log);
+      return;
+    }
+    setSharingAnimatedVideo(true);
+    try {
+      const doneExercises = Array.isArray(log.exerciseSummaries)
+        ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
+        : [];
+      const visibleRows = doneExercises.slice(0, 8);
+      const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
+
+      const width = 1080;
+      const baseHeight = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
+      const height = Math.max(1080, Math.min(1620, baseHeight));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      if (typeof canvas.captureStream !== 'function') {
+        throw new Error('captureStream indisponível');
+      }
+
+      const preferredTypes = [
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      const chosenMime = preferredTypes.find((t) => {
+        try {
+          return MediaRecorder.isTypeSupported(t);
+        } catch (e) {
+          return false;
+        }
+      }) || '';
+
+      const stream = canvas.captureStream(30);
+      const recorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 3500000 })
+        : new MediaRecorder(stream);
+
+      const chunks = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      const stoppedPromise = new Promise((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+
+      drawWorkoutShareFrame(ctx, width, height, log, 0);
+      recorder.start(100);
+
+      const animDurationMs = 2600;
+      const holdDurationMs = 1200;
+      const totalDurationMs = animDurationMs + holdDurationMs;
+      const startTime = performance.now();
+
+      await new Promise((resolve) => {
+        const step = (now) => {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, elapsed / animDurationMs);
+          drawWorkoutShareFrame(ctx, width, height, log, progress);
+          if (elapsed < totalDurationMs) {
+            requestAnimationFrame(step);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(step);
+      });
+
+      recorder.stop();
+      await stoppedPromise;
+      stream.getTracks().forEach((tr) => tr.stop());
+
+      const actualMime = recorder.mimeType || chosenMime || 'video/webm';
+      const isMp4 = actualMime.includes('mp4');
+      const ext = isMp4 ? 'mp4' : 'webm';
+      const cleanMime = isMp4 ? 'video/mp4' : 'video/webm';
+      const blob = new Blob(chunks, { type: cleanMime });
+      if (!blob || blob.size === 0) {
+        throw new Error('Clipe vazio');
+      }
+
+      const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.${ext}`;
+      const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
+
+      if (isNativeAndroid()) {
+        const base64DataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(String(reader.result || ''));
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        await NativeAlarm.shareWorkoutImage({
+          base64: base64DataUrl,
+          filename,
+          mimeType: cleanMime,
+          text: shareText
+        });
+      } else {
+        const file = new File([blob], filename, { type: cleanMime });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: log.routineName || 'Treino ApexPulse',
+            text: shareText,
+            files: [file]
+          });
+        } else {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          triggerToast('Clipe animado do treino salvo');
+        }
+      }
+    } catch (err) {
+      triggerToast('Não foi possível gerar o clipe animado; enviando imagem');
+      await handleShareWorkoutLog(log);
+    } finally {
+      setSharingAnimatedVideo(false);
     }
   };
 
@@ -6436,6 +6646,168 @@ export default function App() {
         );
       })()}
 
+      {workoutSharePreviewLog && (() => {
+        const wLog = workoutSharePreviewLog;
+        const doneExercises = Array.isArray(wLog.exerciseSummaries)
+          ? wLog.exerciseSummaries.filter((ex) => ex && ex.wasDone)
+          : [];
+        const visibleRows = doneExercises.slice(0, 8);
+        const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto">
+            <div
+              key={workoutShareAnimTick}
+              className="w-full max-w-sm bg-gradient-to-br from-zinc-950 via-[#0D1117] to-zinc-950 border border-zinc-700/80 rounded-3xl p-5 shadow-2xl space-y-4 relative overflow-hidden"
+              style={{ animation: 'apxFadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both' }}
+            >
+              <div className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-emerald-500/15 blur-2xl animate-pulse" />
+
+              <div className="flex items-center justify-between gap-2 relative">
+                <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold tracking-wide">
+                  TREINO #{wLog.workoutNumber || 1}
+                </span>
+                <span className="text-[11px] font-bold tracking-wider text-zinc-400">
+                  APEXPULSE
+                </span>
+              </div>
+
+              <div
+                className="space-y-0.5 relative"
+                style={{ animation: 'apxFadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both' }}
+              >
+                <h3 className="text-xl font-extrabold text-zinc-100 leading-tight break-words">
+                  {wLog.routineName || 'Treino Concluído'}
+                </h3>
+                {wLog.dateLabel && (
+                  <p className="text-xs text-zinc-400">{wLog.dateLabel}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 relative">
+                {[
+                  {
+                    label: 'DURAÇÃO',
+                    value: formatDurationSummary(wLog.elapsedSeconds),
+                    colorClass: 'text-zinc-100',
+                    delay: '0.14s'
+                  },
+                  {
+                    label: 'VOLUME TOTAL',
+                    value: `${wLog.totalVolumeKg || 0} kg`,
+                    colorClass: 'text-emerald-400',
+                    delay: '0.21s'
+                  },
+                  {
+                    label: 'RECORDES',
+                    value: `${wLog.prsCount || 0} PR${Number(wLog.prsCount) === 1 ? '' : 's'}`,
+                    colorClass: Number(wLog.prsCount) > 0 ? 'text-amber-300' : 'text-zinc-200',
+                    delay: '0.28s'
+                  }
+                ].map((m) => (
+                  <div
+                    key={m.label}
+                    className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1"
+                    style={{ animation: `apxFadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) ${m.delay} both` }}
+                  >
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 block">
+                      {m.label}
+                    </span>
+                    <span className={'text-sm font-extrabold tabular-nums block truncate ' + m.colorClass}>
+                      {m.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2 pt-1 relative">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 block pb-1 border-b border-zinc-800">
+                  Resumo dos exercícios
+                </span>
+                {visibleRows.length === 0 ? (
+                  <p className="text-xs text-zinc-400 py-1">Sessão registrada no histórico.</p>
+                ) : (
+                  <div className="divide-y divide-zinc-800/70">
+                    {visibleRows.map((ex, idx) => (
+                      <div
+                        key={ex.id || idx}
+                        className="py-1.5 flex items-center justify-between gap-2 text-xs"
+                        style={{
+                          animation: `apxFadeSlideRight 0.45s cubic-bezier(0.16, 1, 0.3, 1) ${(0.32 + idx * 0.06).toFixed(2)}s both`
+                        }}
+                      >
+                        <div className="min-w-0 truncate">
+                          <span className="font-extrabold text-emerald-400 tabular-nums">
+                            {ex.setsCount || 1}×{' '}
+                          </span>
+                          <span className="font-semibold text-zinc-200">{ex.name || 'Exercício'}</span>
+                        </div>
+                        <span className="font-bold text-zinc-100 tabular-nums shrink-0">
+                          {ex.bestSetLabel || ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {extraCount > 0 && (
+                  <p className="text-[11px] font-semibold text-zinc-400">
+                    + {extraCount} exercício(s) concluído(s)
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-zinc-800 flex items-center justify-between text-[11px]">
+                <span className="font-extrabold text-emerald-400">ApexPulse</span>
+                <span className="text-zinc-500 font-semibold">Treino concluído • RIR / Heavy Duty</span>
+              </div>
+            </div>
+
+            <div className="w-full max-w-sm mt-3 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleShareAnimatedWorkoutVideo(wLog)}
+                  disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
+                  className="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                >
+                  <Play className="w-4 h-4" />
+                  <span>{sharingAnimatedVideo ? 'Gravando vídeo...' : 'Enviar Vídeo Animado'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleShareWorkoutLog(wLog)}
+                  disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
+                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                >
+                  <Share2 className="w-4 h-4 text-emerald-400" />
+                  <span>{sharingWorkoutId === wLog.id ? 'Gerando...' : 'Enviar Imagem'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWorkoutShareAnimTick((prev) => prev + 1)}
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 border border-zinc-800 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-zinc-800 transition"
+                >
+                  <Repeat className="w-3.5 h-3.5" />
+                  <span>Repetir Animação</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkoutSharePreviewLog(null)}
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 border border-zinc-800 text-zinc-400 font-bold text-xs hover:text-zinc-200 transition"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {appLocked && (
         <div className="fixed inset-0 z-[60] bg-zinc-950/98 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center space-y-5">
           <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300">
@@ -10449,13 +10821,12 @@ export default function App() {
                           )}
                           <button
                             type="button"
-                            onClick={() => handleShareWorkoutLog(log)}
-                            disabled={sharingWorkoutId === log.id}
-                            title="Compartilhar imagem do treino"
-                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                            onClick={() => openWorkoutShareModal(log)}
+                            title="Visualizar cartão animado e compartilhar treino"
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition active:scale-95"
                           >
                             <Share2 className="w-3.5 h-3.5" />
-                            <span>{sharingWorkoutId === log.id ? 'Gerando...' : 'Compartilhar'}</span>
+                            <span>Compartilhar</span>
                           </button>
                         </div>
                       </div>
