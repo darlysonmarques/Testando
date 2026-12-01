@@ -2574,18 +2574,23 @@ export default function App() {
 
   const formatAlarmConflictMessage = (conflict) => {
     if (!conflict) return '';
-    const where = conflict.originLabel || (
+    const rawOrigin = conflict.originLabel || (
       conflict.source === 'finance'
         ? 'Finanças'
         : conflict.source === 'task'
           ? 'Tarefas'
           : 'aba Alarmes'
     );
+    const whereFormatted = rawOrigin === 'aba Alarmes'
+      ? 'na aba Alarmes'
+      : rawOrigin.startsWith('Finanças')
+        ? `em ${rawOrigin}`
+        : `em ${rawOrigin}`;
     const dateFmt = /^\d{4}-\d{2}-\d{2}$/.test(conflict.dateKey || '')
       ? conflict.dateKey.split('-').reverse().join('/')
       : '';
-    const datePart = dateFmt ? ` em ${dateFmt}` : '';
-    return `Já existe um alarme às ${conflict.timeHHMM}${datePart} em ${where} ("${conflict.name}"). Escolha outro horário.`;
+    const datePart = dateFmt ? ` no dia ${dateFmt}` : '';
+    return `Já existe um alarme às ${conflict.timeHHMM}${datePart} ${whereFormatted} ("${conflict.name}"). Escolha outro horário.`;
   };
 
   const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A' }) => {
@@ -7472,15 +7477,11 @@ export default function App() {
                           Horário bloqueado por conflito
                         </span>
                         <p className="text-xs text-zinc-100 leading-relaxed">
-                          Já existe um alarme às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong> em{' '}
+                          Já existe um alarme às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong>{' '}
                           <strong>
-                            {alarmConflictWarning.originLabel || (
-                              alarmConflictWarning.source === 'finance'
-                                ? 'Finanças'
-                                : alarmConflictWarning.source === 'task'
-                                  ? 'Tarefas'
-                                  : 'aba Alarmes'
-                            )}
+                            {(alarmConflictWarning.originLabel || '') === 'aba Alarmes'
+                              ? 'na aba Alarmes'
+                              : `em ${alarmConflictWarning.originLabel || (alarmConflictWarning.source === 'finance' ? 'Finanças' : 'Tarefas')}`}
                           </strong>{' '}
                           ({alarmConflictWarning.name}). Para evitar conflitos e toques simultâneos, o alarme neste horário está bloqueado.
                         </p>
@@ -11173,7 +11174,7 @@ export default function App() {
             )}
 
             <div className="space-y-3">
-              {state.alarms.map((al) => {
+              {state.alarms.filter((al) => !al.linkedTodoId).map((al) => {
                 const isEditing = editingAlarmId === al.id;
                 const isCalendarAlarm = al.scheduleMode === 'calendar';
 
@@ -11369,6 +11370,111 @@ export default function App() {
                               );
                             })}
                           </div>
+
+            {(() => {
+              const linkedTaskAlarms = (Array.isArray(state.todos) ? state.todos : [])
+                .filter((td) => td && !td.completed && td.alarmEnabled && td.dueTime)
+                .map((td) => ({
+                  id: 'mirror_todo_' + td.id,
+                  source: 'task',
+                  originLabel: 'Tarefas',
+                  title: td.title || 'Tarefa',
+                  time: td.dueTime,
+                  dateLabel: td.dueDate ? td.dueDate.split('-').reverse().join('/') : 'Hoje',
+                  badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                  onEdit: () => {
+                    setActiveTab('today');
+                    setTodaySubTab('tasks');
+                    setTasksSectionMode('tasks');
+                    startEditingTodo(td);
+                  }
+                }));
+
+              const linkedFinanceAlarms = (Array.isArray(state.finances?.entries) ? state.finances.entries : [])
+                .filter((fe) => fe && fe.kind === 'expense' && fe.alarmEnabled && !fe.paid)
+                .map((fe) => {
+                  const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
+                  return {
+                    id: 'mirror_fin_' + fe.id,
+                    source: 'finance',
+                    originLabel: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
+                    expenseType: fe.expenseType || 'essencial',
+                    title: fe.title || 'Despesa',
+                    subtitle: formatBRL(fe.amount),
+                    time: /^\d{2}:\d{2}$/.test(fe.alarmTime || '') ? fe.alarmTime : '09:00',
+                    dateLabel: fe.dueDate ? `Venc. ${fe.dueDate.split('-').reverse().join('/')}` : (fe.date ? fe.date.split('-').reverse().join('/') : ''),
+                    badgeClass: catObj ? catObj.badge : 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                    onEdit: () => {
+                      if (fe.monthKey) setFinanceMonthFilter(fe.monthKey);
+                      setActiveTab('today');
+                      setTodaySubTab('finance');
+                      startEditingFinanceEntry(fe);
+                    }
+                  };
+                });
+
+              const mirrorItems = [...linkedTaskAlarms, ...linkedFinanceAlarms];
+              if (mirrorItems.length === 0) return null;
+
+              return (
+                <div className="pt-3 space-y-3 border-t border-zinc-800/90">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-sm text-zinc-200">
+                        Alarmes de Tarefas e Finanças
+                      </h4>
+                      <p className="text-[11px] text-zinc-400">
+                        Visualização de horários ocupados em outras abas (sem apagar aqui).
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 tabular-nums">
+                      {mirrorItems.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {mirrorItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xl font-extrabold tabular-nums text-zinc-100">
+                              {item.time}
+                            </span>
+                            <span className={'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ' + item.badgeClass}>
+                              {item.source === 'finance' && (
+                                <FinanceCategoryIcon categoryId={item.expenseType} className="w-3 h-3" />
+                              )}
+                              <span>{item.originLabel}</span>
+                            </span>
+                            {item.dateLabel && (
+                              <span className="text-[10px] text-zinc-400 tabular-nums">
+                                {item.dateLabel}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-bold text-zinc-200 truncate">
+                            {item.title}
+                            {item.subtitle ? ` • ${item.subtitle}` : ''}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={item.onEdit}
+                          className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
                         </div>
 
                         {al.rotative && (
