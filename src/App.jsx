@@ -4028,7 +4028,7 @@ export default function App() {
           const subTodoId = String(res.checkedSubtasksTodoId);
           const checkedSet = new Set(
             String(res.checkedSubtasksTexts || '')
-              .split('||')
+              .split(';')
               .map((s) => s.trim())
               .filter(Boolean)
           );
@@ -4357,7 +4357,7 @@ export default function App() {
                   ? al.taskSubtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
                   : []);
             const nativeTitlePayload = (linkedTodoForSync || al.isTaskAlarm) && pendingSubsForNative.length > 0
-              ? `${cleanBaseTitle} — Fazer: ${pendingSubsForNative.join(' || ')}`
+              ? `${cleanBaseTitle} — Fazer: ${pendingSubsForNative.join('; ')}`
               : cleanBaseTitle;
             scheduledList.push({
               id: al.notiId || Math.floor(Math.random() * 100000),
