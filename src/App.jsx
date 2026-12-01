@@ -11484,7 +11484,7 @@ export default function App() {
                 );
               })}
             </div>
-          </>
+          <div className="space-y-4">
 
             {(() => {
               const taskItems = (Array.isArray(state.todos) ? state.todos : [])
@@ -11590,6 +11590,7 @@ export default function App() {
                 </section>
               );
             })()}
+            </div>
           </div>
         )}
 
