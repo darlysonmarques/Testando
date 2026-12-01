@@ -1970,9 +1970,10 @@ export default function App() {
     if (visibleRows.length === 0) {
       ctx.save();
       ctx.globalAlpha = frameP * listHeaderP;
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#A1A1AA';
       ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-      ctx.fillText('Sessão registrada no histórico.', 88, rowY);
+      ctx.fillText(truncateCanvasText(ctx, 'Sessão registrada no histórico.', width - 176), 88, rowY);
       ctx.restore();
     } else {
       visibleRows.forEach((ex, i) => {
@@ -6768,9 +6769,9 @@ export default function App() {
                   type="button"
                   onClick={() => handleShareAnimatedWorkoutVideo(wLog)}
                   disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
-                  className="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
-                  <Play className="w-4 h-4" />
+                  <Play className="w-4 h-4 text-emerald-400" />
                   <span>{sharingAnimatedVideo ? 'Gravando vídeo...' : 'Enviar Vídeo Animado'}</span>
                 </button>
 
@@ -6778,7 +6779,7 @@ export default function App() {
                   type="button"
                   onClick={() => handleShareWorkoutLog(wLog)}
                   disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
-                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                  className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
                   <Share2 className="w-4 h-4 text-emerald-400" />
                   <span>{sharingWorkoutId === wLog.id ? 'Gerando...' : 'Enviar Imagem'}</span>
@@ -6789,18 +6790,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setWorkoutShareAnimTick((prev) => prev + 1)}
-                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 border border-zinc-800 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-zinc-800 transition"
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
                 >
-                  <Repeat className="w-3.5 h-3.5" />
+                  <Repeat className="w-3.5 h-3.5 text-zinc-400" />
                   <span>Repetir Animação</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setWorkoutSharePreviewLog(null)}
-                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 border border-zinc-800 text-zinc-400 font-bold text-xs hover:text-zinc-200 transition"
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
                 >
-                  Fechar
+                  <span>Fechar</span>
                 </button>
               </div>
             </div>
