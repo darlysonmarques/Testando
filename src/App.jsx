@@ -2663,7 +2663,8 @@ export default function App() {
     else if (todoDueMode === 'custom') dueDate = todoCustomDate || todayKey;
 
     const cleanTime = /^\d{2}:\d{2}$/.test(String(todoDueTime || '').trim()) ? String(todoDueTime).trim() : '';
-    const wantsAlarm = overrideAlarmFlag !== null ? Boolean(overrideAlarmFlag) : Boolean(todoAlarmEnabled && cleanTime);
+    const forceWithoutAlarm = overrideAlarmFlag === false;
+    const wantsAlarm = forceWithoutAlarm ? false : Boolean(todoAlarmEnabled && cleanTime);
 
     if (wantsAlarm && !cleanTime) {
       triggerToast('Defina uma hora para ativar o alarme da tarefa');
@@ -2671,7 +2672,7 @@ export default function App() {
     }
 
     const effectiveDate = dueDate || todayKey;
-    if (wantsAlarm && overrideAlarmFlag === null) {
+    if (wantsAlarm && !forceWithoutAlarm) {
       const conflict = findAlarmSlotConflict({
         dateKey: effectiveDate,
         timeHHMM: cleanTime,
@@ -7463,33 +7464,41 @@ export default function App() {
                     </div>
                   </section>
 
-                  {/* Aviso de conflito de horário entre alarme e tarefa */}
+                  {/* Aviso de conflito de horário entre alarmes */}
                   {alarmConflictWarning && (
                     <section className="bg-rose-950/50 border border-rose-500/45 rounded-3xl p-4 space-y-3">
                       <div className="space-y-1">
                         <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
-                          Conflito de horário detectado
+                          Horário bloqueado por conflito
                         </span>
                         <p className="text-xs text-zinc-100 leading-relaxed">
-                          Já existe um agendamento às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong> em{' '}
-                          <strong>{alarmConflictWarning.source === 'alarm' ? 'Alarmes' : 'Tarefas'}</strong> ({alarmConflictWarning.name}).
-                          Para não tocarem ao mesmo tempo, deseja salvar a tarefa sem alarme ou manter mesmo assim?
+                          Já existe um alarme às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong> em{' '}
+                          <strong>
+                            {alarmConflictWarning.originLabel || (
+                              alarmConflictWarning.source === 'finance'
+                                ? 'Finanças'
+                                : alarmConflictWarning.source === 'task'
+                                  ? 'Tarefas'
+                                  : 'aba Alarmes'
+                            )}
+                          </strong>{' '}
+                          ({alarmConflictWarning.name}). Para evitar conflitos e toques simultâneos, o alarme neste horário está bloqueado.
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs font-bold">
                         <button
                           type="button"
                           onClick={() => commitTodoCreation(false)}
-                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
+                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-emerald-500/35 text-emerald-300 hover:bg-zinc-800 transition"
                         >
                           Salvar sem alarme
                         </button>
                         <button
                           type="button"
-                          onClick={() => commitTodoCreation(true)}
-                          className="py-2 px-3 rounded-xl bg-rose-500/25 border border-rose-500/45 text-rose-200 hover:bg-rose-500/35 transition"
+                          onClick={() => setAlarmConflictWarning(null)}
+                          className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
                         >
-                          Manter alarme mesmo assim
+                          Ajustar horário
                         </button>
                       </div>
                     </section>
