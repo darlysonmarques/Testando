@@ -510,7 +510,7 @@ public class AlarmActivity extends Activity {
                     ? alarmId.substring("al_todo_".length())
                     : "";
 
-                for (String rawSub : subsPart.split("\\|\\|")) {
+                for (String rawSub : subsPart.split(";")) {
                     String sTrim = rawSub.trim();
                     if (sTrim.isEmpty()) continue;
                     final android.widget.CheckBox cb = new android.widget.CheckBox(this);
@@ -525,7 +525,7 @@ public class AlarmActivity extends Activity {
                             StringBuilder sbChecked = new StringBuilder();
                             for (android.widget.CheckBox itemCb : createdCheckBoxes) {
                                 if (itemCb.isChecked()) {
-                                    if (sbChecked.length() > 0) sbChecked.append("||");
+                                    if (sbChecked.length() > 0) sbChecked.append(";");
                                     sbChecked.append(itemCb.getText().toString().trim());
                                 }
                             }
