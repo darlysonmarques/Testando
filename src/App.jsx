@@ -5850,98 +5850,61 @@ export default function App() {
   };
 
   React.useEffect(() => {
-    const pushGuardState = () => {
-      try {
-        if (!window.history.state || !window.history.state.__apexpulseBackGuard) {
-          window.history.pushState({ __apexpulseBackGuard: true }, '', window.location.href);
-        }
-      } catch (err) {
-        // ignore history errors
-      }
-    };
-
-    pushGuardState();
-
     const processBackNavigation = (e) => {
       if (e && typeof e.preventDefault === 'function') {
         e.preventDefault();
-      }
-      if (e && typeof e.stopImmediatePropagation === 'function') {
-        e.stopImmediatePropagation();
       }
 
       const cur = backStateRef.current;
 
       if (cur.globalSearchOpen) {
         setGlobalSearchOpen(false);
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
       if (cur.editingRoutineTemplateId) {
         closeEditRoutineTemplate();
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
       if (cur.workoutSharePreviewLog) {
         setWorkoutSharePreviewLog(null);
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
       if (cur.showNewRoutineModal) {
         setShowNewRoutineModal(false);
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
       if (cur.showExercisePicker) {
         setShowExercisePicker(false);
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
       if (cur.editingNoteId) {
         setEditingNoteId(null);
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
       if (cur.editingTodoId) {
         setEditingTodoId(null);
-        pushGuardState();
-        return;
+        return 'closed_modal';
       }
 
-      const now = Date.now();
-      if (now - lastBackPressRef.current < 2000) {
-        lastBackPressRef.current = 0;
-        try {
-          if (
-            window.Capacitor &&
-            window.Capacitor.Plugins &&
-            window.Capacitor.Plugins.App &&
-            typeof window.Capacitor.Plugins.App.exitApp === 'function'
-          ) {
-            window.Capacitor.Plugins.App.exitApp();
-            return;
-          }
-        } catch (err) {
-          // ignore
-        }
-        try {
-          window.history.go(-2);
-        } catch (err) {
-          // ignore
-        }
-      } else {
-        lastBackPressRef.current = now;
-        pushGuardState();
-        triggerToast('Pressione voltar novamente para sair');
-      }
+      return 'at_root';
     };
 
-    document.addEventListener('backbutton', processBackNavigation, true);
-    window.addEventListener('popstate', processBackNavigation, true);
+    try {
+      window.__apexpulseHandleBack = processBackNavigation;
+    } catch (err) {
+      // ignore
+    }
 
+    document.addEventListener('backbutton', processBackNavigation, true);
     return () => {
       document.removeEventListener('backbutton', processBackNavigation, true);
-      window.removeEventListener('popstate', processBackNavigation, true);
+      try {
+        if (window.__apexpulseHandleBack === processBackNavigation) {
+          delete window.__apexpulseHandleBack;
+        }
+      } catch (err) {
+        // ignore
+      }
     };
   }, []);
 
