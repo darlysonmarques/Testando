@@ -5829,87 +5829,17 @@ export default function App() {
   };
 
   const lastBackPressRef = React.useRef(0);
+  const backStateRef = React.useRef({
+    globalSearchOpen: false,
+    editingRoutineTemplateId: null,
+    workoutSharePreviewLog: null,
+    showNewRoutineModal: false,
+    showExercisePicker: false,
+    editingNoteId: null,
+    editingTodoId: null
+  });
 
-  React.useEffect(() => {
-    const handleAndroidBackButton = (e) => {
-      if (e && typeof e.preventDefault === 'function') {
-        e.preventDefault();
-      }
-
-      if (globalSearchOpen) {
-        setGlobalSearchOpen(false);
-        return 'closed_modal';
-      }
-      if (editingRoutineTemplateId) {
-        closeEditRoutineTemplate();
-        return 'closed_modal';
-      }
-      if (workoutSharePreviewLog) {
-        setWorkoutSharePreviewLog(null);
-        return 'closed_modal';
-      }
-      if (showNewRoutineModal) {
-        setShowNewRoutineModal(false);
-        return 'closed_modal';
-      }
-      if (showExercisePicker) {
-        setShowExercisePicker(false);
-        return 'closed_modal';
-      }
-      if (typeof editingNoteId !== 'undefined' && editingNoteId) {
-        setEditingNoteId(null);
-        return 'closed_modal';
-      }
-      if (typeof editingTodoId !== 'undefined' && editingTodoId) {
-        setEditingTodoId(null);
-        return 'closed_modal';
-      }
-
-      const now = Date.now();
-      if (now - lastBackPressRef.current < 2000) {
-        lastBackPressRef.current = 0;
-        try {
-          if (typeof NativeAlarm !== 'undefined' && NativeAlarm && typeof NativeAlarm.minimizeApp === 'function') {
-            NativeAlarm.minimizeApp();
-            return 'exited';
-          }
-        } catch (err) {
-          // fallback below
-        }
-        try {
-          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
-            window.Capacitor.Plugins.App.exitApp();
-            return 'exited';
-          }
-        } catch (err) {
-          // fallback below
-        }
-      } else {
-        lastBackPressRef.current = now;
-        triggerToast('Pressione voltar novamente para sair');
-        return 'prompted_exit';
-      }
-      return 'handled';
-    };
-
-    try {
-      window.__apexpulseHandleBack = handleAndroidBackButton;
-    } catch (err) {
-      // ignore
-    }
-
-    document.addEventListener('backbutton', handleAndroidBackButton, false);
-    return () => {
-      document.removeEventListener('backbutton', handleAndroidBackButton, false);
-      try {
-        if (window.__apexpulseHandleBack === handleAndroidBackButton) {
-          delete window.__apexpulseHandleBack;
-        }
-      } catch (err) {
-        // ignore
-      }
-    };
-  }, [
+  backStateRef.current = {
     globalSearchOpen,
     editingRoutineTemplateId,
     workoutSharePreviewLog,
@@ -5917,7 +5847,103 @@ export default function App() {
     showExercisePicker,
     editingNoteId,
     editingTodoId
-  ]);
+  };
+
+  React.useEffect(() => {
+    const pushGuardState = () => {
+      try {
+        if (!window.history.state || !window.history.state.__apexpulseBackGuard) {
+          window.history.pushState({ __apexpulseBackGuard: true }, '', window.location.href);
+        }
+      } catch (err) {
+        // ignore history errors
+      }
+    };
+
+    pushGuardState();
+
+    const processBackNavigation = (e) => {
+      if (e && typeof e.preventDefault === 'function') {
+        e.preventDefault();
+      }
+      if (e && typeof e.stopImmediatePropagation === 'function') {
+        e.stopImmediatePropagation();
+      }
+
+      const cur = backStateRef.current;
+
+      if (cur.globalSearchOpen) {
+        setGlobalSearchOpen(false);
+        pushGuardState();
+        return;
+      }
+      if (cur.editingRoutineTemplateId) {
+        closeEditRoutineTemplate();
+        pushGuardState();
+        return;
+      }
+      if (cur.workoutSharePreviewLog) {
+        setWorkoutSharePreviewLog(null);
+        pushGuardState();
+        return;
+      }
+      if (cur.showNewRoutineModal) {
+        setShowNewRoutineModal(false);
+        pushGuardState();
+        return;
+      }
+      if (cur.showExercisePicker) {
+        setShowExercisePicker(false);
+        pushGuardState();
+        return;
+      }
+      if (cur.editingNoteId) {
+        setEditingNoteId(null);
+        pushGuardState();
+        return;
+      }
+      if (cur.editingTodoId) {
+        setEditingTodoId(null);
+        pushGuardState();
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        lastBackPressRef.current = 0;
+        try {
+          if (
+            window.Capacitor &&
+            window.Capacitor.Plugins &&
+            window.Capacitor.Plugins.App &&
+            typeof window.Capacitor.Plugins.App.exitApp === 'function'
+          ) {
+            window.Capacitor.Plugins.App.exitApp();
+            return;
+          }
+        } catch (err) {
+          // ignore
+        }
+        try {
+          window.history.go(-2);
+        } catch (err) {
+          // ignore
+        }
+      } else {
+        lastBackPressRef.current = now;
+        pushGuardState();
+        triggerToast('Pressione voltar novamente para sair');
+      }
+    };
+
+    document.addEventListener('backbutton', processBackNavigation, true);
+    window.addEventListener('popstate', processBackNavigation, true);
+
+    return () => {
+      document.removeEventListener('backbutton', processBackNavigation, true);
+      window.removeEventListener('popstate', processBackNavigation, true);
+    };
+  }, []);
 
   const playWorkoutSoundFx = (type) => {
     try {
