@@ -2194,6 +2194,9 @@ export default function App() {
       };
     });
 
+    if (targetMonth && targetMonth !== financeMonthFilter) {
+      setFinanceMonthFilter(targetMonth);
+    }
     setFinanceAmount('');
     setFinanceTitle('');
     setFinanceRecurring(false);
@@ -2353,6 +2356,12 @@ export default function App() {
       };
     });
 
+    if (cleanDue) {
+      const editedMonth = cleanDue.slice(0, 7);
+      if (editedMonth && editedMonth !== financeMonthFilter) {
+        setFinanceMonthFilter(editedMonth);
+      }
+    }
     setDismissedAlarmKey('');
     cancelEditingFinanceEntry();
     triggerToast(
@@ -2585,7 +2594,12 @@ export default function App() {
             Horário bloqueado por conflito
           </span>
           <p className="text-xs text-zinc-100 leading-relaxed">
-            Já existe um alarme às <strong className="tabular-nums text-rose-200">{conflictObj.timeHHMM}</strong>{' '}
+            Já existe um alarme às <strong className="tabular-nums text-rose-200">{conflictObj.timeHHMM}</strong>
+            {conflictObj.dateKey ? (
+              <>
+                {' '}no dia <strong className="tabular-nums text-rose-200">{conflictObj.dateKey.split('-').reverse().join('/')}</strong>
+              </>
+            ) : null}{' '}
             <strong>{whereText}</strong> ({conflictObj.name}). Para evitar conflitos e toques simultâneos, o alarme neste horário está bloqueado.
           </p>
         </div>
@@ -7597,7 +7611,12 @@ export default function App() {
                           Horário bloqueado por conflito
                         </span>
                         <p className="text-xs text-zinc-100 leading-relaxed">
-                          Já existe um alarme às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong>{' '}
+                          Já existe um alarme às <strong className="tabular-nums text-rose-200">{alarmConflictWarning.timeHHMM}</strong>
+                          {alarmConflictWarning.dateKey ? (
+                            <>
+                              {' '}no dia <strong className="tabular-nums text-rose-200">{alarmConflictWarning.dateKey.split('-').reverse().join('/')}</strong>
+                            </>
+                          ) : null}{' '}
                           <strong>
                             {(alarmConflictWarning.originLabel || '') === 'aba Alarmes'
                               ? 'na aba Alarmes'
