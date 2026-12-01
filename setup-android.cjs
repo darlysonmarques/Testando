@@ -2271,6 +2271,36 @@ public class MainActivity extends BridgeActivity {
             }
         } catch (Exception ignored) {}
     }
+
+    private volatile long lastNativeBackTimeMs = 0L;
+
+    @Override
+    public void handleOnBackPressed() {
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().post(() -> {
+                    try {
+                        getBridge().getWebView().evaluateJavascript(
+                            "(function(){ try { if (typeof window.__apexpulseHandleBack === 'function') { return String(window.__apexpulseHandleBack()); } document.dispatchEvent(new Event('backbutton')); } catch(e){} return 'handled'; })()",
+                            null
+                        );
+                    } catch (Exception ignored) {}
+                });
+                return;
+            }
+        } catch (Exception ignored) {}
+
+        long now = System.currentTimeMillis();
+        if (now - lastNativeBackTimeMs < 2000L) {
+            lastNativeBackTimeMs = 0L;
+            super.handleOnBackPressed();
+        } else {
+            lastNativeBackTimeMs = now;
+            try {
+                android.widget.Toast.makeText(this, "Pressione voltar novamente para sair", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {}
+        }
+    }
 }
 `;
 
