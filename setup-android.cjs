@@ -1642,8 +1642,15 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 outFile
             );
 
+            String mimeType = call.getString("mimeType", "");
+            if (mimeType == null || mimeType.isEmpty()) {
+                if (filename != null && filename.endsWith(".mp4")) mimeType = "video/mp4";
+                else if (filename != null && filename.endsWith(".webm")) mimeType = "video/webm";
+                else mimeType = "image/png";
+            }
+
             Intent sendIntent = new Intent(Intent.ACTION_SEND);
-            sendIntent.setType("image/png");
+            sendIntent.setType(mimeType);
             sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
             sendIntent.putExtra(Intent.EXTRA_TEXT, shareText);
             sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
