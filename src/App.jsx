@@ -465,28 +465,51 @@ const formatShortDatePt = (dateKey) => {
   return d + '/' + m + '/' + y;
 };
 
-const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 10) => ({
-  id: 'ex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-  name,
-  muscle,
-  sets: [
-    {
-      id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-1',
+const buildDefaultSetsFromConfig = (weight = 20, reps = 10, warmupSets = 1, workingSets = 1, rir = 0) => {
+  const baseW = Math.max(0, Number(weight) || 0);
+  const baseR = Math.max(1, Number(reps) || 10);
+  const aqCount = Math.max(0, Math.min(6, Number(warmupSets) || 0));
+  const svCount = Math.max(1, Math.min(10, Number(workingSets) || 1));
+  const targetRir = Math.max(0, Math.min(5, Number(rir) || 0));
+  const sets = [];
+  for (let i = 0; i < aqCount; i++) {
+    sets.push({
+      id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-aq-' + i,
       type: 'AQ',
-      weight: Math.max(5, Math.round(weight * 0.6)),
+      weight: Math.max(5, Math.round(baseW * 0.6)),
       reps: 12,
       rir: 3,
       done: false
-    },
-    {
-      id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-2',
+    });
+  }
+  for (let j = 0; j < svCount; j++) {
+    sets.push({
+      id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-sv-' + j,
       type: 'SV',
-      weight,
-      reps,
-      rir: 0,
+      weight: baseW,
+      reps: baseR,
+      rir: targetRir,
       done: false
-    }
-  ]
+    });
+  }
+  return sets;
+};
+
+const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 10, customSets = null) => ({
+  id: 'ex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+  name,
+  muscle,
+  sets:
+    Array.isArray(customSets) && customSets.length > 0
+      ? customSets.map((s, idx) => ({
+          id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + idx,
+          type: s.type === 'AQ' ? 'AQ' : 'SV',
+          weight: Number(s.weight ?? weight) || 0,
+          reps: Number(s.reps ?? reps) || 10,
+          rir: Number(s.rir ?? (s.type === 'AQ' ? 3 : 0)) || 0,
+          done: false
+        }))
+      : buildDefaultSetsFromConfig(weight, reps, 1, 1, 0)
 });
 
 const DEFAULT_ALARMS = [
@@ -5086,20 +5109,91 @@ export default function App() {
 
   const activeRoutine = state.routines.find((r) => r.id === state.selectedRoutineId) || null;
 
+  const [createExWarmup, setCreateExWarmup] = useState(1);
+  const [createExWorking, setCreateExWorking] = useState(1);
+  const [createExRir, setCreateExRir] = useState(0);
+
+  const [editingSavedExId, setEditingSavedExId] = useState(null);
+  const [editSavedName, setEditSavedName] = useState('');
+  const [editSavedMuscle, setEditSavedMuscle] = useState('');
+  const [editSavedWeight, setEditSavedWeight] = useState(20);
+  const [editSavedReps, setEditSavedReps] = useState(10);
+  const [editSavedWarmup, setEditSavedWarmup] = useState(1);
+  const [editSavedWorking, setEditSavedWorking] = useState(1);
+  const [editSavedRir, setEditSavedRir] = useState(0);
+
   const createSavedExercise = () => {
     if (!createExName.trim()) return;
+    const w = Number(createExWeight) || 20;
+    const r = Number(createExReps) || 10;
+    const aq = Math.max(0, Math.min(6, Number(createExWarmup) || 0));
+    const sv = Math.max(1, Math.min(10, Number(createExWorking) || 1));
+    const rir = Math.max(0, Math.min(5, Number(createExRir) || 0));
     const newEx = {
       id: 'uex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
       name: createExName.trim(),
       muscle: createExMuscle.trim() || 'Geral',
-      defaultWeight: Number(createExWeight) || 20,
-      defaultReps: Number(createExReps) || 10
+      defaultWeight: w,
+      defaultReps: r,
+      defaultWarmupSets: aq,
+      defaultWorkingSets: sv,
+      defaultRir: rir
     };
     setState((prev) => ({ ...prev, userExercises: [...prev.userExercises, newEx] }));
     setSelectedUserExerciseIds((prev) => [...prev, newEx.id]);
     setCreateExName('');
     setCreateExMuscle('');
     triggerToast('Exercício criado');
+  };
+
+  const beginEditSavedExercise = (ex) => {
+    if (!ex) return;
+    setEditingSavedExId(ex.id);
+    setEditSavedName(ex.name || '');
+    setEditSavedMuscle(ex.muscle || 'Geral');
+    setEditSavedWeight(Number(ex.defaultWeight) || 20);
+    setEditSavedReps(Number(ex.defaultReps) || 10);
+    setEditSavedWarmup(ex.defaultWarmupSets !== undefined ? Number(ex.defaultWarmupSets) : 1);
+    setEditSavedWorking(ex.defaultWorkingSets !== undefined ? Number(ex.defaultWorkingSets) : 1);
+    setEditSavedRir(ex.defaultRir !== undefined ? Number(ex.defaultRir) : 0);
+  };
+
+  const cancelEditSavedExercise = () => {
+    setEditingSavedExId(null);
+  };
+
+  const saveEditedSavedExercise = (exId) => {
+    const cleanName = String(editSavedName || '').trim();
+    if (!cleanName) {
+      triggerToast('Informe o nome do exercício');
+      return;
+    }
+    const cleanMuscle = String(editSavedMuscle || '').trim() || 'Geral';
+    const w = Number(editSavedWeight) || 20;
+    const r = Number(editSavedReps) || 10;
+    const aq = Math.max(0, Math.min(6, Number(editSavedWarmup) || 0));
+    const sv = Math.max(1, Math.min(10, Number(editSavedWorking) || 1));
+    const rir = Math.max(0, Math.min(5, Number(editSavedRir) || 0));
+
+    setState((prev) => ({
+      ...prev,
+      userExercises: prev.userExercises.map((u) =>
+        u.id === exId
+          ? {
+              ...u,
+              name: cleanName,
+              muscle: cleanMuscle,
+              defaultWeight: w,
+              defaultReps: r,
+              defaultWarmupSets: aq,
+              defaultWorkingSets: sv,
+              defaultRir: rir
+            }
+          : u
+      )
+    }));
+    setEditingSavedExId(null);
+    triggerToast('Exercício atualizado');
   };
 
   const deleteSavedExercise = (exId) => {
@@ -5237,14 +5331,15 @@ export default function App() {
   };
 
   const addSavedExerciseToActiveRoutine = (savedEx) => {
+    const w = Number(savedEx.defaultWeight) || 20;
+    const r = Number(savedEx.defaultReps) || 10;
+    const aq = savedEx.defaultWarmupSets !== undefined ? Number(savedEx.defaultWarmupSets) : 1;
+    const sv = savedEx.defaultWorkingSets !== undefined ? Number(savedEx.defaultWorkingSets) : 1;
+    const rir = savedEx.defaultRir !== undefined ? Number(savedEx.defaultRir) : 0;
+    const customSets = buildDefaultSetsFromConfig(w, r, aq, sv, rir);
     updateActiveRoutineExercises((exercises) => [
       ...exercises,
-      createExerciseItem(
-        savedEx.name,
-        savedEx.muscle,
-        savedEx.defaultWeight || 20,
-        savedEx.defaultReps || 10
-      )
+      createExerciseItem(savedEx.name, savedEx.muscle, w, r, customSets)
     ]);
     triggerToast(savedEx.name + ' adicionado ao treino');
   };
@@ -7615,21 +7710,57 @@ export default function App() {
                   className="w-24 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
               </div>
-              <div className="flex gap-2 items-center">
+              <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="number"
                   value={createExWeight}
                   onChange={(e) => setCreateExWeight(e.target.value)}
-                  className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
+                  className="w-16 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100"
                 />
                 <span className="text-[11px] text-zinc-400">kg</span>
                 <input
                   type="number"
                   value={createExReps}
                   onChange={(e) => setCreateExReps(e.target.value)}
-                  className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
+                  className="w-16 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100"
                 />
                 <span className="text-[11px] text-zinc-400">reps</span>
+              </div>
+              <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-zinc-800/70">
+                <span className="text-[11px] text-zinc-400">Séries padrão:</span>
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                  <span>AQ</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="6"
+                    value={createExWarmup}
+                    onChange={(e) => setCreateExWarmup(e.target.value)}
+                    className="w-12 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                  <span>SV</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={createExWorking}
+                    onChange={(e) => setCreateExWorking(e.target.value)}
+                    className="w-12 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                  <span>RIR</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    value={createExRir}
+                    onChange={(e) => setCreateExRir(e.target.value)}
+                    className="w-12 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={createSavedExercise}
@@ -7645,28 +7776,138 @@ export default function App() {
                 Exercícios salvos ({state.userExercises.length})
               </span>
               {state.userExercises.length > 0 ? (
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
-                  {state.userExercises.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 bg-zinc-900/75 border border-zinc-800/90 rounded-2xl px-3 py-2.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-zinc-100 truncate">{item.name}</p>
-                        <p className="text-[11px] text-zinc-400">
-                          {item.muscle || 'Geral'} • {Number(item.defaultWeight) || 0} kg × {Number(item.defaultReps) || 0} reps
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteSavedExercise(item.id)}
-                        title={`Apagar ${item.name}`}
-                        className="p-2 rounded-xl bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/40 text-zinc-400 hover:text-rose-400 transition active:scale-95 shrink-0"
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                  {state.userExercises.map((item) => {
+                    const isEditingThis = editingSavedExId === item.id;
+                    const aqCount = item.defaultWarmupSets !== undefined ? Number(item.defaultWarmupSets) : 1;
+                    const svCount = item.defaultWorkingSets !== undefined ? Number(item.defaultWorkingSets) : 1;
+                    const rirVal = item.defaultRir !== undefined ? Number(item.defaultRir) : 0;
+
+                    if (isEditingThis) {
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-zinc-900 border border-emerald-500/35 rounded-2xl p-3 space-y-2.5"
+                        >
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={editSavedName}
+                              onChange={(e) => setEditSavedName(e.target.value)}
+                              placeholder="Nome do exercício"
+                              className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100"
+                            />
+                            <input
+                              type="text"
+                              value={editSavedMuscle}
+                              onChange={(e) => setEditSavedMuscle(e.target.value)}
+                              placeholder="Grupo"
+                              className="w-24 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-zinc-100"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-2 items-center">
+                            <input
+                              type="number"
+                              value={editSavedWeight}
+                              onChange={(e) => setEditSavedWeight(e.target.value)}
+                              className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
+                            />
+                            <span className="text-[11px] text-zinc-400">kg</span>
+                            <input
+                              type="number"
+                              value={editSavedReps}
+                              onChange={(e) => setEditSavedReps(e.target.value)}
+                              className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
+                            />
+                            <span className="text-[11px] text-zinc-400">reps</span>
+                          </div>
+                          <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-zinc-800/80">
+                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                              <span>AQ</span>
+                              <input
+                                type="number"
+                                min="0"
+                                max="6"
+                                value={editSavedWarmup}
+                                onChange={(e) => setEditSavedWarmup(e.target.value)}
+                                className="w-11 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                              />
+                            </label>
+                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                              <span>SV</span>
+                              <input
+                                type="number"
+                                min="1"
+                                max="10"
+                                value={editSavedWorking}
+                                onChange={(e) => setEditSavedWorking(e.target.value)}
+                                className="w-11 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                              />
+                            </label>
+                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                              <span>RIR</span>
+                              <input
+                                type="number"
+                                min="0"
+                                max="5"
+                                value={editSavedRir}
+                                onChange={(e) => setEditSavedRir(e.target.value)}
+                                className="w-11 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                              />
+                            </label>
+                            <div className="ml-auto flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={cancelEditSavedExercise}
+                                className="px-2.5 py-1 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 text-xs font-semibold"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => saveEditedSavedExercise(item.id)}
+                                className="px-3 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold"
+                              >
+                                Salvar
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 bg-zinc-900/75 border border-zinc-800/90 rounded-2xl px-3 py-2.5"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-zinc-100 truncate">{item.name}</p>
+                          <p className="text-[11px] text-zinc-400">
+                            {item.muscle || 'Geral'} • {Number(item.defaultWeight) || 0} kg × {Number(item.defaultReps) || 0} reps • {aqCount} AQ + {svCount} SV (RIR {rirVal})
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => beginEditSavedExercise(item)}
+                            title={`Editar ${item.name}`}
+                            className="p-2 rounded-xl bg-zinc-950 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 text-zinc-400 hover:text-emerald-300 transition active:scale-95"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteSavedExercise(item.id)}
+                            title={`Apagar ${item.name}`}
+                            className="p-2 rounded-xl bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/40 text-zinc-400 hover:text-rose-400 transition active:scale-95"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-zinc-500 bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3 text-center">
