@@ -1536,25 +1536,24 @@ export default function App() {
     try {
       await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
     } catch {}
-    if (isNativeAndroid() && typeof NativeAlarm.syncClockNotification === 'function') {
-      if (!running) {
-        try {
-          await NativeAlarm.stopClockNotification({ kind: 'stopwatch' });
-        } catch {}
-        return;
-      }
-      try {
-        const lapsSuffix = lapsCount > 0 ? ` • ${lapsCount} ${lapsCount === 1 ? 'volta' : 'voltas'}` : '';
-        await NativeAlarm.syncClockNotification({
-          kind: 'stopwatch',
-          running: true,
-          baseWhenMillis: Date.now() - Math.max(0, elapsedMsNow),
-          title: 'Cronômetro em execução',
-          body: `Em contagem${lapsSuffix}`
+    try {
+      if (NativeAlarm && typeof NativeAlarm.syncStopwatchLive === 'function') {
+        if (running) {
+          try {
+            const perm = await LocalNotifications.checkPermissions();
+            if (perm?.display !== 'granted') {
+              await LocalNotifications.requestPermissions();
+            }
+          } catch {}
+        }
+        await NativeAlarm.syncStopwatchLive({
+          running: Boolean(running),
+          elapsedMs: Math.max(0, Math.round(Number(elapsedMsNow) || 0)),
+          laps: Math.max(0, Math.round(Number(lapsCount) || 0))
         });
         return;
-      } catch {}
-    }
+      }
+    } catch {}
     if (!running) return;
     try {
       const perm = await LocalNotifications.checkPermissions();
@@ -1567,8 +1566,8 @@ export default function App() {
         notifications: [
           {
             id: STOPWATCH_NOTIF_ID,
-            title: `Cronômetro • ${elapsedStr}`,
-            body: `Tempo decorrido: ${elapsedStr}${lapsSuffix} • Toque para abrir.`,
+            title: `Cronômetro em execução`,
+            body: `Tempo decorrido: ${elapsedStr}${lapsSuffix}`,
             schedule: { at: new Date(Date.now() + 250) },
             ongoing: true,
             autoCancel: false,
@@ -1579,42 +1578,54 @@ export default function App() {
     } catch {}
   };
 
-  const syncCountdownSystemNotifications = async (running, endsAtTs = null) => {
+  const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
       await LocalNotifications.cancel({
         notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
       });
     } catch {}
-    if (isNativeAndroid() && typeof NativeAlarm.syncClockNotification === 'function') {
-      if (!running || !endsAtTs || endsAtTs <= Date.now()) {
-        try {
-          await NativeAlarm.stopClockNotification({ kind: 'timer' });
-        } catch {}
+    try {
+      if (NativeAlarm && typeof NativeAlarm.syncCountdownLive === 'function') {
+        if (running) {
+          try {
+            const perm = await LocalNotifications.checkPermissions();
+            if (perm?.display !== 'granted') {
+              await LocalNotifications.requestPermissions();
+            }
+          } catch {}
+        }
+        await NativeAlarm.syncCountdownLive({
+          running: Boolean(running),
+          endWallMs: running && endsAtTs ? Math.round(Number(endsAtTs)) : 0,
+          remainingMs: Math.max(0, Math.round(Number(remainingMsNow) || 0)),
+          durationMs: Math.max(1000, Math.round((Number(durationSecNow) || 300) * 1000))
+        });
         return;
       }
-      try {
-        const finishStr = formatFinishClock(endsAtTs);
-        await NativeAlarm.syncClockNotification({
-          kind: 'timer',
-          running: true,
-          baseWhenMillis: endsAtTs,
-          title: 'Temporizador em execução',
-          body: `Termina às ${finishStr}`
-        });
-      } catch {}
-    }
+    } catch {}
     if (!running || !endsAtTs || endsAtTs <= Date.now()) return;
     try {
       const perm = await LocalNotifications.checkPermissions();
       if (perm?.display !== 'granted') {
         await LocalNotifications.requestPermissions();
       }
+      const remMs = Math.max(0, endsAtTs - Date.now());
+      const remStr = formatCompactClock(remMs);
       const finishStr = formatFinishClock(endsAtTs);
       await LocalNotifications.schedule({
         notifications: [
           {
+            id: TIMER_ACTIVE_NOTIF_ID,
+            title: `Timer em execução`,
+            body: `Restam ${remStr} • Termina às ${finishStr}`,
+            schedule: { at: new Date(Date.now() + 250) },
+            ongoing: true,
+            autoCancel: false,
+            extra: { type: 'timer_active' }
+          },
+          {
             id: TIMER_DONE_NOTIF_ID,
-            title: 'Temporizador concluído',
+            title: 'Timer concluído',
             body: `O temporizador encerrado às ${finishStr} chegou ao fim.`,
             schedule: { at: new Date(endsAtTs), allowWhileIdle: true },
             extra: { type: 'timer_done' }
@@ -1625,94 +1636,46 @@ export default function App() {
   };
 
   useEffect(() => {
-    const refreshLiveClocksOnVisibility = () => {
-      if (typeof document !== 'undefined' && document.hidden) {
-        if (swRunning && swStartedAt) {
-          syncStopwatchSystemNotification(true, Date.now() - swStartedAt, swLaps.length);
-        }
-        if (cdRunning && cdEndsAt && cdEndsAt > Date.now()) {
-          syncCountdownSystemNotifications(true, cdEndsAt);
-        }
-      }
-    };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', refreshLiveClocksOnVisibility);
-      return () => document.removeEventListener('visibilitychange', refreshLiveClocksOnVisibility);
-    }
-  }, [swRunning, swStartedAt, swLaps.length, cdRunning, cdEndsAt]);
-
-    useEffect(() => {
-    if (!isNativeAndroid()) return;
-    const pollClockCommands = async () => {
+    let listenerHandle = null;
+    (async () => {
       try {
-        if (typeof NativeAlarm.consumeClockAction === 'function') {
-          const res = await NativeAlarm.consumeClockAction();
-          const cmd = res && res.cmd ? String(res.cmd) : '';
-          if (!cmd) return;
-          const parts = cmd.split(':');
-          const verb = parts[0] || '';
-          const kind = parts[1] || '';
-          if (kind === 'stopwatch') {
-            if (verb === 'pause' && swRunning) {
-              const cur = swStartedAt ? Math.max(0, Date.now() - swStartedAt) : swElapsedMs;
-              setSwElapsedMs(cur);
-              setSwRunning(false);
-              setSwStartedAt(null);
-            } else if (verb === 'resume' && !swRunning) {
-              const startTs = Date.now() - swElapsedMs;
-              setSwStartedAt(startTs);
-              setSwRunning(true);
-              syncStopwatchSystemNotification(true, swElapsedMs, swLaps.length);
-            } else if (verb === 'stop') {
-              setSwRunning(false);
-              setSwStartedAt(null);
-              setSwElapsedMs(0);
+        if (NativeAlarm && typeof NativeAlarm.addListener === 'function') {
+          listenerHandle = await NativeAlarm.addListener('clockTimerAction', (info) => {
+            if (!info) return;
+            const nextSwRunning = Boolean(info.swRunning);
+            const nextSwElapsed = Number(info.swElapsedMs) || 0;
+            setSwRunning(nextSwRunning);
+            setSwElapsedMs(nextSwElapsed);
+            setSwStartedAt(nextSwRunning ? Date.now() - nextSwElapsed : null);
+            if (!nextSwRunning && nextSwElapsed === 0) {
               setSwLaps([]);
-              syncStopwatchSystemNotification(false, 0, 0);
             }
-          } else if (kind === 'timer') {
-            if (verb === 'pause' && cdRunning) {
-              const rem = cdEndsAt ? Math.max(0, cdEndsAt - Date.now()) : cdRemainingMs;
-              setCdRemainingMs(rem);
-              setCdRunning(false);
-              setCdEndsAt(null);
-            } else if (verb === 'resume' && !cdRunning) {
-              const baseRem = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
-              const nextEnd = Date.now() + baseRem;
-              setCdRemainingMs(baseRem);
-              setCdEndsAt(nextEnd);
-              setCdRunning(true);
-              syncCountdownSystemNotifications(true, nextEnd);
-            } else if (verb === 'stop') {
-              setCdRunning(false);
-              setCdEndsAt(null);
-              setCdFinishedBanner(false);
-              setCdRemainingMs(cdDurationSec * 1000);
-              syncCountdownSystemNotifications(false, null);
+
+            const nextCdRunning = Boolean(info.cdRunning);
+            const nextCdRem = Number(info.cdRemainingMs) || 0;
+            const nextCdEnd = Number(info.cdEndWall) || 0;
+            const nextCdDurSec = Math.max(5, Math.round((Number(info.cdDurationMs) || 300000) / 1000));
+            setCdDurationSec(nextCdDurSec);
+            setCdRemainingMs(nextCdRem);
+            setCdRunning(nextCdRunning);
+            setCdEndsAt(nextCdRunning && nextCdEnd > 0 ? nextCdEnd : null);
+            if (info.cdFinished) {
+              setCdFinishedBanner(true);
             }
-          }
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      try {
+        if (listenerHandle && typeof listenerHandle.remove === 'function') {
+          listenerHandle.remove();
         }
       } catch {}
     };
-    const onVis = () => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        pollClockCommands();
-      }
-    };
-    pollClockCommands();
-    const intervalId = setInterval(pollClockCommands, 1200);
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onVis);
-    }
-    return () => {
-      clearInterval(intervalId);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onVis);
-      }
-    };
-  }, [swRunning, swStartedAt, swElapsedMs, swLaps.length, cdRunning, cdEndsAt, cdRemainingMs, cdDurationSec]);
+  }, []);
 
-useEffect(() => {
+  useEffect(() => {
     if (!swRunning || !swStartedAt) return;
     const id = setInterval(() => {
       setSwElapsedMs(Date.now() - swStartedAt);
