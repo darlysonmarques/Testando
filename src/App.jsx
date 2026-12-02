@@ -1011,7 +1011,7 @@ const DEFAULT_STATE = {
     entries: []
   },
   subscriptions: [],
-  subscriptionsIncludeInMonth: false,
+  subscriptionsIncludeInMonth: true,
   profile: {
     name: 'Atleta',
     age: 21,
@@ -1281,7 +1281,7 @@ export default function App() {
           ...DEFAULT_STATE,
           ...parsed,
           subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
-          subscriptionsIncludeInMonth: Boolean(parsed.subscriptionsIncludeInMonth),
+          subscriptionsIncludeInMonth: parsed.subscriptionsIncludeInMonth === undefined ? true : Boolean(parsed.subscriptionsIncludeInMonth),
           waterGoal: clampWaterGoal(parsed.waterGoal ?? DEFAULT_STATE.waterGoal),
           waterDate: todayKey,
           waterLogs: isNewWaterDay ? [] : Array.isArray(parsed.waterLogs) ? parsed.waterLogs : [],
@@ -1689,6 +1689,41 @@ export default function App() {
       ...prev,
       subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).filter((s) => s.id !== subId)
     }));
+  };
+
+  const [editingSubId, setEditingSubId] = useState(null);
+  const [editSubAmountDraft, setEditSubAmountDraft] = useState('');
+  const [editSubDayDraft, setEditSubDayDraft] = useState('');
+  const [financeQuickListKind, setFinanceQuickListKind] = useState(null);
+
+  const handleStartEditSubscription = (sub) => {
+    setEditingSubId(sub.id);
+    setEditSubAmountDraft(String(Number(sub.amount || 0).toFixed(2)).replace('.', ','));
+    setEditSubDayDraft(sub.billingDay ? String(sub.billingDay) : '');
+  };
+
+  const handleSaveEditSubscription = (subId) => {
+    const cleanedVal = String(editSubAmountDraft || '').replace(',', '.').replace(/[^0-9.]/g, '');
+    const parsedVal = parseFloat(cleanedVal);
+    if (!Number.isFinite(parsedVal) || parsedVal <= 0) return;
+    const parsedDay =
+      String(editSubDayDraft || '').trim() === ''
+        ? 10
+        : Math.min(31, Math.max(1, parseInt(String(editSubDayDraft), 10) || 10));
+
+    setState((prev) => ({
+      ...prev,
+      subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).map((s) =>
+        s.id === subId
+          ? {
+              ...s,
+              amount: Number(parsedVal.toFixed(2)),
+              billingDay: parsedDay
+            }
+          : s
+      )
+    }));
+    setEditingSubId(null);
   };
 
   const handleToggleIncludeSubsInMonth = () => {
@@ -11333,24 +11368,40 @@ export default function App() {
                     )}
 
                     <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
-                      <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
-                        <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                          <ArrowUpRight className="w-3 h-3 text-emerald-400" />
-                          Entradas
+                      <button
+                        type="button"
+                        onClick={() => setFinanceQuickListKind('income')}
+                        title="Ver lista completa de entradas"
+                        className="text-left bg-zinc-950/80 hover:bg-zinc-950 border border-zinc-800/80 hover:border-emerald-500/40 rounded-2xl p-2.5 transition active:scale-[0.98]"
+                      >
+                        <span className="text-[10px] text-zinc-400 flex items-center justify-between gap-1">
+                          <span className="flex items-center gap-1">
+                            <ArrowUpRight className="w-3 h-3 text-emerald-400" />
+                            Entradas
+                          </span>
+                          <ChevronRight className="w-3 h-3 text-zinc-600" />
                         </span>
                         <strong className="text-emerald-300 font-bold block mt-0.5 truncate">
                           {formatBRL(totalIncomeMonth)}
                         </strong>
-                      </div>
-                      <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
-                        <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                          <ArrowDownRight className="w-3 h-3 text-rose-400" />
-                          Despesas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFinanceQuickListKind('expense')}
+                        title="Ver lista completa de despesas"
+                        className="text-left bg-zinc-950/80 hover:bg-zinc-950 border border-zinc-800/80 hover:border-rose-500/40 rounded-2xl p-2.5 transition active:scale-[0.98]"
+                      >
+                        <span className="text-[10px] text-zinc-400 flex items-center justify-between gap-1">
+                          <span className="flex items-center gap-1">
+                            <ArrowDownRight className="w-3 h-3 text-rose-400" />
+                            Despesas
+                          </span>
+                          <ChevronRight className="w-3 h-3 text-zinc-600" />
                         </span>
                         <strong className="text-rose-300 font-bold block mt-0.5 truncate">
                           {formatBRL(totalExpenseMonth)}
                         </strong>
-                      </div>
+                      </button>
                       <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
                         <span className="text-[10px] text-zinc-400 block">Resultado</span>
                         <strong className={'font-bold block mt-0.5 truncate ' + (netMonth >= 0 ? 'text-zinc-100' : 'text-rose-300')}>
@@ -11361,6 +11412,125 @@ export default function App() {
                   </section>
 
                   {renderRedConflictCard(redConflictCard, () => setRedConflictCard(null))}
+
+                  {financeQuickListKind && (() => {
+                    const isExpenseView = financeQuickListKind === 'expense';
+                    const stackedEntries = monthEntries.filter((it) => it.kind === financeQuickListKind);
+                    const subsToShow = isExpenseView && includeSubsInMonth ? activeSubscriptions : [];
+                    const totalModalAmount = isExpenseView ? totalExpenseMonth : totalIncomeMonth;
+
+                    return (
+                      <div
+                        onClick={() => setFinanceQuickListKind(null)}
+                        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+                      >
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full max-w-md max-h-[82vh] bg-zinc-900 border border-zinc-800 rounded-3xl p-4 flex flex-col gap-3 shadow-2xl"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setFinanceQuickListKind('expense')}
+                                className={'px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ' + (
+                                  isExpenseView
+                                    ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                                )}
+                              >
+                                Despesas
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFinanceQuickListKind('income')}
+                                className={'px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ' + (
+                                  !isExpenseView
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                                )}
+                              >
+                                Entradas
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setFinanceQuickListKind(null)}
+                              className="p-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-zinc-950/90 border border-zinc-800/80 text-xs">
+                            <span className="text-zinc-400 font-medium">
+                              Total no mês ({stackedEntries.length + subsToShow.length}{' '}
+                              {stackedEntries.length + subsToShow.length === 1 ? 'item' : 'itens'})
+                            </span>
+                            <strong className={'font-extrabold tabular-nums ' + (isExpenseView ? 'text-rose-300' : 'text-emerald-300')}>
+                              {formatBRL(totalModalAmount)}
+                            </strong>
+                          </div>
+
+                          <div className="overflow-y-auto divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl">
+                            {subsToShow.map((sub) => (
+                              <div key={'modal_sub_' + sub.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
+                                  <SubscriptionBrandBadge
+                                    presetId={sub.presetId}
+                                    name={sub.name}
+                                    color={sub.color}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <span className="text-xs font-bold text-zinc-100 block truncate">
+                                      {sub.name}
+                                    </span>
+                                    <span className="text-[10px] text-zinc-400 block tabular-nums">
+                                      Assinatura • Dia {String(sub.billingDay || 10).padStart(2, '0')}
+                                    </span>
+                                  </div>
+                                </div>
+                                <span className="text-xs font-extrabold tabular-nums text-rose-300 shrink-0">
+                                  {formatBRL(sub.amount)}
+                                </span>
+                              </div>
+                            ))}
+
+                            {stackedEntries.map((item) => {
+                              const tObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === item.expenseType);
+                              return (
+                                <div key={'modal_entry_' + item.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                                  <div className="min-w-0 flex-1">
+                                    <span className="text-xs font-bold text-zinc-100 block truncate">
+                                      {item.title || (isExpenseView ? 'Despesa' : 'Entrada')}
+                                    </span>
+                                    <span className="text-[10px] text-zinc-400 block truncate">
+                                      {isExpenseView && tObj ? `${tObj.label} • ` : ''}
+                                      {item.dueDate ? `Venc. ${item.dueDate}` : item.date || 'Sem data'}
+                                      {item.paid ? ' • Pago' : ' • Pendente'}
+                                    </span>
+                                  </div>
+                                  <span className={'text-xs font-extrabold tabular-nums shrink-0 ' + (isExpenseView ? 'text-rose-300' : 'text-emerald-300')}>
+                                    {formatBRL(item.amount)}
+                                  </span>
+                                </div>
+                              );
+                            })}
+
+                            {stackedEntries.length === 0 && subsToShow.length === 0 && (
+                              <div className="py-8 text-center text-xs text-zinc-500">
+                                {isExpenseView
+                                  ? 'Nenhuma despesa registrada neste mês.'
+                                  : 'Nenhuma entrada registrada neste mês.'}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Assinaturas recorrentes (card recolhível) */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -11545,58 +11715,114 @@ export default function App() {
                           <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
                             {subscriptionsList.map((sub) => {
                               const isActive = sub.active !== false;
+                              const isEditingThis = editingSubId === sub.id;
                               return (
-                                <div
-                                  key={sub.id}
-                                  className={'flex items-center justify-between gap-2 px-3 py-2 transition ' + (
-                                    isActive ? '' : 'opacity-55'
-                                  )}
-                                >
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <SubscriptionBrandBadge
-                                      presetId={sub.presetId}
-                                      name={sub.name}
-                                      color={sub.color}
-                                      size="sm"
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="text-xs font-bold text-zinc-100 truncate">
-                                          {sub.name}
-                                        </span>
-                                        <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
-                                          • Dia {String(sub.billingDay || 10).padStart(2, '0')}
-                                        </span>
-                                        {!isActive && (
-                                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 shrink-0">
-                                            Pausada
+                                <div key={sub.id} className="px-3 py-2 space-y-2">
+                                  <div
+                                    className={'flex items-center justify-between gap-2 transition ' + (
+                                      isActive ? '' : 'opacity-55'
+                                    )}
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <SubscriptionBrandBadge
+                                        presetId={sub.presetId}
+                                        name={sub.name}
+                                        color={sub.color}
+                                        size="sm"
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-xs font-bold text-zinc-100 truncate">
+                                            {sub.name}
                                           </span>
-                                        )}
+                                          <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
+                                            • Dia {String(sub.billingDay || 10).padStart(2, '0')}
+                                          </span>
+                                          {!isActive && (
+                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0">
+                                              Pausada
+                                            </span>
+                                          )}
+                                        </div>
                                       </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="text-xs font-extrabold tabular-nums text-zinc-100 mr-1">
+                                        {formatBRL(sub.amount)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          isEditingThis
+                                            ? setEditingSubId(null)
+                                            : handleStartEditSubscription(sub)
+                                        }
+                                        title="Editar valor e dia"
+                                        className={'p-1 rounded-lg border transition ' + (
+                                          isEditingThis
+                                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                            : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-100'
+                                        )}
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleSubscriptionActive(sub.id)}
+                                        title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
+                                        className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                                      >
+                                        {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteSubscription(sub.id)}
+                                        title="Excluir assinatura"
+                                        className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <span className="text-xs font-extrabold tabular-nums text-zinc-100 mr-1">
-                                      {formatBRL(sub.amount)}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleSubscriptionActive(sub.id)}
-                                      title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
-                                      className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
-                                    >
-                                      {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteSubscription(sub.id)}
-                                      title="Excluir assinatura"
-                                      className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
-                                  </div>
+                                  {isEditingThis && (
+                                    <div className="flex items-center gap-1.5 pt-1.5 border-t border-zinc-800/70">
+                                      <input
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={editSubAmountDraft}
+                                        onChange={(e) => setEditSubAmountDraft(e.target.value)}
+                                        placeholder="Valor (R$)"
+                                        className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                      />
+                                      <input
+                                        type="number"
+                                        min="1"
+                                        max="31"
+                                        value={editSubDayDraft}
+                                        onChange={(e) => setEditSubDayDraft(e.target.value)}
+                                        placeholder="Dia"
+                                        title="Dia do vencimento"
+                                        className="w-16 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveEditSubscription(sub.id)}
+                                        className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
+                                      >
+                                        Salvar
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingSubId(null)}
+                                        className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
+                                        title="Cancelar edição"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}
