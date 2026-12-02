@@ -1614,6 +1614,7 @@ export default function App() {
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [showBiometricsSection, setShowBiometricsSection] = useState(true);
   const [showSubscriptionsCard, setShowSubscriptionsCard] = useState(false);
+  const [showNewTaskCard, setShowNewTaskCard] = useState(false);
   const [showAvatarViewer, setShowAvatarViewer] = useState(false);
 
   const handleSaveAvatarPhoto = () => {
@@ -10585,13 +10586,27 @@ export default function App() {
                     </section>
                   )}
 
-                  {/* Nova tarefa */}
+                  {/* Nova tarefa (recolhível) */}
                   <form onSubmit={handleAddTodo} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-zinc-100">Nova tarefa</h3>
-                      <span className="text-[11px] text-emerald-300 font-semibold">+15 XP ao concluir</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm font-bold text-zinc-100">Nova tarefa</h3>
+                        <span className="text-[11px] text-emerald-300 font-semibold block">
+                          +15 XP ao concluir
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowNewTaskCard((prev) => !prev)}
+                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                      >
+                        {showNewTaskCard ? 'Ocultar' : 'Expandir'}
+                      </button>
                     </div>
 
+                    {showNewTaskCard && (
+                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                     <input
                       type="text"
                       value={todoTitle}
@@ -10652,16 +10667,19 @@ export default function App() {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                           Prazo
                         </span>
-                        <select
-                          value={todoDueMode}
-                          onChange={(e) => setTodoDueMode(e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-200"
-                        >
-                          <option value="today">Hoje</option>
-                          <option value="tomorrow">Amanhã</option>
-                          <option value="custom">Data</option>
-                          <option value="none">Sem data</option>
-                        </select>
+                        <div className="relative">
+                          <select
+                            value={todoDueMode}
+                            onChange={(e) => setTodoDueMode(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                          >
+                            <option value="today">Hoje</option>
+                            <option value="tomorrow">Amanhã</option>
+                            <option value="custom">Data</option>
+                            <option value="none">Sem data</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
                       </div>
 
                       <div>
@@ -10676,7 +10694,7 @@ export default function App() {
                             setTodoDueTime(val);
                             if (!val) setTodoAlarmEnabled(false);
                           }}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-zinc-200 tabular-nums"
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none focus:border-emerald-500/50"
                         />
                       </div>
 
@@ -10684,15 +10702,18 @@ export default function App() {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                           Repetir
                         </span>
-                        <select
-                          value={todoRepeat}
-                          onChange={(e) => setTodoRepeat(e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-200"
-                        >
-                          {TODO_REPEAT_OPTIONS.map((r) => (
-                            <option key={r.id} value={r.id}>{r.label}</option>
-                          ))}
-                        </select>
+                        <div className="relative">
+                          <select
+                            value={todoRepeat}
+                            onChange={(e) => setTodoRepeat(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                          >
+                            {TODO_REPEAT_OPTIONS.map((r) => (
+                              <option key={r.id} value={r.id}>{r.label}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
                       </div>
                     </div>
 
@@ -10786,6 +10807,8 @@ export default function App() {
                         Salvar tarefa
                       </button>
                     </div>
+                      </div>
+                    )}
                   </form>
 
                   {/* Filtros e Lista */}
