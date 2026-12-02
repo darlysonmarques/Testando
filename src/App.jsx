@@ -15231,7 +15231,48 @@ export default function App() {
                     )}
                   />
                 ))}
-              </div>
+              
+                <div className="w-full bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-zinc-100 block">
+                        Dados e armazenamento
+                      </span>
+                      <span className="text-[10px] text-zinc-400 block">
+                        Dados locais e cache interno (não inclui tamanho do APK instalado)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={refreshStorageUsage}
+                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition whitespace-nowrap shrink-0"
+                    >
+                      {storageInfo.loading ? 'A calcular...' : 'Atualizar'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2.5">
+                      <span className="text-[10px] text-zinc-400 block whitespace-nowrap">Dados locais</span>
+                      <span className="text-xs font-bold tabular-nums text-zinc-100 block mt-0.5 whitespace-nowrap">
+                        {formatBytesReadable(storageInfo.webBytes + storageInfo.appDataBytes)}
+                      </span>
+                    </div>
+                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2.5">
+                      <span className="text-[10px] text-zinc-400 block whitespace-nowrap">Cache interno</span>
+                      <span className="text-xs font-bold tabular-nums text-zinc-200 block mt-0.5 whitespace-nowrap">
+                        {formatBytesReadable(storageInfo.cacheBytes)}
+                      </span>
+                    </div>
+                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2.5">
+                      <span className="text-[10px] text-emerald-300 block whitespace-nowrap">Total medido</span>
+                      <span className="text-xs font-bold tabular-nums text-emerald-300 block mt-0.5 whitespace-nowrap">
+                        {formatBytesReadable(storageInfo.totalBytes)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+</div>
               {state.profile.avatarUrl && (
                 <button
                   type="button"
@@ -15514,46 +15555,7 @@ export default function App() {
                       {showPermissionsDrawer ? 'Ocultar' : 'Gerenciar'}
                     </button>
                   
-                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="text-xs font-bold text-zinc-100 block">
-                        Dados e armazenamento
-                      </span>
-                      <span className="text-[10px] text-zinc-400 block">
-                        Espaço ocupado por dados locais e arquivos do aplicativo
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={refreshStorageUsage}
-                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition shrink-0"
-                    >
-                      {storageInfo.loading ? 'Calculando...' : 'Atualizar'}
-                    </button>
-                  </div>
 
-                  <div className="grid grid-cols-3 gap-1.5 pt-1 text-center">
-                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                      <span className="text-[10px] text-zinc-400 block">Dados / App</span>
-                      <span className="text-xs font-bold tabular-nums text-zinc-100 block mt-0.5">
-                        {formatBytesReadable(storageInfo.webBytes + storageInfo.appDataBytes)}
-                      </span>
-                    </div>
-                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                      <span className="text-[10px] text-zinc-400 block">Cache</span>
-                      <span className="text-xs font-bold tabular-nums text-zinc-200 block mt-0.5">
-                        {formatBytesReadable(storageInfo.cacheBytes)}
-                      </span>
-                    </div>
-                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                      <span className="text-[10px] text-emerald-300 block">Total medido</span>
-                      <span className="text-xs font-bold tabular-nums text-emerald-300 block mt-0.5">
-                        {formatBytesReadable(storageInfo.totalBytes)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
 </div>
 
                   {showPermissionsDrawer && (
