@@ -1612,7 +1612,8 @@ export default function App() {
   });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
-  const [showBiometricsSection, setShowBiometricsSection] = useState(true);
+  const [showBiometricsSection, setShowBiometricsSection] = useState(false);
+  const [showNewNoteCard, setShowNewNoteCard] = useState(false);
   const [showSubscriptionsCard, setShowSubscriptionsCard] = useState(false);
   const [showNewTaskCard, setShowNewTaskCard] = useState(false);
   const [showAvatarViewer, setShowAvatarViewer] = useState(false);
@@ -10089,16 +10090,19 @@ export default function App() {
                               />
                             </div>
 
-                            <select
-                              value={recAreaFilter}
-                              onChange={(e) => setRecAreaFilter(e.target.value)}
-                              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-200"
-                            >
-                              <option value="all">Área: Todas</option>
-                              {TODO_AREAS.map((a) => (
-                                <option key={a.id} value={a.id}>{a.label}</option>
-                              ))}
-                            </select>
+                            <div className="relative">
+                              <select
+                                value={recAreaFilter}
+                                onChange={(e) => setRecAreaFilter(e.target.value)}
+                                className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                              >
+                                <option value="all">Área: Todas</option>
+                                {TODO_AREAS.map((a) => (
+                                  <option key={a.id} value={a.id}>{a.label}</option>
+                                ))}
+                              </select>
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                            </div>
                           </div>
 
                           {filteredRecs.length > 0 ? (
@@ -10288,11 +10292,22 @@ export default function App() {
                   })() : tasksSectionMode === 'notes' ? (
                     <div className="space-y-4">
                       <form onSubmit={handleAddNote} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-sm font-bold text-zinc-100">Nova nota</h3>
-                          <span className="text-[11px] text-zinc-400">Rascunhos e ideias</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm font-bold text-zinc-100">Nova nota</h3>
+                            <span className="text-[11px] text-zinc-400 block">Rascunhos e ideias</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowNewNoteCard((prev) => !prev)}
+                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                          >
+                            {showNewNoteCard ? 'Ocultar' : 'Expandir'}
+                          </button>
                         </div>
 
+                        {showNewNoteCard && (
+                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                         <input
                           type="text"
                           value={noteTitle}
@@ -10339,6 +10354,8 @@ export default function App() {
                             Salvar nota
                           </button>
                         </div>
+                          </div>
+                        )}
                       </form>
 
                       <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -10359,16 +10376,19 @@ export default function App() {
                             />
                           </div>
 
-                          <select
-                            value={noteAreaFilter}
-                            onChange={(e) => setNoteAreaFilter(e.target.value)}
-                            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-200"
-                          >
-                            <option value="all">Área: Todas</option>
-                            {TODO_AREAS.map((a) => (
-                              <option key={a.id} value={a.id}>{a.label}</option>
-                            ))}
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={noteAreaFilter}
+                              onChange={(e) => setNoteAreaFilter(e.target.value)}
+                              className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                            >
+                              <option value="all">Área: Todas</option>
+                              {TODO_AREAS.map((a) => (
+                                <option key={a.id} value={a.id}>{a.label}</option>
+                              ))}
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          </div>
                         </div>
 
                         {filteredNotes.length > 0 ? (
@@ -14599,26 +14619,25 @@ export default function App() {
             </section>
 
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-violet-400" />
-                  <h2 className="font-bold text-sm text-zinc-100">Treinos Completos</h2>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Layers className="w-4 h-4 text-violet-400 shrink-0" />
+                  <h2 className="font-bold text-sm text-zinc-100 truncate">Treinos Completos</h2>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setShowExerciseManagerModal(true)}
-                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition"
+                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
                   >
-                    <Dumbbell className="w-3.5 h-3.5" />
-                    <span>Meus Exercícios</span>
+                    <Dumbbell className="w-3.5 h-3.5 shrink-0" />
+                    <span>Exercícios</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowNewRoutineModal(!showNewRoutineModal)}
-                    className="px-3 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1"
+                    className="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
                   >
-                    <Plus className="w-3.5 h-3.5" />
                     <span>Novo Treino</span>
                   </button>
                 </div>
@@ -14647,7 +14666,7 @@ export default function App() {
                 </div>
               ) : (
                 <p className="text-xs text-zinc-500">
-                  Nenhum treino criado ainda. Toque em "+ Novo Treino" para montar o seu.
+                  Nenhum treino criado ainda. Toque em "Novo Treino" para montar o seu.
                 </p>
               )}
 
