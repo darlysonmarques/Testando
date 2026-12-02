@@ -7089,7 +7089,7 @@ export default function App() {
 
   const renderPhaseTargetsAndActivityBlock = () => (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+<div className="flex items-center justify-between gap-2.5 pt-0.5">
         <button
           type="button"
           onClick={() => setShowActivityCalibrator(!showActivityCalibrator)}
@@ -15637,9 +15637,9 @@ export default function App() {
                   <div>
                     <label
                       htmlFor="profile-water-goal-input"
-                      className="text-[11px] text-zinc-400 flex items-center gap-1"
+                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap"
                     >
-                      <Droplets className="w-3 h-3 text-sky-400" />
+                      <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                       <span>Meta Diária de Água (máx. 7 L)</span>
                     </label>
                     <span className="text-[10px] text-zinc-500 block">
@@ -15717,9 +15717,9 @@ export default function App() {
                   <div className="min-w-0">
                     <label
                       htmlFor="profile-calorie-goal-input"
-                      className="text-[11px] text-zinc-400 flex items-center gap-1 whitespace-nowrap"
+                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap"
                     >
-                      <Utensils className="w-3 h-3 text-orange-400 shrink-0" />
+                      <Utensils className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                       <span>Meta Diária de Calorias (kcal)</span>
                     </label>
                     <span className="text-[10px] text-zinc-500 block mt-0.5 whitespace-nowrap">
@@ -15884,10 +15884,9 @@ export default function App() {
                     </span>
                   </div>
                 </div>
-                <p className="text-[10px] text-zinc-500 leading-snug">
-                  Meta atual ({formatKcalLabel(state.calorieGoal)}) equivale à faixa de{' '}
-                  <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para{' '}
-                  <span className="whitespace-nowrap">{state.profile.weight} kg</span>.
+                <p className="text-[10px] text-zinc-500 leading-relaxed pt-0.5">
+                  Meta atual ({formatKcalLabel(state.calorieGoal)}) na faixa de{' '}
+                  <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para {state.profile.weight} kg.
                 </p>
               </div>
               </>
