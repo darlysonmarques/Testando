@@ -1508,12 +1508,31 @@ export default function App() {
 
   const formatCompactClock = (msVal) => {
     const totalSec = Math.max(0, Math.round(msVal / 1000));
-    const m = Math.floor(totalSec / 60);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
     const s = totalSec % 60;
+    if (h > 0) {
+      return (
+        String(h).padStart(2, '0') +
+        ':' +
+        String(m).padStart(2, '0') +
+        ':' +
+        String(s).padStart(2, '0')
+      );
+    }
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   };
 
-  const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0) => {
+  const formatFinishClock = (ts) => {
+    const d = new Date(ts);
+    return (
+      String(d.getHours()).padStart(2, '0') +
+      ':' +
+      String(d.getMinutes()).padStart(2, '0')
+    );
+  };
+
+  const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0, lapsCount = swLaps.length) => {
     try {
       await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
     } catch {}
@@ -1523,13 +1542,15 @@ export default function App() {
       if (perm?.display !== 'granted') {
         await LocalNotifications.requestPermissions();
       }
+      const elapsedStr = formatCompactClock(elapsedMsNow);
+      const lapsSuffix = lapsCount > 0 ? ` • ${lapsCount} ${lapsCount === 1 ? 'volta' : 'voltas'}` : '';
       await LocalNotifications.schedule({
         notifications: [
           {
             id: STOPWATCH_NOTIF_ID,
-            title: 'ApexPulse • Cronômetro ativo',
-            body: `Contagem em andamento (${formatCompactClock(elapsedMsNow)}). Toque para abrir.`,
-            schedule: { at: new Date(Date.now() + 500) },
+            title: `Cronômetro • ${elapsedStr}`,
+            body: `Tempo decorrido: ${elapsedStr}${lapsSuffix} • Toque para abrir.`,
+            schedule: { at: new Date(Date.now() + 250) },
             ongoing: true,
             autoCancel: false,
             extra: { type: 'stopwatch_active' }
@@ -1551,22 +1572,24 @@ export default function App() {
       if (perm?.display !== 'granted') {
         await LocalNotifications.requestPermissions();
       }
-      const remStr = formatCompactClock(endsAtTs - Date.now());
+      const remMs = Math.max(0, endsAtTs - Date.now());
+      const remStr = formatCompactClock(remMs);
+      const finishStr = formatFinishClock(endsAtTs);
       await LocalNotifications.schedule({
         notifications: [
           {
             id: TIMER_ACTIVE_NOTIF_ID,
-            title: 'ApexPulse • Temporizador ativo',
-            body: `Contagem regressiva de ${remStr} em andamento.`,
-            schedule: { at: new Date(Date.now() + 500) },
+            title: `Temporizador • Restam ${remStr}`,
+            body: `Tempo restante atual: ${remStr} • Termina às ${finishStr}.`,
+            schedule: { at: new Date(Date.now() + 250) },
             ongoing: true,
             autoCancel: false,
             extra: { type: 'timer_active' }
           },
           {
             id: TIMER_DONE_NOTIF_ID,
-            title: 'ApexPulse • Temporizador concluído',
-            body: 'O tempo definido no temporizador chegou ao fim!',
+            title: 'Temporizador concluído',
+            body: `O temporizador encerrado às ${finishStr} chegou ao fim.`,
             schedule: { at: new Date(endsAtTs), allowWhileIdle: true },
             extra: { type: 'timer_done' }
           }
@@ -1574,6 +1597,23 @@ export default function App() {
       });
     } catch {}
   };
+
+  useEffect(() => {
+    const refreshLiveClocksOnVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (swRunning && swStartedAt) {
+          syncStopwatchSystemNotification(true, Date.now() - swStartedAt, swLaps.length);
+        }
+        if (cdRunning && cdEndsAt && cdEndsAt > Date.now()) {
+          syncCountdownSystemNotifications(true, cdEndsAt);
+        }
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', refreshLiveClocksOnVisibility);
+      return () => document.removeEventListener('visibilitychange', refreshLiveClocksOnVisibility);
+    }
+  }, [swRunning, swStartedAt, swLaps.length, cdRunning, cdEndsAt]);
 
   useEffect(() => {
     if (!swRunning || !swStartedAt) return;
@@ -15713,18 +15753,15 @@ export default function App() {
               </div>
 
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <label
                       htmlFor="profile-calorie-goal-input"
                       className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
                     >
                       <Utensils className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                      <span>Meta Diária de Calorias (kcal)</span>
+                      <span>Meta Diária de Calorias</span>
                     </label>
-                    <span className="text-[10px] text-zinc-500 block mt-0.5">
-                      {formatKcalLabel(state.calorieGoal)} • Fase: {activePhaseObj.label}
-                    </span>
                   </div>
 
                   <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-orange-300 whitespace-nowrap shrink-0">
