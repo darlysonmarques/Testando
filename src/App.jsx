@@ -104,7 +104,7 @@ const SUBSCRIPTION_PRESETS = [
   { id: 'disney', name: 'Disney+', category: 'Streaming', color: '#1E40AF' },
   { id: 'max', name: 'Max', category: 'Streaming', color: '#2563EB' },
   { id: 'globoplay', name: 'Globoplay', category: 'Streaming', color: '#FB2C56' },
-  { id: 'youtube', name: 'YouTube Premium', category: 'Streaming', color: '#FF0000' },
+  { id: 'youtube', name: 'YouTube', category: 'Streaming', color: '#FF0000' },
   { id: 'crunchyroll', name: 'Crunchyroll', category: 'Streaming', color: '#F47521' },
   // Música & Áudio
   { id: 'spotify', name: 'Spotify', category: 'Música', color: '#1DB954' },
@@ -1619,7 +1619,7 @@ export default function App() {
   const [subPresetId, setSubPresetId] = useState('netflix');
   const [subNameDraft, setSubNameDraft] = useState('Netflix');
   const [subAmountDraft, setSubAmountDraft] = useState('');
-  const [subDayDraft, setSubDayDraft] = useState('10');
+  const [subDayDraft, setSubDayDraft] = useState('');
   const [subColorDraft, setSubColorDraft] = useState('#E50914');
 
   const handleSelectSubPreset = (preset) => {
@@ -1635,7 +1635,7 @@ export default function App() {
     const cleanedVal = String(subAmountDraft || '').replace(',', '.').replace(/[^0-9.]/g, '');
     const parsedVal = parseFloat(cleanedVal);
     if (!Number.isFinite(parsedVal) || parsedVal <= 0) return;
-    const parsedDay = Math.min(31, Math.max(1, parseInt(String(subDayDraft || '10'), 10) || 10));
+    const parsedDay = String(subDayDraft || '').trim() === '' ? 10 : Math.min(31, Math.max(1, parseInt(String(subDayDraft), 10) || 10));
 
     const newSub = {
       id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -1652,6 +1652,7 @@ export default function App() {
       subscriptions: [newSub, ...(Array.isArray(prev.subscriptions) ? prev.subscriptions : [])]
     }));
     setSubAmountDraft('');
+    setSubDayDraft('');
     setShowNewSubscriptionForm(false);
   };
 
@@ -11391,7 +11392,11 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowNewSubscriptionForm((prev) => !prev)}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold flex items-center gap-1 transition shrink-0"
+                            className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
+                              showNewSubscriptionForm
+                                ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
+                                : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
+                            )}
                           >
                             {showNewSubscriptionForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                             <span>{showNewSubscriptionForm ? 'Fechar' : 'Nova'}</span>
@@ -11483,8 +11488,8 @@ export default function App() {
                                 type="text"
                                 value={subNameDraft}
                                 onChange={(e) => setSubNameDraft(e.target.value)}
-                                placeholder="Nome do serviço"
-                                className="col-span-6 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                                placeholder="Serviço"
+                                className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                                 required
                               />
                               <input
@@ -11503,8 +11508,8 @@ export default function App() {
                                 value={subDayDraft}
                                 onChange={(e) => setSubDayDraft(e.target.value)}
                                 placeholder="Dia"
-                                title="Dia da cobrança"
-                                className="col-span-2 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                title="Dia do vencimento"
+                                className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
                               />
                             </div>
 
@@ -11518,9 +11523,11 @@ export default function App() {
                         )}
 
                         {subscriptionsList.length === 0 ? (
-                          <div className="text-center py-3 text-xs text-zinc-500">
-                            Toque em <strong className="text-zinc-300">+ Nova</strong> para adicionar seus serviços mensais.
-                          </div>
+                          !showNewSubscriptionForm && (
+                            <div className="text-center py-2 text-xs text-zinc-500">
+                              Toque em <strong className="text-zinc-300">+ Nova</strong> para adicionar seus serviços mensais.
+                            </div>
+                          )
                         ) : (
                           <div className="space-y-2">
                             {subscriptionsList.map((sub) => {
