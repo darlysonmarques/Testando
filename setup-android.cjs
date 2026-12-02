@@ -1341,6 +1341,48 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
 
+
+public class ClockActionReceiver extends android.content.BroadcastReceiver {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        String kind = intent.getStringExtra("clock_kind");
+        if (kind == null || kind.isEmpty()) kind = "timer";
+
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        int notifId = "stopwatch".equals(kind) ? 9311 : 9312;
+
+        if ("com.apexpulse.app.CLOCK_STOP".equals(action)) {
+            if (nm != null) nm.cancel(notifId);
+            context.getSharedPreferences("apexpulse_clock_cmd", Context.MODE_PRIVATE)
+                   .edit()
+                   .putString("last_cmd", "stop:" + kind + ":" + System.currentTimeMillis())
+                   .apply();
+            return;
+        }
+
+        if ("com.apexpulse.app.CLOCK_TOGGLE".equals(action)) {
+            boolean wasRunning = intent.getBooleanExtra("clock_running", true);
+            context.getSharedPreferences("apexpulse_clock_cmd", Context.MODE_PRIVATE)
+                   .edit()
+                   .putString("last_cmd", (wasRunning ? "pause:" : "resume:") + kind + ":" + System.currentTimeMillis())
+                   .apply();
+            if (wasRunning && nm != null) {
+                androidx.core.app.NotificationCompat.Builder pausedBuilder =
+                    new androidx.core.app.NotificationCompat.Builder(context, "apexpulse_live_clock")
+                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                        .setContentTitle("stopwatch".equals(kind) ? "Cronômetro pausado" : "Temporizador pausado")
+                        .setContentText("Toque no app para retomar ou parar.")
+                        .setOngoing(false)
+                        .setAutoCancel(true)
+                        .setOnlyAlertOnce(true);
+                nm.notify(notifId, pausedBuilder.build());
+            }
+        }
+    }
+}
+
 @CapacitorPlugin(name = "NativeAlarm")
 public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     private SensorManager sensorManager;
@@ -2212,6 +2254,126 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         notifyListeners("permissionsChanged", new JSObject());
     }
 
+
+    @PluginMethod
+    public void syncClockNotification(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            String kind = call.getString("kind", "timer"); // "stopwatch" or "timer"
+            boolean running = call.getBoolean("running", false);
+            long baseWhenMillis = call.getLong("baseWhenMillis", System.currentTimeMillis());
+            String title = call.getString("title", "ApexPulse");
+            String body = call.getString("body", "");
+
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                call.resolve();
+                return;
+            }
+            String channelId = "apexpulse_live_clock";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(
+                    channelId,
+                    "Cronômetro e Temporizador",
+                    NotificationManager.IMPORTANCE_LOW
+                );
+                ch.setShowBadge(false);
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                nm.createNotificationChannel(ch);
+            }
+
+            Intent openIntent = new Intent(ctx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_CLEAR_TOP);
+            int openFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent openPi = PendingIntent.getActivity(ctx, 9300, openIntent, openFlags);
+
+            Intent toggleIntent = new Intent(ctx, ClockActionReceiver.class);
+            toggleIntent.setAction("com.apexpulse.app.CLOCK_TOGGLE");
+            toggleIntent.putExtra("clock_kind", kind);
+            toggleIntent.putExtra("clock_running", running);
+            int actFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent togglePi = PendingIntent.getBroadcast(ctx, 9301, toggleIntent, actFlags);
+
+            Intent stopIntent = new Intent(ctx, ClockActionReceiver.class);
+            stopIntent.setAction("com.apexpulse.app.CLOCK_STOP");
+            stopIntent.putExtra("clock_kind", kind);
+            PendingIntent stopPi = PendingIntent.getBroadcast(ctx, 9302, stopIntent, actFlags);
+
+            androidx.core.app.NotificationCompat.Builder builder =
+                new androidx.core.app.NotificationCompat.Builder(ctx, channelId)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setContentIntent(openPi)
+                    .setOngoing(running)
+                    .setAutoCancel(!running)
+                    .setOnlyAlertOnce(true)
+                    .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC);
+
+            if (running && baseWhenMillis > 0) {
+                builder.setWhen(baseWhenMillis);
+                builder.setShowWhen(true);
+                builder.setUsesChronometer(true);
+                if ("timer".equals(kind) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    builder.setChronometerCountDown(true);
+                }
+            } else {
+                builder.setUsesChronometer(false);
+                builder.setShowWhen(false);
+            }
+
+            String toggleLabel = running ? "Pausar" : "Retomar";
+            builder.addAction(0, toggleLabel, togglePi);
+            builder.addAction(0, "Parar", stopPi);
+
+            int notifId = "stopwatch".equals(kind) ? 9311 : 9312;
+            nm.notify(notifId, builder.build());
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void consumeClockAction(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("apexpulse_clock_cmd", Context.MODE_PRIVATE);
+            String cmd = prefs.getString("last_cmd", "");
+            if (cmd != null && !cmd.isEmpty()) {
+                prefs.edit().remove("last_cmd").apply();
+            }
+            JSObject out = new JSObject();
+            out.put("cmd", cmd != null ? cmd : "");
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void stopClockNotification(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            String kind = call.getString("kind", "");
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                if ("stopwatch".equals(kind)) {
+                    nm.cancel(9311);
+                } else if ("timer".equals(kind)) {
+                    nm.cancel(9312);
+                } else {
+                    nm.cancel(9311);
+                    nm.cancel(9312);
+                }
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 }
@@ -2552,7 +2714,8 @@ public class VoiceRecorderService extends Service {
   const components = [
     '    <activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />',
     '    <receiver android:name=".AlarmReceiver" android:exported="false" />',
-    '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />',
+    '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />
+    <receiver android:name=".ClockActionReceiver" android:exported="false" />',
     '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
     '    <service android:name=".VoiceRecorderService" android:exported="false" android:foregroundServiceType="microphone" />',
     '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
