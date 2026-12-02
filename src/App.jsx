@@ -1184,12 +1184,12 @@ export default function App() {
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
   const [storageInfo, setStorageInfo] = useState({
-    loading: false,
     webBytes: 0,
     appDataBytes: 0,
     cacheBytes: 0,
     totalBytes: 0
   });
+  const [storageJustUpdated, setStorageJustUpdated] = useState(false);
 
   const formatBytesReadable = (bytesVal) => {
     const n = Math.max(0, Number(bytesVal) || 0);
@@ -1198,8 +1198,7 @@ export default function App() {
     return `${(n / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
   };
 
-  const refreshStorageUsage = async () => {
-    setStorageInfo((prev) => ({ ...prev, loading: true }));
+  const refreshStorageUsage = async (showFeedback = false) => {
     let webBytes = 0;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -1222,12 +1221,16 @@ export default function App() {
     } catch {}
 
     setStorageInfo({
-      loading: false,
       webBytes,
       appDataBytes,
       cacheBytes,
       totalBytes: webBytes + appDataBytes + cacheBytes
     });
+
+    if (showFeedback) {
+      setStorageJustUpdated(true);
+      setTimeout(() => setStorageJustUpdated(false), 1100);
+    }
   };
 
   useEffect(() => {
@@ -15637,15 +15640,19 @@ export default function App() {
                         Dados e armazenamento
                       </span>
                       <span className="text-[10px] text-zinc-400 block">
-                        Dados locais e cache interno (não inclui o APK instalado)
+                        Dados locais e cache interno
                       </span>
                     </div>
                     <button
                       type="button"
-                      onClick={refreshStorageUsage}
-                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition whitespace-nowrap shrink-0"
+                      onClick={() => refreshStorageUsage(true)}
+                      className={'min-w-[88px] text-center px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition active:scale-95 whitespace-nowrap shrink-0 ' + (
+                        storageJustUpdated
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
+                      )}
                     >
-                      {storageInfo.loading ? 'Calculando...' : 'Atualizar'}
+                      {storageJustUpdated ? 'Atualizado' : 'Atualizar'}
                     </button>
                   </div>
 
