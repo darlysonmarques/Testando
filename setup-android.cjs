@@ -1314,7 +1314,486 @@ public class AmbientSoundService extends Service {
 }
 `;
 
-  const pluginCode = `package com.apexpulse.app;
+  const clockTimerServiceCode = `package com.apexpulse.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import androidx.core.app.NotificationCompat;
+import org.json.JSONObject;
+
+public class ClockTimerForegroundService extends Service {
+    public static final String CHANNEL_ACTIVE_ID = "apexpulse_clock_live_v1";
+    public static final String CHANNEL_DONE_ID = "apexpulse_timer_done_v1";
+    public static final int NOTIF_SW_ID = 9301;
+    public static final int NOTIF_CD_ID = 9302;
+    public static final int NOTIF_DONE_ID = 9303;
+
+    public static final String ACTION_SYNC_SW = "com.apexpulse.app.ACTION_SYNC_SW";
+    public static final String ACTION_TOGGLE_SW = "com.apexpulse.app.ACTION_TOGGLE_SW";
+    public static final String ACTION_STOP_SW = "com.apexpulse.app.ACTION_STOP_SW";
+
+    public static final String ACTION_SYNC_CD = "com.apexpulse.app.ACTION_SYNC_CD";
+    public static final String ACTION_TOGGLE_CD = "com.apexpulse.app.ACTION_TOGGLE_CD";
+    public static final String ACTION_STOP_CD = "com.apexpulse.app.ACTION_STOP_CD";
+
+    public static final String PREFS_NAME = "apexpulse_clock_state";
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable timerWatcherRunnable;
+
+    private static volatile ClockTimerStateListener stateListener;
+
+    public interface ClockTimerStateListener {
+        void onClockTimerStateChanged(JSONObject payload);
+    }
+
+    public static void setStateListener(ClockTimerStateListener listener) {
+        stateListener = listener;
+    }
+
+    public static JSONObject readPersistedState(Context ctx) {
+        JSONObject obj = new JSONObject();
+        try {
+            android.content.SharedPreferences p = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            long nowWall = System.currentTimeMillis();
+            long nowElapsed = SystemClock.elapsedRealtime();
+
+            boolean swRunning = p.getBoolean("sw_running", false);
+            long swBaseElapsed = p.getLong("sw_base_elapsed", 0L);
+            long swStartedElapsed = p.getLong("sw_started_elapsed", 0L);
+            int swLaps = p.getInt("sw_laps", 0);
+            long swElapsedMs = swRunning ? Math.max(0L, swBaseElapsed + (nowElapsed - swStartedElapsed)) : Math.max(0L, swBaseElapsed);
+
+            boolean cdRunning = p.getBoolean("cd_running", false);
+            long cdDurationMs = p.getLong("cd_duration_ms", 300000L);
+            long cdEndWall = p.getLong("cd_end_wall", 0L);
+            long cdPausedRemMs = p.getLong("cd_paused_rem_ms", 300000L);
+            boolean cdFinished = p.getBoolean("cd_finished", false);
+
+            long cdRemMs = cdPausedRemMs;
+            if (cdRunning) {
+                cdRemMs = Math.max(0L, cdEndWall - nowWall);
+                if (cdRemMs <= 0L) {
+                    cdRunning = false;
+                    cdRemMs = 0L;
+                    cdFinished = true;
+                    p.edit()
+                        .putBoolean("cd_running", false)
+                        .putLong("cd_paused_rem_ms", 0L)
+                        .putLong("cd_end_wall", 0L)
+                        .putBoolean("cd_finished", true)
+                        .apply();
+                }
+            }
+
+            obj.put("swRunning", swRunning);
+            obj.put("swElapsedMs", swElapsedMs);
+            obj.put("swLaps", swLaps);
+            obj.put("cdRunning", cdRunning);
+            obj.put("cdDurationMs", cdDurationMs);
+            obj.put("cdRemainingMs", cdRemMs);
+            obj.put("cdEndWall", cdRunning ? cdEndWall : 0L);
+            obj.put("cdFinished", cdFinished);
+        } catch (Exception ignored) {}
+        return obj;
+    }
+
+    private static void emitState(Context ctx) {
+        JSONObject payload = readPersistedState(ctx);
+        ClockTimerStateListener l = stateListener;
+        if (l != null) {
+            try {
+                l.onClockTimerStateChanged(payload);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void ensureChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        NotificationChannel liveCh = new NotificationChannel(
+            CHANNEL_ACTIVE_ID,
+            "Cronômetro e Temporizador ao vivo",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        liveCh.setDescription("Contagem ativa e controles de pausar ou parar");
+        liveCh.setShowBadge(false);
+        nm.createNotificationChannel(liveCh);
+
+        NotificationChannel doneCh = new NotificationChannel(
+            CHANNEL_DONE_ID,
+            "Conclusão do Temporizador",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        doneCh.setDescription("Aviso quando o temporizador termina");
+        nm.createNotificationChannel(doneCh);
+    }
+
+    private PendingIntent makeOpenAppPi(int reqCode) {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK |
+            Intent.FLAG_ACTIVITY_CLEAR_TOP |
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        );
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(this, reqCode, openIntent, flags);
+    }
+
+    private PendingIntent makeActionServicePi(String action, int reqCode) {
+        Intent actIntent = new Intent(this, ClockTimerForegroundService.class);
+        actIntent.setAction(action);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getService(this, reqCode, actIntent, flags);
+    }
+
+    private Notification buildStopwatchNotification(boolean running, long elapsedMs, int lapsCount) {
+        ensureChannels();
+        String lapsText = lapsCount > 0 ? (" • " + lapsCount + (lapsCount == 1 ? " volta" : " voltas")) : "";
+
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ACTIVE_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setContentTitle(running ? "Cronômetro em execução" : "Cronômetro pausado")
+            .setContentText((running ? "Contando" : "Pausado") + lapsText)
+            .setContentIntent(makeOpenAppPi(9401))
+            .setOngoing(running)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            b.setUsesChronometer(running);
+            if (running) {
+                b.setWhen(System.currentTimeMillis() - Math.max(0L, elapsedMs));
+                b.setShowWhen(true);
+            }
+        }
+
+        b.addAction(
+            0,
+            running ? "Pausar" : "Retomar",
+            makeActionServicePi(ACTION_TOGGLE_SW, 9402)
+        );
+        b.addAction(
+            0,
+            "Parar",
+            makeActionServicePi(ACTION_STOP_SW, 9403)
+        );
+        return b.build();
+    }
+
+    private Notification buildCountdownNotification(boolean running, long endWallMs, long remainingMs) {
+        ensureChannels();
+        long rem = running ? Math.max(0L, endWallMs - System.currentTimeMillis()) : Math.max(0L, remainingMs);
+        long totalSec = (rem + 999L) / 1000L;
+        long m = totalSec / 60L;
+        long s = totalSec % 60L;
+        String mmss = String.format(java.util.Locale.getDefault(), "%02d:%02d", m, s);
+
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ACTIVE_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(running ? "Timer em execução" : "Timer pausado")
+            .setContentText(running ? ("Tempo restante a partir de " + mmss) : ("Pausado em " + mmss))
+            .setContentIntent(makeOpenAppPi(9404))
+            .setOngoing(running)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW);
+
+        if (running && endWallMs > System.currentTimeMillis() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            b.setUsesChronometer(true);
+            b.setChronometerCountDown(true);
+            b.setWhen(endWallMs);
+            b.setShowWhen(true);
+        }
+
+        b.addAction(
+            0,
+            running ? "Pausar" : "Retomar",
+            makeActionServicePi(ACTION_TOGGLE_CD, 9405)
+        );
+        b.addAction(
+            0,
+            "Parar",
+            makeActionServicePi(ACTION_STOP_CD, 9406)
+        );
+        return b.build();
+    }
+
+    private void showTimerFinishedNotification() {
+        ensureChannels();
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_DONE_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Temporizador concluído")
+            .setContentText("O tempo definido chegou ao fim.")
+            .setContentIntent(makeOpenAppPi(9407))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH);
+        nm.notify(NOTIF_DONE_ID, b.build());
+
+        try {
+            Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (vib != null && vib.hasVibrator()) {
+                long[] pattern = {0L, 280L, 140L, 280L, 140L, 420L};
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vib.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                } else {
+                    vib.vibrate(pattern, -1);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void startTimerWatcher() {
+        stopTimerWatcher();
+        timerWatcherRunnable = new Runnable() {
+            @Override
+            public void run() {
+                android.content.SharedPreferences p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                boolean cdRunning = p.getBoolean("cd_running", false);
+                long cdEndWall = p.getLong("cd_end_wall", 0L);
+                if (cdRunning) {
+                    if (System.currentTimeMillis() >= cdEndWall) {
+                        p.edit()
+                            .putBoolean("cd_running", false)
+                            .putLong("cd_paused_rem_ms", 0L)
+                            .putLong("cd_end_wall", 0L)
+                            .putBoolean("cd_finished", true)
+                            .apply();
+                        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                        if (nm != null) nm.cancel(NOTIF_CD_ID);
+                        showTimerFinishedNotification();
+                        emitState(ClockTimerForegroundService.this);
+                        stopIfIdle();
+                        return;
+                    }
+                    handler.postDelayed(this, 500L);
+                }
+            }
+        };
+        handler.postDelayed(timerWatcherRunnable, 500L);
+    }
+
+    private void stopTimerWatcher() {
+        if (timerWatcherRunnable != null) {
+            handler.removeCallbacks(timerWatcherRunnable);
+            timerWatcherRunnable = null;
+        }
+    }
+
+    private void stopIfIdle() {
+        android.content.SharedPreferences p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        boolean swRunning = p.getBoolean("sw_running", false);
+        boolean cdRunning = p.getBoolean("cd_running", false);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (!swRunning && nm != null) nm.cancel(NOTIF_SW_ID);
+        if (!cdRunning && nm != null) nm.cancel(NOTIF_CD_ID);
+        if (!swRunning && !cdRunning) {
+            stopTimerWatcher();
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                } else {
+                    stopForeground(true);
+                }
+            } catch (Exception ignored) {}
+            stopSelf();
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : null;
+        android.content.SharedPreferences p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+
+        if (ACTION_SYNC_SW.equals(action)) {
+            boolean running = intent.getBooleanExtra("running", false);
+            long elapsedMs = intent.getLongExtra("elapsedMs", 0L);
+            int laps = intent.getIntExtra("laps", 0);
+            long nowElapsed = SystemClock.elapsedRealtime();
+
+            if (running) {
+                p.edit()
+                    .putBoolean("sw_running", true)
+                    .putLong("sw_base_elapsed", Math.max(0L, elapsedMs))
+                    .putLong("sw_started_elapsed", nowElapsed)
+                    .putInt("sw_laps", Math.max(0, laps))
+                    .apply();
+                Notification notif = buildStopwatchNotification(true, elapsedMs, laps);
+                startForeground(NOTIF_SW_ID, notif);
+            } else {
+                p.edit()
+                    .putBoolean("sw_running", false)
+                    .putLong("sw_base_elapsed", Math.max(0L, elapsedMs))
+                    .putLong("sw_started_elapsed", 0L)
+                    .putInt("sw_laps", Math.max(0, laps))
+                    .apply();
+                if (nm != null) nm.cancel(NOTIF_SW_ID);
+                stopIfIdle();
+            }
+            return START_STICKY;
+        }
+
+        if (ACTION_TOGGLE_SW.equals(action)) {
+            boolean wasRunning = p.getBoolean("sw_running", false);
+            long baseElapsed = p.getLong("sw_base_elapsed", 0L);
+            long startedElapsed = p.getLong("sw_started_elapsed", 0L);
+            int laps = p.getInt("sw_laps", 0);
+            long nowElapsed = SystemClock.elapsedRealtime();
+
+            if (wasRunning) {
+                long curElapsed = Math.max(0L, baseElapsed + (nowElapsed - startedElapsed));
+                p.edit()
+                    .putBoolean("sw_running", false)
+                    .putLong("sw_base_elapsed", curElapsed)
+                    .putLong("sw_started_elapsed", 0L)
+                    .apply();
+                if (nm != null) nm.cancel(NOTIF_SW_ID);
+            } else {
+                p.edit()
+                    .putBoolean("sw_running", true)
+                    .putLong("sw_base_elapsed", Math.max(0L, baseElapsed))
+                    .putLong("sw_started_elapsed", nowElapsed)
+                    .apply();
+                Notification notif = buildStopwatchNotification(true, baseElapsed, laps);
+                startForeground(NOTIF_SW_ID, notif);
+            }
+            emitState(this);
+            stopIfIdle();
+            return START_STICKY;
+        }
+
+        if (ACTION_STOP_SW.equals(action)) {
+            p.edit()
+                .putBoolean("sw_running", false)
+                .putLong("sw_base_elapsed", 0L)
+                .putLong("sw_started_elapsed", 0L)
+                .putInt("sw_laps", 0)
+                .apply();
+            if (nm != null) nm.cancel(NOTIF_SW_ID);
+            emitState(this);
+            stopIfIdle();
+            return START_STICKY;
+        }
+
+        if (ACTION_SYNC_CD.equals(action)) {
+            boolean running = intent.getBooleanExtra("running", false);
+            long endWallMs = intent.getLongExtra("endWallMs", 0L);
+            long remainingMs = intent.getLongExtra("remainingMs", 0L);
+            long durationMs = intent.getLongExtra("durationMs", 300000L);
+
+            if (running && endWallMs > System.currentTimeMillis()) {
+                p.edit()
+                    .putBoolean("cd_running", true)
+                    .putLong("cd_duration_ms", Math.max(1000L, durationMs))
+                    .putLong("cd_end_wall", endWallMs)
+                    .putLong("cd_paused_rem_ms", Math.max(0L, endWallMs - System.currentTimeMillis()))
+                    .putBoolean("cd_finished", false)
+                    .apply();
+                Notification notif = buildCountdownNotification(true, endWallMs, endWallMs - System.currentTimeMillis());
+                startForeground(NOTIF_CD_ID, notif);
+                startTimerWatcher();
+            } else {
+                p.edit()
+                    .putBoolean("cd_running", false)
+                    .putLong("cd_duration_ms", Math.max(1000L, durationMs))
+                    .putLong("cd_end_wall", 0L)
+                    .putLong("cd_paused_rem_ms", Math.max(0L, remainingMs))
+                    .apply();
+                if (nm != null) nm.cancel(NOTIF_CD_ID);
+                stopTimerWatcher();
+                stopIfIdle();
+            }
+            return START_STICKY;
+        }
+
+        if (ACTION_TOGGLE_CD.equals(action)) {
+            boolean wasRunning = p.getBoolean("cd_running", false);
+            long endWall = p.getLong("cd_end_wall", 0L);
+            long pausedRem = p.getLong("cd_paused_rem_ms", 0L);
+            long durationMs = p.getLong("cd_duration_ms", 300000L);
+
+            if (wasRunning) {
+                long rem = Math.max(0L, endWall - System.currentTimeMillis());
+                p.edit()
+                    .putBoolean("cd_running", false)
+                    .putLong("cd_end_wall", 0L)
+                    .putLong("cd_paused_rem_ms", rem)
+                    .apply();
+                if (nm != null) nm.cancel(NOTIF_CD_ID);
+                stopTimerWatcher();
+            } else {
+                long startRem = pausedRem > 0L ? pausedRem : durationMs;
+                long newEndWall = System.currentTimeMillis() + startRem;
+                p.edit()
+                    .putBoolean("cd_running", true)
+                    .putLong("cd_end_wall", newEndWall)
+                    .putLong("cd_paused_rem_ms", startRem)
+                    .putBoolean("cd_finished", false)
+                    .apply();
+                Notification notif = buildCountdownNotification(true, newEndWall, startRem);
+                startForeground(NOTIF_CD_ID, notif);
+                startTimerWatcher();
+            }
+            emitState(this);
+            stopIfIdle();
+            return START_STICKY;
+        }
+
+        if (ACTION_STOP_CD.equals(action)) {
+            long durationMs = p.getLong("cd_duration_ms", 300000L);
+            p.edit()
+                .putBoolean("cd_running", false)
+                .putLong("cd_end_wall", 0L)
+                .putLong("cd_paused_rem_ms", durationMs)
+                .putBoolean("cd_finished", false)
+                .apply();
+            if (nm != null) nm.cancel(NOTIF_CD_ID);
+            stopTimerWatcher();
+            emitState(this);
+            stopIfIdle();
+            return START_STICKY;
+        }
+
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        stopTimerWatcher();
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
+`;
+fs.writeFileSync(path.join(javaDir, "ClockTimerForegroundService.java"), clockTimerServiceCode, "utf8");
+
+const pluginCode = `package com.apexpulse.app;
 
 import android.Manifest;
 import android.app.Activity;
@@ -1340,48 +1819,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
-
-
-public class ClockActionReceiver extends android.content.BroadcastReceiver {
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        if (intent == null) return;
-        String action = intent.getAction();
-        String kind = intent.getStringExtra("clock_kind");
-        if (kind == null || kind.isEmpty()) kind = "timer";
-
-        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        int notifId = "stopwatch".equals(kind) ? 9311 : 9312;
-
-        if ("com.apexpulse.app.CLOCK_STOP".equals(action)) {
-            if (nm != null) nm.cancel(notifId);
-            context.getSharedPreferences("apexpulse_clock_cmd", Context.MODE_PRIVATE)
-                   .edit()
-                   .putString("last_cmd", "stop:" + kind + ":" + System.currentTimeMillis())
-                   .apply();
-            return;
-        }
-
-        if ("com.apexpulse.app.CLOCK_TOGGLE".equals(action)) {
-            boolean wasRunning = intent.getBooleanExtra("clock_running", true);
-            context.getSharedPreferences("apexpulse_clock_cmd", Context.MODE_PRIVATE)
-                   .edit()
-                   .putString("last_cmd", (wasRunning ? "pause:" : "resume:") + kind + ":" + System.currentTimeMillis())
-                   .apply();
-            if (wasRunning && nm != null) {
-                androidx.core.app.NotificationCompat.Builder pausedBuilder =
-                    new androidx.core.app.NotificationCompat.Builder(context, "apexpulse_live_clock")
-                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                        .setContentTitle("stopwatch".equals(kind) ? "Cronômetro pausado" : "Temporizador pausado")
-                        .setContentText("Toque no app para retomar ou parar.")
-                        .setOngoing(false)
-                        .setAutoCancel(true)
-                        .setOnlyAlertOnce(true);
-                nm.notify(notifId, pausedBuilder.build());
-            }
-        }
-    }
-}
 
 @CapacitorPlugin(name = "NativeAlarm")
 public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
@@ -2248,130 +2685,74 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         }
     }
 
+    @PluginMethod
+    public void syncStopwatchLive(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            boolean running = call.getBoolean("running", false);
+            long elapsedMs = call.getLong("elapsedMs", 0L).longValue();
+            int laps = call.getInt("laps", 0).intValue();
+
+            Intent i = new Intent(ctx, ClockTimerForegroundService.class);
+            i.setAction(ClockTimerForegroundService.ACTION_SYNC_SW);
+            i.putExtra("running", running);
+            i.putExtra("elapsedMs", elapsedMs);
+            i.putExtra("laps", laps);
+            if (running) {
+                androidx.core.content.ContextCompat.startForegroundService(ctx, i);
+            } else {
+                ctx.startService(i);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void syncCountdownLive(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            boolean running = call.getBoolean("running", false);
+            long endWallMs = call.getLong("endWallMs", 0L).longValue();
+            long remainingMs = call.getLong("remainingMs", 0L).longValue();
+            long durationMs = call.getLong("durationMs", 300000L).longValue();
+
+            Intent i = new Intent(ctx, ClockTimerForegroundService.class);
+            i.setAction(ClockTimerForegroundService.ACTION_SYNC_CD);
+            i.putExtra("running", running);
+            i.putExtra("endWallMs", endWallMs);
+            i.putExtra("remainingMs", remainingMs);
+            i.putExtra("durationMs", durationMs);
+            if (running && endWallMs > System.currentTimeMillis()) {
+                androidx.core.content.ContextCompat.startForegroundService(ctx, i);
+            } else {
+                ctx.startService(i);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @Override
+    public void load() {
+        super.load();
+        ClockTimerForegroundService.setStateListener(new ClockTimerForegroundService.ClockTimerStateListener() {
+            @Override
+            public void onClockTimerStateChanged(JSONObject payload) {
+                try {
+                    JSObject js = JSObject.fromJSONObject(payload);
+                    notifyListeners("clockTimerAction", js, true);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
     @Override
     protected void handleOnActivityResult(int requestCode, int resultCode, Intent data) {
         super.handleOnActivityResult(requestCode, resultCode, data);
         notifyListeners("permissionsChanged", new JSObject());
-    }
-
-
-    @PluginMethod
-    public void syncClockNotification(PluginCall call) {
-        try {
-            Context ctx = getContext();
-            String kind = call.getString("kind", "timer"); // "stopwatch" or "timer"
-            boolean running = call.getBoolean("running", false);
-            long baseWhenMillis = call.getLong("baseWhenMillis", System.currentTimeMillis());
-            String title = call.getString("title", "ApexPulse");
-            String body = call.getString("body", "");
-
-            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) {
-                call.resolve();
-                return;
-            }
-            String channelId = "apexpulse_live_clock";
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationChannel ch = new NotificationChannel(
-                    channelId,
-                    "Cronômetro e Temporizador",
-                    NotificationManager.IMPORTANCE_LOW
-                );
-                ch.setShowBadge(false);
-                ch.setSound(null, null);
-                ch.enableVibration(false);
-                nm.createNotificationChannel(ch);
-            }
-
-            Intent openIntent = new Intent(ctx, MainActivity.class);
-            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_CLEAR_TOP);
-            int openFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-            PendingIntent openPi = PendingIntent.getActivity(ctx, 9300, openIntent, openFlags);
-
-            Intent toggleIntent = new Intent(ctx, ClockActionReceiver.class);
-            toggleIntent.setAction("com.apexpulse.app.CLOCK_TOGGLE");
-            toggleIntent.putExtra("clock_kind", kind);
-            toggleIntent.putExtra("clock_running", running);
-            int actFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-            PendingIntent togglePi = PendingIntent.getBroadcast(ctx, 9301, toggleIntent, actFlags);
-
-            Intent stopIntent = new Intent(ctx, ClockActionReceiver.class);
-            stopIntent.setAction("com.apexpulse.app.CLOCK_STOP");
-            stopIntent.putExtra("clock_kind", kind);
-            PendingIntent stopPi = PendingIntent.getBroadcast(ctx, 9302, stopIntent, actFlags);
-
-            androidx.core.app.NotificationCompat.Builder builder =
-                new androidx.core.app.NotificationCompat.Builder(ctx, channelId)
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setContentIntent(openPi)
-                    .setOngoing(running)
-                    .setAutoCancel(!running)
-                    .setOnlyAlertOnce(true)
-                    .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC);
-
-            if (running && baseWhenMillis > 0) {
-                builder.setWhen(baseWhenMillis);
-                builder.setShowWhen(true);
-                builder.setUsesChronometer(true);
-                if ("timer".equals(kind) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    builder.setChronometerCountDown(true);
-                }
-            } else {
-                builder.setUsesChronometer(false);
-                builder.setShowWhen(false);
-            }
-
-            String toggleLabel = running ? "Pausar" : "Retomar";
-            builder.addAction(0, toggleLabel, togglePi);
-            builder.addAction(0, "Parar", stopPi);
-
-            int notifId = "stopwatch".equals(kind) ? 9311 : 9312;
-            nm.notify(notifId, builder.build());
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(e.getMessage());
-        }
-    }
-
-    @PluginMethod
-    public void consumeClockAction(PluginCall call) {
-        try {
-            Context ctx = getContext();
-            android.content.SharedPreferences prefs = ctx.getSharedPreferences("apexpulse_clock_cmd", Context.MODE_PRIVATE);
-            String cmd = prefs.getString("last_cmd", "");
-            if (cmd != null && !cmd.isEmpty()) {
-                prefs.edit().remove("last_cmd").apply();
-            }
-            JSObject out = new JSObject();
-            out.put("cmd", cmd != null ? cmd : "");
-            call.resolve(out);
-        } catch (Exception e) {
-            call.reject(e.getMessage());
-        }
-    }
-
-    @PluginMethod
-    public void stopClockNotification(PluginCall call) {
-        try {
-            Context ctx = getContext();
-            String kind = call.getString("kind", "");
-            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) {
-                if ("stopwatch".equals(kind)) {
-                    nm.cancel(9311);
-                } else if ("timer".equals(kind)) {
-                    nm.cancel(9312);
-                } else {
-                    nm.cancel(9311);
-                    nm.cancel(9312);
-                }
-            }
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(e.getMessage());
-        }
     }
 
     @Override
@@ -2714,11 +3095,11 @@ public class VoiceRecorderService extends Service {
   const components = [
     '    <activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />',
     '    <receiver android:name=".AlarmReceiver" android:exported="false" />',
-    '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />
-    <receiver android:name=".ClockActionReceiver" android:exported="false" />',
+    '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />',
     '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
     '    <service android:name=".VoiceRecorderService" android:exported="false" android:foregroundServiceType="microphone" />',
     '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
+    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="shortService" tools:targetApi="34" />',
     '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apexpulse_file_paths" /></provider>'
   ].join("\n");
 
