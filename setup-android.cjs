@@ -1514,13 +1514,12 @@ public class ClockTimerForegroundService extends Service {
         ensureChannels();
         long rem = running ? Math.max(0L, endWallMs - System.currentTimeMillis()) : Math.max(0L, remainingMs);
         String mmss = formatMmSs(rem);
-        String subText = running ? ("Restante: " + mmss) : ("Pausado em " + mmss);
+        String subText = running ? "Contagem regressiva" : ("Pausado em " + mmss);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ACTIVE_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(running ? "Timer em execução" : "Timer pausado")
             .setContentText(subText)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(subText))
             .setContentIntent(makeOpenAppPi(9404))
             .setOngoing(running)
             .setOnlyAlertOnce(true)
@@ -2732,6 +2731,55 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void getStorageBreakdown(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            long filesBytes = dirSizeBytes(ctx.getFilesDir());
+            long cacheBytes = dirSizeBytes(ctx.getCacheDir());
+            long codeCacheBytes = 0L;
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                    codeCacheBytes = dirSizeBytes(ctx.getCodeCacheDir());
+                }
+            } catch (Exception ignored) {}
+            long extFilesBytes = 0L;
+            try {
+                java.io.File extF = ctx.getExternalFilesDir(null);
+                if (extF != null) extFilesBytes = dirSizeBytes(extF);
+            } catch (Exception ignored) {}
+            long extCacheBytes = 0L;
+            try {
+                java.io.File extC = ctx.getExternalCacheDir();
+                if (extC != null) extCacheBytes = dirSizeBytes(extC);
+            } catch (Exception ignored) {}
+
+            long appDataBytes = filesBytes + extFilesBytes;
+            long totalCacheBytes = cacheBytes + codeCacheBytes + extCacheBytes;
+
+            JSObject out = new JSObject();
+            out.put("appDataBytes", appDataBytes);
+            out.put("cacheBytes", totalCacheBytes);
+            out.put("totalNativeBytes", appDataBytes + totalCacheBytes);
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    private long dirSizeBytes(java.io.File f) {
+        if (f == null || !f.exists()) return 0L;
+        if (f.isFile()) return f.length();
+        long sum = 0L;
+        java.io.File[] children = f.listFiles();
+        if (children != null) {
+            for (java.io.File ch : children) {
+                sum += dirSizeBytes(ch);
+            }
+        }
+        return sum;
     }
 
     @PluginMethod
