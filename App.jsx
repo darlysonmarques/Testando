@@ -1538,6 +1538,14 @@ export default function App() {
     } catch {}
     try {
       if (NativeAlarm && typeof NativeAlarm.syncStopwatchLive === 'function') {
+        if (running) {
+          try {
+            const perm = await LocalNotifications.checkPermissions();
+            if (perm?.display !== 'granted') {
+              await LocalNotifications.requestPermissions();
+            }
+          } catch {}
+        }
         await NativeAlarm.syncStopwatchLive({
           running: Boolean(running),
           elapsedMs: Math.max(0, Math.round(Number(elapsedMsNow) || 0)),
@@ -1558,8 +1566,8 @@ export default function App() {
         notifications: [
           {
             id: STOPWATCH_NOTIF_ID,
-            title: `Cronômetro • ${elapsedStr}`,
-            body: `Tempo decorrido: ${elapsedStr}${lapsSuffix} • Toque para abrir.`,
+            title: `Cronômetro em execução`,
+            body: `Tempo decorrido: ${elapsedStr}${lapsSuffix}`,
             schedule: { at: new Date(Date.now() + 250) },
             ongoing: true,
             autoCancel: false,
@@ -1578,6 +1586,14 @@ export default function App() {
     } catch {}
     try {
       if (NativeAlarm && typeof NativeAlarm.syncCountdownLive === 'function') {
+        if (running) {
+          try {
+            const perm = await LocalNotifications.checkPermissions();
+            if (perm?.display !== 'granted') {
+              await LocalNotifications.requestPermissions();
+            }
+          } catch {}
+        }
         await NativeAlarm.syncCountdownLive({
           running: Boolean(running),
           endWallMs: running && endsAtTs ? Math.round(Number(endsAtTs)) : 0,
@@ -1600,8 +1616,8 @@ export default function App() {
         notifications: [
           {
             id: TIMER_ACTIVE_NOTIF_ID,
-            title: `Temporizador • Restam ${remStr}`,
-            body: `Tempo restante atual: ${remStr} • Termina às ${finishStr}.`,
+            title: `Timer em execução`,
+            body: `Restam ${remStr} • Termina às ${finishStr}`,
             schedule: { at: new Date(Date.now() + 250) },
             ongoing: true,
             autoCancel: false,
@@ -1609,7 +1625,7 @@ export default function App() {
           },
           {
             id: TIMER_DONE_NOTIF_ID,
-            title: 'Temporizador concluído',
+            title: 'Timer concluído',
             body: `O temporizador encerrado às ${finishStr} chegou ao fim.`,
             schedule: { at: new Date(endsAtTs), allowWhileIdle: true },
             extra: { type: 'timer_done' }
@@ -1658,23 +1674,6 @@ export default function App() {
       } catch {}
     };
   }, []);
-
-  useEffect(() => {
-    const refreshLiveClocksOnVisibility = () => {
-      if (typeof document !== 'undefined' && document.hidden) {
-        if (swRunning && swStartedAt) {
-          syncStopwatchSystemNotification(true, Date.now() - swStartedAt, swLaps.length);
-        }
-        if (cdRunning && cdEndsAt && cdEndsAt > Date.now()) {
-          syncCountdownSystemNotifications(true, cdEndsAt);
-        }
-      }
-    };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', refreshLiveClocksOnVisibility);
-      return () => document.removeEventListener('visibilitychange', refreshLiveClocksOnVisibility);
-    }
-  }, [swRunning, swStartedAt, swLaps.length, cdRunning, cdEndsAt]);
 
   useEffect(() => {
     if (!swRunning || !swStartedAt) return;
