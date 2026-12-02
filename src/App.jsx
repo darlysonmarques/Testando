@@ -1589,25 +1589,18 @@ export default function App() {
 
   const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0, lapsCount = swLaps.length) => {
     try {
-      await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
-    } catch {}
-    try {
       if (NativeAlarm && typeof NativeAlarm.syncStopwatchLive === 'function') {
-        if (running) {
-          try {
-            const perm = await LocalNotifications.checkPermissions();
-            if (perm?.display !== 'granted') {
-              await LocalNotifications.requestPermissions();
-            }
-          } catch {}
-        }
-        await NativeAlarm.syncStopwatchLive({
+        NativeAlarm.syncStopwatchLive({
           running: Boolean(running),
           elapsedMs: Math.max(0, Math.round(Number(elapsedMsNow) || 0)),
           laps: Math.max(0, Math.round(Number(lapsCount) || 0))
-        });
+        }).catch(() => {});
+        LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] }).catch(() => {});
         return;
       }
+    } catch {}
+    try {
+      await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
     } catch {}
     if (!running) return;
     try {
@@ -1635,28 +1628,23 @@ export default function App() {
 
   const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
-      await LocalNotifications.cancel({
-        notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
-      });
-    } catch {}
-    try {
       if (NativeAlarm && typeof NativeAlarm.syncCountdownLive === 'function') {
-        if (running) {
-          try {
-            const perm = await LocalNotifications.checkPermissions();
-            if (perm?.display !== 'granted') {
-              await LocalNotifications.requestPermissions();
-            }
-          } catch {}
-        }
-        await NativeAlarm.syncCountdownLive({
+        NativeAlarm.syncCountdownLive({
           running: Boolean(running),
           endWallMs: running && endsAtTs ? Math.round(Number(endsAtTs)) : 0,
           remainingMs: Math.max(0, Math.round(Number(remainingMsNow) || 0)),
           durationMs: Math.max(1000, Math.round((Number(durationSecNow) || 300) * 1000))
-        });
+        }).catch(() => {});
+        LocalNotifications.cancel({
+          notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
+        }).catch(() => {});
         return;
       }
+    } catch {}
+    try {
+      await LocalNotifications.cancel({
+        notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
+      });
     } catch {}
     if (!running || !endsAtTs || endsAtTs <= Date.now()) return;
     try {
