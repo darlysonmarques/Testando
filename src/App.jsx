@@ -1692,12 +1692,15 @@ export default function App() {
   };
 
   const [editingSubId, setEditingSubId] = useState(null);
+  const [editSubNameDraft, setEditSubNameDraft] = useState('');
   const [editSubAmountDraft, setEditSubAmountDraft] = useState('');
   const [editSubDayDraft, setEditSubDayDraft] = useState('');
   const [financeQuickListKind, setFinanceQuickListKind] = useState(null);
+  const [comparedExerciseIds, setComparedExerciseIds] = useState({});
 
   const handleStartEditSubscription = (sub) => {
     setEditingSubId(sub.id);
+    setEditSubNameDraft(String(sub.name || ''));
     setEditSubAmountDraft(String(Number(sub.amount || 0).toFixed(2)).replace('.', ','));
     setEditSubDayDraft(sub.billingDay ? String(sub.billingDay) : '');
   };
@@ -1713,15 +1716,19 @@ export default function App() {
 
     setState((prev) => ({
       ...prev,
-      subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).map((s) =>
-        s.id === subId
-          ? {
-              ...s,
-              amount: Number(parsedVal.toFixed(2)),
-              billingDay: parsedDay
-            }
-          : s
-      )
+      subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).map((s) => {
+        if (s.id !== subId) return s;
+        const isCustomSub = s.presetId === 'custom';
+        const nextName = isCustomSub
+          ? String(editSubNameDraft || '').trim() || s.name
+          : s.name;
+        return {
+          ...s,
+          name: nextName,
+          amount: Number(parsedVal.toFixed(2)),
+          billingDay: parsedDay
+        };
+      })
     }));
     setEditingSubId(null);
   };
@@ -11787,40 +11794,51 @@ export default function App() {
                                   </div>
 
                                   {isEditingThis && (
-                                    <div className="flex items-center gap-1.5 pt-1.5 border-t border-zinc-800/70">
-                                      <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={editSubAmountDraft}
-                                        onChange={(e) => setEditSubAmountDraft(e.target.value)}
-                                        placeholder="Valor (R$)"
-                                        className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                      />
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        max="31"
-                                        value={editSubDayDraft}
-                                        onChange={(e) => setEditSubDayDraft(e.target.value)}
-                                        placeholder="Dia"
-                                        title="Dia do vencimento"
-                                        className="w-16 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSaveEditSubscription(sub.id)}
-                                        className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
-                                      >
-                                        Salvar
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setEditingSubId(null)}
-                                        className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
-                                        title="Cancelar edição"
-                                      >
-                                        <X className="w-3.5 h-3.5" />
-                                      </button>
+                                    <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                                      {sub.presetId === 'custom' && (
+                                        <input
+                                          type="text"
+                                          value={editSubNameDraft}
+                                          onChange={(e) => setEditSubNameDraft(e.target.value)}
+                                          placeholder="Nome da assinatura"
+                                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                                        />
+                                      )}
+                                      <div className="flex items-center gap-1.5">
+                                        <input
+                                          type="text"
+                                          inputMode="decimal"
+                                          value={editSubAmountDraft}
+                                          onChange={(e) => setEditSubAmountDraft(e.target.value)}
+                                          placeholder="Valor (R$)"
+                                          className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                        />
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          max="31"
+                                          value={editSubDayDraft}
+                                          onChange={(e) => setEditSubDayDraft(e.target.value)}
+                                          placeholder="Dia"
+                                          title="Dia do vencimento"
+                                          className="w-16 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSaveEditSubscription(sub.id)}
+                                          className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
+                                        >
+                                          Salvar
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingSubId(null)}
+                                          className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
+                                          title="Cancelar edição"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
                                     </div>
                                   )}
                                 </div>
@@ -14866,25 +14884,152 @@ export default function App() {
                 )}
 
                 <div className="space-y-4">
-                  {activeRoutine.exercises.map((ex) => (
+                  {activeRoutine.exercises.map((ex) => {
+                    const prevHist = state.exerciseHistory?.[String(ex.name || '').toLowerCase()];
+                    const prevSets = Array.isArray(prevHist?.sets) ? prevHist.sets : [];
+                    const isComparing = Boolean(comparedExerciseIds[ex.id]);
+
+                    const curWorkSets = (Array.isArray(ex.sets) ? ex.sets : []).filter((s) => s.type !== 'AQ');
+                    const curSetsForMetrics = curWorkSets.length > 0 ? curWorkSets : (Array.isArray(ex.sets) ? ex.sets : []);
+                    const prevWorkSets = prevSets.filter((s) => s.type !== 'AQ');
+                    const prevSetsForMetrics = prevWorkSets.length > 0 ? prevWorkSets : prevSets;
+
+                    const calcMetrics = (list) => {
+                      if (!list.length) return { reps: 0, volume: 0, maxWeight: 0, avgRir: null };
+                      let reps = 0;
+                      let volume = 0;
+                      let maxWeight = 0;
+                      let rirSum = 0;
+                      let rirCount = 0;
+                      list.forEach((s) => {
+                        const w = Number(s.weight) || 0;
+                        const r = Number(s.reps) || 0;
+                        reps += r;
+                        volume += w * r;
+                        if (w > maxWeight) maxWeight = w;
+                        if (s.rir !== undefined && s.rir !== null && s.rir !== '') {
+                          rirSum += Number(s.rir) || 0;
+                          rirCount += 1;
+                        }
+                      });
+                      return {
+                        reps,
+                        volume: Math.round(volume),
+                        maxWeight,
+                        avgRir: rirCount > 0 ? Number((rirSum / rirCount).toFixed(1)) : null
+                      };
+                    };
+
+                    const curM = calcMetrics(curSetsForMetrics);
+                    const prevM = calcMetrics(prevSetsForMetrics);
+                    const deltaReps = curM.reps - prevM.reps;
+                    const deltaVol = curM.volume - prevM.volume;
+                    const deltaWeight = Number((curM.maxWeight - prevM.maxWeight).toFixed(1));
+                    const deltaRir =
+                      curM.avgRir !== null && prevM.avgRir !== null
+                        ? Number((curM.avgRir - prevM.avgRir).toFixed(1))
+                        : null;
+
+                    const fmtDelta = (val, suffix = '') => {
+                      if (val === 0) return '0' + suffix;
+                      return (val > 0 ? '+' : '') + String(val).replace('.', ',') + suffix;
+                    };
+
+                    return (
                     <div
                       key={ex.id}
                       className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3"
                     >
-                      <div className="flex items-start justify-between">
-                        <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400">
                             {ex.muscle}
                           </span>
-                          <h4 className="font-semibold text-sm text-zinc-100">{ex.name}</h4>
+                          <h4 className="font-semibold text-sm text-zinc-100 truncate">{ex.name}</h4>
                         </div>
-                        <button
-                          onClick={() => removeExerciseFromRoutine(ex.id)}
-                          className="text-zinc-600 hover:text-rose-400 p-1"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setComparedExerciseIds((prev) => ({
+                                ...prev,
+                                [ex.id]: !prev[ex.id]
+                              }))
+                            }
+                            className={'px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition ' + (
+                              isComparing
+                                ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+                                : 'bg-zinc-950/90 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                            )}
+                          >
+                            {isComparing ? 'Ocultar' : 'Comparar'}
+                          </button>
+                          <button
+                            onClick={() => removeExerciseFromRoutine(ex.id)}
+                            className="text-zinc-600 hover:text-rose-400 p-1"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
+
+                      {isComparing && (
+                        <div className="bg-zinc-950/90 border border-zinc-800/90 rounded-2xl p-3 space-y-2">
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="font-bold uppercase tracking-wider text-violet-300">
+                              Sessão anterior vs. atual
+                            </span>
+                            {prevSets.length > 0 && (
+                              <span className="text-zinc-400 tabular-nums">
+                                Carga máx: {prevM.maxWeight}kg → {curM.maxWeight}kg{' '}
+                                {deltaWeight !== 0 && (
+                                  <strong className={deltaWeight > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                                    ({fmtDelta(deltaWeight, 'kg')})
+                                  </strong>
+                                )}
+                              </span>
+                            )}
+                          </div>
+
+                          {prevSets.length === 0 ? (
+                            <p className="text-[11px] text-zinc-500">
+                              Conclua este exercício uma vez para habilitar a comparação com a sessão anterior.
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
+                              <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
+                                <span className="text-[10px] text-zinc-400 block">Repetições</span>
+                                <strong className="text-zinc-100 font-bold block">
+                                  {prevM.reps} → {curM.reps}
+                                </strong>
+                                <span className={'text-[10px] font-semibold ' + (deltaReps > 0 ? 'text-emerald-400' : deltaReps < 0 ? 'text-rose-400' : 'text-zinc-500')}>
+                                  {fmtDelta(deltaReps)} reps
+                                </span>
+                              </div>
+
+                              <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
+                                <span className="text-[10px] text-zinc-400 block">Volume</span>
+                                <strong className="text-zinc-100 font-bold block">
+                                  {prevM.volume} → {curM.volume}kg
+                                </strong>
+                                <span className={'text-[10px] font-semibold ' + (deltaVol > 0 ? 'text-emerald-400' : deltaVol < 0 ? 'text-rose-400' : 'text-zinc-500')}>
+                                  {fmtDelta(deltaVol, 'kg')}
+                                </span>
+                              </div>
+
+                              <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
+                                <span className="text-[10px] text-zinc-400 block">RIR médio</span>
+                                <strong className="text-zinc-100 font-bold block">
+                                  {prevM.avgRir !== null ? prevM.avgRir : '-'} → {curM.avgRir !== null ? curM.avgRir : '-'}
+                                </strong>
+                                <span className={'text-[10px] font-semibold ' + (deltaRir !== null && deltaRir < 0 ? 'text-amber-300' : deltaRir !== null && deltaRir > 0 ? 'text-sky-300' : 'text-zinc-500')}>
+                                  {deltaRir !== null ? fmtDelta(deltaRir) + ' RIR' : 'Sem RIR'}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-12 gap-1.5 text-[10px] text-zinc-500 font-medium px-1">
                         <span className="col-span-2">Tipo</span>
@@ -15076,7 +15221,8 @@ export default function App() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <button
