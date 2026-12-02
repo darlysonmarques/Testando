@@ -11680,14 +11680,23 @@ export default function App() {
                             )}
 
                             <div className="grid grid-cols-12 gap-2">
-                              <input
-                                type="text"
-                                value={subNameDraft}
-                                onChange={(e) => setSubNameDraft(e.target.value)}
-                                placeholder="Serviço"
-                                className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
-                                required
-                              />
+                              {subCategoryTab === 'Personalizada' ? (
+                                <input
+                                  type="text"
+                                  value={subNameDraft}
+                                  onChange={(e) => setSubNameDraft(e.target.value)}
+                                  placeholder="Serviço"
+                                  className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                                  required
+                                />
+                              ) : (
+                                <div
+                                  title="Nome fixo do template"
+                                  className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 truncate select-none flex items-center"
+                                >
+                                  {subNameDraft}
+                                </div>
+                              )}
                               <input
                                 type="text"
                                 inputMode="decimal"
@@ -12123,11 +12132,11 @@ export default function App() {
                     return (
                       <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                              Previsão financeira (próximos 3 meses)
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-300 truncate">
+                              Previsão: próximos 3 meses
                             </h3>
-                            <p className="text-[11px] text-zinc-400 mt-0.5">
+                            <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
                               Soma despesas fixas ({formatBRL(recurringTotal)}/mês) e vencimentos futuros agendados
                             </p>
                           </div>
