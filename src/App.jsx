@@ -15508,7 +15508,7 @@ export default function App() {
                     htmlFor="profile-age-input"
                     className="text-[11px] text-zinc-400 block mb-1"
                   >
-                    Idade (mín. {MIN_AGE} anos)
+                    Idade
                   </label>
                   <input
                     id="profile-age-input"
@@ -15634,16 +15634,16 @@ export default function App() {
 
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <label
                       htmlFor="profile-water-goal-input"
-                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap"
+                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
                     >
                       <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                      <span>Meta Diária de Água (máx. 7 L)</span>
+                      <span>Meta Diária de Água</span>
                     </label>
-                    <span className="text-[10px] text-zinc-500 block">
-                      {formatVolumeLabel(state.waterGoal)} • {MIN_WATER_GOAL_ML} ml a {formatVolumeLabel(MAX_WATER_GOAL_ML)}
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">
+                      {formatVolumeLabel(state.waterGoal)} • Meta diária
                     </span>
                   </div>
 
@@ -15654,7 +15654,7 @@ export default function App() {
                       setWaterGoalDraft(String(recommendedWater));
                       triggerToast('Meta de água ajustada para ' + recommendedWater + ' ml');
                     }}
-                    className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300"
+                    className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 whitespace-nowrap shrink-0"
                   >
                     IMC ({recommendedWater.toLocaleString('pt-BR')} ml)
                   </button>
@@ -15713,16 +15713,16 @@ export default function App() {
               </div>
 
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <label
                       htmlFor="profile-calorie-goal-input"
-                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap"
+                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
                     >
                       <Utensils className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                       <span>Meta Diária de Calorias (kcal)</span>
                     </label>
-                    <span className="text-[10px] text-zinc-500 block mt-0.5 whitespace-nowrap">
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">
                       {formatKcalLabel(state.calorieGoal)} • Fase: {activePhaseObj.label}
                     </span>
                   </div>
@@ -15806,7 +15806,7 @@ export default function App() {
                           <span>Metas Diárias de Macros</span>
                         </span>
                         <span className="text-[10px] text-zinc-500 block">
-                          Média pelo peso ({state.profile.weight} kg) e IMC ({bmi})
+                          Média por peso ({state.profile.weight} kg) e IMC ({String(bmi).replace('.', ',')})
                         </span>
                       </div>
                       <button
