@@ -1846,15 +1846,8 @@ export default function App() {
   const applyThemeChoice = (nextMode) => {
     setThemeMode(nextMode);
     if (nextMode === 'oled') {
-      triggerToast('OLED');
     } else if (nextMode === 'soft') {
-      triggerToast('Modo suave');
     } else {
-      triggerToast(
-        autoResolvedMode === 'soft'
-          ? `Auto • Suave (${autoSchedule.softStart}–${autoSchedule.softEnd})`
-          : `Auto • OLED (${autoSchedule.oledStart}–${autoSchedule.oledEnd})`
-      );
     }
   };
 
@@ -1869,7 +1862,6 @@ export default function App() {
     setAutoSchedule(cleanSchedule);
     setScheduleDraft({ ...cleanSchedule });
     setShowScheduleEditor(false);
-    triggerToast('Horários do automático salvos');
   };
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
@@ -2306,7 +2298,6 @@ export default function App() {
         calorieGoal: auto[activePhase]
       };
     });
-    triggerToast('Médias recalculadas pela fórmula');
   };
 
   const openPhaseEditor = () => {
@@ -2352,7 +2343,6 @@ export default function App() {
     });
 
     setEditingPhaseTargets(false);
-    triggerToast('Valores de Cutting, Manutenção e Bulking salvos');
   };
 
   const saveWaterGoalDraft = (rawValue) => {
@@ -2397,7 +2387,6 @@ export default function App() {
       calorieGoal: targetKcal
     }));
     setCalorieGoalDraft(String(targetKcal));
-    triggerToast(phase.label + ': ' + targetKcal.toLocaleString('pt-BR') + ' kcal/dia');
   };
 
   const saveCustomIntervalDraft = (rawValue) => {
@@ -2416,7 +2405,6 @@ export default function App() {
       }
     }));
     setCustomIntervalDraft(String(clamped));
-    triggerToast('Intervalo salvo: ' + clamped + ' min');
   };
 
   const saveCustomRestDraft = (rawValue) => {
@@ -2627,7 +2615,6 @@ export default function App() {
           setPermStatus(next);
           if (showFeedback) {
             const activeCount = Object.values(next).filter(Boolean).length;
-            triggerToast(`Status atualizado: ${activeCount}/7 permissões ativas`);
           }
           return next;
         }
@@ -2635,7 +2622,6 @@ export default function App() {
         const notifOk = typeof Notification !== 'undefined' && Notification.permission === 'granted';
         setPermStatus((prev) => ({ ...prev, notifications: notifOk }));
         if (showFeedback) {
-          triggerToast(notifOk ? 'Notificações ativadas' : 'Status das permissões atualizado');
         }
       }
     } catch {
@@ -3471,11 +3457,9 @@ export default function App() {
     }
     setDismissedAlarmKey('');
     cancelEditingFinanceEntry();
-    triggerToast(
-      editFinanceAlarmEnabled
-        ? `Lançamento atualizado • Alarme ativo (${cleanTime})`
-        : 'Lançamento atualizado'
-    );
+    if (editFinanceAlarmEnabled) {
+      triggerToast(`Lançamento atualizado • Alarme ativo (${cleanTime})`);
+    }
   };
 
   const handleSkipOnboarding = () => {
@@ -3533,7 +3517,6 @@ export default function App() {
         age: cleanAge
       }
     }));
-    triggerToast('Configuração inicial concluída');
   };
 
   const TODO_AREAS = [
@@ -4294,7 +4277,6 @@ export default function App() {
     }));
     setNoteTitle('');
     setNoteContent('');
-    triggerToast('Nota salva');
   };
 
   const handleTogglePinNote = (noteId) => {
@@ -4338,7 +4320,6 @@ export default function App() {
       )
     }));
     setEditingNoteId(null);
-    triggerToast('Nota atualizada');
   };
 
   const handleDeleteNote = (noteId) => {
@@ -4373,7 +4354,6 @@ export default function App() {
       todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
     }));
     setTasksSectionMode('tasks');
-    triggerToast('Nota enviada para Tarefas de hoje');
   };
 
   const syncNativeRecordingState = async () => {
@@ -4453,7 +4433,6 @@ export default function App() {
         setRecordingSeconds(0);
         setIsPausedVoice(false);
         setIsRecordingVoice(true);
-        triggerToast('Gravando em segundo plano');
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -4495,7 +4474,6 @@ export default function App() {
       setRecordingSeconds(0);
       setIsPausedVoice(false);
       setIsRecordingVoice(true);
-      triggerToast('Gravação iniciada');
     } catch (e) {
       triggerToast('Permita o uso do microfone para gravar');
     }
@@ -4507,7 +4485,6 @@ export default function App() {
       const nextPaused = !isPausedVoice;
       await NativeAlarm.pauseOrResumeRecording({ paused: nextPaused });
       setIsPausedVoice(nextPaused);
-      triggerToast(nextPaused ? 'Gravação pausada' : 'Gravação retomada');
       return;
     }
     if (mediaRecorderRef.current) {
@@ -4656,7 +4633,6 @@ export default function App() {
     }));
     setEditingRecId(null);
     setEditingRecTitleText('');
-    triggerToast('Título atualizado');
   };
 
   const handleDeleteRecording = async (recId) => {
@@ -4691,7 +4667,6 @@ export default function App() {
         });
         return;
       } catch (e) {
-        triggerToast('Não foi possível compartilhar o arquivo');
         return;
       }
     }
@@ -4735,7 +4710,6 @@ export default function App() {
       notes: [newNote, ...(Array.isArray(prev.notes) ? prev.notes : [])]
     }));
     setTasksSectionMode('notes');
-    triggerToast('Referência enviada para Notas');
   };
 
   const handleConvertRecordingToTodo = (rec) => {
@@ -4761,7 +4735,6 @@ export default function App() {
       todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
     }));
     setTasksSectionMode('tasks');
-    triggerToast('Gravação enviada para Tarefas de hoje');
   };
 
   const requestDeviceAuth = async (reasonText = 'Desbloquear ApexPulse') => {
@@ -4871,7 +4844,6 @@ export default function App() {
         enabled: nextEnabled
       }
     }));
-    triggerToast(nextEnabled ? 'Bloqueio por digital/senha ativado' : 'Bloqueio desativado');
   };
 
   const handleChangeLockTimeout = (sec) => {
@@ -4883,7 +4855,6 @@ export default function App() {
         timeoutSeconds: parsed
       }
     }));
-    triggerToast('Tempo de bloqueio atualizado');
   };
 
   const handleOpenPermissionTarget = async (type) => {
@@ -5610,7 +5581,6 @@ export default function App() {
         waterLogs: [newEntry, ...prevLogs]
       };
     });
-    triggerToast('+' + formatVolumeLabel(ml) + ' • ' + (name || 'Bebida'));
   };
 
   const removeWaterLog = (logId) => {
@@ -5636,7 +5606,6 @@ export default function App() {
     setCustomDrinkName('');
     setCustomDrinkMlDraft('300');
     setShowCustomDrinkForm(false);
-    triggerToast('Bebida adicionada');
     return preset;
   };
 
@@ -5671,7 +5640,6 @@ export default function App() {
       )
     }));
     setEditingPresetId(null);
-    triggerToast('Template de bebida atualizado');
   };
 
   const adjustPresetAmountDirect = (presetId, deltaMl) => {
@@ -5756,7 +5724,6 @@ export default function App() {
         calorieLogs: [newEntry, ...prevLogs]
       };
     });
-    triggerToast('+' + amount + ' kcal • ' + (name || 'Refeição'));
   };
 
   const calcKcalFromGrams = (gramsRaw, kcal100Raw) => {
@@ -5793,7 +5760,6 @@ export default function App() {
     setNewFoodKcal100('');
     setNewFoodGrams('100');
     setFoodCreatorOpen(false);
-    triggerToast(`Alimento salvo (${item.kcalPer100g} kcal/100g)`);
   };
 
   const handleDeleteCustomFood100g = (foodId) => {
@@ -5812,7 +5778,6 @@ export default function App() {
     setQuickFoodKcal100Draft(String(food.kcalPer100g || 100));
     setFoodSearchOpen(false);
     setFoodSearchQuery('');
-    triggerToast(`${food.name} (${food.kcalPer100g} kcal/100g)`);
   };
 
   const handleQuickFoodSubmit = () => {
@@ -5896,7 +5861,6 @@ export default function App() {
     setCustomMealKcal100Draft('175');
     setCustomMealKcalDraft('350');
     setShowCustomMealForm(false);
-    triggerToast('Refeição adicionada aos atalhos');
     return preset;
   };
 
@@ -5942,7 +5906,6 @@ export default function App() {
       )
     }));
     setEditingMealPresetId(null);
-    triggerToast('Refeição atualizada');
   };
 
   const adjustMealPresetDirect = (presetId, deltaAmount) => {
@@ -6005,7 +5968,6 @@ export default function App() {
         }
       };
     });
-    triggerToast('Horário ' + newReminderTime + ' adicionado');
   };
 
   const removeCustomReminderTime = (tStr) => {
@@ -6029,7 +5991,6 @@ export default function App() {
     });
     setRestDuration(clean);
     setRestSeconds(clean);
-    triggerToast('Tempo de descanso ' + clean + 's salvo');
   };
 
   const removeRestPreset = (secValue) => {
@@ -6091,7 +6052,6 @@ export default function App() {
     setSelectedUserExerciseIds((prev) => [...prev, newEx.id]);
     setCreateExName('');
     setCreateExMuscle('');
-    triggerToast('Exercício criado');
   };
 
   const beginEditSavedExercise = (ex) => {
@@ -6141,7 +6101,6 @@ export default function App() {
       )
     }));
     setEditingSavedExId(null);
-    triggerToast('Exercício atualizado');
   };
 
   const deleteSavedExercise = (exId) => {
@@ -6192,7 +6151,6 @@ export default function App() {
         });
         const allExerciseDone = updatedSets.length > 0 && updatedSets.every((s) => s.done);
         if (allExerciseDone) {
-          triggerToast(`Exercício concluído: ${ex.name} • Descanso iniciado`);
         }
         return {
           ...ex,
@@ -6289,7 +6247,6 @@ export default function App() {
       ...exercises,
       createExerciseItem(savedEx.name, savedEx.muscle, w, r, customSets)
     ]);
-    triggerToast(savedEx.name + ' adicionado ao treino');
   };
 
   const addCustomExerciseToActiveRoutine = () => {
@@ -6333,7 +6290,6 @@ export default function App() {
     setCustomExName('');
     setCustomExMuscle('');
     setShowExercisePicker(false);
-    triggerToast('Exercício adicionado ao treino');
   };
 
   const removeExerciseFromRoutine = (exId) => {
@@ -6368,7 +6324,6 @@ export default function App() {
     setNewRoutineName('');
     setNewRoutineFocus('');
     setShowNewRoutineModal(false);
-    triggerToast('"' + routine.name + '" criado');
   };
 
   const deleteRoutine = (routineId) => {
@@ -6483,7 +6438,6 @@ export default function App() {
         savedEx.defaultReps || 10
       )
     ]);
-    triggerToast(savedEx.name + ' adicionado ao template');
   };
 
   const addCustomExerciseToEditTemplate = () => {
@@ -6523,7 +6477,6 @@ export default function App() {
     ]);
     setEditTplNewExName('');
     setEditTplNewExMuscle('');
-    triggerToast('Exercício adicionado ao template');
   };
 
   const saveEditedRoutineTemplate = () => {
@@ -6563,7 +6516,6 @@ export default function App() {
     }));
 
     closeEditRoutineTemplate();
-    triggerToast('Template de treino atualizado');
   };
 
   const normalizeSearchText = (val) => {
@@ -6833,7 +6785,6 @@ export default function App() {
       }
     }
     setGlobalSearchOpen(false);
-    triggerToast(`Abrindo: ${item.title}`);
   };
 
   const handleStartRoutineFromSearch = (e, routine) => {
@@ -7073,7 +7024,6 @@ export default function App() {
       exercises: clonedExercises
     });
     playWorkoutSoundFx('start');
-    triggerToast('Treino iniciado: ' + routine.name);
   };
 
   const updateSessionSetField = (exId, setId, field, value) => {
@@ -7122,7 +7072,6 @@ export default function App() {
       });
 
       if (completedExerciseName) {
-        triggerToast(`Exercício concluído: ${completedExerciseName} • Descanso iniciado`);
       }
 
       return {
@@ -7343,7 +7292,6 @@ export default function App() {
           : r
       )
     }));
-    triggerToast('Séries do treino reiniciadas');
   };
 
   const toggleAlarm = (id) => {
@@ -12323,36 +12271,45 @@ export default function App() {
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-zinc-100">Histórico do mês</h3>
-                      <div className="flex items-center gap-1.5 text-[11px]">
-                        <select
-                          value={financeTypeFilter}
-                          onChange={(e) => setFinanceTypeFilter(e.target.value)}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
-                        >
-                          <option value="all">Tipo: Todos</option>
-                          <option value="expense">Despesas</option>
-                          <option value="income">Entradas</option>
-                        </select>
-                        <select
-                          value={financePriorityFilter}
-                          onChange={(e) => setFinancePriorityFilter(e.target.value)}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
-                        >
-                          <option value="all">Prioridade: Todas</option>
-                          <option value="high">Alta</option>
-                          <option value="medium">Média</option>
-                          <option value="low">Baixa</option>
-                        </select>
-                        <select
-                          value={financeStatusFilter}
-                          onChange={(e) => setFinanceStatusFilter(e.target.value)}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-zinc-200"
-                        >
-                          <option value="all">Status: Todos</option>
-                          <option value="pending">Pendentes</option>
-                          <option value="paid">Pagos</option>
-                          <option value="overdue">Vencidos</option>
-                        </select>
+                      <div className="grid grid-cols-3 gap-1.5 w-full text-[11px]">
+                        <div className="relative min-w-0">
+                          <select
+                            value={financeTypeFilter}
+                            onChange={(e) => setFinanceTypeFilter(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 truncate focus:outline-none focus:border-emerald-500/50"
+                          >
+                            <option value="all">Tipo: Todos</option>
+                            <option value="expense">Despesas</option>
+                            <option value="income">Entradas</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
+                        <div className="relative min-w-0">
+                          <select
+                            value={financePriorityFilter}
+                            onChange={(e) => setFinancePriorityFilter(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 truncate focus:outline-none focus:border-emerald-500/50"
+                          >
+                            <option value="all">Prioridade: Todas</option>
+                            <option value="high">Alta</option>
+                            <option value="medium">Média</option>
+                            <option value="low">Baixa</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
+                        <div className="relative min-w-0">
+                          <select
+                            value={financeStatusFilter}
+                            onChange={(e) => setFinanceStatusFilter(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 truncate focus:outline-none focus:border-emerald-500/50"
+                          >
+                            <option value="all">Status: Todos</option>
+                            <option value="pending">Pendentes</option>
+                            <option value="paid">Pagos</option>
+                            <option value="overdue">Vencidos</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
                       </div>
                     </div>
 
@@ -15271,7 +15228,6 @@ export default function App() {
                                       setRestSeconds(nextSec);
                                       setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
                                       setInlineRestEditingSetId(null);
-                                      triggerToast(`Descanso ajustado para ${nextSec}s`);
                                     }}
                                     className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
                                   >
@@ -16559,7 +16515,6 @@ export default function App() {
                             const reset = { softStart: '06:00', softEnd: '18:00', oledStart: '18:00', oledEnd: '06:00' };
                             setScheduleDraft(reset);
                             setAutoSchedule(reset);
-                            triggerToast('Padrão 06:00–18:00 restaurado');
                           }}
                           className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 hover:text-zinc-100"
                         >
@@ -16948,7 +16903,6 @@ export default function App() {
                     onClick={() => {
                       setState((prev) => ({ ...prev, waterGoal: recommendedWater }));
                       setWaterGoalDraft(String(recommendedWater));
-                      triggerToast('Meta de água ajustada para ' + recommendedWater + ' ml');
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 whitespace-nowrap shrink-0"
                   >
@@ -17485,7 +17439,6 @@ export default function App() {
                                   setRestSeconds(nextSec);
                                   setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
                                   setInlineRestEditingSetId(null);
-                                  triggerToast(`Descanso ajustado para ${nextSec}s`);
                                 }}
                                 className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
                               >
