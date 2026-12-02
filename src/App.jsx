@@ -1614,6 +1614,25 @@ export default function App() {
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [showBiometricsSection, setShowBiometricsSection] = useState(true);
   const [showSubscriptionsCard, setShowSubscriptionsCard] = useState(false);
+  const [showAvatarViewer, setShowAvatarViewer] = useState(false);
+
+  const handleSaveAvatarPhoto = () => {
+    const src = state.profile?.avatarUrl;
+    if (!src) return;
+    try {
+      const mimeMatch = String(src).match(/^data:(image\/[a-zA-Z0-9.+-]+);/);
+      const ext = mimeMatch && mimeMatch[1] ? mimeMatch[1].split('/')[1].replace('jpeg', 'jpg') : 'png';
+      const link = document.createElement('a');
+      link.href = src;
+      link.download = `ApexPulse-Perfil.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      triggerToast('Foto de perfil salva');
+    } catch {
+      triggerToast('Não foi possível salvar a foto');
+    }
+  };
   const [showNewSubscriptionForm, setShowNewSubscriptionForm] = useState(false);
   const [subCategoryTab, setSubCategoryTab] = useState('Streaming');
   const [subPresetId, setSubPresetId] = useState('netflix');
@@ -11374,7 +11393,7 @@ export default function App() {
                     </div>
 
                     {showSubscriptionsCard && (
-                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <button
                             type="button"
@@ -11398,8 +11417,8 @@ export default function App() {
                                 : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
                             )}
                           >
-                            {showNewSubscriptionForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                            <span>{showNewSubscriptionForm ? 'Fechar' : 'Nova'}</span>
+                            {showNewSubscriptionForm && <X className="w-3.5 h-3.5" />}
+                            <span>{showNewSubscriptionForm ? 'Fechar' : 'Adicionar'}</span>
                           </button>
                         </div>
 
@@ -11522,49 +11541,42 @@ export default function App() {
                           </form>
                         )}
 
-                        {subscriptionsList.length === 0 ? (
-                          !showNewSubscriptionForm && (
-                            <div className="text-center py-2 text-xs text-zinc-500">
-                              Toque em <strong className="text-zinc-300">+ Nova</strong> para adicionar seus serviços mensais.
-                            </div>
-                          )
-                        ) : (
-                          <div className="space-y-2">
+                        {subscriptionsList.length > 0 && (
+                          <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
                             {subscriptionsList.map((sub) => {
                               const isActive = sub.active !== false;
                               return (
                                 <div
                                   key={sub.id}
-                                  className={'flex items-center justify-between gap-2.5 p-2.5 rounded-2xl border transition ' + (
-                                    isActive
-                                      ? 'bg-zinc-950/90 border-zinc-800/90'
-                                      : 'bg-zinc-950/40 border-zinc-800/50 opacity-60'
+                                  className={'flex items-center justify-between gap-2 px-3 py-2 transition ' + (
+                                    isActive ? '' : 'opacity-55'
                                   )}
                                 >
-                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 min-w-0 flex-1">
                                     <SubscriptionBrandBadge
                                       presetId={sub.presetId}
                                       name={sub.name}
                                       color={sub.color}
+                                      size="sm"
                                     />
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center gap-1.5">
                                         <span className="text-xs font-bold text-zinc-100 truncate">
                                           {sub.name}
                                         </span>
+                                        <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
+                                          • Dia {String(sub.billingDay || 10).padStart(2, '0')}
+                                        </span>
                                         {!isActive && (
-                                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-zinc-800 text-zinc-400 shrink-0">
+                                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 shrink-0">
                                             Pausada
                                           </span>
                                         )}
                                       </div>
-                                      <span className="text-[10px] text-zinc-400 block tabular-nums">
-                                        Cobrança todo dia {String(sub.billingDay || 10).padStart(2, '0')}
-                                      </span>
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="flex items-center gap-1 shrink-0">
                                     <span className="text-xs font-extrabold tabular-nums text-zinc-100 mr-1">
                                       {formatBRL(sub.amount)}
                                     </span>
@@ -11572,17 +11584,17 @@ export default function App() {
                                       type="button"
                                       onClick={() => handleToggleSubscriptionActive(sub.id)}
                                       title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
-                                      className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                                      className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
                                     >
-                                      {isActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                                      {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleDeleteSubscription(sub.id)}
                                       title="Excluir assinatura"
-                                      className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
+                                      className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <Trash2 className="w-3 h-3" />
                                     </button>
                                   </div>
                                 </div>
@@ -15727,39 +15739,112 @@ export default function App() {
                 <Settings className="w-4 h-4" />
               </button>
 
-              <div className="relative mb-4">
-                <div className={"w-24 h-24 rounded-full p-1 bg-gradient-to-tr " + (state.profile.avatarGradient || "from-emerald-500 to-teal-700")}>
-                  <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
-                    {state.profile.avatarUrl ? (
-                      <img
-                        src={state.profile.avatarUrl}
-                        alt="Avatar"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        className={'w-full h-full bg-gradient-to-br ' + state.profile.avatarGradient + ' flex items-center justify-center text-white font-bold text-3xl'}
-                      >
-                        {(state.profile.name || 'A')[0].toUpperCase()}
-                      </div>
-                    )}
+              <div className="flex flex-col items-center mb-4">
+                <div className="relative">
+                  <div
+                    onClick={() => {
+                      if (state.profile.avatarUrl) setShowAvatarViewer(true);
+                    }}
+                    title={state.profile.avatarUrl ? 'Visualizar foto de perfil' : undefined}
+                    className={
+                      'w-24 h-24 rounded-full p-1 bg-gradient-to-tr ' +
+                      (state.profile.avatarGradient || 'from-emerald-500 to-teal-700') +
+                      (state.profile.avatarUrl ? ' cursor-pointer' : '')
+                    }
+                  >
+                    <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
+                      {state.profile.avatarUrl ? (
+                        <img
+                          src={state.profile.avatarUrl}
+                          alt="Avatar"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div
+                          className={'w-full h-full bg-gradient-to-br ' + state.profile.avatarGradient + ' flex items-center justify-center text-white font-bold text-3xl'}
+                        >
+                          {(state.profile.name || 'A')[0].toUpperCase()}
+                        </div>
+                      )}
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Alterar foto de perfil"
+                    className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-500 text-zinc-950 flex items-center justify-center shadow-lg border-2 border-zinc-950"
+                  >
+                    <Camera className="w-4 h-4" />
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
                 </div>
 
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-500 text-zinc-950 flex items-center justify-center shadow-lg border-2 border-zinc-950"
-                >
-                  <Camera className="w-4 h-4" />
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
+                {state.profile.avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarViewer(true)}
+                    className="mt-2.5 px-3 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 hover:text-emerald-300 flex items-center gap-1.5 transition"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Ver foto</span>
+                  </button>
+                )}
               </div>
+
+              {showAvatarViewer && state.profile.avatarUrl && (
+                <div
+                  onClick={() => setShowAvatarViewer(false)}
+                  className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5 shadow-2xl"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-zinc-100">Foto de perfil</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAvatarViewer(false)}
+                        className="p-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="w-full aspect-square rounded-2xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center">
+                      <img
+                        src={state.profile.avatarUrl}
+                        alt="Foto de perfil ampliada"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSaveAvatarPhoto}
+                        className="py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
+                      >
+                        Salvar foto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowAvatarViewer(false)}
+                        className="py-2.5 px-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold transition"
+                      >
+                        Fechar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <input
                 type="text"
