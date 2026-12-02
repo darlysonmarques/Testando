@@ -1183,6 +1183,58 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
+  const [storageInfo, setStorageInfo] = useState({
+    loading: false,
+    webBytes: 0,
+    appDataBytes: 0,
+    cacheBytes: 0,
+    totalBytes: 0
+  });
+
+  const formatBytesReadable = (bytesVal) => {
+    const n = Math.max(0, Number(bytesVal) || 0);
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace('.', ',')} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
+  };
+
+  const refreshStorageUsage = async () => {
+    setStorageInfo((prev) => ({ ...prev, loading: true }));
+    let webBytes = 0;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i) || '';
+          const v = window.localStorage.getItem(k) || '';
+          webBytes += (k.length + v.length) * 2;
+        }
+      }
+    } catch {}
+
+    let appDataBytes = 0;
+    let cacheBytes = 0;
+    try {
+      if (NativeAlarm && typeof NativeAlarm.getStorageBreakdown === 'function') {
+        const res = await NativeAlarm.getStorageBreakdown();
+        appDataBytes = Number(res?.appDataBytes) || 0;
+        cacheBytes = Number(res?.cacheBytes) || 0;
+      }
+    } catch {}
+
+    setStorageInfo({
+      loading: false,
+      webBytes,
+      appDataBytes,
+      cacheBytes,
+      totalBytes: webBytes + appDataBytes + cacheBytes
+    });
+  };
+
+  useEffect(() => {
+    if (showAppSettingsPanel) {
+      refreshStorageUsage();
+    }
+  }, [showAppSettingsPanel]);
   const [showPermissionsDrawer, setShowPermissionsDrawer] = useState(false);
   const [refreshingPerms, setRefreshingPerms] = useState(false);
   const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
@@ -11797,9 +11849,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <span className={'text-[10px] font-bold px-2.5 py-1 rounded-full border ' + activePhaseObj.badgeClass}>
-                  Meta ≈ {bmiGuidance.currentGoalClassification}
-                </span>
+
               </div>
 
               {renderPhaseTargetsAndActivityBlock()}
@@ -15463,7 +15513,48 @@ export default function App() {
                     >
                       {showPermissionsDrawer ? 'Ocultar' : 'Gerenciar'}
                     </button>
+                  
+                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold text-zinc-100 block">
+                        Dados e armazenamento
+                      </span>
+                      <span className="text-[10px] text-zinc-400 block">
+                        Espaço ocupado por dados locais e arquivos do aplicativo
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={refreshStorageUsage}
+                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition shrink-0"
+                    >
+                      {storageInfo.loading ? 'Calculando...' : 'Atualizar'}
+                    </button>
                   </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 pt-1 text-center">
+                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
+                      <span className="text-[10px] text-zinc-400 block">Dados / App</span>
+                      <span className="text-xs font-bold tabular-nums text-zinc-100 block mt-0.5">
+                        {formatBytesReadable(storageInfo.webBytes + storageInfo.appDataBytes)}
+                      </span>
+                    </div>
+                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
+                      <span className="text-[10px] text-zinc-400 block">Cache</span>
+                      <span className="text-xs font-bold tabular-nums text-zinc-200 block mt-0.5">
+                        {formatBytesReadable(storageInfo.cacheBytes)}
+                      </span>
+                    </div>
+                    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
+                      <span className="text-[10px] text-emerald-300 block">Total medido</span>
+                      <span className="text-xs font-bold tabular-nums text-emerald-300 block mt-0.5">
+                        {formatBytesReadable(storageInfo.totalBytes)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+</div>
 
                   {showPermissionsDrawer && (
                     <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
