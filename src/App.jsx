@@ -12269,46 +12269,55 @@ export default function App() {
 
                   {/* Filtros e histórico do mês */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-2.5">
                       <h3 className="text-sm font-bold text-zinc-100">Histórico do mês</h3>
-                      <div className="grid grid-cols-3 gap-1.5 w-full text-[11px]">
-                        <div className="relative min-w-0">
-                          <select
-                            value={financeTypeFilter}
-                            onChange={(e) => setFinanceTypeFilter(e.target.value)}
-                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 truncate focus:outline-none focus:border-emerald-500/50"
-                          >
-                            <option value="all">Tipo: Todos</option>
-                            <option value="expense">Despesas</option>
-                            <option value="income">Entradas</option>
-                          </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                      <div className="grid grid-cols-3 gap-2 w-full text-[11px]">
+                        <div className="min-w-0 space-y-1">
+                          <span className="block font-bold text-zinc-300 pl-0.5">Tipo</span>
+                          <div className="relative min-w-0">
+                            <select
+                              value={financeTypeFilter}
+                              onChange={(e) => setFinanceTypeFilter(e.target.value)}
+                              className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                            >
+                              <option value="all">Todos</option>
+                              <option value="expense">Despesas</option>
+                              <option value="income">Entradas</option>
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          </div>
                         </div>
-                        <div className="relative min-w-0">
-                          <select
-                            value={financePriorityFilter}
-                            onChange={(e) => setFinancePriorityFilter(e.target.value)}
-                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 truncate focus:outline-none focus:border-emerald-500/50"
-                          >
-                            <option value="all">Prioridade: Todas</option>
-                            <option value="high">Alta</option>
-                            <option value="medium">Média</option>
-                            <option value="low">Baixa</option>
-                          </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        <div className="min-w-0 space-y-1">
+                          <span className="block font-bold text-zinc-300 pl-0.5">Prioridade</span>
+                          <div className="relative min-w-0">
+                            <select
+                              value={financePriorityFilter}
+                              onChange={(e) => setFinancePriorityFilter(e.target.value)}
+                              className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                            >
+                              <option value="all">Todas</option>
+                              <option value="high">Alta</option>
+                              <option value="medium">Média</option>
+                              <option value="low">Baixa</option>
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          </div>
                         </div>
-                        <div className="relative min-w-0">
-                          <select
-                            value={financeStatusFilter}
-                            onChange={(e) => setFinanceStatusFilter(e.target.value)}
-                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 truncate focus:outline-none focus:border-emerald-500/50"
-                          >
-                            <option value="all">Status: Todos</option>
-                            <option value="pending">Pendentes</option>
-                            <option value="paid">Pagos</option>
-                            <option value="overdue">Vencidos</option>
-                          </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        <div className="min-w-0 space-y-1">
+                          <span className="block font-bold text-zinc-300 pl-0.5">Status</span>
+                          <div className="relative min-w-0">
+                            <select
+                              value={financeStatusFilter}
+                              onChange={(e) => setFinanceStatusFilter(e.target.value)}
+                              className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                            >
+                              <option value="all">Todos</option>
+                              <option value="pending">Pendentes</option>
+                              <option value="paid">Pagos</option>
+                              <option value="overdue">Vencidos</option>
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          </div>
                         </div>
                       </div>
                     </div>
