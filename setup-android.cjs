@@ -1334,8 +1334,8 @@ import androidx.core.app.NotificationCompat;
 import org.json.JSONObject;
 
 public class ClockTimerForegroundService extends Service {
-    public static final String CHANNEL_ACTIVE_ID = "apexpulse_clock_live_v1";
-    public static final String CHANNEL_DONE_ID = "apexpulse_timer_done_v1";
+    public static final String CHANNEL_ACTIVE_ID = "apexpulse_clock_live_v2";
+    public static final String CHANNEL_DONE_ID = "apexpulse_timer_done_v2";
     public static final int NOTIF_SW_ID = 9301;
     public static final int NOTIF_CD_ID = 9302;
     public static final int NOTIF_DONE_ID = 9303;
@@ -1352,6 +1352,7 @@ public class ClockTimerForegroundService extends Service {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable timerWatcherRunnable;
+    private int foregroundOwnerId = 0;
 
     private static volatile ClockTimerStateListener stateListener;
 
@@ -1427,19 +1428,19 @@ public class ClockTimerForegroundService extends Service {
 
         NotificationChannel liveCh = new NotificationChannel(
             CHANNEL_ACTIVE_ID,
-            "Cronômetro e Temporizador ao vivo",
-            NotificationManager.IMPORTANCE_LOW
+            "Cronômetro e Timer em execução",
+            NotificationManager.IMPORTANCE_DEFAULT
         );
-        liveCh.setDescription("Contagem ativa e controles de pausar ou parar");
+        liveCh.setDescription("Contagem ativa e controles rápidos de pausar ou parar");
         liveCh.setShowBadge(false);
         nm.createNotificationChannel(liveCh);
 
         NotificationChannel doneCh = new NotificationChannel(
             CHANNEL_DONE_ID,
-            "Conclusão do Temporizador",
+            "Conclusão do Timer",
             NotificationManager.IMPORTANCE_HIGH
         );
-        doneCh.setDescription("Aviso quando o temporizador termina");
+        doneCh.setDescription("Aviso quando o temporizador chega ao fim");
         nm.createNotificationChannel(doneCh);
     }
 
@@ -1467,25 +1468,33 @@ public class ClockTimerForegroundService extends Service {
         return PendingIntent.getService(this, reqCode, actIntent, flags);
     }
 
+    private String formatMmSs(long ms) {
+        long sec = Math.max(0L, (ms + 500L) / 1000L);
+        long m = sec / 60L;
+        long s = sec % 60L;
+        return String.format(java.util.Locale.getDefault(), "%02d:%02d", m, s);
+    }
+
     private Notification buildStopwatchNotification(boolean running, long elapsedMs, int lapsCount) {
         ensureChannels();
         String lapsText = lapsCount > 0 ? (" • " + lapsCount + (lapsCount == 1 ? " volta" : " voltas")) : "";
+        String subText = running ? ("Cronômetro ativo" + lapsText) : ("Pausado em " + formatMmSs(elapsedMs) + lapsText);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ACTIVE_ID)
             .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-            .setContentTitle(running ? "Cronômetro em execução" : "Cronômetro pausado")
-            .setContentText((running ? "Contando" : "Pausado") + lapsText)
+            .setContentTitle("Cronômetro em execução")
+            .setContentText(subText)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(subText))
             .setContentIntent(makeOpenAppPi(9401))
             .setOngoing(running)
             .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW);
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            b.setUsesChronometer(running);
-            if (running) {
-                b.setWhen(System.currentTimeMillis() - Math.max(0L, elapsedMs));
-                b.setShowWhen(true);
-            }
+        if (running && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            b.setUsesChronometer(true);
+            b.setWhen(System.currentTimeMillis() - Math.max(0L, elapsedMs));
+            b.setShowWhen(true);
         }
 
         b.addAction(
@@ -1504,19 +1513,19 @@ public class ClockTimerForegroundService extends Service {
     private Notification buildCountdownNotification(boolean running, long endWallMs, long remainingMs) {
         ensureChannels();
         long rem = running ? Math.max(0L, endWallMs - System.currentTimeMillis()) : Math.max(0L, remainingMs);
-        long totalSec = (rem + 999L) / 1000L;
-        long m = totalSec / 60L;
-        long s = totalSec % 60L;
-        String mmss = String.format(java.util.Locale.getDefault(), "%02d:%02d", m, s);
+        String mmss = formatMmSs(rem);
+        String subText = running ? ("Restante: " + mmss) : ("Pausado em " + mmss);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ACTIVE_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(running ? "Timer em execução" : "Timer pausado")
-            .setContentText(running ? ("Tempo restante a partir de " + mmss) : ("Pausado em " + mmss))
+            .setContentText(subText)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(subText))
             .setContentIntent(makeOpenAppPi(9404))
             .setOngoing(running)
             .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW);
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT);
 
         if (running && endWallMs > System.currentTimeMillis() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             b.setUsesChronometer(true);
@@ -1538,13 +1547,61 @@ public class ClockTimerForegroundService extends Service {
         return b.build();
     }
 
+    private void postActiveNotification(int notifId, Notification notif) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify(notifId, notif);
+        }
+        if (foregroundOwnerId == 0) {
+            foregroundOwnerId = notifId;
+            try {
+                startForeground(notifId, notif);
+            } catch (Exception ignored) {}
+        } else if (foregroundOwnerId == notifId) {
+            try {
+                startForeground(notifId, notif);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void removeActiveNotification(int notifId) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.cancel(notifId);
+        }
+        if (foregroundOwnerId == notifId) {
+            android.content.SharedPreferences p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            boolean swRunning = p.getBoolean("sw_running", false);
+            boolean cdRunning = p.getBoolean("cd_running", false);
+            if (notifId == NOTIF_SW_ID && cdRunning) {
+                long endWall = p.getLong("cd_end_wall", 0L);
+                long pausedRem = p.getLong("cd_paused_rem_ms", 0L);
+                foregroundOwnerId = NOTIF_CD_ID;
+                try {
+                    startForeground(NOTIF_CD_ID, buildCountdownNotification(true, endWall, pausedRem));
+                } catch (Exception ignored) {}
+            } else if (notifId == NOTIF_CD_ID && swRunning) {
+                long baseElapsed = p.getLong("sw_base_elapsed", 0L);
+                long startedElapsed = p.getLong("sw_started_elapsed", 0L);
+                int laps = p.getInt("sw_laps", 0);
+                long curElapsed = swRunning ? Math.max(0L, baseElapsed + (SystemClock.elapsedRealtime() - startedElapsed)) : baseElapsed;
+                foregroundOwnerId = NOTIF_SW_ID;
+                try {
+                    startForeground(NOTIF_SW_ID, buildStopwatchNotification(true, curElapsed, laps));
+                } catch (Exception ignored) {}
+            } else {
+                foregroundOwnerId = 0;
+            }
+        }
+    }
+
     private void showTimerFinishedNotification() {
         ensureChannels();
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_DONE_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Temporizador concluído")
+            .setContentTitle("Timer concluído")
             .setContentText("O tempo definido chegou ao fim.")
             .setContentIntent(makeOpenAppPi(9407))
             .setAutoCancel(true)
@@ -1580,8 +1637,7 @@ public class ClockTimerForegroundService extends Service {
                             .putLong("cd_end_wall", 0L)
                             .putBoolean("cd_finished", true)
                             .apply();
-                        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                        if (nm != null) nm.cancel(NOTIF_CD_ID);
+                        removeActiveNotification(NOTIF_CD_ID);
                         showTimerFinishedNotification();
                         emitState(ClockTimerForegroundService.this);
                         stopIfIdle();
@@ -1605,11 +1661,9 @@ public class ClockTimerForegroundService extends Service {
         android.content.SharedPreferences p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         boolean swRunning = p.getBoolean("sw_running", false);
         boolean cdRunning = p.getBoolean("cd_running", false);
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (!swRunning && nm != null) nm.cancel(NOTIF_SW_ID);
-        if (!cdRunning && nm != null) nm.cancel(NOTIF_CD_ID);
         if (!swRunning && !cdRunning) {
             stopTimerWatcher();
+            foregroundOwnerId = 0;
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     stopForeground(STOP_FOREGROUND_REMOVE);
@@ -1625,7 +1679,6 @@ public class ClockTimerForegroundService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
         android.content.SharedPreferences p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
 
         if (ACTION_SYNC_SW.equals(action)) {
             boolean running = intent.getBooleanExtra("running", false);
@@ -1640,8 +1693,7 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("sw_started_elapsed", nowElapsed)
                     .putInt("sw_laps", Math.max(0, laps))
                     .apply();
-                Notification notif = buildStopwatchNotification(true, elapsedMs, laps);
-                startForeground(NOTIF_SW_ID, notif);
+                postActiveNotification(NOTIF_SW_ID, buildStopwatchNotification(true, elapsedMs, laps));
             } else {
                 p.edit()
                     .putBoolean("sw_running", false)
@@ -1649,7 +1701,7 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("sw_started_elapsed", 0L)
                     .putInt("sw_laps", Math.max(0, laps))
                     .apply();
-                if (nm != null) nm.cancel(NOTIF_SW_ID);
+                removeActiveNotification(NOTIF_SW_ID);
                 stopIfIdle();
             }
             return START_STICKY;
@@ -1669,15 +1721,14 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("sw_base_elapsed", curElapsed)
                     .putLong("sw_started_elapsed", 0L)
                     .apply();
-                if (nm != null) nm.cancel(NOTIF_SW_ID);
+                removeActiveNotification(NOTIF_SW_ID);
             } else {
                 p.edit()
                     .putBoolean("sw_running", true)
                     .putLong("sw_base_elapsed", Math.max(0L, baseElapsed))
                     .putLong("sw_started_elapsed", nowElapsed)
                     .apply();
-                Notification notif = buildStopwatchNotification(true, baseElapsed, laps);
-                startForeground(NOTIF_SW_ID, notif);
+                postActiveNotification(NOTIF_SW_ID, buildStopwatchNotification(true, baseElapsed, laps));
             }
             emitState(this);
             stopIfIdle();
@@ -1691,7 +1742,7 @@ public class ClockTimerForegroundService extends Service {
                 .putLong("sw_started_elapsed", 0L)
                 .putInt("sw_laps", 0)
                 .apply();
-            if (nm != null) nm.cancel(NOTIF_SW_ID);
+            removeActiveNotification(NOTIF_SW_ID);
             emitState(this);
             stopIfIdle();
             return START_STICKY;
@@ -1711,8 +1762,7 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("cd_paused_rem_ms", Math.max(0L, endWallMs - System.currentTimeMillis()))
                     .putBoolean("cd_finished", false)
                     .apply();
-                Notification notif = buildCountdownNotification(true, endWallMs, endWallMs - System.currentTimeMillis());
-                startForeground(NOTIF_CD_ID, notif);
+                postActiveNotification(NOTIF_CD_ID, buildCountdownNotification(true, endWallMs, endWallMs - System.currentTimeMillis()));
                 startTimerWatcher();
             } else {
                 p.edit()
@@ -1721,7 +1771,7 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("cd_end_wall", 0L)
                     .putLong("cd_paused_rem_ms", Math.max(0L, remainingMs))
                     .apply();
-                if (nm != null) nm.cancel(NOTIF_CD_ID);
+                removeActiveNotification(NOTIF_CD_ID);
                 stopTimerWatcher();
                 stopIfIdle();
             }
@@ -1741,7 +1791,7 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("cd_end_wall", 0L)
                     .putLong("cd_paused_rem_ms", rem)
                     .apply();
-                if (nm != null) nm.cancel(NOTIF_CD_ID);
+                removeActiveNotification(NOTIF_CD_ID);
                 stopTimerWatcher();
             } else {
                 long startRem = pausedRem > 0L ? pausedRem : durationMs;
@@ -1752,8 +1802,7 @@ public class ClockTimerForegroundService extends Service {
                     .putLong("cd_paused_rem_ms", startRem)
                     .putBoolean("cd_finished", false)
                     .apply();
-                Notification notif = buildCountdownNotification(true, newEndWall, startRem);
-                startForeground(NOTIF_CD_ID, notif);
+                postActiveNotification(NOTIF_CD_ID, buildCountdownNotification(true, newEndWall, startRem));
                 startTimerWatcher();
             }
             emitState(this);
@@ -1769,7 +1818,7 @@ public class ClockTimerForegroundService extends Service {
                 .putLong("cd_paused_rem_ms", durationMs)
                 .putBoolean("cd_finished", false)
                 .apply();
-            if (nm != null) nm.cancel(NOTIF_CD_ID);
+            removeActiveNotification(NOTIF_CD_ID);
             stopTimerWatcher();
             emitState(this);
             stopIfIdle();
