@@ -1614,6 +1614,7 @@ export default function App() {
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [showBiometricsSection, setShowBiometricsSection] = useState(false);
   const [showNewNoteCard, setShowNewNoteCard] = useState(false);
+  const [showNewEntryCard, setShowNewEntryCard] = useState(false);
   const [showSubscriptionsCard, setShowSubscriptionsCard] = useState(false);
   const [showNewTaskCard, setShowNewTaskCard] = useState(false);
   const [showAvatarViewer, setShowAvatarViewer] = useState(false);
@@ -10883,26 +10884,32 @@ export default function App() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <select
-                          value={todoAreaFilter}
-                          onChange={(e) => setTodoAreaFilter(e.target.value)}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-zinc-200"
-                        >
-                          <option value="all">Área: Todas</option>
-                          {TODO_AREAS.map((a) => (
-                            <option key={a.id} value={a.id}>{a.label}</option>
-                          ))}
-                        </select>
-                        <select
-                          value={todoPriorityFilter}
-                          onChange={(e) => setTodoPriorityFilter(e.target.value)}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-zinc-200"
-                        >
-                          <option value="all">Prioridade: Todas</option>
-                          <option value="high">Alta</option>
-                          <option value="medium">Média</option>
-                          <option value="low">Baixa</option>
-                        </select>
+                        <div className="relative">
+                          <select
+                            value={todoAreaFilter}
+                            onChange={(e) => setTodoAreaFilter(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                          >
+                            <option value="all">Área: Todas</option>
+                            {TODO_AREAS.map((a) => (
+                              <option key={a.id} value={a.id}>{a.label}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
+                        <div className="relative">
+                          <select
+                            value={todoPriorityFilter}
+                            onChange={(e) => setTodoPriorityFilter(e.target.value)}
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                          >
+                            <option value="all">Prioridade: Todas</option>
+                            <option value="high">Alta</option>
+                            <option value="medium">Média</option>
+                            <option value="low">Baixa</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
                       </div>
                     </div>
 
@@ -11902,35 +11909,50 @@ export default function App() {
                     )}
                   </section>
 
-                  {/* Novo lançamento */}
+                  {/* Novo lançamento (recolhível) */}
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-zinc-100">Novo lançamento</h3>
-                      <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-                        <button
-                          type="button"
-                          onClick={() => setFinanceKind('expense')}
-                          className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
-                            financeKind === 'expense'
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                              : 'text-zinc-400'
-                          )}
-                        >
-                          Despesa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setFinanceKind('income')}
-                          className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
-                            financeKind === 'income'
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : 'text-zinc-400'
-                          )}
-                        >
-                          Entrada
-                        </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm font-bold text-zinc-100">Novo lançamento</h3>
+                        <span className="text-[11px] text-zinc-400 block">
+                          Despesas e entradas
+                        </span>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewEntryCard((prev) => !prev)}
+                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                      >
+                        {showNewEntryCard ? 'Ocultar' : 'Expandir'}
+                      </button>
                     </div>
+
+                    {showNewEntryCard && (
+                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                        <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                          <button
+                            type="button"
+                            onClick={() => setFinanceKind('expense')}
+                            className={'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ' + (
+                              financeKind === 'expense'
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                : 'text-zinc-400'
+                            )}
+                          >
+                            Despesa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFinanceKind('income')}
+                            className={'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ' + (
+                              financeKind === 'income'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : 'text-zinc-400'
+                            )}
+                          >
+                            Entrada
+                          </button>
+                        </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -12077,14 +12099,17 @@ export default function App() {
                               </div>
                               <div>
                                 <span className="text-[10px] text-zinc-400 block mb-1">Aviso</span>
-                                <select
-                                  value={financeAlarmAdvance}
-                                  onChange={(e) => setFinanceAlarmAdvance(e.target.value)}
-                                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100"
-                                >
-                                  <option value="same_day">No dia</option>
-                                  <option value="1_day_before">1 dia antes</option>
-                                </select>
+                                <div className="relative">
+                                  <select
+                                    value={financeAlarmAdvance}
+                                    onChange={(e) => setFinanceAlarmAdvance(e.target.value)}
+                                    className="w-full appearance-none bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                                  >
+                                    <option value="same_day">No dia</option>
+                                    <option value="1_day_before">1 dia antes</option>
+                                  </select>
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                                </div>
                               </div>
                             </div>
                           )}
@@ -12120,6 +12145,8 @@ export default function App() {
                         Salvar
                       </button>
                     </div>
+                      </div>
+                    )}
                   </form>
 
                   {/* Previsão Financeira (Próximos 3 meses) */}
@@ -14622,7 +14649,7 @@ export default function App() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Layers className="w-4 h-4 text-violet-400 shrink-0" />
-                  <h2 className="font-bold text-sm text-zinc-100 truncate">Treinos Completos</h2>
+                  <h2 className="font-bold text-sm text-zinc-100 whitespace-nowrap">Treinos</h2>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
