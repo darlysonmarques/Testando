@@ -59,6 +59,7 @@ if (fs.existsSync(manifestPath)) {
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     "android.permission.RECORD_AUDIO",
     "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.USE_FULL_SCREEN_INTENT",
@@ -1551,16 +1552,10 @@ public class ClockTimerForegroundService extends Service {
         if (nm != null) {
             nm.notify(notifId, notif);
         }
-        if (foregroundOwnerId == 0) {
-            foregroundOwnerId = notifId;
-            try {
-                startForeground(notifId, notif);
-            } catch (Exception ignored) {}
-        } else if (foregroundOwnerId == notifId) {
-            try {
-                startForeground(notifId, notif);
-            } catch (Exception ignored) {}
-        }
+        foregroundOwnerId = notifId;
+        try {
+            startForeground(notifId, notif);
+        } catch (Exception ignored) {}
     }
 
     private void removeActiveNotification(int notifId) {
@@ -3196,7 +3191,7 @@ public class VoiceRecorderService extends Service {
     '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
     '    <service android:name=".VoiceRecorderService" android:exported="false" android:foregroundServiceType="microphone" />',
     '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
-    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="shortService" tools:targetApi="34" />',
+    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>',
     '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apexpulse_file_paths" /></provider>'
   ].join("\n");
 
