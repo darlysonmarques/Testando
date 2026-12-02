@@ -1536,6 +1536,25 @@ export default function App() {
     try {
       await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
     } catch {}
+    if (isNativeAndroid() && typeof NativeAlarm.syncClockNotification === 'function') {
+      if (!running) {
+        try {
+          await NativeAlarm.stopClockNotification({ kind: 'stopwatch' });
+        } catch {}
+        return;
+      }
+      try {
+        const lapsSuffix = lapsCount > 0 ? ` • ${lapsCount} ${lapsCount === 1 ? 'volta' : 'voltas'}` : '';
+        await NativeAlarm.syncClockNotification({
+          kind: 'stopwatch',
+          running: true,
+          baseWhenMillis: Date.now() - Math.max(0, elapsedMsNow),
+          title: 'Cronômetro em execução',
+          body: `Em contagem${lapsSuffix}`
+        });
+        return;
+      } catch {}
+    }
     if (!running) return;
     try {
       const perm = await LocalNotifications.checkPermissions();
@@ -1566,26 +1585,33 @@ export default function App() {
         notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
       });
     } catch {}
+    if (isNativeAndroid() && typeof NativeAlarm.syncClockNotification === 'function') {
+      if (!running || !endsAtTs || endsAtTs <= Date.now()) {
+        try {
+          await NativeAlarm.stopClockNotification({ kind: 'timer' });
+        } catch {}
+        return;
+      }
+      try {
+        const finishStr = formatFinishClock(endsAtTs);
+        await NativeAlarm.syncClockNotification({
+          kind: 'timer',
+          running: true,
+          baseWhenMillis: endsAtTs,
+          title: 'Temporizador em execução',
+          body: `Termina às ${finishStr}`
+        });
+      } catch {}
+    }
     if (!running || !endsAtTs || endsAtTs <= Date.now()) return;
     try {
       const perm = await LocalNotifications.checkPermissions();
       if (perm?.display !== 'granted') {
         await LocalNotifications.requestPermissions();
       }
-      const remMs = Math.max(0, endsAtTs - Date.now());
-      const remStr = formatCompactClock(remMs);
       const finishStr = formatFinishClock(endsAtTs);
       await LocalNotifications.schedule({
         notifications: [
-          {
-            id: TIMER_ACTIVE_NOTIF_ID,
-            title: `Temporizador • Restam ${remStr}`,
-            body: `Tempo restante atual: ${remStr} • Termina às ${finishStr}.`,
-            schedule: { at: new Date(Date.now() + 250) },
-            ongoing: true,
-            autoCancel: false,
-            extra: { type: 'timer_active' }
-          },
           {
             id: TIMER_DONE_NOTIF_ID,
             title: 'Temporizador concluído',
@@ -1615,7 +1641,78 @@ export default function App() {
     }
   }, [swRunning, swStartedAt, swLaps.length, cdRunning, cdEndsAt]);
 
-  useEffect(() => {
+    useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const pollClockCommands = async () => {
+      try {
+        if (typeof NativeAlarm.consumeClockAction === 'function') {
+          const res = await NativeAlarm.consumeClockAction();
+          const cmd = res && res.cmd ? String(res.cmd) : '';
+          if (!cmd) return;
+          const parts = cmd.split(':');
+          const verb = parts[0] || '';
+          const kind = parts[1] || '';
+          if (kind === 'stopwatch') {
+            if (verb === 'pause' && swRunning) {
+              const cur = swStartedAt ? Math.max(0, Date.now() - swStartedAt) : swElapsedMs;
+              setSwElapsedMs(cur);
+              setSwRunning(false);
+              setSwStartedAt(null);
+            } else if (verb === 'resume' && !swRunning) {
+              const startTs = Date.now() - swElapsedMs;
+              setSwStartedAt(startTs);
+              setSwRunning(true);
+              syncStopwatchSystemNotification(true, swElapsedMs, swLaps.length);
+            } else if (verb === 'stop') {
+              setSwRunning(false);
+              setSwStartedAt(null);
+              setSwElapsedMs(0);
+              setSwLaps([]);
+              syncStopwatchSystemNotification(false, 0, 0);
+            }
+          } else if (kind === 'timer') {
+            if (verb === 'pause' && cdRunning) {
+              const rem = cdEndsAt ? Math.max(0, cdEndsAt - Date.now()) : cdRemainingMs;
+              setCdRemainingMs(rem);
+              setCdRunning(false);
+              setCdEndsAt(null);
+            } else if (verb === 'resume' && !cdRunning) {
+              const baseRem = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
+              const nextEnd = Date.now() + baseRem;
+              setCdRemainingMs(baseRem);
+              setCdEndsAt(nextEnd);
+              setCdRunning(true);
+              syncCountdownSystemNotifications(true, nextEnd);
+            } else if (verb === 'stop') {
+              setCdRunning(false);
+              setCdEndsAt(null);
+              setCdFinishedBanner(false);
+              setCdRemainingMs(cdDurationSec * 1000);
+              syncCountdownSystemNotifications(false, null);
+            }
+          }
+        }
+      } catch {}
+    };
+    const onVis = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        pollClockCommands();
+      }
+    };
+    pollClockCommands();
+    const intervalId = setInterval(pollClockCommands, 1200);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVis);
+    }
+    return () => {
+      clearInterval(intervalId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVis);
+      }
+    };
+  }, [swRunning, swStartedAt, swElapsedMs, swLaps.length, cdRunning, cdEndsAt, cdRemainingMs, cdDurationSec]);
+
+useEffect(() => {
     if (!swRunning || !swStartedAt) return;
     const id = setInterval(() => {
       setSwElapsedMs(Date.now() - swStartedAt);
