@@ -79,6 +79,251 @@ const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.
   return <ShieldCheck className={className} />;
 };
 
+const SUBSCRIPTION_CATEGORIES = [
+  'Streaming',
+  'Música',
+  'Nuvem & IA',
+  'Jogos',
+  'Dia a Dia',
+  'Personalizada'
+];
+
+const SUBSCRIPTION_CUSTOM_COLORS = [
+  '#10B981',
+  '#3B82F6',
+  '#8B5CF6',
+  '#F59E0B',
+  '#EF4444',
+  '#EC4899'
+];
+
+const SUBSCRIPTION_PRESETS = [
+  // Streaming de Vídeo
+  { id: 'netflix', name: 'Netflix', category: 'Streaming', color: '#E50914' },
+  { id: 'prime', name: 'Prime Video', category: 'Streaming', color: '#00A8E1' },
+  { id: 'disney', name: 'Disney+', category: 'Streaming', color: '#1E40AF' },
+  { id: 'max', name: 'Max', category: 'Streaming', color: '#2563EB' },
+  { id: 'globoplay', name: 'Globoplay', category: 'Streaming', color: '#FB2C56' },
+  { id: 'youtube', name: 'YouTube Premium', category: 'Streaming', color: '#FF0000' },
+  { id: 'crunchyroll', name: 'Crunchyroll', category: 'Streaming', color: '#F47521' },
+  // Música & Áudio
+  { id: 'spotify', name: 'Spotify', category: 'Música', color: '#1DB954' },
+  { id: 'apple_music', name: 'Apple Music', category: 'Música', color: '#FC3C44' },
+  { id: 'deezer', name: 'Deezer', category: 'Música', color: '#A238FF' },
+  // Nuvem & IA
+  { id: 'google_one', name: 'Google One', category: 'Nuvem & IA', color: '#4285F4' },
+  { id: 'icloud', name: 'iCloud+', category: 'Nuvem & IA', color: '#38BDF8' },
+  { id: 'chatgpt', name: 'ChatGPT Plus', category: 'Nuvem & IA', color: '#10A37F' },
+  { id: 'gemini', name: 'Gemini Advanced', category: 'Nuvem & IA', color: '#8B5CF6' },
+  { id: 'canva', name: 'Canva Pro', category: 'Nuvem & IA', color: '#00C4CC' },
+  // Jogos
+  { id: 'gamepass', name: 'Xbox Game Pass', category: 'Jogos', color: '#107C10' },
+  { id: 'psplus', name: 'PlayStation Plus', category: 'Jogos', color: '#1D4ED8' },
+  { id: 'nintendo', name: 'Nintendo Switch Online', category: 'Jogos', color: '#E60012' },
+  // Serviços & Dia a Dia
+  { id: 'academia', name: 'Academia', category: 'Dia a Dia', color: '#10B981' },
+  { id: 'internet', name: 'Internet / Fibra', category: 'Dia a Dia', color: '#06B6D4' },
+  { id: 'celular', name: 'Plano de Celular', category: 'Dia a Dia', color: '#3B82F6' },
+  { id: 'ifood', name: 'iFood Clube', category: 'Dia a Dia', color: '#EA1D2C' },
+  { id: 'meli', name: 'Mercado Livre (Meli+)', category: 'Dia a Dia', color: '#FACC15' }
+];
+
+const SubscriptionBrandBadge = ({ presetId = 'custom', name = '', color = '#10B981', size = 'md' }) => {
+  const dim = size === 'sm' ? 'w-7 h-7 rounded-xl' : 'w-9 h-9 rounded-2xl';
+  const iconCls = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
+  const accent = color || '#10B981';
+
+  const renderGlyph = () => {
+    switch (presetId) {
+      case 'netflix':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none">
+            <path d="M6.5 20V4h3.1l4.8 11.4V4h3.1v16h-3.1L9.6 8.6V20H6.5z" fill={accent} />
+          </svg>
+        );
+      case 'prime':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 14c4.5 3.5 11.5 3.5 16 0" />
+            <path d="M16.5 12.8l3.5 1.2-1.2 3.2" />
+            <path d="M9.5 10V6.5l3.5 2-3.5 2z" fill={accent} stroke="none" />
+          </svg>
+        );
+      case 'disney':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.2" strokeLinecap="round">
+            <path d="M4 15c2.5-5 10.5-6.5 14-2" />
+            <path d="M18 7v5M15.5 9.5h5" />
+          </svg>
+        );
+      case 'max':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none">
+            <circle cx="12" cy="12" r="7" stroke={accent} strokeWidth="2.2" />
+            <circle cx="12" cy="12" r="2.6" fill={accent} />
+          </svg>
+        );
+      case 'globoplay':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none">
+            <rect x="4" y="5" width="16" height="14" rx="4" stroke={accent} strokeWidth="2" />
+            <path d="M10 9.2l5.2 2.8-5.2 2.8V9.2z" fill={accent} />
+          </svg>
+        );
+      case 'youtube':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none">
+            <rect x="3" y="6" width="18" height="12" rx="3.5" fill={accent} />
+            <path d="M10.2 9.4l4.8 2.6-4.8 2.6V9.4z" fill="#09090B" />
+          </svg>
+        );
+      case 'crunchyroll':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none">
+            <circle cx="12" cy="12" r="8" stroke={accent} strokeWidth="2.2" />
+            <path d="M14.8 8.5a4.5 4.5 0 1 0 1.7 5.2 2.6 2.6 0 1 1-1.7-5.2z" fill={accent} />
+          </svg>
+        );
+      case 'spotify':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round">
+            <path d="M5.5 9.5c4.2-1.2 9.4-.9 13 1" />
+            <path d="M6.8 13c3.4-.9 7.6-.6 10.6.9" />
+            <path d="M8.2 16.3c2.5-.6 5.6-.4 8 .7" />
+          </svg>
+        );
+      case 'apple_music':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 17V7l9-2v10" />
+            <circle cx="7" cy="17.5" r="2.2" fill={accent} />
+            <circle cx="16" cy="15.5" r="2.2" fill={accent} />
+          </svg>
+        );
+      case 'deezer':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill={accent}>
+            <rect x="4" y="14" width="3" height="5" rx="1" />
+            <rect x="8.5" y="11" width="3" height="8" rx="1" />
+            <rect x="13" y="8" width="3" height="11" rx="1" />
+            <rect x="17.5" y="5" width="3" height="14" rx="1" />
+          </svg>
+        );
+      case 'google_one':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 8.5L13 5v14" />
+            <path d="M9.5 19h7" />
+          </svg>
+        );
+      case 'icloud':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 18h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.2 8.7 3.8 3.8 0 0 0 7 18z" />
+          </svg>
+        );
+      case 'chatgpt':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="12 3 19.5 7.3 19.5 16.7 12 21 4.5 16.7 4.5 7.3" />
+            <circle cx="12" cy="12" r="2.6" fill={accent} />
+          </svg>
+        );
+      case 'gemini':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill={accent}>
+            <path d="M12 3c1.2 4.6 4.4 7.8 9 9-4.6 1.2-7.8 4.4-9 9-1.2-4.6-4.4-7.8-9-9 4.6-1.2 7.8-4.4 9-9z" />
+          </svg>
+        );
+      case 'canva':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.4" strokeLinecap="round">
+            <path d="M16.5 8.2a6 6 0 1 0 0 7.6" />
+          </svg>
+        );
+      case 'gamepass':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round">
+            <circle cx="12" cy="12" r="8" />
+            <path d="M8.5 8.5c2.2 1.8 4.8 4.5 7 7M15.5 8.5c-2.2 1.8-4.8 4.5-7 7" />
+          </svg>
+        );
+      case 'psplus':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.6" strokeLinecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        );
+      case 'nintendo':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2">
+            <rect x="4.5" y="5" width="6.5" height="14" rx="2.5" />
+            <rect x="13" y="5" width="6.5" height="14" rx="2.5" fill={accent} />
+            <circle cx="7.7" cy="9.5" r="1" fill={accent} />
+          </svg>
+        );
+      case 'academia':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6.5 9v6M17.5 9v6M4 10.5v3M20 10.5v3M6.5 12h11" />
+          </svg>
+        );
+      case 'internet':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round">
+            <path d="M4.5 9.5a11 11 0 0 1 15 0" />
+            <path d="M7.8 13a6.5 6.5 0 0 1 8.4 0" />
+            <circle cx="12" cy="17" r="1.4" fill={accent} stroke="none" />
+          </svg>
+        );
+      case 'celular':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill={accent}>
+            <rect x="5" y="15" width="2.8" height="4" rx="1" />
+            <rect x="9.5" y="12" width="2.8" height="7" rx="1" />
+            <rect x="14" y="8.5" width="2.8" height="10.5" rx="1" />
+            <rect x="18.5" y="5" width="2.8" height="14" rx="1" />
+          </svg>
+        );
+      case 'ifood':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 13c2.5 3.5 11.5 3.5 14 0" />
+            <path d="M16 12l3 1-1.3 2.8" />
+          </svg>
+        );
+      case 'meli':
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4.5 16V8l4 4.5L12.5 8v8" />
+            <path d="M17.5 9.5v5M15 12h5" />
+          </svg>
+        );
+      default: {
+        const letter = (String(name || 'A').trim()[0] || 'A').toUpperCase();
+        return (
+          <span className="text-xs font-extrabold leading-none" style={{ color: accent }}>
+            {letter}
+          </span>
+        );
+      }
+    }
+  };
+
+  return (
+    <div
+      className={dim + ' border flex items-center justify-center shrink-0'}
+      style={{
+        backgroundColor: accent + '1C',
+        borderColor: accent + '4D'
+      }}
+    >
+      {renderGlyph()}
+    </div>
+  );
+};
+
+
 const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
   const palette = {
     high: {
@@ -765,6 +1010,8 @@ const DEFAULT_STATE = {
     totalBalance: 0,
     entries: []
   },
+  subscriptions: [],
+  subscriptionsIncludeInMonth: false,
   profile: {
     name: 'Atleta',
     age: 21,
@@ -1033,6 +1280,8 @@ export default function App() {
         return {
           ...DEFAULT_STATE,
           ...parsed,
+          subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
+          subscriptionsIncludeInMonth: Boolean(parsed.subscriptionsIncludeInMonth),
           waterGoal: clampWaterGoal(parsed.waterGoal ?? DEFAULT_STATE.waterGoal),
           waterDate: todayKey,
           waterLogs: isNewWaterDay ? [] : Array.isArray(parsed.waterLogs) ? parsed.waterLogs : [],
@@ -1364,6 +1613,70 @@ export default function App() {
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [showBiometricsSection, setShowBiometricsSection] = useState(true);
+  const [showSubscriptionsCard, setShowSubscriptionsCard] = useState(false);
+  const [showNewSubscriptionForm, setShowNewSubscriptionForm] = useState(false);
+  const [subCategoryTab, setSubCategoryTab] = useState('Streaming');
+  const [subPresetId, setSubPresetId] = useState('netflix');
+  const [subNameDraft, setSubNameDraft] = useState('Netflix');
+  const [subAmountDraft, setSubAmountDraft] = useState('');
+  const [subDayDraft, setSubDayDraft] = useState('10');
+  const [subColorDraft, setSubColorDraft] = useState('#E50914');
+
+  const handleSelectSubPreset = (preset) => {
+    setSubPresetId(preset.id);
+    setSubNameDraft(preset.name);
+    setSubColorDraft(preset.color);
+  };
+
+  const handleAddSubscription = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const cleanName = String(subNameDraft || '').trim();
+    if (!cleanName) return;
+    const cleanedVal = String(subAmountDraft || '').replace(',', '.').replace(/[^0-9.]/g, '');
+    const parsedVal = parseFloat(cleanedVal);
+    if (!Number.isFinite(parsedVal) || parsedVal <= 0) return;
+    const parsedDay = Math.min(31, Math.max(1, parseInt(String(subDayDraft || '10'), 10) || 10));
+
+    const newSub = {
+      id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      presetId: subCategoryTab === 'Personalizada' ? 'custom' : subPresetId,
+      name: cleanName,
+      amount: Number(parsedVal.toFixed(2)),
+      billingDay: parsedDay,
+      color: subColorDraft || '#10B981',
+      active: true
+    };
+
+    setState((prev) => ({
+      ...prev,
+      subscriptions: [newSub, ...(Array.isArray(prev.subscriptions) ? prev.subscriptions : [])]
+    }));
+    setSubAmountDraft('');
+    setShowNewSubscriptionForm(false);
+  };
+
+  const handleToggleSubscriptionActive = (subId) => {
+    setState((prev) => ({
+      ...prev,
+      subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).map((s) =>
+        s.id === subId ? { ...s, active: s.active === false } : s
+      )
+    }));
+  };
+
+  const handleDeleteSubscription = (subId) => {
+    setState((prev) => ({
+      ...prev,
+      subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).filter((s) => s.id !== subId)
+    }));
+  };
+
+  const handleToggleIncludeSubsInMonth = () => {
+    setState((prev) => ({
+      ...prev,
+      subscriptionsIncludeInMonth: !prev.subscriptionsIncludeInMonth
+    }));
+  };
 
   const [themeMode, setThemeMode] = useState(() => {
     try {
@@ -10880,9 +11193,17 @@ export default function App() {
               const totalIncomeMonth = monthEntries
                 .filter((it) => it.kind === 'income')
                 .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
-              const totalExpenseMonth = monthEntries
+              const subscriptionsList = Array.isArray(state.subscriptions) ? state.subscriptions : [];
+              const activeSubscriptions = subscriptionsList.filter((s) => s.active !== false);
+              const totalSubscriptionsMonth = activeSubscriptions.reduce(
+                (acc, s) => acc + (Number(s.amount) || 0),
+                0
+              );
+              const includeSubsInMonth = Boolean(state.subscriptionsIncludeInMonth);
+              const entriesExpenseMonth = monthEntries
                 .filter((it) => it.kind === 'expense')
                 .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+              const totalExpenseMonth = entriesExpenseMonth + (includeSubsInMonth ? totalSubscriptionsMonth : 0);
               const netMonth = totalIncomeMonth - totalExpenseMonth;
 
               const expenseByType = FINANCE_EXPENSE_TYPES.map((t) => ({
@@ -11020,6 +11341,251 @@ export default function App() {
                   </section>
 
                   {renderRedConflictCard(redConflictCard, () => setRedConflictCard(null))}
+
+                  {/* Assinaturas recorrentes (card recolhível) */}
+                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Repeat className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <h3 className="font-semibold text-sm text-zinc-100 truncate">Assinaturas</h3>
+                        </div>
+                        <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                          {subscriptionsList.length === 0
+                            ? 'Nenhuma assinatura cadastrada'
+                            : `${activeSubscriptions.length} ${activeSubscriptions.length === 1 ? 'ativa' : 'ativas'} • ${formatBRL(totalSubscriptionsMonth)}/mês`}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowSubscriptionsCard((prev) => {
+                            const next = !prev;
+                            if (!next) setShowNewSubscriptionForm(false);
+                            return next;
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                      >
+                        {showSubscriptionsCard ? 'Ocultar' : 'Expandir'}
+                      </button>
+                    </div>
+
+                    {showSubscriptionsCard && (
+                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={handleToggleIncludeSubsInMonth}
+                            className={'px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5 ' + (
+                              includeSubsInMonth
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : 'bg-zinc-950/90 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                            )}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>{includeSubsInMonth ? 'Somando nas despesas do mês' : 'Somar nas despesas do mês'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowNewSubscriptionForm((prev) => !prev)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold flex items-center gap-1 transition shrink-0"
+                          >
+                            {showNewSubscriptionForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                            <span>{showNewSubscriptionForm ? 'Fechar' : 'Nova'}</span>
+                          </button>
+                        </div>
+
+                        {showNewSubscriptionForm && (
+                          <form
+                            onSubmit={handleAddSubscription}
+                            className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
+                          >
+                            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                              {SUBSCRIPTION_CATEGORIES.map((cat) => {
+                                const activeCat = subCategoryTab === cat;
+                                return (
+                                  <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => {
+                                      setSubCategoryTab(cat);
+                                      if (cat === 'Personalizada') {
+                                        setSubPresetId('custom');
+                                        setSubNameDraft('');
+                                        setSubColorDraft('#10B981');
+                                      } else {
+                                        const firstInCat = SUBSCRIPTION_PRESETS.find((p) => p.category === cat);
+                                        if (firstInCat) handleSelectSubPreset(firstInCat);
+                                      }
+                                    }}
+                                    className={'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
+                                      activeCat
+                                        ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                                    )}
+                                  >
+                                    {cat}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {subCategoryTab !== 'Personalizada' ? (
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {SUBSCRIPTION_PRESETS.filter((p) => p.category === subCategoryTab).map((preset) => {
+                                  const selected = subPresetId === preset.id;
+                                  return (
+                                    <button
+                                      key={preset.id}
+                                      type="button"
+                                      onClick={() => handleSelectSubPreset(preset)}
+                                      className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
+                                        selected
+                                          ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
+                                          : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
+                                      )}
+                                    >
+                                      <SubscriptionBrandBadge
+                                        presetId={preset.id}
+                                        name={preset.name}
+                                        color={preset.color}
+                                        size="sm"
+                                      />
+                                      <span className="text-[11px] font-semibold truncate">{preset.name}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] text-zinc-400">Cor:</span>
+                                <div className="flex items-center gap-1.5">
+                                  {SUBSCRIPTION_CUSTOM_COLORS.map((hex) => (
+                                    <button
+                                      key={hex}
+                                      type="button"
+                                      onClick={() => setSubColorDraft(hex)}
+                                      className={'w-5 h-5 rounded-full border-2 transition ' + (
+                                        subColorDraft === hex ? 'border-white scale-110' : 'border-transparent opacity-75'
+                                      )}
+                                      style={{ backgroundColor: hex }}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-12 gap-2">
+                              <input
+                                type="text"
+                                value={subNameDraft}
+                                onChange={(e) => setSubNameDraft(e.target.value)}
+                                placeholder="Nome do serviço"
+                                className="col-span-6 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                                required
+                              />
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={subAmountDraft}
+                                onChange={(e) => setSubAmountDraft(e.target.value)}
+                                placeholder="R$ 0,00"
+                                className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                required
+                              />
+                              <input
+                                type="number"
+                                min="1"
+                                max="31"
+                                value={subDayDraft}
+                                onChange={(e) => setSubDayDraft(e.target.value)}
+                                placeholder="Dia"
+                                title="Dia da cobrança"
+                                className="col-span-2 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                              />
+                            </div>
+
+                            <button
+                              type="submit"
+                              className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
+                            >
+                              Salvar assinatura
+                            </button>
+                          </form>
+                        )}
+
+                        {subscriptionsList.length === 0 ? (
+                          <div className="text-center py-3 text-xs text-zinc-500">
+                            Toque em <strong className="text-zinc-300">+ Nova</strong> para adicionar seus serviços mensais.
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {subscriptionsList.map((sub) => {
+                              const isActive = sub.active !== false;
+                              return (
+                                <div
+                                  key={sub.id}
+                                  className={'flex items-center justify-between gap-2.5 p-2.5 rounded-2xl border transition ' + (
+                                    isActive
+                                      ? 'bg-zinc-950/90 border-zinc-800/90'
+                                      : 'bg-zinc-950/40 border-zinc-800/50 opacity-60'
+                                  )}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <SubscriptionBrandBadge
+                                      presetId={sub.presetId}
+                                      name={sub.name}
+                                      color={sub.color}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-xs font-bold text-zinc-100 truncate">
+                                          {sub.name}
+                                        </span>
+                                        {!isActive && (
+                                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-zinc-800 text-zinc-400 shrink-0">
+                                            Pausada
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="text-[10px] text-zinc-400 block tabular-nums">
+                                        Cobrança todo dia {String(sub.billingDay || 10).padStart(2, '0')}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-xs font-extrabold tabular-nums text-zinc-100 mr-1">
+                                      {formatBRL(sub.amount)}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleSubscriptionActive(sub.id)}
+                                      title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
+                                      className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                                    >
+                                      {isActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSubscription(sub.id)}
+                                      title="Excluir assinatura"
+                                      className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
 
                   {/* Novo lançamento */}
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
