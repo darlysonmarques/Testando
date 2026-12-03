@@ -7017,7 +7017,9 @@ export default function App() {
     showExercisePicker: false,
     showExerciseManagerModal: false,
     editingNoteId: null,
-    editingTodoId: null
+    editingTodoId: null,
+    calendarOpen: false,
+    calendarEventFormOpen: false
   });
 
   backStateRef.current = {
@@ -7031,7 +7033,9 @@ export default function App() {
     showExercisePicker,
     showExerciseManagerModal,
     editingNoteId,
-    editingTodoId
+    editingTodoId,
+    calendarOpen,
+    calendarEventFormOpen
   };
 
   React.useEffect(() => {
@@ -7048,6 +7052,14 @@ export default function App() {
       }
       if (cur.foodSearchOpen) {
         setFoodSearchOpen(false);
+        return 'closed_modal';
+      }
+      if (cur.calendarOpen) {
+        if (cur.calendarEventFormOpen) {
+          setCalendarEventFormOpen(false);
+        } else {
+          setCalendarOpen(false);
+        }
         return 'closed_modal';
       }
       if (cur.globalSearchOpen) {
@@ -9511,15 +9523,20 @@ export default function App() {
                           placeholder="Título do evento"
                           className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                         />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={5}
-                          value={calendarEventTime}
-                          onChange={(e) => setCalendarEventTime(e.target.value.slice(0, 5))}
-                          placeholder="HH:MM"
-                          className="w-16 shrink-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-2 py-2 text-xs text-zinc-200 tabular-nums text-center focus:outline-none"
-                        />
+                        <div className="relative w-24 shrink-0">
+                          <select
+                            value={calendarEventTime}
+                            onChange={(e) => setCalendarEventTime(e.target.value)}
+                            aria-label="Horário do evento"
+                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl pl-2.5 pr-6 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none"
+                          >
+                            <option value="">09:00</option>
+                            {['06:00', '07:00', '08:00', '09:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '21:00'].map((slot) => (
+                              <option key={slot} value={slot}>{slot}</option>
+                            ))}
+                          </select>
+                          <ChevronRight className="w-3.5 h-3.5 text-zinc-500 rotate-90 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                        </div>
                       </div>
                       <div>
                         <input
@@ -10460,7 +10477,7 @@ export default function App() {
                   className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-xs flex items-center justify-center gap-1 transition"
                 >
                   <span>Aba Água</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5 mr-0.5 shrink-0" />
                 </button>
               </section>
 
@@ -10496,7 +10513,7 @@ export default function App() {
                   className="w-full py-2 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 font-semibold text-xs flex items-center justify-center gap-1 transition"
                 >
                   <span>Abrir</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5 mr-0.5 shrink-0" />
                 </button>
               </section>
             </div>
