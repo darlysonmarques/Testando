@@ -9487,12 +9487,9 @@ export default function App() {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="font-semibold text-sm text-zinc-100 whitespace-nowrap truncate">
+                <h1 className="font-semibold text-base text-zinc-100 whitespace-nowrap truncate">
                   {(state.profile.name || 'Atleta').slice(0, 20)}
                 </h1>
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 whitespace-nowrap shrink-0">
-                  Semana {state.currentRotationWeek}
-                </span>
               </div>
               <div className="flex items-center gap-2 mt-1">
                 <div className="w-28 h-1.5 bg-zinc-900 rounded-full overflow-hidden">
@@ -11867,11 +11864,11 @@ export default function App() {
                               return (
                                 <div key={sub.id} className="px-3 py-2 space-y-2">
                                   <div
-                                    className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
+                                    className={'flex items-center justify-between gap-2 py-0.5 transition ' + (
                                       isActive ? '' : 'opacity-55'
                                     )}
                                   >
-                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
                                       <SubscriptionBrandBadge
                                         presetId={sub.presetId}
                                         name={sub.name}
@@ -11883,7 +11880,7 @@ export default function App() {
                                           {sub.name}
                                         </p>
                                         <div className="flex items-center gap-1.5 mt-0.5">
-                                          <span className="text-[11px] text-zinc-400 tabular-nums">
+                                          <span className="text-[10.5px] text-zinc-400 tabular-nums">
                                             Dia {String(sub.billingDay || 10).padStart(2, '0')}
                                           </span>
                                           {!isActive && (
@@ -11895,44 +11892,42 @@ export default function App() {
                                       </div>
                                     </div>
 
-                                    <div className="flex flex-col items-end gap-1.5 shrink-0">
-                                      <span className="text-xs font-extrabold tabular-nums text-zinc-100">
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="text-xs font-extrabold tabular-nums text-zinc-100 mr-0.5">
                                         {formatBRL(sub.amount)}
                                       </span>
-                                      <div className="flex items-center gap-1">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            isEditingThis
-                                              ? setEditingSubId(null)
-                                              : handleStartEditSubscription(sub)
-                                          }
-                                          title="Editar valor e dia"
-                                          className={'p-1 rounded-lg border transition ' + (
-                                            isEditingThis
-                                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                              : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
-                                          )}
-                                        >
-                                          <Pencil className="w-3 h-3" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleToggleSubscriptionActive(sub.id)}
-                                          title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
-                                          className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
-                                        >
-                                          {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteSubscription(sub.id)}
-                                          title="Excluir assinatura"
-                                          className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
-                                        >
-                                          <Trash2 className="w-3 h-3" />
-                                        </button>
-                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          isEditingThis
+                                            ? setEditingSubId(null)
+                                            : handleStartEditSubscription(sub)
+                                        }
+                                        title="Editar valor e dia"
+                                        className={'p-1 rounded-lg border transition ' + (
+                                          isEditingThis
+                                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                            : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
+                                        )}
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleSubscriptionActive(sub.id)}
+                                        title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
+                                        className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
+                                      >
+                                        {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteSubscription(sub.id)}
+                                        title="Excluir assinatura"
+                                        className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
                                     </div>
                                   </div>
 
