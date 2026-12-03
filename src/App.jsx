@@ -3197,10 +3197,46 @@ export default function App() {
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   };
 
-  const MAX_FINANCE_BALANCE = 999999999.99;
-  const MAX_FINANCE_ENTRY_AMOUNT = 9999999.99;
+  const MAX_FINANCE_BALANCE = 999999.99;
+  const MAX_FINANCE_ENTRY_AMOUNT = 999999.99;
 
-  const sanitizeMoneyInput = (raw, maxIntDigits = 7) => {
+  const sanitizeIntMax = (raw, maxVal, maxLen = 4) => {
+    const digits = String(raw ?? '').replace(/[^0-9]/g, '').slice(0, maxLen);
+    if (!digits) return '';
+    const num = parseInt(digits, 10);
+    if (!Number.isFinite(num)) return '';
+    return num > maxVal ? String(maxVal) : digits;
+  };
+
+  const sanitizeDecimalMax = (raw, maxVal = 300, maxIntDigits = 3, maxDecDigits = 1) => {
+    const str = String(raw ?? '').replace(/[^0-9.,]/g, '');
+    const sepMatch = str.match(/[.,]/);
+    let result = '';
+    if (!sepMatch) {
+      result = str.slice(0, maxIntDigits);
+    } else {
+      const idx = sepMatch.index;
+      const sep = sepMatch[0];
+      const intPart = str.slice(0, idx).replace(/[^0-9]/g, '').slice(0, maxIntDigits);
+      const decPart = str.slice(idx + 1).replace(/[^0-9]/g, '').slice(0, maxDecDigits);
+      result = `${intPart}${sep}${decPart}`;
+    }
+    const parsed = parseFloat(result.replace(',', '.'));
+    if (Number.isFinite(parsed) && parsed > maxVal) {
+      return String(maxVal);
+    }
+    return result;
+  };
+
+  const sanitizeDayOfMonth = (raw) => {
+    const digits = String(raw ?? '').replace(/[^0-9]/g, '').slice(0, 2);
+    if (!digits) return '';
+    const num = parseInt(digits, 10);
+    if (!Number.isFinite(num) || num <= 0) return '';
+    return num > 31 ? '31' : String(num);
+  };
+
+  const sanitizeMoneyInput = (raw, maxIntDigits = 6) => {
     const str = String(raw ?? '').replace(/[^0-9.,]/g, '');
     const sepMatch = str.match(/[.,]/);
     if (!sepMatch) {
@@ -3238,7 +3274,7 @@ export default function App() {
       return;
     }
     if (rawAmount > MAX_FINANCE_ENTRY_AMOUNT) {
-      triggerToast('Valor máximo por lançamento: R$ 9.999.999,99');
+      triggerToast('Valor máximo por lançamento: R$ 999.999,99');
       return;
     }
     const amount = Number(rawAmount.toFixed(2));
@@ -3401,7 +3437,7 @@ export default function App() {
       return;
     }
     if (nextAmount > MAX_FINANCE_ENTRY_AMOUNT) {
-      triggerToast('Valor máximo por lançamento: R$ 9.999.999,99');
+      triggerToast('Valor máximo por lançamento: R$ 999.999,99');
       return;
     }
     const roundedAmount = Number(nextAmount.toFixed(2));
@@ -7916,10 +7952,11 @@ export default function App() {
                         Altura (cm)
                       </label>
                       <input
-                        type="number"
-                        step="1"
-                        min="80" max="250" value={onboardingHeight}
-                        onChange={(e) => setOnboardingHeight(e.target.value)}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={3}
+                        value={onboardingHeight}
+                        onChange={(e) => setOnboardingHeight(sanitizeIntMax(e.target.value, 250, 3))}
                         placeholder="Ex: 171"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                       />
@@ -7930,10 +7967,11 @@ export default function App() {
                         Idade (anos)
                       </label>
                       <input
-                        type="number"
-                        step="1"
-                        min="10" max="120" value={onboardingAge}
-                        onChange={(e) => setOnboardingAge(e.target.value)}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={3}
+                        value={onboardingAge}
+                        onChange={(e) => setOnboardingAge(sanitizeIntMax(e.target.value, 120, 3))}
                         placeholder="Ex: 21"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                       />
@@ -7944,10 +7982,11 @@ export default function App() {
                         Peso (kg)
                       </label>
                       <input
-                        type="number"
-                        step="0.1"
-                        min="20" max="300" value={onboardingWeight}
-                        onChange={(e) => setOnboardingWeight(e.target.value)}
+                        type="text"
+                        inputMode="decimal"
+                        maxLength={5}
+                        value={onboardingWeight}
+                        onChange={(e) => setOnboardingWeight(sanitizeDecimalMax(e.target.value, 300, 3, 1))}
                         placeholder="Ex: 68.0"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                       />
@@ -7957,7 +7996,31 @@ export default function App() {
               ) : (
                 <div className="space-y-3">
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
-                    <span className="text-xs font-bold text-zinc-200 block">Metabolismo</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-zinc-200 block">Metabolismo</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowMetabolismHelp((prev) => !prev)}
+                        title="Entender perfis de metabolismo"
+                        aria-label="Entender perfis de metabolismo"
+                        className="p-1 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-zinc-900 transition shrink-0"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {showMetabolismHelp && (
+                      <div className="mb-1 p-2.5 rounded-xl bg-zinc-950/90 border border-zinc-800 text-[10px] text-zinc-300 space-y-1.5 leading-snug">
+                        <p>
+                          <strong className="text-zinc-100">Lento:</strong> Facilidade em ganhar peso mesmo com porções moderadas, mais dificuldade para reduzir gordura e pouca sensação de calor após comer.
+                        </p>
+                        <p>
+                          <strong className="text-zinc-100">Normal:</strong> Peso estável mantendo alimentação equilibrada e rotina regular, com resposta previsível ao ajustar calorias.
+                        </p>
+                        <p>
+                          <strong className="text-zinc-100">Acelerado:</strong> Dificuldade em ganhar peso mesmo comendo bem, maior movimentação natural no dia e fome com mais frequência.
+                        </p>
+                      </div>
+                    )}
                     <div className="grid grid-cols-3 gap-1.5">
                       {METABOLISM_RATE_OPTIONS.map((m) => (
                         <button
@@ -8895,8 +8958,9 @@ export default function App() {
                     type="text"
                     autoFocus
                     placeholder="Ex: arroz, frango, aveia..."
+                    maxLength={35}
                     value={foodSearchQuery}
-                    onChange={(e) => setFoodSearchQuery(e.target.value)}
+                    onChange={(e) => setFoodSearchQuery(e.target.value.slice(0, 35))}
                     className="w-full min-w-0 bg-transparent text-xs text-zinc-100 focus:outline-none"
                   />
                   {foodSearchQuery && (
@@ -8958,7 +9022,7 @@ export default function App() {
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-zinc-500 text-center py-4">
+                  <p className="text-xs text-zinc-500 text-center py-4 break-words px-2">
                     Nenhum alimento encontrado para "{foodSearchQuery}".
                   </p>
                 )}
@@ -9020,7 +9084,7 @@ export default function App() {
                     inputMode="numeric"
                     placeholder="100"
                     maxLength={4} value={newFoodGrams}
-                    onChange={(e) => setNewFoodGrams(e.target.value)}
+                    onChange={(e) => setNewFoodGrams(sanitizeIntMax(e.target.value, 2000, 4))}
                     className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
                   <span className="text-[11px] text-zinc-400 ml-1">g padrão</span>
@@ -9067,8 +9131,9 @@ export default function App() {
               <input
                 type="text"
                 autoFocus
+                maxLength={40}
                 value={globalSearchQuery}
-                onChange={(e) => setGlobalSearchQuery(e.target.value)}
+                onChange={(e) => setGlobalSearchQuery(e.target.value.slice(0, 40))}
                 placeholder="Digite o que deseja encontrar..."
                 className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-xl pl-9 pr-9 py-2.5 text-xs text-zinc-100 focus:outline-none"
               />
@@ -9405,12 +9470,12 @@ export default function App() {
               </span>
             </button>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-semibold text-base text-zinc-100">
-                  {state.profile.name || 'Atleta'}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="font-semibold text-base text-zinc-100 whitespace-nowrap truncate">
+                  {(state.profile.name || 'Atleta').slice(0, 16)}
                 </h1>
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 whitespace-nowrap shrink-0">
                   Semana {state.currentRotationWeek}
                 </span>
               </div>
@@ -10059,8 +10124,9 @@ export default function App() {
                               <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                               <input
                                 type="text"
+                                maxLength={40}
                                 value={recSearchQuery}
-                                onChange={(e) => setRecSearchQuery(e.target.value)}
+                                onChange={(e) => setRecSearchQuery(e.target.value.slice(0, 40))}
                                 placeholder="Buscar gravação..."
                                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                               />
@@ -10345,8 +10411,9 @@ export default function App() {
                             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                             <input
                               type="text"
+                              maxLength={40}
                               value={noteSearchQuery}
-                              onChange={(e) => setNoteSearchQuery(e.target.value)}
+                              onChange={(e) => setNoteSearchQuery(e.target.value.slice(0, 40))}
                               placeholder="Buscar nas notas..."
                               className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                             />
@@ -10851,8 +10918,9 @@ export default function App() {
                         <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
+                          maxLength={40}
                           value={todoSearchQuery}
-                          onChange={(e) => setTodoSearchQuery(e.target.value)}
+                          onChange={(e) => setTodoSearchQuery(e.target.value.slice(0, 40))}
                           placeholder="Buscar tarefa..."
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                         />
@@ -11329,10 +11397,16 @@ export default function App() {
                         <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
                           Saldo total
                         </span>
-                        <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                          <strong className="text-lg font-extrabold tabular-nums text-zinc-100 whitespace-nowrap truncate">
-                            {formatBRL(Math.min(MAX_FINANCE_BALANCE, Math.max(-MAX_FINANCE_BALANCE, Number(finData.totalBalance) || 0)))}
-                          </strong>
+                        <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                          {(() => {
+                            const clampedBal = Math.min(MAX_FINANCE_BALANCE, Math.max(-MAX_FINANCE_BALANCE, Number(finData.totalBalance) || 0));
+                            const balSizeClass = Math.abs(clampedBal) >= 100000 ? 'text-base' : 'text-lg';
+                            return (
+                              <strong className={balSizeClass + ' font-extrabold tabular-nums text-zinc-100 whitespace-nowrap'}>
+                                {formatBRL(clampedBal)}
+                              </strong>
+                            );
+                          })()}
                           <button
                             type="button"
                             onClick={() => setEditingFinanceBalance((prev) => !prev)}
@@ -11388,7 +11462,7 @@ export default function App() {
                           autoFocus
                           defaultValue={finData.totalBalance ? String(Math.min(MAX_FINANCE_BALANCE, finData.totalBalance)) : ''}
                           onInput={(e) => {
-                            e.currentTarget.value = sanitizeMoneyInput(e.currentTarget.value, 9);
+                            e.currentTarget.value = sanitizeMoneyInput(e.currentTarget.value, 6);
                           }}
                           onBlur={(e) => handleUpdateFinanceTotal(e.target.value)}
                           onKeyDown={(e) => {
@@ -11732,17 +11806,17 @@ export default function App() {
                                 inputMode="decimal"
                                 value={subAmountDraft}
                                 maxLength={10}
-                                onChange={(e) => setSubAmountDraft(sanitizeMoneyInput(e.target.value, 7))}
+                                onChange={(e) => setSubAmountDraft(sanitizeMoneyInput(e.target.value, 6))}
                                 placeholder="R$ 0,00"
                                 className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
                                 required
                               />
                               <input
-                                type="number"
-                                min="1"
-                                max="31"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={2}
                                 value={subDayDraft}
-                                onChange={(e) => setSubDayDraft(e.target.value)}
+                                onChange={(e) => setSubDayDraft(sanitizeDayOfMonth(e.target.value))}
                                 placeholder="Dia"
                                 title="Dia do vencimento"
                                 className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
@@ -11851,16 +11925,16 @@ export default function App() {
                                           inputMode="decimal"
                                           value={editSubAmountDraft}
                                           maxLength={10}
-                                          onChange={(e) => setEditSubAmountDraft(sanitizeMoneyInput(e.target.value, 7))}
+                                          onChange={(e) => setEditSubAmountDraft(sanitizeMoneyInput(e.target.value, 6))}
                                           placeholder="Valor (R$)"
                                           className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
                                         />
                                         <input
-                                          type="number"
-                                          min="1"
-                                          max="31"
+                                          type="text"
+                                          inputMode="numeric"
+                                          maxLength={2}
                                           value={editSubDayDraft}
-                                          onChange={(e) => setEditSubDayDraft(e.target.value)}
+                                          onChange={(e) => setEditSubDayDraft(sanitizeDayOfMonth(e.target.value))}
                                           placeholder="Dia"
                                           title="Dia do vencimento"
                                           className="w-16 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
@@ -11943,7 +12017,7 @@ export default function App() {
                         inputMode="decimal"
                         maxLength={10}
                         value={financeAmount}
-                        onChange={(e) => setFinanceAmount(sanitizeMoneyInput(e.target.value, 7))}
+                        onChange={(e) => setFinanceAmount(sanitizeMoneyInput(e.target.value, 6))}
                         placeholder="Valor (R$)"
                         className="bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                       />
@@ -12480,7 +12554,7 @@ export default function App() {
                                     inputMode="decimal"
                                     maxLength={10}
                                     value={editFinanceAmount}
-                                    onChange={(e) => setEditFinanceAmount(sanitizeMoneyInput(e.target.value, 7))}
+                                    onChange={(e) => setEditFinanceAmount(sanitizeMoneyInput(e.target.value, 6))}
                                     placeholder="Valor (R$)"
                                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
                                   />
@@ -12989,7 +13063,7 @@ export default function App() {
                         inputMode="numeric"
                         placeholder="Peso"
                         maxLength={4} value={quickFoodGramsDraft}
-                        onChange={(e) => setQuickFoodGramsDraft(e.target.value)}
+                        onChange={(e) => setQuickFoodGramsDraft(sanitizeIntMax(e.target.value, 2000, 4))}
                         className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
                       <span className="text-[11px] text-zinc-400 ml-1 shrink-0">g</span>
@@ -13115,7 +13189,7 @@ export default function App() {
                             type="text"
                             inputMode="numeric"
                             maxLength={4} value={customMealGramsDraft}
-                            onChange={(e) => setCustomMealGramsDraft(e.target.value)}
+                            onChange={(e) => setCustomMealGramsDraft(sanitizeIntMax(e.target.value, 2000, 4))}
                             className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                           />
                           <span className="text-[11px] text-zinc-400 ml-1">g</span>
@@ -16302,12 +16376,13 @@ export default function App() {
 
               <input
                 type="text"
-                maxLength={20}
+                maxLength={16}
+                placeholder="Nome e sobrenome"
                 value={state.profile.name}
                 onChange={(e) =>
                   setState((prev) => ({
                     ...prev,
-                    profile: { ...prev.profile, name: e.target.value.slice(0, 20) }
+                    profile: { ...prev.profile, name: e.target.value.slice(0, 16) }
                   }))
                 }
                 className="bg-transparent text-center font-bold text-lg text-zinc-100 border-b border-transparent focus:border-emerald-500 focus:outline-none pb-1"
