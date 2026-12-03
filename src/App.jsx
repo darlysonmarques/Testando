@@ -1898,7 +1898,7 @@ export default function App() {
   const [calendarFilter, setCalendarFilter] = useState('all');
   const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
   const [calendarEventTitle, setCalendarEventTitle] = useState('');
-  const [calendarEventTime, setCalendarEventTime] = useState('');
+  const [calendarEventTime, setCalendarEventTime] = useState('09:00');
   const [calendarEventNote, setCalendarEventNote] = useState('');
   const [editingRoutineTemplateId, setEditingRoutineTemplateId] = useState(null);
   const [editTemplateName, setEditTemplateName] = useState('');
@@ -9267,7 +9267,7 @@ export default function App() {
             calendarEvents: [newEvent, ...(Array.isArray(prev.calendarEvents) ? prev.calendarEvents : [])]
           }));
           setCalendarEventTitle('');
-          setCalendarEventTime('');
+          setCalendarEventTime('09:00');
           setCalendarEventNote('');
           setCalendarEventFormOpen(false);
           triggerToast('Evento adicionado ao calendário');
@@ -9460,7 +9460,10 @@ export default function App() {
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => setCalendarEventFormOpen((prev) => !prev)}
+                        onClick={() => {
+                          setCalendarEventTime((prev) => prev || '09:00');
+                          setCalendarEventFormOpen((prev) => !prev);
+                        }}
                         className={'px-2 py-1.5 rounded-xl border text-[10px] font-bold whitespace-nowrap shrink-0 transition ' + (
                           calendarEventFormOpen
                             ? 'bg-amber-500/20 border-amber-500/40 text-amber-200'
@@ -9548,7 +9551,7 @@ export default function App() {
                           onClick={() => {
                             setCalendarEventFormOpen(false);
                             setCalendarEventTitle('');
-                            setCalendarEventTime('');
+                            setCalendarEventTime('09:00');
                             setCalendarEventNote('');
                           }}
                           className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-400 whitespace-nowrap shrink-0"
@@ -9801,7 +9804,7 @@ export default function App() {
                           <option key={a.id} value={a.id}>{a.label}</option>
                         ))}
                       </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -10976,7 +10979,7 @@ export default function App() {
                                   <option key={a.id} value={a.id}>{a.label}</option>
                                 ))}
                               </select>
-                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                             </div>
                           </div>
 
@@ -11263,7 +11266,7 @@ export default function App() {
                                 <option key={a.id} value={a.id}>{a.label}</option>
                               ))}
                             </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
 
@@ -11525,7 +11528,7 @@ export default function App() {
                             <option value="custom">Data</option>
                             <option value="none">Sem data</option>
                           </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
                       </div>
 
@@ -11559,7 +11562,7 @@ export default function App() {
                               <option key={r.id} value={r.id}>{r.label}</option>
                             ))}
                           </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
                       </div>
                     </div>
@@ -11722,7 +11725,7 @@ export default function App() {
                               <option key={a.id} value={a.id}>{a.label}</option>
                             ))}
                           </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
                         <div className="relative">
                           <select
@@ -11735,7 +11738,7 @@ export default function App() {
                             <option value="medium">Média</option>
                             <option value="low">Baixa</option>
                           </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
                       </div>
                     </div>
@@ -12959,12 +12962,12 @@ export default function App() {
                                   <select
                                     value={financeAlarmAdvance}
                                     onChange={(e) => setFinanceAlarmAdvance(e.target.value)}
-                                    className="w-full appearance-none bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                                    className="w-full appearance-none bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-8 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                                   >
                                     <option value="same_day">No dia</option>
                                     <option value="1_day_before">1 dia antes</option>
                                   </select>
-                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                                 </div>
                               </div>
                             </div>
@@ -13192,7 +13195,7 @@ export default function App() {
                               <option value="expense">Despesas</option>
                               <option value="income">Entradas</option>
                             </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
                         <div className="min-w-0 space-y-1">
@@ -13208,7 +13211,7 @@ export default function App() {
                               <option value="medium">Média</option>
                               <option value="low">Baixa</option>
                             </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
                         <div className="min-w-0 space-y-1">
@@ -13224,7 +13227,7 @@ export default function App() {
                               <option value="paid">Pagos</option>
                               <option value="overdue">Vencidos</option>
                             </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
                       </div>
