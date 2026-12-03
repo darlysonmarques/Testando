@@ -10130,25 +10130,25 @@ export default function App() {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="font-semibold text-base text-zinc-100 whitespace-nowrap truncate">
+                <h1 className="font-semibold text-[13px] text-zinc-100 whitespace-nowrap truncate leading-tight">
                   {(state.profile.name || 'Atleta').slice(0, 20)}
                 </h1>
               </div>
-              <div className="flex items-center gap-2 mt-1">
-                <div className="w-28 h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+              <div className="flex items-center gap-1.5 mt-1">
+                <div className="w-20 h-1.5 bg-zinc-900 rounded-full overflow-hidden shrink-0">
                   <div
                     className="h-full bg-emerald-500 rounded-full transition-all duration-500"
                     style={{ width: levelProgress + '%' }}
                   />
                 </div>
-                <span className="text-[11px] text-zinc-400 tabular-nums">
+                <span className="text-[10px] text-zinc-400 tabular-nums whitespace-nowrap shrink-0 leading-none">
                   {xpInCurrentLevel}/500 XP
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -10173,12 +10173,6 @@ export default function App() {
             >
               <Search className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-1.5 bg-zinc-900/90 border border-zinc-800/80 px-3 py-1.5 rounded-full">
-              <Flame className="w-4 h-4 text-orange-400 fill-orange-400/20" />
-              <span className="text-xs font-bold tabular-nums text-zinc-100">
-                {state.streak}d
-              </span>
-            </div>
           </div>
         </div>
       </header>
