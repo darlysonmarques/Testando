@@ -5088,6 +5088,9 @@ export default function App() {
 
   useEffect(() => {
     let pollTimer = null;
+    let stepDetectedHandle = null;
+    let stepCounterHandle = null;
+    let liveDetectorSinceSync = 0;
 
     const handleSensorDelta = (delta) => {
       if (!delta || delta <= 0) return;
@@ -5102,40 +5105,107 @@ export default function App() {
       });
     };
 
+    const reconcileHardwareCounter = (counterTotal) => {
+      if (typeof counterTotal !== 'number' || counterTotal < 0) return;
+      setState((prev) => {
+        const todayKey = getTodayKey();
+        const isSameDay = prev.lastStepDate === todayKey;
+        const currentDaySteps = isSameDay ? prev.steps : 0;
+        let rawDelta = 0;
+
+        if (prev.lastSensorStepTotal !== null) {
+          if (counterTotal >= prev.lastSensorStepTotal) {
+            rawDelta = counterTotal - prev.lastSensorStepTotal;
+          } else if (isSameDay) {
+            // Dispositivo foi reiniciado hoje: o contador de hardware voltou ao zero
+            rawDelta = counterTotal;
+          }
+        }
+
+        const alreadyCountedLive = Math.min(rawDelta, liveDetectorSinceSync);
+        const uncountedDelta = Math.max(0, rawDelta - alreadyCountedLive);
+        liveDetectorSinceSync = Math.max(0, liveDetectorSinceSync - alreadyCountedLive);
+
+        const nextSteps = currentDaySteps + uncountedDelta;
+        if (uncountedDelta > 0 && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
+          setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
+        }
+
+        if (
+          prev.steps === nextSteps &&
+          prev.lastStepDate === todayKey &&
+          prev.lastSensorStepTotal === counterTotal &&
+          prev.sensorActive === true
+        ) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          steps: nextSteps,
+          lastStepDate: todayKey,
+          lastSensorStepTotal: counterTotal,
+          sensorActive: true
+        };
+      });
+    };
+
+    const checkNativeSteps = async () => {
+      try {
+        const res = await NativeAlarm.getSensorSteps();
+        if (res && typeof res.counterTotal === 'number' && res.counterTotal >= 0) {
+          reconcileHardwareCounter(res.counterTotal);
+        }
+      } catch (e) {}
+    };
+
+    const handleResumeSync = async () => {
+      if (!isNativeAndroid()) return;
+      try {
+        const status = await NativeAlarm.startStepSensor();
+        if (status && typeof status.counterTotal === 'number' && status.counterTotal >= 0) {
+          reconcileHardwareCounter(status.counterTotal);
+        }
+      } catch (e) {}
+      checkNativeSteps();
+    };
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        handleResumeSync();
+      }
+    };
+
     const startNativeStepSensor = async () => {
       if (!isNativeAndroid()) return false;
       try {
+        if (typeof NativeAlarm.addListener === 'function') {
+          stepDetectedHandle = await NativeAlarm.addListener('stepDetected', (ev) => {
+            const d = ev && typeof ev.delta === 'number' && ev.delta > 0 ? ev.delta : 1;
+            liveDetectorSinceSync += d;
+            handleSensorDelta(d);
+          });
+          stepCounterHandle = await NativeAlarm.addListener('stepCounterUpdate', (ev) => {
+            if (ev && typeof ev.counterTotal === 'number' && ev.counterTotal >= 0) {
+              reconcileHardwareCounter(ev.counterTotal);
+            }
+          });
+        }
+
         const status = await NativeAlarm.startStepSensor();
         if (status && status.available) {
           setState((prev) => ({ ...prev, sensorActive: true }));
-          const checkNativeSteps = async () => {
-            try {
-              const res = await NativeAlarm.getSensorSteps();
-              if (res && typeof res.counterTotal === 'number' && res.counterTotal >= 0) {
-                setState((prev) => {
-                  const todayKey = getTodayKey();
-                  const currentDaySteps = prev.lastStepDate === todayKey ? prev.steps : 0;
-                  let added = 0;
-                  if (prev.lastSensorStepTotal !== null && res.counterTotal >= prev.lastSensorStepTotal) {
-                    added = res.counterTotal - prev.lastSensorStepTotal;
-                  }
-                  const nextSteps = currentDaySteps + added;
-                  if (added > 0 && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
-                    setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
-                  }
-                  return {
-                    ...prev,
-                    steps: nextSteps,
-                    lastStepDate: todayKey,
-                    lastSensorStepTotal: res.counterTotal,
-                    sensorActive: true
-                  };
-                });
-              }
-            } catch (e) {}
-          };
+          if (typeof status.counterTotal === 'number' && status.counterTotal >= 0) {
+            reconcileHardwareCounter(status.counterTotal);
+          }
           checkNativeSteps();
           pollTimer = setInterval(checkNativeSteps, 4000);
+          if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibilityChange);
+          }
+          if (typeof window !== 'undefined') {
+            window.addEventListener('focus', handleResumeSync);
+          }
           return true;
         }
       } catch (e) {}
@@ -5166,6 +5236,18 @@ export default function App() {
     return () => {
       if (pollTimer) clearInterval(pollTimer);
       if (motionListener) motionListener();
+      if (stepDetectedHandle && typeof stepDetectedHandle.remove === 'function') {
+        stepDetectedHandle.remove();
+      }
+      if (stepCounterHandle && typeof stepCounterHandle.remove === 'function') {
+        stepCounterHandle.remove();
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleResumeSync);
+      }
     };
   }, []);
 
