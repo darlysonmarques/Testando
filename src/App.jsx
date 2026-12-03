@@ -9156,15 +9156,10 @@ export default function App() {
 
         return (
           <div
-            onClick={() => {
-              setActiveNoteId(null);
-              setEditingNoteId(null);
-            }}
-            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+            className="fixed inset-0 z-50 bg-[#09090B] flex flex-col"
           >
             <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md max-h-[88vh] flex flex-col bg-zinc-950 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl"
+              className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden"
             >
               <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -9225,15 +9220,18 @@ export default function App() {
                     className="w-full flex-1 min-h-[200px] bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-2xl px-3.5 py-3 text-xs text-zinc-200 leading-relaxed focus:outline-none resize-none"
                   />
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <select
-                      value={editNoteArea}
-                      onChange={(e) => setEditNoteArea(e.target.value)}
-                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-[11px] text-zinc-200 focus:outline-none"
-                    >
-                      {TODO_AREAS.map((a) => (
-                        <option key={a.id} value={a.id}>{a.label}</option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        value={editNoteArea}
+                        onChange={(e) => setEditNoteArea(e.target.value)}
+                        className="appearance-none bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-xl pl-3 pr-8 py-2 text-[11px] font-medium text-zinc-200 focus:outline-none"
+                      >
+                        {TODO_AREAS.map((a) => (
+                          <option key={a.id} value={a.id}>{a.label}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                    </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
