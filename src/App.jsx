@@ -1652,10 +1652,10 @@ export default function App() {
 
   const handleAddSubscription = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    const cleanName = String(subNameDraft || '').trim();
+    const cleanName = String(subNameDraft || '').trim().slice(0, 30);
     if (!cleanName) return;
     const cleanedVal = String(subAmountDraft || '').replace(',', '.').replace(/[^0-9.]/g, '');
-    const parsedVal = parseFloat(cleanedVal);
+    const parsedVal = Math.min(MAX_FINANCE_ENTRY_AMOUNT, parseFloat(cleanedVal));
     if (!Number.isFinite(parsedVal) || parsedVal <= 0) return;
     const parsedDay = String(subDayDraft || '').trim() === '' ? 10 : Math.min(31, Math.max(1, parseInt(String(subDayDraft), 10) || 10));
 
@@ -3197,10 +3197,28 @@ export default function App() {
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   };
 
+  const MAX_FINANCE_BALANCE = 999999999.99;
+  const MAX_FINANCE_ENTRY_AMOUNT = 9999999.99;
+
+  const sanitizeMoneyInput = (raw, maxIntDigits = 7) => {
+    const str = String(raw ?? '').replace(/[^0-9.,]/g, '');
+    const sepMatch = str.match(/[.,]/);
+    if (!sepMatch) {
+      return str.slice(0, maxIntDigits);
+    }
+    const idx = sepMatch.index;
+    const sep = sepMatch[0];
+    const intPart = str.slice(0, idx).replace(/[^0-9]/g, '').slice(0, maxIntDigits);
+    const decPart = str.slice(idx + 1).replace(/[^0-9]/g, '').slice(0, 2);
+    return `${intPart}${sep}${decPart}`;
+  };
+
   const handleUpdateFinanceTotal = (rawVal) => {
     const cleaned = String(rawVal || '').replace(',', '.').replace(/[^0-9.-]/g, '');
     const parsed = parseFloat(cleaned);
-    const nextTotal = Number.isFinite(parsed) ? Math.max(0, Number(parsed.toFixed(2))) : 0;
+    const nextTotal = Number.isFinite(parsed)
+      ? Math.min(MAX_FINANCE_BALANCE, Math.max(0, Number(parsed.toFixed(2))))
+      : 0;
     setState((prev) => ({
       ...prev,
       finances: {
@@ -3214,12 +3232,17 @@ export default function App() {
   const handleAddFinanceEntry = (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const cleaned = String(financeAmount || '').replace(',', '.').replace(/[^0-9.]/g, '');
-    const amount = parseFloat(cleaned);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const rawAmount = parseFloat(cleaned);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
       triggerToast('Informe um valor maior que zero');
       return;
     }
-    const cleanTitle = (financeTitle || '').trim() || (
+    if (rawAmount > MAX_FINANCE_ENTRY_AMOUNT) {
+      triggerToast('Valor máximo por lançamento: R$ 9.999.999,99');
+      return;
+    }
+    const amount = Number(rawAmount.toFixed(2));
+    const cleanTitle = (financeTitle || '').trim().slice(0, 40) || (
       financeKind === 'income'
         ? 'Entrada'
         : FINANCE_EXPENSE_TYPES.find((t) => t.id === financeExpenseType)?.label || 'Despesa'
@@ -3377,8 +3400,12 @@ export default function App() {
       triggerToast('Informe um valor maior que zero');
       return;
     }
+    if (nextAmount > MAX_FINANCE_ENTRY_AMOUNT) {
+      triggerToast('Valor máximo por lançamento: R$ 9.999.999,99');
+      return;
+    }
     const roundedAmount = Number(nextAmount.toFixed(2));
-    const cleanTitle = (editFinanceTitle || '').trim() || 'Despesa';
+    const cleanTitle = (editFinanceTitle || '').trim().slice(0, 40) || 'Despesa';
     const cleanDue = /^\d{4}-\d{2}-\d{2}$/.test(editFinanceDueDate || '') ? editFinanceDueDate : '';
     const cleanTime = /^\d{2}:\d{2}$/.test(editFinanceAlarmTime || '') ? editFinanceAlarmTime : '09:00';
     const existingFinEntry = (Array.isArray(state.finances?.entries) ? state.finances.entries : []).find((it) => it.id === entryId);
@@ -7602,7 +7629,7 @@ export default function App() {
               <input
                 type="text"
                 inputMode="numeric"
-                value={cuttingTargetDraft}
+                maxLength={4} value={cuttingTargetDraft}
                 onChange={(e) => setCuttingTargetDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
@@ -7616,7 +7643,7 @@ export default function App() {
               <input
                 type="text"
                 inputMode="numeric"
-                value={maintenanceTargetDraft}
+                maxLength={4} value={maintenanceTargetDraft}
                 onChange={(e) => setMaintenanceTargetDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
@@ -7630,7 +7657,7 @@ export default function App() {
               <input
                 type="text"
                 inputMode="numeric"
-                value={bulkingTargetDraft}
+                maxLength={4} value={bulkingTargetDraft}
                 onChange={(e) => setBulkingTargetDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') saveCustomPhaseTargetsDrafts();
@@ -7891,7 +7918,7 @@ export default function App() {
                       <input
                         type="number"
                         step="1"
-                        value={onboardingHeight}
+                        min="80" max="250" value={onboardingHeight}
                         onChange={(e) => setOnboardingHeight(e.target.value)}
                         placeholder="Ex: 171"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
@@ -7905,7 +7932,7 @@ export default function App() {
                       <input
                         type="number"
                         step="1"
-                        value={onboardingAge}
+                        min="10" max="120" value={onboardingAge}
                         onChange={(e) => setOnboardingAge(e.target.value)}
                         placeholder="Ex: 21"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
@@ -7919,7 +7946,7 @@ export default function App() {
                       <input
                         type="number"
                         step="0.1"
-                        value={onboardingWeight}
+                        min="20" max="300" value={onboardingWeight}
                         onChange={(e) => setOnboardingWeight(e.target.value)}
                         placeholder="Ex: 68.0"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
@@ -8308,7 +8335,7 @@ export default function App() {
                 </label>
                 <input
                   type="text"
-                  value={editTemplateName}
+                  maxLength={30} value={editTemplateName}
                   onChange={(e) => setEditTemplateName(e.target.value)}
                   placeholder="Ex: Full Body A, Push, Upper..."
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
@@ -8321,7 +8348,7 @@ export default function App() {
                 </label>
                 <input
                   type="text"
-                  value={editTemplateFocus}
+                  maxLength={40} value={editTemplateFocus}
                   onChange={(e) => setEditTemplateFocus(e.target.value)}
                   placeholder="Ex: Corpo todo • Heavy Duty"
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
@@ -8350,7 +8377,7 @@ export default function App() {
                       <div className="flex items-center gap-1.5">
                         <input
                           type="text"
-                          value={ex.name}
+                          maxLength={35} value={ex.name}
                           onChange={(e) =>
                             updateEditTemplateExerciseField(ex.id, 'name', e.target.value)
                           }
@@ -8359,7 +8386,7 @@ export default function App() {
                         />
                         <input
                           type="text"
-                          value={ex.muscle}
+                          maxLength={25} value={ex.muscle}
                           onChange={(e) =>
                             updateEditTemplateExerciseField(ex.id, 'muscle', e.target.value)
                           }
@@ -8421,7 +8448,7 @@ export default function App() {
                             </button>
                             <input
                               type="number"
-                              value={s.weight}
+                              min="0" max="999.9" value={s.weight}
                               onChange={(e) =>
                                 updateEditTemplateSetField(ex.id, s.id, 'weight', e.target.value)
                               }
@@ -8430,7 +8457,7 @@ export default function App() {
                             <span className="text-zinc-500">kg</span>
                             <input
                               type="number"
-                              value={s.reps}
+                              min="1" max="999" value={s.reps}
                               onChange={(e) =>
                                 updateEditTemplateSetField(ex.id, s.id, 'reps', e.target.value)
                               }
@@ -8509,14 +8536,14 @@ export default function App() {
                   <input
                     type="text"
                     placeholder="Nome do exercício"
-                    value={editTplNewExName}
+                    maxLength={35} value={editTplNewExName}
                     onChange={(e) => setEditTplNewExName(e.target.value)}
                     className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
                   />
                   <input
                     type="text"
                     placeholder="Grupo"
-                    value={editTplNewExMuscle}
+                    maxLength={25} value={editTplNewExMuscle}
                     onChange={(e) => setEditTplNewExMuscle(e.target.value)}
                     className="w-20 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-100"
                   />
@@ -8524,14 +8551,14 @@ export default function App() {
                 <div className="flex gap-1.5 items-center">
                   <input
                     type="number"
-                    value={editTplNewExWeight}
+                    min="0" max="999.9" value={editTplNewExWeight}
                     onChange={(e) => setEditTplNewExWeight(e.target.value)}
                     className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
                   />
                   <span className="text-[10px] text-zinc-500">kg</span>
                   <input
                     type="number"
-                    value={editTplNewExReps}
+                    min="1" max="999" value={editTplNewExReps}
                     onChange={(e) => setEditTplNewExReps(e.target.value)}
                     className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
                   />
@@ -8606,14 +8633,14 @@ export default function App() {
                 <input
                   type="text"
                   placeholder="Nome do exercício (ex: Supino reto)"
-                  value={createExName}
+                  maxLength={35} value={createExName}
                   onChange={(e) => setCreateExName(e.target.value)}
                   className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
                 <input
                   type="text"
                   placeholder="Grupo"
-                  value={createExMuscle}
+                  maxLength={25} value={createExMuscle}
                   onChange={(e) => setCreateExMuscle(e.target.value)}
                   className="w-24 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
@@ -8621,14 +8648,14 @@ export default function App() {
               <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="number"
-                  value={createExWeight}
+                  min="0" max="999.9" value={createExWeight}
                   onChange={(e) => setCreateExWeight(e.target.value)}
                   className="w-16 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100"
                 />
                 <span className="text-[11px] text-zinc-400">kg</span>
                 <input
                   type="number"
-                  value={createExReps}
+                  min="1" max="999" value={createExReps}
                   onChange={(e) => setCreateExReps(e.target.value)}
                   className="w-16 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100"
                 />
@@ -8700,14 +8727,14 @@ export default function App() {
                           <div className="flex gap-2">
                             <input
                               type="text"
-                              value={editSavedName}
+                              maxLength={35} value={editSavedName}
                               onChange={(e) => setEditSavedName(e.target.value)}
                               placeholder="Nome do exercício"
                               className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100"
                             />
                             <input
                               type="text"
-                              value={editSavedMuscle}
+                              maxLength={25} value={editSavedMuscle}
                               onChange={(e) => setEditSavedMuscle(e.target.value)}
                               placeholder="Grupo"
                               className="w-24 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-zinc-100"
@@ -8716,14 +8743,14 @@ export default function App() {
                           <div className="flex flex-wrap gap-2 items-center">
                             <input
                               type="number"
-                              value={editSavedWeight}
+                              min="0" max="999.9" value={editSavedWeight}
                               onChange={(e) => setEditSavedWeight(e.target.value)}
                               className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
                             />
                             <span className="text-[11px] text-zinc-400">kg</span>
                             <input
                               type="number"
-                              value={editSavedReps}
+                              min="1" max="999" value={editSavedReps}
                               onChange={(e) => setEditSavedReps(e.target.value)}
                               className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
                             />
@@ -8971,7 +8998,7 @@ export default function App() {
               <input
                 type="text"
                 placeholder="Nome do alimento (ex: Cuscuz temperado)"
-                value={newFoodName}
+                maxLength={35} value={newFoodName}
                 onChange={(e) => setNewFoodName(e.target.value)}
                 className="w-full bg-zinc-900 border border-zinc-800 focus:border-orange-500 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
               />
@@ -8981,7 +9008,7 @@ export default function App() {
                     type="text"
                     inputMode="numeric"
                     placeholder="Ex: 150"
-                    value={newFoodKcal100}
+                    maxLength={4} value={newFoodKcal100}
                     onChange={(e) => setNewFoodKcal100(e.target.value)}
                     className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
@@ -8992,7 +9019,7 @@ export default function App() {
                     type="text"
                     inputMode="numeric"
                     placeholder="100"
-                    value={newFoodGrams}
+                    maxLength={4} value={newFoodGrams}
                     onChange={(e) => setNewFoodGrams(e.target.value)}
                     className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
@@ -9950,7 +9977,7 @@ export default function App() {
 
                           <input
                             type="text"
-                            value={recTitle}
+                            maxLength={45} value={recTitle}
                             onChange={(e) => setRecTitle(e.target.value)}
                             placeholder="Título da gravação (opcional)"
                             className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
@@ -10087,7 +10114,7 @@ export default function App() {
                                           <div className="flex items-center gap-1.5 w-full mb-1">
                                             <input
                                               type="text"
-                                              value={editingRecTitleText}
+                                              maxLength={45} value={editingRecTitleText}
                                               onChange={(e) => setEditingRecTitleText(e.target.value)}
                                               onKeyDown={(e) => {
                                                 if (e.key === 'Enter') handleSaveRecordingTitle(rec.id);
@@ -10259,7 +10286,7 @@ export default function App() {
                           <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                         <input
                           type="text"
-                          value={noteTitle}
+                          maxLength={50} value={noteTitle}
                           onChange={(e) => setNoteTitle(e.target.value)}
                           placeholder="Título da nota (opcional)"
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
@@ -10267,7 +10294,7 @@ export default function App() {
 
                         <textarea
                           rows={3}
-                          value={noteContent}
+                          maxLength={2000} value={noteContent}
                           onChange={(e) => setNoteContent(e.target.value)}
                           placeholder="Escreva anotações, resumos, roteiros ou ideias..."
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50 resize-none"
@@ -10429,14 +10456,14 @@ export default function App() {
                                     <form onSubmit={handleSaveEditedNote} className="mt-2 pt-2.5 border-t border-zinc-800 space-y-2">
                                       <input
                                         type="text"
-                                        value={editNoteTitle}
+                                        maxLength={50} value={editNoteTitle}
                                         onChange={(e) => setEditNoteTitle(e.target.value)}
                                         placeholder="Título da nota"
                                         className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-zinc-100"
                                       />
                                       <textarea
                                         rows={3}
-                                        value={editNoteContent}
+                                        maxLength={2000} value={editNoteContent}
                                         onChange={(e) => setEditNoteContent(e.target.value)}
                                         className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-zinc-100 resize-none"
                                       />
@@ -10578,7 +10605,7 @@ export default function App() {
                       <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                     <input
                       type="text"
-                      value={todoTitle}
+                      maxLength={60} value={todoTitle}
                       onChange={(e) => setTodoTitle(e.target.value)}
                       placeholder="O que precisa ser feito?"
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
@@ -10727,7 +10754,7 @@ export default function App() {
                       <div className="flex items-center gap-1.5">
                         <input
                           type="text"
-                          value={todoSubtaskDraft}
+                          maxLength={50} value={todoSubtaskDraft}
                           onChange={(e) => setTodoSubtaskDraft(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -11002,7 +11029,7 @@ export default function App() {
                                 <form onSubmit={handleSaveEditedTodo} className="mt-2 pt-2.5 border-t border-zinc-800 space-y-2.5">
                                   <input
                                     type="text"
-                                    value={editTodoTitle}
+                                    maxLength={60} value={editTodoTitle}
                                     onChange={(e) => setEditTodoTitle(e.target.value)}
                                     placeholder="Nome da tarefa"
                                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
@@ -11085,7 +11112,7 @@ export default function App() {
                                           <div key={sub.id || sIdx} className="flex items-center gap-1.5">
                                             <input
                                               type="text"
-                                              value={sub.text}
+                                              maxLength={50} value={sub.text}
                                               onChange={(e) => {
                                                 const val = e.target.value;
                                                 setEditTodoSubtasks((prev) =>
@@ -11113,7 +11140,7 @@ export default function App() {
                                     <div className="flex items-center gap-1.5">
                                       <input
                                         type="text"
-                                        value={editTodoSubtaskDraft}
+                                        maxLength={50} value={editTodoSubtaskDraft}
                                         onChange={(e) => setEditTodoSubtaskDraft(e.target.value)}
                                         onKeyDown={(e) => {
                                           if (e.key === 'Enter') {
@@ -11208,7 +11235,7 @@ export default function App() {
                                     <div className="flex items-center gap-1.5 pt-1">
                                       <input
                                         type="text"
-                                        value={inlineSubtaskInput}
+                                        maxLength={50} value={inlineSubtaskInput}
                                         onChange={(e) => setInlineSubtaskInput(e.target.value)}
                                         onKeyDown={(e) => {
                                           if (e.key === 'Enter') {
@@ -11302,9 +11329,9 @@ export default function App() {
                         <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
                           Saldo total
                         </span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <strong className="text-lg font-extrabold tabular-nums text-zinc-100 whitespace-nowrap">
-                            {formatBRL(finData.totalBalance)}
+                        <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                          <strong className="text-lg font-extrabold tabular-nums text-zinc-100 whitespace-nowrap truncate">
+                            {formatBRL(Math.min(MAX_FINANCE_BALANCE, Math.max(-MAX_FINANCE_BALANCE, Number(finData.totalBalance) || 0)))}
                           </strong>
                           <button
                             type="button"
@@ -11355,10 +11382,14 @@ export default function App() {
                       <div className="flex items-center gap-2 bg-zinc-950/90 border border-emerald-500/35 rounded-2xl px-3 py-2">
                         <span className="text-[11px] text-zinc-300 shrink-0">Novo saldo (R$):</span>
                         <input
-                          type="number"
-                          step="0.01"
+                          type="text"
+                          inputMode="decimal"
+                          maxLength={12}
                           autoFocus
-                          defaultValue={finData.totalBalance || ''}
+                          defaultValue={finData.totalBalance ? String(Math.min(MAX_FINANCE_BALANCE, finData.totalBalance)) : ''}
+                          onInput={(e) => {
+                            e.currentTarget.value = sanitizeMoneyInput(e.currentTarget.value, 9);
+                          }}
                           onBlur={(e) => handleUpdateFinanceTotal(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -11682,7 +11713,8 @@ export default function App() {
                                 <input
                                   type="text"
                                   value={subNameDraft}
-                                  onChange={(e) => setSubNameDraft(e.target.value)}
+                                  maxLength={30}
+                                  onChange={(e) => setSubNameDraft(e.target.value.slice(0, 30))}
                                   placeholder="Serviço"
                                   className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                                   required
@@ -11699,7 +11731,8 @@ export default function App() {
                                 type="text"
                                 inputMode="decimal"
                                 value={subAmountDraft}
-                                onChange={(e) => setSubAmountDraft(e.target.value)}
+                                maxLength={10}
+                                onChange={(e) => setSubAmountDraft(sanitizeMoneyInput(e.target.value, 7))}
                                 placeholder="R$ 0,00"
                                 className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
                                 required
@@ -11806,7 +11839,8 @@ export default function App() {
                                         <input
                                           type="text"
                                           value={editSubNameDraft}
-                                          onChange={(e) => setEditSubNameDraft(e.target.value)}
+                                          maxLength={30}
+                                          onChange={(e) => setEditSubNameDraft(e.target.value.slice(0, 30))}
                                           placeholder="Nome da assinatura"
                                           className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
                                         />
@@ -11816,7 +11850,8 @@ export default function App() {
                                           type="text"
                                           inputMode="decimal"
                                           value={editSubAmountDraft}
-                                          onChange={(e) => setEditSubAmountDraft(e.target.value)}
+                                          maxLength={10}
+                                          onChange={(e) => setEditSubAmountDraft(sanitizeMoneyInput(e.target.value, 7))}
                                           placeholder="Valor (R$)"
                                           className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
                                         />
@@ -11904,17 +11939,19 @@ export default function App() {
 
                     <div className="grid grid-cols-2 gap-2">
                       <input
-                        type="number"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        maxLength={10}
                         value={financeAmount}
-                        onChange={(e) => setFinanceAmount(e.target.value)}
+                        onChange={(e) => setFinanceAmount(sanitizeMoneyInput(e.target.value, 7))}
                         placeholder="Valor (R$)"
                         className="bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                       />
                       <input
                         type="text"
+                        maxLength={40}
                         value={financeTitle}
-                        onChange={(e) => setFinanceTitle(e.target.value)}
+                        onChange={(e) => setFinanceTitle(e.target.value.slice(0, 40))}
                         placeholder="Nome (ex: Mercado)"
                         className="bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                       />
@@ -12439,17 +12476,19 @@ export default function App() {
 
                                 <div className="grid grid-cols-2 gap-2">
                                   <input
-                                    type="number"
-                                    step="0.01"
+                                    type="text"
+                                    inputMode="decimal"
+                                    maxLength={10}
                                     value={editFinanceAmount}
-                                    onChange={(e) => setEditFinanceAmount(e.target.value)}
+                                    onChange={(e) => setEditFinanceAmount(sanitizeMoneyInput(e.target.value, 7))}
                                     placeholder="Valor (R$)"
                                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
                                   />
                                   <input
                                     type="text"
+                                    maxLength={40}
                                     value={editFinanceTitle}
-                                    onChange={(e) => setEditFinanceTitle(e.target.value)}
+                                    onChange={(e) => setEditFinanceTitle(e.target.value.slice(0, 40))}
                                     placeholder="Nome"
                                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100"
                                   />
@@ -12912,7 +12951,7 @@ export default function App() {
                   <input
                     type="text"
                     placeholder="Alimento (ex: Arroz, Frango, Banana)"
-                    value={quickFoodName}
+                    maxLength={35} value={quickFoodName}
                     onChange={(e) => setQuickFoodName(e.target.value)}
                     className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
@@ -12949,7 +12988,7 @@ export default function App() {
                         type="text"
                         inputMode="numeric"
                         placeholder="Peso"
-                        value={quickFoodGramsDraft}
+                        maxLength={4} value={quickFoodGramsDraft}
                         onChange={(e) => setQuickFoodGramsDraft(e.target.value)}
                         className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
@@ -12960,7 +12999,7 @@ export default function App() {
                         type="text"
                         inputMode="numeric"
                         placeholder="Ex: 130"
-                        value={quickFoodKcal100Draft}
+                        maxLength={4} value={quickFoodKcal100Draft}
                         onChange={(e) => setQuickFoodKcal100Draft(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
@@ -12987,7 +13026,7 @@ export default function App() {
                         type="text"
                         inputMode="numeric"
                         placeholder="Calorias"
-                        value={quickFoodKcalDraft}
+                        maxLength={4} value={quickFoodKcalDraft}
                         onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
@@ -13038,7 +13077,7 @@ export default function App() {
                     <input
                       type="text"
                       placeholder="Nome (ex: Pós-treino, Frango)"
-                      value={customMealName}
+                      maxLength={35} value={customMealName}
                       onChange={(e) => setCustomMealName(e.target.value)}
                       className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                     />
@@ -13075,7 +13114,7 @@ export default function App() {
                           <input
                             type="text"
                             inputMode="numeric"
-                            value={customMealGramsDraft}
+                            maxLength={4} value={customMealGramsDraft}
                             onChange={(e) => setCustomMealGramsDraft(e.target.value)}
                             className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                           />
@@ -13085,7 +13124,7 @@ export default function App() {
                           <input
                             type="text"
                             inputMode="numeric"
-                            value={customMealKcal100Draft}
+                            maxLength={4} value={customMealKcal100Draft}
                             onChange={(e) => setCustomMealKcal100Draft(e.target.value)}
                             className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                           />
@@ -13101,7 +13140,7 @@ export default function App() {
                       <input
                         type="text"
                         inputMode="numeric"
-                        value={customMealKcalDraft}
+                        maxLength={4} value={customMealKcalDraft}
                         onChange={(e) => setCustomMealKcalDraft(e.target.value)}
                         onBlur={(e) => {
                           const trimmed = e.target.value.trim();
@@ -13205,7 +13244,7 @@ export default function App() {
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
-                    value={editMealName}
+                    maxLength={35} value={editMealName}
                     onChange={(e) => setEditMealName(e.target.value)}
                     placeholder="Nome"
                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
@@ -13214,7 +13253,7 @@ export default function App() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      value={editMealKcalDraft}
+                      maxLength={4} value={editMealKcalDraft}
                       onChange={(e) => setEditMealKcalDraft(e.target.value)}
                       onBlur={(e) => {
                         const trimmed = e.target.value.trim();
@@ -13909,7 +13948,7 @@ export default function App() {
                   <input
                     type="text"
                     placeholder="Nome (ex: Café, Refri)"
-                    value={customDrinkName}
+                    maxLength={35} value={customDrinkName}
                     onChange={(e) => setCustomDrinkName(e.target.value)}
                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
@@ -13917,7 +13956,7 @@ export default function App() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      value={customDrinkMlDraft}
+                      maxLength={4} value={customDrinkMlDraft}
                       onChange={(e) => setCustomDrinkMlDraft(e.target.value)}
                       onBlur={(e) => {
                         const trimmed = e.target.value.trim();
@@ -14020,7 +14059,7 @@ export default function App() {
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
-                    value={editPresetName}
+                    maxLength={35} value={editPresetName}
                     onChange={(e) => setEditPresetName(e.target.value)}
                     placeholder="Nome"
                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
@@ -14029,7 +14068,7 @@ export default function App() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      value={editPresetMlDraft}
+                      maxLength={4} value={editPresetMlDraft}
                       onChange={(e) => setEditPresetMlDraft(e.target.value)}
                       onBlur={(e) => {
                         const trimmed = e.target.value.trim();
@@ -14569,7 +14608,7 @@ export default function App() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      value={customRestSecDraft}
+                      maxLength={3} value={customRestSecDraft}
                       onChange={(e) => setCustomRestSecDraft(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -14668,14 +14707,14 @@ export default function App() {
                   <input
                     type="text"
                     placeholder="Nome do treino completo"
-                    value={newRoutineName}
+                    maxLength={30} value={newRoutineName}
                     onChange={(e) => setNewRoutineName(e.target.value)}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
                   <input
                     type="text"
                     placeholder="Foco / observação (opcional)"
-                    value={newRoutineFocus}
+                    maxLength={40} value={newRoutineFocus}
                     onChange={(e) => setNewRoutineFocus(e.target.value)}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
@@ -14686,14 +14725,14 @@ export default function App() {
                       <input
                         type="text"
                         placeholder="Nome do exercício"
-                        value={createExName}
+                        maxLength={35} value={createExName}
                         onChange={(e) => setCreateExName(e.target.value)}
                         className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
                       />
                       <input
                         type="text"
                         placeholder="Grupo"
-                        value={createExMuscle}
+                        maxLength={25} value={createExMuscle}
                         onChange={(e) => setCreateExMuscle(e.target.value)}
                         className="w-20 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-100"
                       />
@@ -14701,14 +14740,14 @@ export default function App() {
                     <div className="flex gap-1.5 items-center">
                       <input
                         type="number"
-                        value={createExWeight}
+                        min="0" max="999.9" value={createExWeight}
                         onChange={(e) => setCreateExWeight(e.target.value)}
                         className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
                       />
                       <span className="text-[10px] text-zinc-500">kg</span>
                       <input
                         type="number"
-                        value={createExReps}
+                        min="1" max="999" value={createExReps}
                         onChange={(e) => setCreateExReps(e.target.value)}
                         className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
                       />
@@ -14889,14 +14928,14 @@ export default function App() {
                         <input
                           type="text"
                           placeholder="Nome do exercício"
-                          value={customExName}
+                          maxLength={35} value={customExName}
                           onChange={(e) => setCustomExName(e.target.value)}
                           className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                         />
                         <input
                           type="text"
                           placeholder="Grupo"
-                          value={customExMuscle}
+                          maxLength={25} value={customExMuscle}
                           onChange={(e) => setCustomExMuscle(e.target.value)}
                           className="w-24 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100"
                         />
@@ -14904,14 +14943,14 @@ export default function App() {
                       <div className="flex gap-2 items-center">
                         <input
                           type="number"
-                          value={customExWeight}
+                          min="0" max="999.9" value={customExWeight}
                           onChange={(e) => setCustomExWeight(e.target.value)}
                           className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
                         />
                         <span className="text-[11px] text-zinc-400">kg</span>
                         <input
                           type="number"
-                          value={customExReps}
+                          min="1" max="999" value={customExReps}
                           onChange={(e) => setCustomExReps(e.target.value)}
                           className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
                         />
@@ -15113,7 +15152,7 @@ export default function App() {
                                 <div className="col-span-3">
                                   <input
                                     type="number"
-                                    value={s.weight}
+                                    min="0" max="999.9" value={s.weight}
                                     onChange={(e) =>
                                       updateSetField(ex.id, s.id, 'weight', e.target.value)
                                     }
@@ -15124,7 +15163,7 @@ export default function App() {
                                 <div className="col-span-3">
                                   <input
                                     type="number"
-                                    value={s.reps}
+                                    min="1" max="999" value={s.reps}
                                     onChange={(e) =>
                                       updateSetField(ex.id, s.id, 'reps', e.target.value)
                                     }
@@ -15225,7 +15264,7 @@ export default function App() {
                                   <input
                                     type="text"
                                     inputMode="numeric"
-                                    value={inlineRestDraft}
+                                    maxLength={3} value={inlineRestDraft}
                                     onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
                                     className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
                                   />
@@ -15639,7 +15678,7 @@ export default function App() {
                   <input
                     type="text"
                     placeholder="Nome (opcional)"
-                    value={newAlarmLabel}
+                    maxLength={30} value={newAlarmLabel}
                     onChange={(e) => setNewAlarmLabel(e.target.value)}
                     className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100"
                   />
@@ -15851,7 +15890,7 @@ export default function App() {
                           />
                           <input
                             type="text"
-                            value={editAlarmLabel}
+                            maxLength={30} value={editAlarmLabel}
                             onChange={(e) => setEditAlarmLabel(e.target.value)}
                             placeholder="Rótulo (opcional)"
                             className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
@@ -16263,11 +16302,12 @@ export default function App() {
 
               <input
                 type="text"
+                maxLength={20}
                 value={state.profile.name}
                 onChange={(e) =>
                   setState((prev) => ({
                     ...prev,
-                    profile: { ...prev.profile, name: e.target.value }
+                    profile: { ...prev.profile, name: e.target.value.slice(0, 20) }
                   }))
                 }
                 className="bg-transparent text-center font-bold text-lg text-zinc-100 border-b border-transparent focus:border-emerald-500 focus:outline-none pb-1"
@@ -16774,7 +16814,7 @@ export default function App() {
                     id="profile-age-input"
                     type="text"
                     inputMode="numeric"
-                    value={ageDraft}
+                    maxLength={3} value={ageDraft}
                     onChange={(e) => setAgeDraft(e.target.value)}
                     onBlur={(e) => saveAgeDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -16799,7 +16839,7 @@ export default function App() {
                     id="profile-height-input"
                     type="text"
                     inputMode="numeric"
-                    value={heightDraft}
+                    maxLength={3} value={heightDraft}
                     onChange={(e) => setHeightDraft(e.target.value)}
                     onBlur={(e) => saveHeightDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -16828,7 +16868,7 @@ export default function App() {
                         id="profile-weight-input"
                         type="text"
                         inputMode="decimal"
-                        value={weightDraft}
+                        maxLength={5} value={weightDraft}
                         onChange={(e) => setWeightDraft(e.target.value)}
                         onBlur={(e) => saveWeightDraft(e.target.value)}
                         onKeyDown={(e) => {
@@ -16924,7 +16964,7 @@ export default function App() {
                     id="profile-water-goal-input"
                     type="text"
                     inputMode="decimal"
-                    value={waterGoalDraft}
+                    maxLength={5} value={waterGoalDraft}
                     onChange={(e) => setWaterGoalDraft(e.target.value)}
                     onBlur={(e) => saveWaterGoalDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -16995,7 +17035,7 @@ export default function App() {
                     id="profile-calorie-goal-input"
                     type="text"
                     inputMode="numeric"
-                    value={calorieGoalDraft}
+                    maxLength={4} value={calorieGoalDraft}
                     onChange={(e) => setCalorieGoalDraft(e.target.value)}
                     onBlur={(e) => saveCalorieGoalDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -17321,7 +17361,7 @@ export default function App() {
                             <div className="col-span-2">
                               <input
                                 type="number"
-                                value={s.weight}
+                                min="0" max="999.9" value={s.weight}
                                 onChange={(e) =>
                                   updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
                                 }
@@ -17332,7 +17372,7 @@ export default function App() {
                             <div className="col-span-2">
                               <input
                                 type="number"
-                                value={s.reps}
+                                min="1" max="999" value={s.reps}
                                 onChange={(e) =>
                                   updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
                                 }
@@ -17436,7 +17476,7 @@ export default function App() {
                               <input
                                 type="text"
                                 inputMode="numeric"
-                                value={inlineRestDraft}
+                                maxLength={3} value={inlineRestDraft}
                                 onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
                                 className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
                               />
