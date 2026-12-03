@@ -1012,6 +1012,7 @@ const DEFAULT_STATE = {
   },
   subscriptions: [],
   subscriptionsIncludeInMonth: true,
+  calendarEvents: [],
   profile: {
     name: 'Atleta',
     age: 21,
@@ -1895,6 +1896,10 @@ export default function App() {
   });
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
   const [calendarFilter, setCalendarFilter] = useState('all');
+  const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
+  const [calendarEventTitle, setCalendarEventTitle] = useState('');
+  const [calendarEventTime, setCalendarEventTime] = useState('');
+  const [calendarEventNote, setCalendarEventNote] = useState('');
   const [editingRoutineTemplateId, setEditingRoutineTemplateId] = useState(null);
   const [editTemplateName, setEditTemplateName] = useState('');
   const [editTemplateFocus, setEditTemplateFocus] = useState('');
@@ -9173,6 +9178,7 @@ export default function App() {
         const finEntries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
         const subsList = Array.isArray(state.subscriptions) ? state.subscriptions : [];
         const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
+        const calEventsList = Array.isArray(state.calendarEvents) ? state.calendarEvents : [];
         const rotWeek = state.currentRotationWeek || 'A';
 
         const getWorkoutDateKey = (wl) => {
@@ -9190,6 +9196,7 @@ export default function App() {
           const dObj = new Date(parseInt(parts[0], 10), (parseInt(parts[1], 10) || 1) - 1, dNum);
           const dow = dObj.getDay();
 
+          const dayEvents = calEventsList.filter((ev) => ev && ev.date === dateKey);
           const dayTodos = todosList.filter((t) => t && t.dueDate === dateKey);
 
           const dayAlarms = alarmsList.filter((al) => {
@@ -9221,7 +9228,45 @@ export default function App() {
           const daySubs = subsList.filter((s) => s && s.active !== false && Number(s.billingDay) === dNum);
           const dayWorkouts = wLogs.filter((wl) => getWorkoutDateKey(wl) === dateKey);
 
-          return { dayTodos, dayAlarms, dayFinances, daySubs, dayWorkouts };
+          return { dayEvents, dayTodos, dayAlarms, dayFinances, daySubs, dayWorkouts };
+        };
+
+        const handleCreateCalendarEvent = (e) => {
+          if (e && e.preventDefault) e.preventDefault();
+          const cleanTitle = String(calendarEventTitle || '').trim().slice(0, 40);
+          if (!cleanTitle) {
+            triggerToast('Digite um título para o evento');
+            return;
+          }
+          const rawTime = String(calendarEventTime || '').trim().slice(0, 5);
+          const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '';
+          const cleanNote = String(calendarEventNote || '').trim().slice(0, 90);
+
+          const newEvent = {
+            id: 'cev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            date: calendarSelectedDate,
+            title: cleanTitle,
+            time: validTime,
+            note: cleanNote
+          };
+
+          setState((prev) => ({
+            ...prev,
+            calendarEvents: [newEvent, ...(Array.isArray(prev.calendarEvents) ? prev.calendarEvents : [])]
+          }));
+          setCalendarEventTitle('');
+          setCalendarEventTime('');
+          setCalendarEventNote('');
+          setCalendarEventFormOpen(false);
+          triggerToast('Evento adicionado ao calendário');
+        };
+
+        const handleDeleteCalendarEvent = (evId) => {
+          setState((prev) => ({
+            ...prev,
+            calendarEvents: (Array.isArray(prev.calendarEvents) ? prev.calendarEvents : []).filter((x) => x.id !== evId)
+          }));
+          triggerToast('Evento removido');
         };
 
         const selectedData = getDayData(calendarSelectedDate);
@@ -9230,12 +9275,14 @@ export default function App() {
           ? `${selParts[2]}/${selParts[1]}/${selParts[0]}`
           : calendarSelectedDate;
 
+        const showEvents = calendarFilter === 'all' || calendarFilter === 'events';
         const showTodos = calendarFilter === 'all' || calendarFilter === 'todos';
         const showAlarms = calendarFilter === 'all' || calendarFilter === 'alarms';
         const showFinances = calendarFilter === 'all' || calendarFilter === 'finances';
         const showWorkouts = calendarFilter === 'all' || calendarFilter === 'workouts';
 
         const visibleCount =
+          (showEvents ? selectedData.dayEvents.length : 0) +
           (showTodos ? selectedData.dayTodos.length : 0) +
           (showAlarms ? selectedData.dayAlarms.length : 0) +
           (showFinances ? selectedData.dayFinances.length + selectedData.daySubs.length : 0) +
@@ -9261,7 +9308,7 @@ export default function App() {
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Calendário</h3>
                     <p className="text-[10px] text-zinc-400 truncate">
-                      Tarefas, alarmes, finanças e treinos
+                      Eventos, tarefas, alarmes, finanças e treinos
                     </p>
                   </div>
                 </div>
@@ -9273,16 +9320,20 @@ export default function App() {
                       const now = new Date();
                       setCalendarSelectedDate(todayStr);
                       setCalendarViewMonth({ year: now.getFullYear(), month: now.getMonth() });
+                      setCalendarEventFormOpen(false);
                     }}
-                    className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-emerald-400 hover:border-emerald-500/40 transition"
+                    className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-emerald-400 hover:border-emerald-500/40 transition whitespace-nowrap shrink-0"
                   >
                     Hoje
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCalendarOpen(false)}
+                    onClick={() => {
+                      setCalendarEventFormOpen(false);
+                      setCalendarOpen(false);
+                    }}
                     title="Fechar calendário"
-                    className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                    className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -9292,6 +9343,7 @@ export default function App() {
               <div className="px-4 pt-3 pb-2 flex items-center gap-1.5 overflow-x-auto shrink-0">
                 {[
                   { id: 'all', label: 'Tudo' },
+                  { id: 'events', label: 'Eventos' },
                   { id: 'todos', label: 'Tarefas' },
                   { id: 'alarms', label: 'Alarmes' },
                   { id: 'finances', label: 'Finanças' },
@@ -9301,7 +9353,7 @@ export default function App() {
                     key={f.id}
                     type="button"
                     onClick={() => setCalendarFilter(f.id)}
-                    className={'px-3 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap transition ' + (
+                    className={'px-2.5 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 transition ' + (
                       calendarFilter === f.id
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                         : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
@@ -9346,6 +9398,7 @@ export default function App() {
                       const isSel = dk === calendarSelectedDate;
                       const isToday = dk === todayStr;
                       const info = getDayData(dk);
+                      const hasE = showEvents && info.dayEvents.length > 0;
                       const hasT = showTodos && info.dayTodos.length > 0;
                       const hasA = showAlarms && info.dayAlarms.length > 0;
                       const hasF = showFinances && (info.dayFinances.length > 0 || info.daySubs.length > 0);
@@ -9355,7 +9408,10 @@ export default function App() {
                         <button
                           key={dk}
                           type="button"
-                          onClick={() => setCalendarSelectedDate(dk)}
+                          onClick={() => {
+                            setCalendarSelectedDate(dk);
+                            setCalendarEventFormOpen(false);
+                          }}
                           className={'h-10 rounded-xl flex flex-col items-center justify-center gap-0.5 border transition ' + (
                             isSel
                               ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200 font-extrabold'
@@ -9366,6 +9422,7 @@ export default function App() {
                         >
                           <span className="text-xs tabular-nums leading-none">{dayNum}</span>
                           <div className="flex items-center gap-0.5 h-1.5">
+                            {hasE && <span className="w-1 h-1 rounded-full bg-amber-400" />}
                             {hasT && <span className="w-1 h-1 rounded-full bg-emerald-400" />}
                             {hasA && <span className="w-1 h-1 rounded-full bg-violet-400" />}
                             {hasF && <span className="w-1 h-1 rounded-full bg-orange-400" />}
@@ -9379,8 +9436,8 @@ export default function App() {
 
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs font-extrabold text-zinc-100">
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-extrabold text-zinc-100 truncate">
                         {calendarSelectedDate === todayStr ? 'Hoje' : selLabel}
                       </h4>
                       <p className="text-[10px] text-zinc-500 tabular-nums">
@@ -9388,7 +9445,18 @@ export default function App() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCalendarEventFormOpen((prev) => !prev)}
+                        className={'px-2 py-1.5 rounded-xl border text-[10px] font-bold whitespace-nowrap shrink-0 transition ' + (
+                          calendarEventFormOpen
+                            ? 'bg-amber-500/20 border-amber-500/40 text-amber-200'
+                            : 'bg-zinc-900 border-zinc-800 hover:border-amber-500/40 text-amber-300'
+                        )}
+                      >
+                        Novo evento
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -9396,9 +9464,10 @@ export default function App() {
                           setTodoCustomDate(calendarSelectedDate);
                           setActiveTab('today');
                           if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
+                          setCalendarEventFormOpen(false);
                           setCalendarOpen(false);
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-[11px] font-bold text-emerald-300 transition"
+                        className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-[10px] font-bold text-emerald-300 whitespace-nowrap shrink-0 transition"
                       >
                         Nova tarefa
                       </button>
@@ -9410,14 +9479,80 @@ export default function App() {
                           setShowAddAlarm(true);
                           setAlarmSubTab('alarms');
                           setActiveTab('alarms');
+                          setCalendarEventFormOpen(false);
                           setCalendarOpen(false);
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-violet-500/40 text-[11px] font-bold text-violet-300 transition"
+                        className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-violet-500/40 text-[10px] font-bold text-violet-300 whitespace-nowrap shrink-0 transition"
                       >
                         Novo alarme
                       </button>
                     </div>
                   </div>
+
+                  {calendarEventFormOpen && (
+                    <form
+                      onSubmit={handleCreateCalendarEvent}
+                      className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-3 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold text-amber-300">
+                          Evento em {selLabel}
+                        </span>
+                        <span className="text-[10px] text-zinc-500 tabular-nums">
+                          {calendarEventTitle.length}/40
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={calendarEventTitle}
+                          onChange={(e) => setCalendarEventTitle(e.target.value.slice(0, 40))}
+                          placeholder="Título do evento"
+                          className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={calendarEventTime}
+                          onChange={(e) => setCalendarEventTime(e.target.value.slice(0, 5))}
+                          placeholder="HH:MM"
+                          className="w-16 shrink-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-2 py-2 text-xs text-zinc-200 tabular-nums text-center focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <input
+                          type="text"
+                          maxLength={90}
+                          value={calendarEventNote}
+                          onChange={(e) => setCalendarEventNote(e.target.value.slice(0, 90))}
+                          placeholder="Observação curta (opcional)"
+                          className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCalendarEventFormOpen(false);
+                            setCalendarEventTitle('');
+                            setCalendarEventTime('');
+                            setCalendarEventNote('');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-400 whitespace-nowrap shrink-0"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-3.5 py-1.5 rounded-xl bg-amber-400 text-zinc-950 text-[11px] font-extrabold whitespace-nowrap shrink-0"
+                        >
+                          Salvar
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {visibleCount === 0 ? (
                     <div className="bg-zinc-900/40 border border-zinc-800/70 rounded-2xl p-5 text-center">
@@ -9425,6 +9560,41 @@ export default function App() {
                     </div>
                   ) : (
                     <div className="space-y-2">
+                      {showEvents && selectedData.dayEvents.map((ev) => (
+                        <div
+                          key={'cal-ev-' + ev.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-start justify-between gap-2.5"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {ev.time && (
+                                <span className="text-[11px] font-extrabold text-amber-300 tabular-nums whitespace-nowrap shrink-0">
+                                  {ev.time} •
+                                </span>
+                              )}
+                              <p className="text-xs font-bold text-zinc-100 truncate">
+                                {String(ev.title || '').slice(0, 40)}
+                              </p>
+                            </div>
+                            {ev.note ? (
+                              <p className="text-[11px] text-zinc-400 leading-snug line-clamp-2 [overflow-wrap:anywhere] break-words">
+                                {String(ev.note).slice(0, 90)}
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-amber-300/80">Evento</p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCalendarEvent(ev.id)}
+                            title="Excluir evento"
+                            className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-rose-300 transition shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+
                       {showTodos && selectedData.dayTodos.map((t) => (
                         <div
                           key={'cal-todo-' + t.id}
