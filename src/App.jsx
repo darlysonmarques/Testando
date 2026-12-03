@@ -786,24 +786,24 @@ const getBmiCalorieGuidance = (bmiVal, currentGoal, phaseTargets) => {
   const maintKcal = phaseTargets.maintenance || 2500;
 
   let suggestedPhaseId = 'maintenance';
-  let suggestedLabel = 'Manutenção';
+  let suggestedLabel = 'manutenção';
   let reason = 'IMC na faixa média ideal: manutenção ou ajuste conforme seu objetivo.';
 
   if (bmiNum < 18.5) {
     suggestedPhaseId = 'bulking';
-    suggestedLabel = 'Bulking';
+    suggestedLabel = 'bulking';
     reason = 'IMC abaixo de 18,5 sugere superávit calórico médio para ganho de peso.';
   } else if (bmiNum >= 25.0) {
     suggestedPhaseId = 'cutting';
-    suggestedLabel = 'Cutting';
+    suggestedLabel = 'cutting';
     reason = 'IMC a partir de 25,0 sugere déficit calórico médio para redução de gordura.';
   }
 
-  let currentGoalClassification = 'Manutenção';
+  let currentGoalClassification = 'manutenção';
   if (currentGoal >= Math.round(maintKcal * 1.07)) {
-    currentGoalClassification = 'Bulking';
+    currentGoalClassification = 'bulking';
   } else if (currentGoal <= Math.round(maintKcal * 0.92)) {
-    currentGoalClassification = 'Cutting';
+    currentGoalClassification = 'cutting';
   }
 
   return {
@@ -16108,7 +16108,7 @@ export default function App() {
                       al.enabled ? 'border-zinc-800' : 'border-zinc-900 opacity-60'
                     )}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-start justify-between">
                       <div>
                         <div className="flex items-center gap-2">
                           <button
@@ -16144,7 +16144,7 @@ export default function App() {
                         {al.label && <p className="text-xs text-zinc-400 mt-0.5">{al.label}</p>}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 mt-1">
                         <button
                           onClick={() => toggleAlarm(al.id)}
                           className={'w-12 h-7 rounded-full p-1 transition ' + (
