@@ -9379,7 +9379,7 @@ export default function App() {
                   <Search className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-zinc-100">Busca Global</h3>
+                  <h3 className="text-sm font-extrabold text-zinc-100">Busca</h3>
                   <p className="text-[11px] text-zinc-400">
                     Exercícios, notas, despesas, tarefas, alimentos, gravações e alarmes
                   </p>
@@ -13128,7 +13128,6 @@ export default function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 font-extrabold text-[11px] transition active:scale-95"
                       title="Criar nova porção"
                     >
-                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                       <span>Nova porção</span>
                     </button>
                   </div>
@@ -13307,7 +13306,7 @@ export default function App() {
                       onClick={handleQuickFoodSubmit}
                       className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95 shrink-0"
                     >
-                      + Somar
+                      Somar
                     </button>
                   </div>
                 ) : (
@@ -13334,7 +13333,7 @@ export default function App() {
                       onClick={handleQuickFoodSubmit}
                       className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95 shrink-0"
                     >
-                      + Somar
+                      Somar
                     </button>
                   </div>
                 )}
@@ -15958,7 +15957,6 @@ export default function App() {
                 onClick={() => setShowAddAlarm(!showAddAlarm)}
                 className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-emerald-400 text-xs font-semibold flex items-center gap-1"
               >
-                <Plus className="w-4 h-4" />
                 <span>Novo Alarme</span>
               </button>
             </div>
@@ -16147,14 +16145,6 @@ export default function App() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => testNativeRing(al)}
-                          title="Testar toque nativo agora"
-                          className="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300"
-                        >
-                          <Bell className="w-4 h-4" />
-                        </button>
-
                         <button
                           onClick={() => toggleAlarm(al.id)}
                           className={'w-12 h-7 rounded-full p-1 transition ' + (
