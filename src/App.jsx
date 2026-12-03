@@ -4367,6 +4367,21 @@ export default function App() {
     }));
   };
 
+  const formatNoteDate = (ts) => {
+    if (!ts) return '';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '';
+    return (
+      String(d.getDate()).padStart(2, '0') +
+      '/' +
+      String(d.getMonth() + 1).padStart(2, '0') +
+      ' ' +
+      String(d.getHours()).padStart(2, '0') +
+      ':' +
+      String(d.getMinutes()).padStart(2, '0')
+    );
+  };
+
   const startEditingNote = (n) => {
     if (!n) return;
     setEditingNoteId(n.id);
@@ -10210,19 +10225,7 @@ export default function App() {
                   return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
                 });
 
-              const formatNoteDate = (ts) => {
-                if (!ts) return '';
-                const d = new Date(ts);
-                return (
-                  String(d.getDate()).padStart(2, '0') +
-                  '/' +
-                  String(d.getMonth() + 1).padStart(2, '0') +
-                  ' ' +
-                  String(d.getHours()).padStart(2, '0') +
-                  ':' +
-                  String(d.getMinutes()).padStart(2, '0')
-                );
-              };
+
 
               return (
                 <div className="space-y-4">
