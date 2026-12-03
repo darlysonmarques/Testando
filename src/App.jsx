@@ -9526,14 +9526,17 @@ export default function App() {
                           placeholder="Título do evento"
                           className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                         />
-                        <input
-                          type="time"
-                          value={calendarEventTime}
-                          onChange={(e) => setCalendarEventTime(e.target.value)}
-                          aria-label="Horário do evento"
-                          style={{ colorScheme: 'dark' }}
-                          className="w-24 shrink-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-2 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none"
-                        />
+                        <div className="relative w-24 shrink-0">
+                          <input
+                            type="time"
+                            value={calendarEventTime}
+                            onChange={(e) => setCalendarEventTime(e.target.value)}
+                            aria-label="Horário do evento"
+                            style={{ colorScheme: 'dark' }}
+                            className="apx-time-input w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl pl-2.5 pr-8 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none"
+                          />
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                        </div>
                       </div>
                       <div>
                         <input
@@ -12948,13 +12951,16 @@ export default function App() {
                             <div className="grid grid-cols-2 gap-2 pt-0.5">
                               <div>
                                 <span className="text-[10px] text-zinc-400 block mb-1">Horário</span>
-                                <input
-                                  type="time"
-                                  value={financeAlarmTime}
-                                  onChange={(e) => setFinanceAlarmTime(e.target.value)}
-                                  style={{ colorScheme: 'dark' }}
-                                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums"
-                                />
+                                <div className="relative">
+                                  <input
+                                    type="time"
+                                    value={financeAlarmTime}
+                                    onChange={(e) => setFinanceAlarmTime(e.target.value)}
+                                    style={{ colorScheme: 'dark' }}
+                                    className="apx-time-input w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-8 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                                  />
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                                </div>
                               </div>
                               <div>
                                 <span className="text-[10px] text-zinc-400 block mb-1">Aviso</span>
