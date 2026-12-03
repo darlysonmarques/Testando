@@ -1652,7 +1652,7 @@ export default function App() {
 
   const handleAddSubscription = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    const cleanName = String(subNameDraft || '').trim().slice(0, 26);
+    const cleanName = String(subNameDraft || '').trim().slice(0, 20);
     if (!cleanName) return;
     const cleanedVal = String(subAmountDraft || '').replace(',', '.').replace(/[^0-9.]/g, '');
     const parsedVal = Math.min(MAX_SUBSCRIPTION_AMOUNT, parseFloat(cleanedVal));
@@ -1723,7 +1723,7 @@ export default function App() {
         if (s.id !== subId) return s;
         const isCustomSub = s.presetId === 'custom';
         const nextName = isCustomSub
-          ? String(editSubNameDraft || '').trim().slice(0, 26) || s.name
+          ? String(editSubNameDraft || '').trim().slice(0, 20) || s.name
           : s.name;
         return {
           ...s,
@@ -3199,7 +3199,7 @@ export default function App() {
 
   const MAX_FINANCE_BALANCE = 999999.99;
   const MAX_FINANCE_ENTRY_AMOUNT = 999999.99;
-  const MAX_SUBSCRIPTION_AMOUNT = 9999.99;
+  const MAX_SUBSCRIPTION_AMOUNT = 999.99;
   const financeBalanceCommitLockRef = useRef(false);
 
   const sanitizeIntMax = (raw, maxVal, maxLen = 4) => {
@@ -11811,8 +11811,8 @@ export default function App() {
                                 <input
                                   type="text"
                                   value={subNameDraft}
-                                  maxLength={26}
-                                  onChange={(e) => setSubNameDraft(e.target.value.slice(0, 26))}
+                                  maxLength={20}
+                                  onChange={(e) => setSubNameDraft(e.target.value.slice(0, 20))}
                                   placeholder="Serviço"
                                   className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                                   required
@@ -11829,8 +11829,8 @@ export default function App() {
                                 type="text"
                                 inputMode="decimal"
                                 value={subAmountDraft}
-                                maxLength={7}
-                                onChange={(e) => setSubAmountDraft(sanitizeMoneyInput(e.target.value, 4))}
+                                maxLength={6}
+                                onChange={(e) => setSubAmountDraft(sanitizeMoneyInput(e.target.value, 3))}
                                 placeholder="R$ 0,00"
                                 className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
                                 required
@@ -11864,11 +11864,11 @@ export default function App() {
                               return (
                                 <div key={sub.id} className="px-3 py-2 space-y-2">
                                   <div
-                                    className={'flex items-center justify-between gap-2 py-0.5 transition ' + (
+                                    className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
                                       isActive ? '' : 'opacity-55'
                                     )}
                                   >
-                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                       <SubscriptionBrandBadge
                                         presetId={sub.presetId}
                                         name={sub.name}
@@ -11879,7 +11879,11 @@ export default function App() {
                                         <p className="text-xs font-bold text-zinc-100 whitespace-nowrap truncate">
                                           {sub.name}
                                         </p>
-                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                          <span className="text-[11px] font-bold tabular-nums text-emerald-300/90">
+                                            {formatBRL(Math.min(MAX_SUBSCRIPTION_AMOUNT, Number(sub.amount) || 0))}
+                                          </span>
+                                          <span className="text-[10.5px] text-zinc-500">•</span>
                                           <span className="text-[10.5px] text-zinc-400 tabular-nums">
                                             Dia {String(sub.billingDay || 10).padStart(2, '0')}
                                           </span>
@@ -11892,10 +11896,7 @@ export default function App() {
                                       </div>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      <span className="text-xs font-extrabold tabular-nums text-zinc-100 mr-0.5">
-                                        {formatBRL(sub.amount)}
-                                      </span>
+                                    <div className="flex items-center gap-1 shrink-0">
                                       <button
                                         type="button"
                                         onClick={() =>
@@ -11904,7 +11905,7 @@ export default function App() {
                                             : handleStartEditSubscription(sub)
                                         }
                                         title="Editar valor e dia"
-                                        className={'p-1 rounded-lg border transition ' + (
+                                        className={'p-1.5 rounded-lg border transition ' + (
                                           isEditingThis
                                             ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                                             : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
@@ -11916,7 +11917,7 @@ export default function App() {
                                         type="button"
                                         onClick={() => handleToggleSubscriptionActive(sub.id)}
                                         title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
-                                        className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
+                                        className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
                                       >
                                         {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                                       </button>
@@ -11924,7 +11925,7 @@ export default function App() {
                                         type="button"
                                         onClick={() => handleDeleteSubscription(sub.id)}
                                         title="Excluir assinatura"
-                                        className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
+                                        className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
                                       >
                                         <Trash2 className="w-3 h-3" />
                                       </button>
@@ -11937,8 +11938,8 @@ export default function App() {
                                         <input
                                           type="text"
                                           value={editSubNameDraft}
-                                          maxLength={26}
-                                          onChange={(e) => setEditSubNameDraft(e.target.value.slice(0, 26))}
+                                          maxLength={20}
+                                          onChange={(e) => setEditSubNameDraft(e.target.value.slice(0, 20))}
                                           placeholder="Nome da assinatura"
                                           className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
                                         />
@@ -11948,8 +11949,8 @@ export default function App() {
                                           type="text"
                                           inputMode="decimal"
                                           value={editSubAmountDraft}
-                                          maxLength={7}
-                                          onChange={(e) => setEditSubAmountDraft(sanitizeMoneyInput(e.target.value, 4))}
+                                          maxLength={6}
+                                          onChange={(e) => setEditSubAmountDraft(sanitizeMoneyInput(e.target.value, 3))}
                                           placeholder="Valor (R$)"
                                           className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
                                         />
