@@ -1532,6 +1532,7 @@ export default function App() {
   const [noteArea, setNoteArea] = useState('estudos');
   const [noteSearchQuery, setNoteSearchQuery] = useState('');
   const [noteAreaFilter, setNoteAreaFilter] = useState('all');
+  const [activeNoteId, setActiveNoteId] = useState(null);
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [editNoteTitle, setEditNoteTitle] = useState('');
   const [editNoteContent, setEditNoteContent] = useState('');
@@ -4405,6 +4406,8 @@ export default function App() {
       ...prev,
       notes: (Array.isArray(prev.notes) ? prev.notes : []).filter((n) => n.id !== noteId)
     }));
+    if (activeNoteId === noteId) setActiveNoteId(null);
+    if (editingNoteId === noteId) setEditingNoteId(null);
     triggerToast('Nota excluída');
   };
 
@@ -9129,6 +9132,161 @@ export default function App() {
         );
       })()}
 
+      {activeNoteId && (() => {
+        const activeNote = (Array.isArray(state.notes) ? state.notes : []).find((x) => x.id === activeNoteId);
+        if (!activeNote) return null;
+        const activeAreaObj = TODO_AREAS.find((a) => a.id === activeNote.area);
+        const activeDateLabel = formatNoteDate(activeNote.updatedAt || activeNote.createdAt);
+        const isEditingActive = editingNoteId === activeNote.id;
+
+        return (
+          <div
+            onClick={() => {
+              setActiveNoteId(null);
+              setEditingNoteId(null);
+            }}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[88vh] flex flex-col bg-zinc-950 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {activeAreaObj && (
+                    <span className={'px-2 py-0.5 rounded-lg border text-[10px] font-bold shrink-0 ' + activeAreaObj.badge}>
+                      {activeAreaObj.label}
+                    </span>
+                  )}
+                  {activeDateLabel && (
+                    <span className="text-[10px] text-zinc-400 tabular-nums truncate">
+                      {activeDateLabel}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePinNote(activeNote.id)}
+                    className={'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' + (
+                      activeNote.pinned
+                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                    )}
+                  >
+                    {activeNote.pinned ? 'Fixa' : 'Fixar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveNoteId(null);
+                      setEditingNoteId(null);
+                    }}
+                    title="Fechar nota"
+                    className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {isEditingActive ? (
+                <form onSubmit={handleSaveEditedNote} className="flex flex-col flex-1 min-h-0 p-4 space-y-3">
+                  <input
+                    type="text"
+                    maxLength={50}
+                    value={editNoteTitle}
+                    onChange={(e) => setEditNoteTitle(e.target.value.slice(0, 50))}
+                    placeholder="Título da nota"
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-zinc-100 focus:outline-none"
+                  />
+                  <textarea
+                    rows={10}
+                    maxLength={2000}
+                    value={editNoteContent}
+                    onChange={(e) => setEditNoteContent(e.target.value.slice(0, 2000))}
+                    placeholder="Escreva sua nota..."
+                    className="w-full flex-1 min-h-[200px] bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-2xl px-3.5 py-3 text-xs text-zinc-200 leading-relaxed focus:outline-none resize-none"
+                  />
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <select
+                      value={editNoteArea}
+                      onChange={(e) => setEditNoteArea(e.target.value)}
+                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-[11px] text-zinc-200 focus:outline-none"
+                    >
+                      {TODO_AREAS.map((a) => (
+                        <option key={a.id} value={a.id}>{a.label}</option>
+                      ))}
+                    </select>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingNoteId(null)}
+                        className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-emerald-400 text-zinc-950 text-xs font-extrabold"
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    <h3 className="text-base font-extrabold text-zinc-100 leading-snug [overflow-wrap:anywhere] break-words">
+                      {activeNote.title || 'Sem título'}
+                    </h3>
+                    {activeNote.content ? (
+                      <p className="text-xs text-zinc-300 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere] break-words">
+                        {activeNote.content}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-zinc-500 italic">Nota sem conteúdo.</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-zinc-800/80 bg-zinc-900/50 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleConvertNoteToTodo(activeNote);
+                        setActiveNoteId(null);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition"
+                    >
+                      Virar tarefa de hoje
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteNote(activeNote.id)}
+                        className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-rose-500/15 border border-zinc-800 text-[11px] font-bold text-zinc-400 hover:text-rose-300 transition"
+                      >
+                        Excluir
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startEditingNote(activeNote)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-400 text-zinc-950 text-[11px] font-extrabold transition"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {foodCreatorOpen && (
         <div
           onClick={() => setFoodCreatorOpen(false)}
@@ -10536,10 +10694,14 @@ export default function App() {
                               return (
                                 <div
                                   key={n.id}
-                                  className={'rounded-2xl p-3.5 space-y-2 border overflow-hidden transition ' + (
+                                  onClick={() => {
+                                    setActiveNoteId(n.id);
+                                    setEditingNoteId(null);
+                                  }}
+                                  className={'rounded-2xl p-3.5 space-y-2 border overflow-hidden cursor-pointer active:scale-[0.99] transition ' + (
                                     n.pinned
-                                      ? 'bg-emerald-950/20 border-emerald-500/35'
-                                      : 'bg-zinc-950/75 border-zinc-800/80'
+                                      ? 'bg-emerald-950/20 border-emerald-500/35 hover:border-emerald-500/55'
+                                      : 'bg-zinc-950/75 border-zinc-800/80 hover:border-zinc-700'
                                   )}
                                 >
                                   <div className="flex items-start justify-between gap-2 min-w-0">
@@ -10550,12 +10712,12 @@ export default function App() {
                                             Fixada
                                           </span>
                                         )}
-                                        <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug">
+                                        <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug line-clamp-1">
                                           {n.title || 'Sem título'}
                                         </h4>
                                       </div>
                                       {n.content && (
-                                        <p className="text-xs text-zinc-300 whitespace-pre-line leading-relaxed mt-1.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words">
+                                        <p className="text-xs text-zinc-400 leading-relaxed mt-1 min-w-0 max-w-full [overflow-wrap:anywhere] break-words line-clamp-2">
                                           {n.content}
                                         </p>
                                       )}
@@ -10573,7 +10735,10 @@ export default function App() {
                                       </div>
                                     </div>
 
-                                    <div className="flex items-center gap-1 shrink-0">
+                                    <div
+                                      className="flex items-center gap-1 shrink-0"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
                                       <button
                                         type="button"
                                         onClick={() => handleTogglePinNote(n.id)}
@@ -10588,7 +10753,10 @@ export default function App() {
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => (editingNoteId === n.id ? setEditingNoteId(null) : startEditingNote(n))}
+                                        onClick={() => {
+                                          setActiveNoteId(n.id);
+                                          startEditingNote(n);
+                                        }}
                                         title="Editar nota"
                                         className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
                                       >
@@ -10604,60 +10772,6 @@ export default function App() {
                                       </button>
                                     </div>
                                   </div>
-
-                                  <div className="pt-1 flex justify-end">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleConvertNoteToTodo(n)}
-                                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-emerald-300 transition"
-                                    >
-                                      Virar tarefa de hoje
-                                    </button>
-                                  </div>
-
-                                  {editingNoteId === n.id && (
-                                    <form onSubmit={handleSaveEditedNote} className="mt-2 pt-2.5 border-t border-zinc-800 space-y-2">
-                                      <input
-                                        type="text"
-                                        maxLength={50} value={editNoteTitle}
-                                        onChange={(e) => setEditNoteTitle(e.target.value)}
-                                        placeholder="Título da nota"
-                                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-zinc-100"
-                                      />
-                                      <textarea
-                                        rows={3}
-                                        maxLength={2000} value={editNoteContent}
-                                        onChange={(e) => setEditNoteContent(e.target.value)}
-                                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-zinc-100 resize-none"
-                                      />
-                                      <div className="flex items-center justify-between gap-2">
-                                        <select
-                                          value={editNoteArea}
-                                          onChange={(e) => setEditNoteArea(e.target.value)}
-                                          className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
-                                        >
-                                          {TODO_AREAS.map((a) => (
-                                            <option key={a.id} value={a.id}>{a.label}</option>
-                                          ))}
-                                        </select>
-                                        <div className="flex items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => setEditingNoteId(null)}
-                                            className="px-2.5 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-300"
-                                          >
-                                            Cancelar
-                                          </button>
-                                          <button
-                                            type="submit"
-                                            className="px-3 py-1 rounded-lg bg-emerald-400 text-zinc-950 text-[10px] font-extrabold"
-                                          >
-                                            Salvar
-                                          </button>
-                                        </div>
-                                      </div>
-                                    </form>
-                                  )}
                                 </div>
                               );
                             })}
