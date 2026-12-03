@@ -9523,20 +9523,14 @@ export default function App() {
                           placeholder="Título do evento"
                           className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                         />
-                        <div className="relative w-24 shrink-0">
-                          <select
-                            value={calendarEventTime}
-                            onChange={(e) => setCalendarEventTime(e.target.value)}
-                            aria-label="Horário do evento"
-                            className="w-full appearance-none bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl pl-2.5 pr-6 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none"
-                          >
-                            <option value="">09:00</option>
-                            {['06:00', '07:00', '08:00', '09:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '21:00'].map((slot) => (
-                              <option key={slot} value={slot}>{slot}</option>
-                            ))}
-                          </select>
-                          <ChevronRight className="w-3.5 h-3.5 text-zinc-500 rotate-90 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
-                        </div>
+                        <input
+                          type="time"
+                          value={calendarEventTime}
+                          onChange={(e) => setCalendarEventTime(e.target.value)}
+                          aria-label="Horário do evento"
+                          style={{ colorScheme: 'dark' }}
+                          className="w-24 shrink-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/50 rounded-xl px-2 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none"
+                        />
                       </div>
                       <div>
                         <input
@@ -10061,7 +10055,7 @@ export default function App() {
                           {res.subtitle}
                         </p>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0 mt-1" />
+                      <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0 mt-1 mr-0.5" />
                     </div>
 
                     {res.routineObj && (
@@ -10726,7 +10720,7 @@ export default function App() {
                 className="px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-zinc-950 font-semibold text-xs flex items-center gap-1 transition"
               >
                 <span>Abrir</span>
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 mr-0.5 shrink-0" />
               </button>
             </section>
               </>
@@ -12291,7 +12285,7 @@ export default function App() {
                             <ArrowUpRight className="w-3 h-3 text-emerald-400" />
                             Entradas
                           </span>
-                          <ChevronRight className="w-3 h-3 text-zinc-600" />
+                          <ChevronRight className="w-3 h-3 text-zinc-600 mr-0.5 shrink-0" />
                         </span>
                         <strong className="text-emerald-300 font-bold block mt-0.5 truncate">
                           {formatBRL(totalIncomeMonth)}
@@ -12308,7 +12302,7 @@ export default function App() {
                             <ArrowDownRight className="w-3 h-3 text-rose-400" />
                             Despesas
                           </span>
-                          <ChevronRight className="w-3 h-3 text-zinc-600" />
+                          <ChevronRight className="w-3 h-3 text-zinc-600 mr-0.5 shrink-0" />
                         </span>
                         <strong className="text-rose-300 font-bold block mt-0.5 truncate">
                           {formatBRL(totalExpenseMonth)}
