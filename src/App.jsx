@@ -10266,7 +10266,7 @@ export default function App() {
                                 return (
                                   <div
                                     key={rec.id}
-                                    className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2.5"
+                                    className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2.5 overflow-hidden"
                                   >
                                     <div className="flex items-start justify-between gap-2">
                                       <div className="min-w-0 flex-1">
@@ -10302,7 +10302,7 @@ export default function App() {
                                                 setEditingRecId(rec.id);
                                                 setEditingRecTitleText(rec.title || 'Gravação de voz');
                                               }}
-                                              className="text-xs font-bold text-zinc-100 truncate cursor-pointer hover:text-emerald-300 transition"
+                                              className="text-xs font-bold text-zinc-100  cursor-pointer hover:text-emerald-300 transition min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug"
                                             >
                                               {rec.title || 'Gravação de voz'}
                                             </h4>
@@ -10536,24 +10536,26 @@ export default function App() {
                               return (
                                 <div
                                   key={n.id}
-                                  className={'rounded-2xl p-3.5 space-y-2 border transition ' + (
+                                  className={'rounded-2xl p-3.5 space-y-2 border overflow-hidden transition ' + (
                                     n.pinned
                                       ? 'bg-emerald-950/20 border-emerald-500/35'
                                       : 'bg-zinc-950/75 border-zinc-800/80'
                                   )}
                                 >
-                                  <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-start justify-between gap-2 min-w-0">
                                     <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                                         {n.pinned && (
-                                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[10px] font-extrabold">
+                                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[10px] font-extrabold shrink-0">
                                             Fixada
                                           </span>
                                         )}
-                                        <h4 className="text-xs font-bold text-zinc-100">{n.title || 'Sem título'}</h4>
+                                        <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug">
+                                          {n.title || 'Sem título'}
+                                        </h4>
                                       </div>
                                       {n.content && (
-                                        <p className="text-xs text-zinc-300 whitespace-pre-line leading-relaxed mt-1.5">
+                                        <p className="text-xs text-zinc-300 whitespace-pre-line leading-relaxed mt-1.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words">
                                           {n.content}
                                         </p>
                                       )}
@@ -11064,7 +11066,7 @@ export default function App() {
                           return (
                             <div
                               key={item.id}
-                              className={'rounded-2xl p-3 space-y-2 border transition ' + (
+                              className={'rounded-2xl p-3 space-y-2 border overflow-hidden transition ' + (
                                 overdue
                                   ? 'bg-rose-950/30 border-rose-500/50'
                                   : 'bg-zinc-950/75 border-zinc-800/80'
@@ -11089,8 +11091,8 @@ export default function App() {
                                   onClick={() => setExpandedTodoId(isExpanded ? null : item.id)}
                                   className="min-w-0 flex-1 cursor-pointer"
                                 >
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <p className={'text-xs font-bold leading-snug ' + (
+                                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                    <p className={'text-xs font-bold leading-snug min-w-0 max-w-full [overflow-wrap:anywhere] break-words ' + (
                                       item.completed
                                         ? 'line-through text-zinc-500'
                                         : overdue
@@ -11378,16 +11380,16 @@ export default function App() {
                                       key={sub.id}
                                       type="button"
                                       onClick={() => handleToggleSubtask(item.id, sub.id)}
-                                      className="w-full flex items-center gap-2 text-left py-0.5"
+                                      className="w-full flex items-start gap-2 text-left py-0.5 min-w-0"
                                     >
-                                      <span className={'w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ' + (
+                                      <span className={'mt-0.5 w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ' + (
                                         sub.done
                                           ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
                                           : 'border-zinc-600 text-transparent'
                                       )}>
                                         <Check className="w-2.5 h-2.5" />
                                       </span>
-                                      <span className={'text-[11px] ' + (sub.done ? 'line-through text-zinc-500' : 'text-zinc-300')}>
+                                      <span className={'text-[11px] min-w-0 flex-1 [overflow-wrap:anywhere] break-words leading-snug ' + (sub.done ? 'line-through text-zinc-500' : 'text-zinc-300')}>
                                         {sub.text}
                                       </span>
                                     </button>
@@ -12548,9 +12550,9 @@ export default function App() {
                           const isInc = item.kind === 'income';
                           return (
                             <div key={item.id} className="space-y-1.5">
-                              <div className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2">
-                                <div className="flex items-start justify-between gap-2">
-                                  <span className={'text-xs font-bold leading-snug break-words flex-1 ' + (item.paid ? 'text-zinc-100' : 'text-zinc-200')}>
+                              <div className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2 overflow-hidden">
+                                <div className="flex items-start justify-between gap-2 min-w-0">
+                                  <span className={'text-xs font-bold leading-snug min-w-0 max-w-full [overflow-wrap:anywhere] break-words flex-1 ' + (item.paid ? 'text-zinc-100' : 'text-zinc-200')}>
                                     {item.title}
                                   </span>
                                   <div className="flex items-center gap-1.5 shrink-0">
