@@ -1652,7 +1652,7 @@ export default function App() {
 
   const handleAddSubscription = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    const cleanName = String(subNameDraft || '').trim().slice(0, 20);
+    const cleanName = String(subNameDraft || '').trim().slice(0, 26);
     if (!cleanName) return;
     const cleanedVal = String(subAmountDraft || '').replace(',', '.').replace(/[^0-9.]/g, '');
     const parsedVal = Math.min(MAX_SUBSCRIPTION_AMOUNT, parseFloat(cleanedVal));
@@ -1723,7 +1723,7 @@ export default function App() {
         if (s.id !== subId) return s;
         const isCustomSub = s.presetId === 'custom';
         const nextName = isCustomSub
-          ? String(editSubNameDraft || '').trim().slice(0, 20) || s.name
+          ? String(editSubNameDraft || '').trim().slice(0, 26) || s.name
           : s.name;
         return {
           ...s,
@@ -9487,8 +9487,8 @@ export default function App() {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="font-semibold text-base text-zinc-100 whitespace-nowrap truncate">
-                  {(state.profile.name || 'Atleta').slice(0, 16)}
+                <h1 className="font-semibold text-sm text-zinc-100 whitespace-nowrap truncate">
+                  {(state.profile.name || 'Atleta').slice(0, 20)}
                 </h1>
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 whitespace-nowrap shrink-0">
                   Semana {state.currentRotationWeek}
@@ -11814,8 +11814,8 @@ export default function App() {
                                 <input
                                   type="text"
                                   value={subNameDraft}
-                                  maxLength={20}
-                                  onChange={(e) => setSubNameDraft(e.target.value.slice(0, 20))}
+                                  maxLength={26}
+                                  onChange={(e) => setSubNameDraft(e.target.value.slice(0, 26))}
                                   placeholder="Serviço"
                                   className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                                   required
@@ -11867,39 +11867,39 @@ export default function App() {
                               return (
                                 <div key={sub.id} className="px-3 py-2 space-y-2">
                                   <div
-                                    className={'space-y-1.5 transition ' + (
+                                    className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
                                       isActive ? '' : 'opacity-55'
                                     )}
                                   >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                                        <SubscriptionBrandBadge
-                                          presetId={sub.presetId}
-                                          name={sub.name}
-                                          color={sub.color}
-                                          size="sm"
-                                        />
-                                        <span className="text-xs font-bold text-zinc-100 whitespace-nowrap truncate">
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                      <SubscriptionBrandBadge
+                                        presetId={sub.presetId}
+                                        name={sub.name}
+                                        color={sub.color}
+                                        size="sm"
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs font-bold text-zinc-100 whitespace-nowrap truncate">
                                           {sub.name}
-                                        </span>
+                                        </p>
+                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                          <span className="text-[11px] text-zinc-400 tabular-nums">
+                                            Dia {String(sub.billingDay || 10).padStart(2, '0')}
+                                          </span>
+                                          {!isActive && (
+                                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
+                                              Pausada
+                                            </span>
+                                          )}
+                                        </div>
                                       </div>
-                                      <span className="text-xs font-extrabold tabular-nums text-zinc-100 shrink-0">
-                                        {formatBRL(sub.amount)}
-                                      </span>
                                     </div>
 
-                                    <div className="flex items-center justify-between gap-2 pl-8">
-                                      <div className="flex items-center gap-1.5 min-w-0">
-                                        <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
-                                          Dia {String(sub.billingDay || 10).padStart(2, '0')}
-                                        </span>
-                                        {!isActive && (
-                                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0">
-                                            Pausada
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="flex items-center gap-1.5 shrink-0">
+                                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                                      <span className="text-xs font-extrabold tabular-nums text-zinc-100">
+                                        {formatBRL(sub.amount)}
+                                      </span>
+                                      <div className="flex items-center gap-1">
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -11911,7 +11911,7 @@ export default function App() {
                                           className={'p-1 rounded-lg border transition ' + (
                                             isEditingThis
                                               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                              : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-100'
+                                              : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
                                           )}
                                         >
                                           <Pencil className="w-3 h-3" />
@@ -11920,7 +11920,7 @@ export default function App() {
                                           type="button"
                                           onClick={() => handleToggleSubscriptionActive(sub.id)}
                                           title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
-                                          className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                                          className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
                                         >
                                           {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                                         </button>
@@ -11928,7 +11928,7 @@ export default function App() {
                                           type="button"
                                           onClick={() => handleDeleteSubscription(sub.id)}
                                           title="Excluir assinatura"
-                                          className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
+                                          className="p-1 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
                                         >
                                           <Trash2 className="w-3 h-3" />
                                         </button>
@@ -11942,8 +11942,8 @@ export default function App() {
                                         <input
                                           type="text"
                                           value={editSubNameDraft}
-                                          maxLength={20}
-                                          onChange={(e) => setEditSubNameDraft(e.target.value.slice(0, 20))}
+                                          maxLength={26}
+                                          onChange={(e) => setEditSubNameDraft(e.target.value.slice(0, 26))}
                                           placeholder="Nome da assinatura"
                                           className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
                                         />
@@ -16405,13 +16405,13 @@ export default function App() {
 
               <input
                 type="text"
-                maxLength={16}
+                maxLength={20}
                 placeholder="Nome e sobrenome"
                 value={state.profile.name}
                 onChange={(e) =>
                   setState((prev) => ({
                     ...prev,
-                    profile: { ...prev.profile, name: e.target.value.slice(0, 16) }
+                    profile: { ...prev.profile, name: e.target.value.slice(0, 20) }
                   }))
                 }
                 className="bg-transparent text-center font-bold text-lg text-zinc-100 border-b border-transparent focus:border-emerald-500 focus:outline-none pb-1"
