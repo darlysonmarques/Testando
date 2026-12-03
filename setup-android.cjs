@@ -1868,8 +1868,10 @@ import org.json.JSONObject;
 public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     private SensorManager sensorManager;
     private Sensor stepCounterSensor;
+    private Sensor stepDetectorSensor;
     private float latestStepCounter = -1f;
     private boolean stepListenerRegistered = false;
+    private boolean stepDetectorRegistered = false;
 
     @PluginMethod
     public void syncAlarms(PluginCall call) {
@@ -2162,28 +2164,60 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             if (sensorManager == null) {
                 sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
             }
-            if (sensorManager != null && stepCounterSensor == null) {
-                stepCounterSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+            if (sensorManager != null) {
+                if (stepCounterSensor == null) {
+                    stepCounterSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+                }
+                if (stepDetectorSensor == null) {
+                    stepDetectorSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+                }
+                if (stepCounterSensor != null && !stepListenerRegistered) {
+                    stepListenerRegistered = sensorManager.registerListener(
+                        this,
+                        stepCounterSensor,
+                        SensorManager.SENSOR_DELAY_FASTEST,
+                        0
+                    );
+                }
+                if (stepDetectorSensor != null && !stepDetectorRegistered) {
+                    stepDetectorRegistered = sensorManager.registerListener(
+                        this,
+                        stepDetectorSensor,
+                        SensorManager.SENSOR_DELAY_FASTEST,
+                        0
+                    );
+                }
+                if (stepListenerRegistered || stepDetectorRegistered) {
+                    try {
+                        sensorManager.flush(this);
+                    } catch (Exception ignored) {}
+                }
             }
-            if (stepCounterSensor != null && !stepListenerRegistered) {
-                stepListenerRegistered = sensorManager.registerListener(
-                    this,
-                    stepCounterSensor,
-                    SensorManager.SENSOR_DELAY_NORMAL
-                );
-            }
+            boolean hasCounter = stepCounterSensor != null && stepListenerRegistered;
+            boolean hasDetector = stepDetectorSensor != null && stepDetectorRegistered;
             JSObject ret = new JSObject();
-            ret.put("available", stepCounterSensor != null && stepListenerRegistered);
+            ret.put("available", hasCounter || hasDetector);
+            ret.put("hasCounter", hasCounter);
+            ret.put("hasDetector", hasDetector);
+            ret.put("counterTotal", latestStepCounter >= 0 ? Math.round(latestStepCounter) : -1);
             call.resolve(ret);
         } catch (Exception e) {
             JSObject ret = new JSObject();
             ret.put("available", false);
+            ret.put("hasCounter", false);
+            ret.put("hasDetector", false);
+            ret.put("counterTotal", -1);
             call.resolve(ret);
         }
     }
 
     @PluginMethod
     public void getSensorSteps(PluginCall call) {
+        if (sensorManager != null && (stepListenerRegistered || stepDetectorRegistered)) {
+            try {
+                sensorManager.flush(this);
+            } catch (Exception ignored) {}
+        }
         JSObject ret = new JSObject();
         ret.put("counterTotal", latestStepCounter >= 0 ? Math.round(latestStepCounter) : -1);
         call.resolve(ret);
@@ -2191,9 +2225,21 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event != null && event.sensor != null && event.sensor.getType() == Sensor.TYPE_STEP_COUNTER) {
+        if (event == null || event.sensor == null) return;
+        int type = event.sensor.getType();
+        if (type == Sensor.TYPE_STEP_DETECTOR) {
+            JSObject payload = new JSObject();
+            payload.put("delta", 1);
+            if (latestStepCounter >= 0) {
+                payload.put("counterTotal", Math.round(latestStepCounter));
+            }
+            notifyListeners("stepDetected", payload);
+        } else if (type == Sensor.TYPE_STEP_COUNTER) {
             if (event.values != null && event.values.length > 0) {
                 latestStepCounter = event.values[0];
+                JSObject payload = new JSObject();
+                payload.put("counterTotal", Math.round(latestStepCounter));
+                notifyListeners("stepCounterUpdate", payload);
             }
         }
     }
