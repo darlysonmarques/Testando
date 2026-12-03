@@ -9185,7 +9185,7 @@ export default function App() {
                         : 'bg-zinc-900 border-zinc-800 text-zinc-400'
                     )}
                   >
-                    {activeNote.pinned ? 'Fixa' : 'Fixar'}
+                    {activeNote.pinned ? 'Fixada' : 'Fixar'}
                   </button>
                   <button
                     type="button"
@@ -10707,16 +10707,9 @@ export default function App() {
                                 >
                                   <div className="flex items-start justify-between gap-2 min-w-0">
                                     <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                        {n.pinned && (
-                                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[10px] font-extrabold shrink-0">
-                                            Fixada
-                                          </span>
-                                        )}
-                                        <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug line-clamp-1">
-                                          {n.title || 'Sem título'}
-                                        </h4>
-                                      </div>
+                                      <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug line-clamp-1">
+                                        {n.title || 'Sem título'}
+                                      </h4>
                                       {n.content && (
                                         <p className="text-xs text-zinc-400 leading-relaxed mt-1 min-w-0 max-w-full [overflow-wrap:anywhere] break-words line-clamp-2">
                                           {n.content}
@@ -10750,7 +10743,7 @@ export default function App() {
                                             : 'bg-zinc-900 border-zinc-800 text-zinc-400'
                                         )}
                                       >
-                                        {n.pinned ? 'Fixa' : 'Fixar'}
+                                        {n.pinned ? 'Fixada' : 'Fixar'}
                                       </button>
                                       <button
                                         type="button"
