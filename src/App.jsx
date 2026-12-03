@@ -1888,6 +1888,13 @@ export default function App() {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [globalSearchCategory, setGlobalSearchCategory] = useState('all');
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarViewMonth, setCalendarViewMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
+  const [calendarFilter, setCalendarFilter] = useState('all');
   const [editingRoutineTemplateId, setEditingRoutineTemplateId] = useState(null);
   const [editTemplateName, setEditTemplateName] = useState('');
   const [editTemplateFocus, setEditTemplateFocus] = useState('');
@@ -9147,6 +9154,389 @@ export default function App() {
         );
       })()}
 
+      {calendarOpen && (() => {
+        const MONTH_NAMES = [
+          'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+          'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+        ];
+        const WEEKDAYS_MINI = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+        const { year, month } = calendarViewMonth;
+        const firstDayOfWeek = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const todayStr = getTodayKey();
+
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const makeDateKey = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+
+        const todosList = Array.isArray(state.todos) ? state.todos : [];
+        const alarmsList = Array.isArray(state.alarms) ? state.alarms : [];
+        const finEntries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
+        const subsList = Array.isArray(state.subscriptions) ? state.subscriptions : [];
+        const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
+        const rotWeek = state.currentRotationWeek || 'A';
+
+        const getWorkoutDateKey = (wl) => {
+          if (!wl) return '';
+          if (typeof wl.id === 'string' && wl.id.startsWith('wlog-')) {
+            const ts = parseInt(wl.id.slice(5), 10);
+            if (Number.isFinite(ts) && ts > 0) return getTodayKey(new Date(ts));
+          }
+          return '';
+        };
+
+        const getDayData = (dateKey) => {
+          const parts = dateKey.split('-');
+          const dNum = parseInt(parts[2], 10) || 1;
+          const dObj = new Date(parseInt(parts[0], 10), (parseInt(parts[1], 10) || 1) - 1, dNum);
+          const dow = dObj.getDay();
+
+          const dayTodos = todosList.filter((t) => t && t.dueDate === dateKey);
+
+          const dayAlarms = alarmsList.filter((al) => {
+            if (!al) return false;
+            if (al.scheduleMode === 'calendar') {
+              return Array.isArray(al.specificDates) && al.specificDates.includes(dateKey);
+            }
+            if (al.rotative) {
+              const targetDays = rotWeek === 'B' ? al.weekBDays : al.weekADays;
+              return Array.isArray(targetDays) && targetDays.includes(dow);
+            }
+            return Array.isArray(al.weekADays) && al.weekADays.includes(dow);
+          });
+
+          const dayFinances = finEntries.filter((f) => {
+            if (!f) return false;
+            if (f.dueDate === dateKey) return true;
+            if (f.date === dateKey) return true;
+            if (f.createdAt) {
+              try {
+                return getTodayKey(new Date(f.createdAt)) === dateKey;
+              } catch (e) {
+                return false;
+              }
+            }
+            return false;
+          });
+
+          const daySubs = subsList.filter((s) => s && s.active !== false && Number(s.billingDay) === dNum);
+          const dayWorkouts = wLogs.filter((wl) => getWorkoutDateKey(wl) === dateKey);
+
+          return { dayTodos, dayAlarms, dayFinances, daySubs, dayWorkouts };
+        };
+
+        const selectedData = getDayData(calendarSelectedDate);
+        const selParts = calendarSelectedDate.split('-');
+        const selLabel = selParts.length === 3
+          ? `${selParts[2]}/${selParts[1]}/${selParts[0]}`
+          : calendarSelectedDate;
+
+        const showTodos = calendarFilter === 'all' || calendarFilter === 'todos';
+        const showAlarms = calendarFilter === 'all' || calendarFilter === 'alarms';
+        const showFinances = calendarFilter === 'all' || calendarFilter === 'finances';
+        const showWorkouts = calendarFilter === 'all' || calendarFilter === 'workouts';
+
+        const visibleCount =
+          (showTodos ? selectedData.dayTodos.length : 0) +
+          (showAlarms ? selectedData.dayAlarms.length : 0) +
+          (showFinances ? selectedData.dayFinances.length + selectedData.daySubs.length : 0) +
+          (showWorkouts ? selectedData.dayWorkouts.length : 0);
+
+        const cells = [];
+        for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
+        for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+        const changeMonth = (delta) => {
+          const next = new Date(year, month + delta, 1);
+          setCalendarViewMonth({ year: next.getFullYear(), month: next.getMonth() });
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+            <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                    <Calendar className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Calendário</h3>
+                    <p className="text-[10px] text-zinc-400 truncate">
+                      Tarefas, alarmes, finanças e treinos
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      setCalendarSelectedDate(todayStr);
+                      setCalendarViewMonth({ year: now.getFullYear(), month: now.getMonth() });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-emerald-400 hover:border-emerald-500/40 transition"
+                  >
+                    Hoje
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCalendarOpen(false)}
+                    title="Fechar calendário"
+                    className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="px-4 pt-3 pb-2 flex items-center gap-1.5 overflow-x-auto shrink-0">
+                {[
+                  { id: 'all', label: 'Tudo' },
+                  { id: 'todos', label: 'Tarefas' },
+                  { id: 'alarms', label: 'Alarmes' },
+                  { id: 'finances', label: 'Finanças' },
+                  { id: 'workouts', label: 'Treinos' }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setCalendarFilter(f.id)}
+                    className={'px-3 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap transition ' + (
+                      calendarFilter === f.id
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+                <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => changeMonth(-1)}
+                      className="p-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-xs font-extrabold text-zinc-100 tracking-wide">
+                      {MONTH_NAMES[month]} {year}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => changeMonth(1)}
+                      className="p-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1 text-center">
+                    {WEEKDAYS_MINI.map((w, idx) => (
+                      <span key={idx} className="text-[10px] font-bold text-zinc-500 py-1">
+                        {w}
+                      </span>
+                    ))}
+                    {cells.map((dayNum, idx) => {
+                      if (!dayNum) return <div key={'e-' + idx} className="h-10" />;
+                      const dk = makeDateKey(year, month, dayNum);
+                      const isSel = dk === calendarSelectedDate;
+                      const isToday = dk === todayStr;
+                      const info = getDayData(dk);
+                      const hasT = showTodos && info.dayTodos.length > 0;
+                      const hasA = showAlarms && info.dayAlarms.length > 0;
+                      const hasF = showFinances && (info.dayFinances.length > 0 || info.daySubs.length > 0);
+                      const hasW = showWorkouts && info.dayWorkouts.length > 0;
+
+                      return (
+                        <button
+                          key={dk}
+                          type="button"
+                          onClick={() => setCalendarSelectedDate(dk)}
+                          className={'h-10 rounded-xl flex flex-col items-center justify-center gap-0.5 border transition ' + (
+                            isSel
+                              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200 font-extrabold'
+                              : isToday
+                                ? 'bg-zinc-800/80 border-zinc-700 text-zinc-100 font-bold'
+                                : 'bg-zinc-950/40 border-transparent text-zinc-300 hover:bg-zinc-900'
+                          )}
+                        >
+                          <span className="text-xs tabular-nums leading-none">{dayNum}</span>
+                          <div className="flex items-center gap-0.5 h-1.5">
+                            {hasT && <span className="w-1 h-1 rounded-full bg-emerald-400" />}
+                            {hasA && <span className="w-1 h-1 rounded-full bg-violet-400" />}
+                            {hasF && <span className="w-1 h-1 rounded-full bg-orange-400" />}
+                            {hasW && <span className="w-1 h-1 rounded-full bg-sky-400" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-zinc-100">
+                        {calendarSelectedDate === todayStr ? 'Hoje' : selLabel}
+                      </h4>
+                      <p className="text-[10px] text-zinc-500 tabular-nums">
+                        {calendarSelectedDate === todayStr ? selLabel + ' • ' : ''}{visibleCount} {visibleCount === 1 ? 'item' : 'itens'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTodoDueMode('custom');
+                          setTodoCustomDate(calendarSelectedDate);
+                          setActiveTab('today');
+                          if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
+                          setCalendarOpen(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-[11px] font-bold text-emerald-300 transition"
+                      >
+                        Nova tarefa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewAlarmMode('calendar');
+                          setNewAlarmDates([calendarSelectedDate]);
+                          setShowAddAlarm(true);
+                          setAlarmSubTab('alarms');
+                          setActiveTab('alarms');
+                          setCalendarOpen(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-violet-500/40 text-[11px] font-bold text-violet-300 transition"
+                      >
+                        Novo alarme
+                      </button>
+                    </div>
+                  </div>
+
+                  {visibleCount === 0 ? (
+                    <div className="bg-zinc-900/40 border border-zinc-800/70 rounded-2xl p-5 text-center">
+                      <p className="text-xs text-zinc-500">Nada agendado para esta data.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {showTodos && selectedData.dayTodos.map((t) => (
+                        <div
+                          key={'cal-todo-' + t.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleTodo(t.id)}
+                            className={'w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ' + (
+                              t.completed
+                                ? 'bg-emerald-500 border-emerald-500 text-zinc-950'
+                                : 'border-zinc-600 bg-zinc-950'
+                            )}
+                          >
+                            {t.completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <p className={'text-xs font-bold truncate ' + (t.completed ? 'line-through text-zinc-500' : 'text-zinc-100')}>
+                              {t.title}
+                            </p>
+                            <p className="text-[10px] text-emerald-400">
+                              Tarefa{t.dueTime ? ' • ' + t.dueTime : ''}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+
+                      {showAlarms && selectedData.dayAlarms.map((al) => (
+                        <div
+                          key={'cal-al-' + al.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-extrabold text-zinc-100 tabular-nums">
+                              {al.time} <span className="font-semibold text-zinc-300">• {al.label || 'Alarme'}</span>
+                            </p>
+                            <p className="text-[10px] text-violet-300">
+                              {al.scheduleMode === 'calendar' ? 'Alarme de data específica' : 'Alarme recorrente'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleAlarm(al.id)}
+                            className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
+                              al.enabled ? 'bg-emerald-500' : 'bg-zinc-800'
+                            )}
+                          >
+                            <div
+                              className={'w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
+                                al.enabled ? 'translate-x-4' : 'translate-x-0'
+                              )}
+                            />
+                          </button>
+                        </div>
+                      ))}
+
+                      {showFinances && selectedData.daySubs.map((s) => (
+                        <div
+                          key={'cal-sub-' + s.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-zinc-100 truncate">{s.name}</p>
+                            <p className="text-[10px] text-orange-300">Assinatura • vence dia {s.billingDay}</p>
+                          </div>
+                          <span className="text-xs font-extrabold text-orange-300 tabular-nums shrink-0">
+                            R$ {Number(s.amount || 0).toFixed(2).replace('.', ',')}
+                          </span>
+                        </div>
+                      ))}
+
+                      {showFinances && selectedData.dayFinances.map((f) => (
+                        <div
+                          key={'cal-fin-' + f.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-zinc-100 truncate">{f.title}</p>
+                            <p className="text-[10px] text-orange-300">
+                              {f.kind === 'income' ? 'Entrada financeira' : 'Despesa'}
+                            </p>
+                          </div>
+                          <span className={'text-xs font-extrabold tabular-nums shrink-0 ' + (
+                            f.kind === 'income' ? 'text-emerald-400' : 'text-rose-400'
+                          )}>
+                            {f.kind === 'income' ? '+' : '-'}R$ {Number(f.amount || 0).toFixed(2).replace('.', ',')}
+                          </span>
+                        </div>
+                      ))}
+
+                      {showWorkouts && selectedData.dayWorkouts.map((wl) => (
+                        <div
+                          key={'cal-wl-' + wl.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-zinc-100 truncate">{wl.routineName || 'Treino concluído'}</p>
+                            <p className="text-[10px] text-sky-300">
+                              Treino concluído{wl.totalVolumeKg ? ' • ' + wl.totalVolumeKg + ' kg' : ''}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {activeNoteId && (() => {
         const activeNote = (Array.isArray(state.notes) ? state.notes : []).find((x) => x.id === activeNoteId);
         if (!activeNote) return null;
@@ -9761,9 +10151,24 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                const todayStr = getTodayKey();
+                const now = new Date();
+                setCalendarSelectedDate(todayStr);
+                setCalendarViewMonth({ year: now.getFullYear(), month: now.getMonth() });
+                setCalendarOpen(true);
+              }}
+              aria-label="Calendário"
+              title="Calendário"
+              className="w-9 h-9 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
+            >
+              <Calendar className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setGlobalSearchOpen(true)}
-              aria-label="Busca global"
-              title="Busca global"
+              aria-label="Busca"
+              title="Busca"
               className="w-9 h-9 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
             >
               <Search className="w-4 h-4" />
