@@ -3288,6 +3288,9 @@ export default function App() {
   const [activeSession, setActiveSession] = useState(null);
   const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
   const [showSessionSetLegend, setShowSessionSetLegend] = useState(false);
+  const [showWorkoutCompare, setShowWorkoutCompare] = useState(false);
+  const [compareBaseLogId, setCompareBaseLogId] = useState('');
+  const [compareTargetLogId, setCompareTargetLogId] = useState('');
   const sessionSetSwipeRef = React.useRef({ setId: null, startX: 0, startY: 0 }); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, activeRestSetId, exercises }
   const [workoutCelebration, setWorkoutCelebration] = useState(null);
   const [rirDrafts, setRirDrafts] = useState({}); // { [setId]: string }
@@ -3901,14 +3904,23 @@ export default function App() {
   const [swElapsedMs, setSwElapsedMs] = useState(0);
   const [swStartedAt, setSwStartedAt] = useState(null);
   const [swLaps, setSwLaps] = useState([]);
-  // Countdown timer state
-  const [cdDurationSec, setCdDurationSec] = useState(300);
-  const [cdRemainingMs, setCdRemainingMs] = useState(300000);
+  // Countdown timer state (persists last chosen duration)
+  const initialSavedCdSec = (() => {
+    try {
+      const raw = localStorage.getItem('apexpulse_cd_duration_sec');
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 7200) {
+        return Math.round(parsed);
+      }
+    } catch {}
+    return 300;
+  })();
+  const [cdDurationSec, setCdDurationSec] = useState(initialSavedCdSec);
+  const [cdRemainingMs, setCdRemainingMs] = useState(initialSavedCdSec * 1000);
   const [cdRunning, setCdRunning] = useState(false);
   const [cdEndsAt, setCdEndsAt] = useState(null);
-  const [cdCustomMin, setCdCustomMin] = useState('5');
-  const [cdCustomSec, setCdCustomSec] = useState('0');
-  const [cdFinishedBanner, setCdFinishedBanner] = useState(false);
+  const [cdCustomMin, setCdCustomMin] = useState(String(Math.floor(initialSavedCdSec / 60)));
+  const [cdCustomSec, setCdCustomSec] = useState(String(initialSavedCdSec % 60));
   const [cdSoundEnabled, setCdSoundEnabled] = useState(() => {
     try {
       const saved = localStorage.getItem('apexpulse_cd_sound_enabled');
@@ -4063,9 +4075,6 @@ export default function App() {
             setCdRemainingMs(nextCdRem);
             setCdRunning(nextCdRunning);
             setCdEndsAt(nextCdRunning && nextCdEnd > 0 ? nextCdEnd : null);
-            if (info.cdFinished) {
-              setCdFinishedBanner(true);
-            }
           });
         }
       } catch {}
@@ -4095,7 +4104,6 @@ export default function App() {
         setCdRemainingMs(0);
         setCdRunning(false);
         setCdEndsAt(null);
-        setCdFinishedBanner(true);
         try {
           LocalNotifications.cancel({ notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }] });
         } catch {}
@@ -12517,24 +12525,13 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setWorkoutShareAnimTick((prev) => prev + 1)}
-                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                >
-                  <Repeat className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                  <span>Repetir Animação</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setWorkoutSharePreviewLog(null)}
-                  className="py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                >
-                  <span>Fechar</span>
-                </button>
-              </div>
+                            <button
+                type="button"
+                onClick={() => setWorkoutSharePreviewLog(null)}
+                className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                <span>Fechar</span>
+              </button>
             </div>
           </div>
         );
@@ -17703,6 +17700,212 @@ export default function App() {
 
             {workoutSubTab === 'history' ? (
               <div className="space-y-4">
+                {(state.workoutLogs || []).length >= 2 && (() => {
+                  const logs = state.workoutLogs || [];
+                  const targetLog = logs.find((l) => l.id === compareTargetLogId) || logs[0];
+                  const fallbackBase =
+                    logs.find((l) => l.id !== targetLog?.id && l.routineName === targetLog?.routineName) ||
+                    logs.find((l) => l.id !== targetLog?.id) ||
+                    logs[1];
+                  const baseLog =
+                    logs.find((l) => l.id === compareBaseLogId && l.id !== targetLog?.id) || fallbackBase;
+
+                  const volDiff = (Number(targetLog?.totalVolumeKg) || 0) - (Number(baseLog?.totalVolumeKg) || 0);
+                  const prDiff = (Number(targetLog?.prsCount) || 0) - (Number(baseLog?.prsCount) || 0);
+
+                  const exerciseNamesSet = new Set();
+                  (baseLog?.exerciseSummaries || []).forEach((e) => exerciseNamesSet.add(e.name));
+                  (targetLog?.exerciseSummaries || []).forEach((e) => exerciseNamesSet.add(e.name));
+                  const comparedExerciseNames = Array.from(exerciseNamesSet);
+
+                  const formatSigned = (num, suffix = '') => {
+                    if (num > 0) return `+${num}${suffix}`;
+                    if (num < 0) return `${num}${suffix}`;
+                    return `0${suffix}`;
+                  };
+
+                  return (
+                    <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <SlidersHorizontal className="w-4 h-4 text-sky-400" />
+                          <div>
+                            <h3 className="text-xs font-bold text-zinc-100">Comparar treinos</h3>
+                            <p className="text-[10px] text-zinc-400">
+                              Evolução de carga, volume e duração entre sessões
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!showWorkoutCompare && logs.length >= 2) {
+                              const defaultTarget = logs[0];
+                              const defaultBase =
+                                logs.find((l) => l.id !== defaultTarget.id && l.routineName === defaultTarget.routineName) ||
+                                logs[1];
+                              setCompareTargetLogId(defaultTarget.id);
+                              setCompareBaseLogId(defaultBase.id);
+                            }
+                            setShowWorkoutCompare((prev) => !prev);
+                          }}
+                          className={
+                            'px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ' +
+                            (showWorkoutCompare
+                              ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
+                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:text-white')
+                          }
+                        >
+                          {showWorkoutCompare ? 'Fechar' : 'Comparar'}
+                        </button>
+                      </div>
+
+                      {showWorkoutCompare && targetLog && baseLog && (
+                        <div className="space-y-3 pt-1 border-t border-zinc-800/80">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-semibold text-zinc-400 block">
+                                Treino anterior (base)
+                              </span>
+                              <div className="relative flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-[11px] text-zinc-200">
+                                <span className="truncate pr-1 font-semibold">
+                                  #{baseLog.workoutNumber} • {baseLog.routineName}
+                                </span>
+                                <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                <select
+                                  aria-label="Selecionar treino base"
+                                  value={baseLog.id}
+                                  onChange={(e) => setCompareBaseLogId(e.target.value)}
+                                  className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                                >
+                                  {logs
+                                    .filter((l) => l.id !== targetLog.id)
+                                    .map((l) => (
+                                      <option key={'cmp_base_' + l.id} value={l.id}>
+                                        #{l.workoutNumber} - {l.routineName} ({l.totalVolumeKg} kg)
+                                      </option>
+                                    ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-semibold text-zinc-400 block">
+                                Treino comparado
+                              </span>
+                              <div className="relative flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-[11px] text-zinc-200">
+                                <span className="truncate pr-1 font-semibold">
+                                  #{targetLog.workoutNumber} • {targetLog.routineName}
+                                </span>
+                                <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                <select
+                                  aria-label="Selecionar treino comparado"
+                                  value={targetLog.id}
+                                  onChange={(e) => setCompareTargetLogId(e.target.value)}
+                                  className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                                >
+                                  {logs
+                                    .filter((l) => l.id !== baseLog.id)
+                                    .map((l) => (
+                                      <option key={'cmp_tgt_' + l.id} value={l.id}>
+                                        #{l.workoutNumber} - {l.routineName} ({l.totalVolumeKg} kg)
+                                      </option>
+                                    ))}
+                                </select>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
+                            <div>
+                              <span className="text-[10px] text-zinc-400 block">Volume total</span>
+                              <strong className="text-zinc-100 font-bold block">
+                                {targetLog.totalVolumeKg} kg
+                              </strong>
+                              <span
+                                className={
+                                  'text-[10px] font-bold ' +
+                                  (volDiff > 0
+                                    ? 'text-emerald-400'
+                                    : volDiff < 0
+                                    ? 'text-rose-400'
+                                    : 'text-zinc-500')
+                                }
+                              >
+                                {formatSigned(volDiff, ' kg')}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] text-zinc-400 block">Duração</span>
+                              <strong className="text-zinc-100 font-bold block">
+                                {formatDurationSummary(targetLog.elapsedSeconds)}
+                              </strong>
+                              <span className="text-[10px] font-semibold text-zinc-400">
+                                vs {formatDurationSummary(baseLog.elapsedSeconds)}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] text-zinc-400 block">Recordes</span>
+                              <strong className="text-amber-300 font-bold block">
+                                {targetLog.prsCount || 0} PRs
+                              </strong>
+                              <span
+                                className={
+                                  'text-[10px] font-bold ' +
+                                  (prDiff > 0 ? 'text-emerald-400' : 'text-zinc-500')
+                                }
+                              >
+                                {formatSigned(prDiff, ' PR')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {comparedExerciseNames.length > 0 && (
+                            <div className="space-y-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Comparativo por exercício
+                              </span>
+                              <div className="space-y-1.5">
+                                {comparedExerciseNames.map((exName) => {
+                                  const bEx = (baseLog.exerciseSummaries || []).find((e) => e.name === exName);
+                                  const tEx = (targetLog.exerciseSummaries || []).find((e) => e.name === exName);
+                                  return (
+                                    <div
+                                      key={'cmp_ex_' + exName}
+                                      className="bg-zinc-950/75 border border-zinc-800/70 rounded-xl px-3 py-2 text-xs space-y-1"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-semibold text-zinc-100 truncate">{exName}</span>
+                                        {tEx?.isPR && (
+                                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9px] font-extrabold shrink-0">
+                                            PR
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                                        <div className="text-zinc-400 truncate">
+                                          <span className="text-zinc-500">#{baseLog.workoutNumber}: </span>
+                                          <span>{bEx && bEx.wasDone ? `${bEx.setsCount}× (${bEx.bestSetLabel})` : '—'}</span>
+                                        </div>
+                                        <div className="text-zinc-200 font-semibold truncate text-right">
+                                          <span className="text-zinc-500 font-normal">#{targetLog.workoutNumber}: </span>
+                                          <span>{tEx && tEx.wasDone ? `${tEx.setsCount}× (${tEx.bestSetLabel})` : '—'}</span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {(state.workoutLogs || []).length > 0 ? (
                   (state.workoutLogs || []).map((log) => (
                     <div
@@ -18216,13 +18419,6 @@ export default function App() {
                       <span>Editar</span>
                     </button>
                     <button
-                      onClick={resetWorkoutChecks}
-                      title="Reiniciar séries"
-                      className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                    <button
                       onClick={() => setShowExercisePicker(!showExercisePicker)}
                       className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-emerald-400 text-xs font-semibold flex items-center gap-1"
                     >
@@ -18576,9 +18772,11 @@ export default function App() {
 
               const applyTimerSeconds = (secVal) => {
                 const clamped = Math.max(5, Math.min(7200, Math.round(secVal)));
+                try {
+                  localStorage.setItem('apexpulse_cd_duration_sec', String(clamped));
+                } catch {}
                 setCdRunning(false);
                 setCdEndsAt(null);
-                setCdFinishedBanner(false);
                 setCdDurationSec(clamped);
                 setCdRemainingMs(clamped * 1000);
                 syncCountdownSystemNotifications(false, null);
@@ -18619,19 +18817,6 @@ export default function App() {
                       {cdSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                     </button>
                   </div>
-
-                  {cdFinishedBanner && (
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200 font-bold">
-                      <span>Tempo encerrado!</span>
-                      <button
-                        type="button"
-                        onClick={() => setCdFinishedBanner(false)}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-extrabold text-[11px]"
-                      >
-                        OK
-                      </button>
-                    </div>
-                  )}
 
                   <div className="bg-zinc-950 border border-zinc-800/80 rounded-2xl py-6 px-4 text-center space-y-3">
                     <span className="block text-4xl font-extrabold tabular-nums tracking-tight text-zinc-100">
@@ -18706,8 +18891,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        setCdFinishedBanner(false);
-                        if (cdRunning) {
+                                if (cdRunning) {
                           setCdRemainingMs(Math.max(0, cdEndsAt - Date.now()));
                           setCdRunning(false);
                           setCdEndsAt(null);
@@ -18737,8 +18921,7 @@ export default function App() {
                       onClick={() => {
                         setCdRunning(false);
                         setCdEndsAt(null);
-                        setCdFinishedBanner(false);
-                        setCdRemainingMs(cdDurationSec * 1000);
+                                setCdRemainingMs(cdDurationSec * 1000);
                         syncCountdownSystemNotifications(false, null);
                       }}
                       className="py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
