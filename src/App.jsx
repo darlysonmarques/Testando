@@ -3287,6 +3287,7 @@ export default function App() {
   const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'history'
   const [activeSession, setActiveSession] = useState(null);
   const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
+  const [showSessionSetLegend, setShowSessionSetLegend] = useState(false);
   const sessionSetSwipeRef = React.useRef({ setId: null, startX: 0, startY: 0 }); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, activeRestSetId, exercises }
   const [workoutCelebration, setWorkoutCelebration] = useState(null);
   const [rirDrafts, setRirDrafts] = useState({}); // { [setId]: string }
@@ -4090,6 +4091,7 @@ export default function App() {
         try {
           LocalNotifications.cancel({ notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }] });
         } catch {}
+        playWorkoutSoundFx('timer_end');
         try {
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
             navigator.vibrate([300, 150, 300, 150, 400]);
@@ -9252,48 +9254,79 @@ export default function App() {
     };
   }, []);
 
-  const playWorkoutSoundFx = (type) => {
+  const fxAudioCtxRef = useRef(null);
+
+  const getOrUnlockFxAudioCtx = () => {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const now = ctx.currentTime;
+      if (!AudioCtx) return null;
+      if (!fxAudioCtxRef.current || fxAudioCtxRef.current.state === 'closed') {
+        fxAudioCtxRef.current = new AudioCtx();
+      }
+      if (fxAudioCtxRef.current.state === 'suspended') {
+        fxAudioCtxRef.current.resume().catch(() => {});
+      }
+      return fxAudioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
 
-      const scheduleTone = (freq, startOffset, duration, gainPeak = 0.14, wave = 'triangle') => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = wave;
-        osc.frequency.setValueAtTime(freq, now + startOffset);
-        gain.gain.setValueAtTime(0.0001, now + startOffset);
-        gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + startOffset);
-        osc.stop(now + startOffset + duration + 0.03);
+  const playWorkoutSoundFx = (type) => {
+    try {
+      const ctx = getOrUnlockFxAudioCtx();
+      if (!ctx) return;
+
+      const renderNotes = () => {
+        const now = ctx.currentTime + 0.01;
+        const scheduleTone = (freq, startOffset, duration, gainPeak = 0.18, wave = 'triangle') => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.0001, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration + 0.03);
+        };
+
+        if (type === 'start') {
+          // Arranque firme de início de treino (dupla ascendente com harmônico)
+          scheduleTone(523.25, 0.0, 0.16, 0.18, 'triangle');
+          scheduleTone(783.99, 0.12, 0.26, 0.21, 'triangle');
+          scheduleTone(1046.5, 0.12, 0.24, 0.09, 'sine');
+        } else if (type === 'cancel') {
+          // Tom curto descendente ao encerrar/descartar sessão
+          scheduleTone(587.33, 0.0, 0.13, 0.14, 'triangle');
+          scheduleTone(440.0, 0.11, 0.18, 0.14, 'triangle');
+        } else if (type === 'rest_end') {
+          // Aviso duplo limpo quando o descanso termina
+          scheduleTone(880, 0.0, 0.14, 0.17, 'sine');
+          scheduleTone(1046.5, 0.18, 0.24, 0.19, 'sine');
+        } else if (type === 'timer_end') {
+          // Toque digital rítmico de 3 pulsos duplos para o Temporizador
+          [0.0, 0.36, 0.72].forEach((offset) => {
+            scheduleTone(987.77, offset, 0.1, 0.2, 'sine');
+            scheduleTone(1318.51, offset + 0.12, 0.14, 0.22, 'triangle');
+          });
+        } else if (type === 'complete') {
+          // Fanfarra de conquista ao encerrar/concluir o treino
+          scheduleTone(523.25, 0.0, 0.16, 0.18, 'triangle');
+          scheduleTone(659.25, 0.12, 0.16, 0.18, 'triangle');
+          scheduleTone(783.99, 0.24, 0.18, 0.2, 'triangle');
+          scheduleTone(1046.5, 0.38, 0.44, 0.24, 'triangle');
+          scheduleTone(1318.51, 0.38, 0.44, 0.1, 'sine');
+        }
       };
 
-      if (type === 'start') {
-        // Arranque firme de início de treino
-        scheduleTone(523.25, 0.0, 0.14, 0.13, 'triangle');
-        scheduleTone(659.25, 0.11, 0.2, 0.15, 'triangle');
-      } else if (type === 'rest_end') {
-        // Aviso duplo limpo quando o descanso termina
-        scheduleTone(880, 0.0, 0.14, 0.15, 'sine');
-        scheduleTone(1046.5, 0.18, 0.24, 0.17, 'sine');
-      } else if (type === 'complete') {
-        // Fanfarra curta de conquista ao concluir o treino
-        scheduleTone(523.25, 0.0, 0.16, 0.15, 'triangle');
-        scheduleTone(659.25, 0.12, 0.16, 0.15, 'triangle');
-        scheduleTone(783.99, 0.24, 0.18, 0.16, 'triangle');
-        scheduleTone(1046.5, 0.38, 0.42, 0.2, 'triangle');
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(renderNotes).catch(() => {});
+      } else {
+        renderNotes();
       }
-
-      setTimeout(() => {
-        try {
-          ctx.close();
-        } catch {}
-      }, 1400);
     } catch {}
   };
 
@@ -9495,6 +9528,8 @@ export default function App() {
   };
 
   const cancelActiveWorkoutSession = () => {
+    playWorkoutSoundFx('cancel');
+    setShowSessionSetLegend(false);
     setActiveSession(null);
     triggerToast('Treino descartado');
   };
@@ -18530,9 +18565,20 @@ export default function App() {
                       <AlarmClock className="w-4 h-4 text-emerald-400" />
                       <h2 className="font-semibold text-sm text-zinc-100">Temporizador</h2>
                     </div>
-                    <span className="text-[11px] text-zinc-400 tabular-nums">
-                      Duração: {Math.floor(cdDurationSec / 60)}m {cdDurationSec % 60 > 0 ? `${cdDurationSec % 60}s` : ''}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => playWorkoutSoundFx('timer_end')}
+                        title="Ouvir toque do temporizador"
+                        className="px-2 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-emerald-300 flex items-center gap-1 transition"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>Toque</span>
+                      </button>
+                      <span className="text-[11px] text-zinc-400 tabular-nums">
+                        {Math.floor(cdDurationSec / 60)}m {cdDurationSec % 60 > 0 ? `${cdDurationSec % 60}s` : ''}
+                      </span>
+                    </div>
                   </div>
 
                   {cdFinishedBanner && (
@@ -18628,6 +18674,7 @@ export default function App() {
                           setCdEndsAt(null);
                           syncCountdownSystemNotifications(false, null);
                         } else {
+                          getOrUnlockFxAudioCtx();
                           const startFrom = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
                           const targetEnd = Date.now() + startFrom;
                           setCdRemainingMs(startFrom);
@@ -20357,23 +20404,93 @@ export default function App() {
 
             {/* Corpo da sessão */}
             <div className="p-4 space-y-5 flex-1">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-xl font-extrabold text-zinc-100">
-                    {activeSession.routineName}
-                  </h2>
-                  <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
-                    {activeSession.routineFocus} • {formatDurationCompact(activeSession.elapsedSeconds)}
-                  </p>
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="text-xl font-extrabold text-zinc-100 truncate">
+                      {activeSession.routineName}
+                    </h2>
+                    <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
+                      {activeSession.routineFocus} • {formatDurationCompact(activeSession.elapsedSeconds)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowSessionSetLegend((prev) => !prev)}
+                      title="O que significa AQ, SV e F"
+                      aria-label="Explicação de AQ, SV e F"
+                      className={
+                        'p-1.5 rounded-xl border transition ' +
+                        (showSessionSetLegend
+                          ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                      }
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={cancelActiveWorkoutSession}
+                      className="px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={cancelActiveWorkoutSession}
-                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] font-semibold"
-                >
-                  Cancelar
-                </button>
+                {showSessionSetLegend && (
+                  <div className="bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+                        Tipos de série
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowSessionSetLegend(false)}
+                        aria-label="Fechar legenda"
+                        className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 text-[11px] text-zinc-300">
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 font-extrabold text-[10px] shrink-0">
+                          AQ
+                        </span>
+                        <span>
+                          <strong className="text-zinc-100">Aquecimento:</strong> série preparatória para ativar articulação e musculatura.
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-violet-300 font-extrabold text-[10px] shrink-0">
+                          SV
+                        </span>
+                        <span>
+                          <strong className="text-zinc-100">Série válida:</strong> série principal de trabalho considerada no volume.
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-400 font-extrabold text-[10px] shrink-0">
+                          F
+                        </span>
+                        <span>
+                          <strong className="text-zinc-100">Falha:</strong> série levada até a falha muscular (RIR 0).
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-zinc-400 pt-1 border-t border-zinc-800/80">
+                      Toque na sigla da série para alternar entre AQ, SV e F.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {activeSession.exercises.map((ex) => (
