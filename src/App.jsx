@@ -69,7 +69,7 @@ import {
   HelpCircle,
   Gamepad2,
 } from 'lucide-react';
-import CheckersGame from './CheckersGame.jsx';
+import GamesHub from './GamesHub';
 
 const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.5' }) => {
   if (categoryId === 'rotina') {
@@ -1892,13 +1892,13 @@ export default function App() {
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [globalSearchCategory, setGlobalSearchCategory] = useState('all');
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [calendarViewMonth, setCalendarViewMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
   const [calendarFilter, setCalendarFilter] = useState('all');
-  const [gamesOpen, setGamesOpen] = useState(false);
   const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
   const [calendarEventTitle, setCalendarEventTitle] = useState('');
   const [calendarEventTime, setCalendarEventTime] = useState('09:00');
@@ -9180,38 +9180,7 @@ export default function App() {
         );
       })()}
 
-      {gamesOpen && (
-        <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
-          <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                  <Gamepad2 className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos Offline</h3>
-                  <p className="text-[10px] text-zinc-400 truncate">
-                    Damas • IA (Fácil, Médio, Difícil) e 2P
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setGamesOpen(false)}
-                title="Fechar jogos"
-                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-4 py-4">
-              <CheckersGame />
-            </div>
-          </div>
-        </div>
-      )}
+      {gamesOpen && <GamesHub onClose={() => setGamesOpen(false)} />}
 
       {calendarOpen && (() => {
         const MONTH_NAMES = [
