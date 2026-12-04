@@ -3514,6 +3514,14 @@ export default function App() {
   const [financeAlarmEnabled, setFinanceAlarmEnabled] = useState(false);
   const [financeAlarmTime, setFinanceAlarmTime] = useState('09:00');
   const [financeAlarmAdvance, setFinanceAlarmAdvance] = useState('same_day'); // 'same_day' | '1_day_before'
+  const [financeIncomeDate, setFinanceIncomeDate] = useState(() => getTodayKey());
+  const [financeIncomeTime, setFinanceIncomeTime] = useState(() => {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  });
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryColor, setNewCategoryColor] = useState('cyan');
   const [financeStatusFilter, setFinanceStatusFilter] = useState('all'); // 'all' | 'pending' | 'paid' | 'overdue'
   const [editingFinanceId, setEditingFinanceId] = useState(null);
   const [editFinanceTitle, setEditFinanceTitle] = useState('');
@@ -5076,6 +5084,32 @@ export default function App() {
     { id: 'objetivo', label: 'Projetos', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' }
   ];
 
+  const CUSTOM_CATEGORY_PALETTE = [
+    { id: 'cyan', label: 'Ciano', badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30', dot: '#22D3EE' },
+    { id: 'violet', label: 'Violeta', badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30', dot: '#A78BFA' },
+    { id: 'amber', label: 'Âmbar', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', dot: '#FBBF24' },
+    { id: 'emerald', label: 'Verde', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' },
+    { id: 'pink', label: 'Rosa', badge: 'bg-pink-500/15 text-pink-300 border-pink-500/30', dot: '#F472B6' },
+    { id: 'indigo', label: 'Índigo', badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30', dot: '#818CF8' }
+  ];
+
+  const getFinanceCategoriesList = (finObj) => {
+    const customList = Array.isArray(finObj?.customCategories) ? finObj.customCategories : [];
+    const mappedCustom = customList
+      .filter((c) => c && c.id && c.label)
+      .map((c) => {
+        const pal = CUSTOM_CATEGORY_PALETTE.find((p) => p.id === c.colorId) || CUSTOM_CATEGORY_PALETTE[0];
+        return {
+          id: String(c.id),
+          label: String(c.label).trim().slice(0, 22),
+          badge: pal.badge,
+          dot: c.dot || pal.dot,
+          isCustom: true
+        };
+      });
+    return [...FINANCE_EXPENSE_TYPES, ...mappedCustom];
+  };
+
   const FINANCE_PRIORITIES = [
     { id: 'high', label: 'Alta', hint: 'Urgente / Não pode faltar', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30', bar: '#FB7185' },
     { id: 'medium', label: 'Média', hint: 'Planejada / Ajustável', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: '#FBBF24' },
@@ -5217,6 +5251,52 @@ export default function App() {
     }
   };
 
+  const handleCreateCustomFinanceCategory = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const label = String(newCategoryName || '').trim().replace(/\s+/g, ' ').slice(0, 22);
+    if (!label) {
+      triggerToast('Digite o nome da categoria');
+      return;
+    }
+    const allCats = getFinanceCategoriesList(state.finances);
+    const duplicate = allCats.find((c) => c.label.toLowerCase() === label.toLowerCase());
+    if (duplicate) {
+      setFinanceExpenseType(duplicate.id);
+      setNewCategoryName('');
+      setNewCategoryOpen(false);
+      triggerToast('Categoria já existia e foi selecionada');
+      return;
+    }
+    const slug = label
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '') || 'cat';
+    const uniqueId = 'custom_' + slug + '_' + Date.now().toString(36).slice(-4);
+    const pal = CUSTOM_CATEGORY_PALETTE.find((p) => p.id === newCategoryColor) || CUSTOM_CATEGORY_PALETTE[0];
+
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
+      const existingCustom = Array.isArray(currentFin.customCategories) ? currentFin.customCategories : [];
+      return {
+        ...prev,
+        finances: {
+          ...currentFin,
+          customCategories: [
+            ...existingCustom,
+            { id: uniqueId, label, colorId: pal.id, dot: pal.dot }
+          ]
+        }
+      };
+    });
+
+    setFinanceExpenseType(uniqueId);
+    setNewCategoryName('');
+    setNewCategoryOpen(false);
+    triggerToast('Categoria criada');
+  };
+
   const handleAddFinanceEntry = (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const cleaned = String(financeAmount || '').replace(',', '.').replace(/[^0-9.]/g, '');
@@ -5230,20 +5310,44 @@ export default function App() {
       return;
     }
     const amount = Number(rawAmount.toFixed(2));
+    const allCategories = getFinanceCategoriesList(state.finances);
     const cleanTitle = (financeTitle || '').trim().slice(0, 40) || (
       financeKind === 'income'
         ? 'Entrada'
-        : FINANCE_EXPENSE_TYPES.find((t) => t.id === financeExpenseType)?.label || 'Despesa'
+        : allCategories.find((t) => t.id === financeExpenseType)?.label || 'Despesa'
     );
     const now = new Date();
     const todayStr = getTodayKey(now);
+    const curHHMM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    const cleanIncomeDate = financeKind === 'income' && /^\d{4}-\d{2}-\d{2}$/.test(financeIncomeDate || '')
+      ? financeIncomeDate
+      : todayStr;
+    const cleanIncomeTime = financeKind === 'income' && /^\d{2}:\d{2}$/.test(financeIncomeTime || '')
+      ? financeIncomeTime
+      : curHHMM;
+
     const cleanDueDate = financeKind === 'expense' && /^\d{4}-\d{2}-\d{2}$/.test(financeDueDate || '')
       ? financeDueDate
       : '';
-    const targetMonth = cleanDueDate
-      ? cleanDueDate.slice(0, 7)
-      : (financeMonthFilter || todayStr.slice(0, 7));
-    const dateKey = cleanDueDate || (targetMonth === todayStr.slice(0, 7) ? todayStr : `${targetMonth}-01`);
+
+    const targetMonth = financeKind === 'income'
+      ? cleanIncomeDate.slice(0, 7)
+      : (cleanDueDate
+          ? cleanDueDate.slice(0, 7)
+          : (financeMonthFilter || todayStr.slice(0, 7)));
+
+    const dateKey = financeKind === 'income'
+      ? cleanIncomeDate
+      : (cleanDueDate || (targetMonth === todayStr.slice(0, 7) ? todayStr : `${targetMonth}-01`));
+
+    const entryTime = financeKind === 'income' ? cleanIncomeTime : curHHMM;
+    const [incH, incM] = entryTime.split(':').map((n) => parseInt(n, 10) || 0);
+    const [dy, dm, dd] = dateKey.split('-').map((n) => parseInt(n, 10) || 0);
+    const entryTimestamp = dy && dm && dd
+      ? new Date(dy, dm - 1, dd, incH, incM, now.getSeconds()).getTime()
+      : Date.now();
+
     const cleanAlarmTime = /^\d{2}:\d{2}$/.test(financeAlarmTime || '') ? financeAlarmTime : '09:00';
     const hasExclusiveAlarm = financeKind === 'expense' && Boolean(financeAlarmEnabled);
     if (hasExclusiveAlarm) {
@@ -5280,11 +5384,13 @@ export default function App() {
       alarmLastFiredKey: '',
       paid: financeKind === 'income' ? true : !cleanDueDate,
       date: dateKey,
+      time: entryTime,
+      createdAt: entryTimestamp,
       monthKey: targetMonth
     };
 
     setState((prev) => {
-      const currentFin = prev.finances || { totalBalance: 0, entries: [] };
+      const currentFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
       const prevTotal = Number(currentFin.totalBalance) || 0;
       const nextTotal = financeKind === 'income'
         ? Number((prevTotal + newEntry.amount).toFixed(2))
@@ -5292,6 +5398,7 @@ export default function App() {
       return {
         ...prev,
         finances: {
+          ...currentFin,
           totalBalance: nextTotal,
           entries: [newEntry, ...(Array.isArray(currentFin.entries) ? currentFin.entries : [])]
         }
@@ -5308,6 +5415,11 @@ export default function App() {
     setFinanceAlarmEnabled(false);
     setFinanceAlarmTime('09:00');
     setFinanceAlarmAdvance('same_day');
+    const resetNow = new Date();
+    setFinanceIncomeDate(getTodayKey(resetNow));
+    setFinanceIncomeTime(
+      String(resetNow.getHours()).padStart(2, '0') + ':' + String(resetNow.getMinutes()).padStart(2, '0')
+    );
     triggerToast(
       financeKind === 'income'
         ? 'Entrada adicionada'
@@ -5665,7 +5777,7 @@ export default function App() {
       if (feTime !== timeHHMM) continue;
       const feTriggerDate = getFinanceAlarmTriggerDateKey(fe, fe.date || targetDate);
       if (feTriggerDate === targetDate || (!fe.dueDate && !fe.recurring)) {
-        const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
+        const catObj = getFinanceCategoriesList(state.finances).find((t) => t.id === fe.expenseType);
         return {
           source: 'finance',
           originLabel: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
@@ -14091,7 +14203,7 @@ export default function App() {
               const totalExpenseMonth = entriesExpenseMonth + (includeSubsInMonth ? totalSubscriptionsMonth : 0);
               const netMonth = totalIncomeMonth - totalExpenseMonth;
 
-              const expenseByType = FINANCE_EXPENSE_TYPES.map((t) => ({
+              const expenseByType = getFinanceCategoriesList(state.finances).map((t) => ({
                 ...t,
                 sum: monthEntries
                   .filter((it) => it.kind === 'expense' && it.expenseType === t.id)
@@ -14351,7 +14463,7 @@ export default function App() {
                             ))}
 
                             {stackedEntries.map((item) => {
-                              const tObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === item.expenseType);
+                              const tObj = getFinanceCategoriesList(state.finances).find((t) => t.id === item.expenseType);
                               return (
                                 <div key={'modal_entry_' + item.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
                                   <div className="min-w-0 flex-1">
@@ -14774,14 +14886,120 @@ export default function App() {
                       />
                     </div>
 
+                    {financeKind === 'income' && (
+                      <div className="bg-zinc-950/75 border border-zinc-800 rounded-2xl p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Data e hora da entrada
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const dNow = new Date();
+                              setFinanceIncomeDate(getTodayKey(dNow));
+                              setFinanceIncomeTime(
+                                String(dNow.getHours()).padStart(2, '0') + ':' + String(dNow.getMinutes()).padStart(2, '0')
+                              );
+                            }}
+                            className="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 transition"
+                          >
+                            Agora
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <span className="text-[10px] text-zinc-400 block">Data</span>
+                            <input
+                              type="date"
+                              value={financeIncomeDate}
+                              onChange={(e) => setFinanceIncomeDate(e.target.value)}
+                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[10px] text-zinc-400 block">Hora</span>
+                            <div className="relative flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100">
+                              <span className="tabular-nums font-semibold">
+                                {financeIncomeTime || '00:00'}
+                              </span>
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                              <input
+                                type="time"
+                                value={financeIncomeTime}
+                                onChange={(e) => setFinanceIncomeTime(e.target.value)}
+                                aria-label="Hora da entrada"
+                                className="apx-time-input opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {financeKind === 'expense' && (
                       <>
                         <div className="space-y-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                            Categoria
-                          </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                              Categoria
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setNewCategoryOpen((prev) => !prev)}
+                              className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-[10px] font-bold text-emerald-300 transition"
+                            >
+                              {newCategoryOpen ? 'Fechar' : 'Nova categoria'}
+                            </button>
+                          </div>
+
+                          {newCategoryOpen && (
+                            <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-2.5 space-y-2">
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="text"
+                                  placeholder="Nome da categoria"
+                                  maxLength={22}
+                                  value={newCategoryName}
+                                  onChange={(e) => setNewCategoryName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      handleCreateCustomFinanceCategory(e);
+                                    }
+                                  }}
+                                  className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/50"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleCreateCustomFinanceCategory}
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 text-[11px] font-extrabold shrink-0"
+                                >
+                                  Salvar
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {CUSTOM_CATEGORY_PALETTE.map((pal) => (
+                                  <button
+                                    key={pal.id}
+                                    type="button"
+                                    onClick={() => setNewCategoryColor(pal.id)}
+                                    title={pal.label}
+                                    aria-label={pal.label}
+                                    className={'w-6 h-6 rounded-full flex items-center justify-center border transition ' + (
+                                      newCategoryColor === pal.id
+                                        ? 'border-white scale-110'
+                                        : 'border-zinc-800 opacity-75 hover:opacity-100'
+                                    )}
+                                    style={{ backgroundColor: pal.dot }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           <div className="grid grid-cols-3 gap-1.5">
-                            {FINANCE_EXPENSE_TYPES.map((t) => (
+                            {getFinanceCategoriesList(state.finances).map((t) => (
                               <button
                                 key={t.id}
                                 type="button"
@@ -15186,7 +15404,7 @@ export default function App() {
                     {filteredEntries.length > 0 ? (
                       <div className="space-y-2">
                         {filteredEntries.map((item) => {
-                          const tObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === item.expenseType);
+                          const tObj = getFinanceCategoriesList(state.finances).find((t) => t.id === item.expenseType);
                           const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
                           const isInc = item.kind === 'income';
                           return (
@@ -15325,7 +15543,7 @@ export default function App() {
                                         Categoria
                                       </span>
                                       <div className="grid grid-cols-3 gap-1.5">
-                                        {FINANCE_EXPENSE_TYPES.map((t) => (
+                                        {getFinanceCategoriesList(state.finances).map((t) => (
                                           <button
                                             key={t.id}
                                             type="button"
@@ -17816,345 +18034,64 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="space-y-4">
-                  {activeRoutine.exercises.map((ex) => {
-                    const prevHist = state.exerciseHistory?.[String(ex.name || '').toLowerCase()];
-                    const prevSets = Array.isArray(prevHist?.sets) ? prevHist.sets : [];
-                    const isComparing = Boolean(comparedExerciseIds[ex.id]);
-
-                    const curWorkSets = (Array.isArray(ex.sets) ? ex.sets : []).filter((s) => s.type !== 'AQ');
-                    const curSetsForMetrics = curWorkSets.length > 0 ? curWorkSets : (Array.isArray(ex.sets) ? ex.sets : []);
-                    const prevWorkSets = prevSets.filter((s) => s.type !== 'AQ');
-                    const prevSetsForMetrics = prevWorkSets.length > 0 ? prevWorkSets : prevSets;
-
-                    const calcMetrics = (list) => {
-                      if (!list.length) return { reps: 0, volume: 0, maxWeight: 0, avgRir: null };
-                      let reps = 0;
-                      let volume = 0;
-                      let maxWeight = 0;
-                      let rirSum = 0;
-                      let rirCount = 0;
-                      list.forEach((s) => {
-                        const w = Number(s.weight) || 0;
-                        const r = Number(s.reps) || 0;
-                        reps += r;
-                        volume += w * r;
-                        if (w > maxWeight) maxWeight = w;
-                        if (s.rir !== undefined && s.rir !== null && s.rir !== '') {
-                          rirSum += Number(s.rir) || 0;
-                          rirCount += 1;
-                        }
-                      });
-                      return {
-                        reps,
-                        volume: Math.round(volume),
-                        maxWeight,
-                        avgRir: rirCount > 0 ? Number((rirSum / rirCount).toFixed(1)) : null
-                      };
-                    };
-
-                    const curM = calcMetrics(curSetsForMetrics);
-                    const prevM = calcMetrics(prevSetsForMetrics);
-                    const deltaReps = curM.reps - prevM.reps;
-                    const deltaVol = curM.volume - prevM.volume;
-                    const deltaWeight = Number((curM.maxWeight - prevM.maxWeight).toFixed(1));
-                    const deltaRir =
-                      curM.avgRir !== null && prevM.avgRir !== null
-                        ? Number((curM.avgRir - prevM.avgRir).toFixed(1))
-                        : null;
-
-                    const fmtDelta = (val, suffix = '') => {
-                      if (val === 0) return '0' + suffix;
-                      return (val > 0 ? '+' : '') + String(val).replace('.', ',') + suffix;
-                    };
-
-                    return (
-                    <div
-                      key={ex.id}
-                      className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3"
+                <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      Exercícios da ficha ({(activeRoutine.exercises || []).length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openEditRoutineTemplate(activeRoutine)}
+                      className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400">
-                            {ex.muscle}
-                          </span>
-                          <h4 className="font-semibold text-sm text-zinc-100 truncate">{ex.name}</h4>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setComparedExerciseIds((prev) => ({
-                                ...prev,
-                                [ex.id]: !prev[ex.id]
-                              }))
-                            }
-                            className={'px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition ' + (
-                              isComparing
-                                ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
-                                : 'bg-zinc-950/90 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                            )}
-                          >
-                            {isComparing ? 'Ocultar' : 'Comparar'}
-                          </button>
-                          <button
-                            onClick={() => removeExerciseFromRoutine(ex.id)}
-                            className="text-zinc-600 hover:text-rose-400 p-1"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
+                      Ajustar séries
+                    </button>
+                  </div>
 
-                      {isComparing && (
-                        <div className="bg-zinc-950/90 border border-zinc-800/90 rounded-2xl p-3 space-y-2">
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="font-bold uppercase tracking-wider text-violet-300">
-                              Sessão anterior vs. atual
-                            </span>
-                            {prevSets.length > 0 && (
-                              <span className="text-zinc-400 tabular-nums">
-                                Carga máx: {prevM.maxWeight}kg → {curM.maxWeight}kg{' '}
-                                {deltaWeight !== 0 && (
-                                  <strong className={deltaWeight > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                                    ({fmtDelta(deltaWeight, 'kg')})
-                                  </strong>
-                                )}
+                  {(activeRoutine.exercises || []).length > 0 ? (
+                    <div className="divide-y divide-zinc-800/70">
+                      {activeRoutine.exercises.map((ex, idx) => {
+                        const setsArr = Array.isArray(ex.sets) ? ex.sets : [];
+                        const svCount = setsArr.filter((s) => s.type !== 'AQ').length;
+                        const aqCount = setsArr.length - svCount;
+                        const topSet = setsArr.reduce((best, s) => {
+                          const w = Number(s.weight) || 0;
+                          return w > (Number(best?.weight) || 0) ? s : best;
+                        }, setsArr[0]);
+                        return (
+                          <div
+                            key={ex.id}
+                            className="py-2.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2.5"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400 block">
+                                {idx + 1}. {ex.muscle || 'Geral'}
                               </span>
-                            )}
-                          </div>
-
-                          {prevSets.length === 0 ? (
-                            <p className="text-[11px] text-zinc-500">
-                              Conclua este exercício uma vez para habilitar a comparação com a sessão anterior.
-                            </p>
-                          ) : (
-                            <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
-                              <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                                <span className="text-[10px] text-zinc-400 block">Repetições</span>
-                                <strong className="text-zinc-100 font-bold block">
-                                  {prevM.reps} → {curM.reps}
-                                </strong>
-                                <span className={'text-[10px] font-semibold ' + (deltaReps > 0 ? 'text-emerald-400' : deltaReps < 0 ? 'text-rose-400' : 'text-zinc-500')}>
-                                  {fmtDelta(deltaReps)} reps
-                                </span>
-                              </div>
-
-                              <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                                <span className="text-[10px] text-zinc-400 block">Volume</span>
-                                <strong className="text-zinc-100 font-bold block">
-                                  {prevM.volume} → {curM.volume}kg
-                                </strong>
-                                <span className={'text-[10px] font-semibold ' + (deltaVol > 0 ? 'text-emerald-400' : deltaVol < 0 ? 'text-rose-400' : 'text-zinc-500')}>
-                                  {fmtDelta(deltaVol, 'kg')}
-                                </span>
-                              </div>
-
-                              <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                                <span className="text-[10px] text-zinc-400 block">RIR médio</span>
-                                <strong className="text-zinc-100 font-bold block">
-                                  {prevM.avgRir !== null ? prevM.avgRir : '-'} → {curM.avgRir !== null ? curM.avgRir : '-'}
-                                </strong>
-                                <span className={'text-[10px] font-semibold ' + (deltaRir !== null && deltaRir < 0 ? 'text-amber-300' : deltaRir !== null && deltaRir > 0 ? 'text-sky-300' : 'text-zinc-500')}>
-                                  {deltaRir !== null ? fmtDelta(deltaRir) + ' RIR' : 'Sem RIR'}
-                                </span>
-                              </div>
+                              <p className="text-xs font-bold text-zinc-100 truncate">
+                                {ex.name}
+                              </p>
                             </div>
-                          )}
-                        </div>
-                      )}
 
-                      <div className="grid grid-cols-12 gap-1.5 text-[10px] text-zinc-500 font-medium px-1">
-                        <span className="col-span-2">Tipo</span>
-                        <span className="col-span-3 text-center">Carga (kg)</span>
-                        <span className="col-span-3 text-center">Reps</span>
-                        <span className="col-span-2 text-center">RIR</span>
-                        <span className="col-span-2 text-right">Ok</span>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        {ex.sets.map((s) => {
-                          const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
-                            ? rirDrafts[s.id]
-                            : String(s.rir ?? 0);
-                          const isThisRestAnchor = activeRestAnchorId === s.id;
-                          return (
-                            <div key={s.id} className="space-y-1.5">
-                              <div
-                                className={'grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-xl border transition ' + (
-                                  s.done
-                                    ? 'bg-emerald-500/10 border-emerald-500/30'
-                                    : 'bg-zinc-950/70 border-zinc-800/70'
-                                )}
-                              >
-                                <div className="col-span-2">
-                                  <span
-                                    className={'text-[10px] font-bold px-2 py-1 rounded-md ' + (
-                                      s.type === 'AQ'
-                                        ? 'bg-amber-500/15 text-amber-400'
-                                        : 'bg-violet-500/15 text-violet-300'
-                                    )}
-                                  >
-                                    {s.type}
-                                  </span>
-                                </div>
-
-                                <div className="col-span-3">
-                                  <input
-                                    type="number"
-                                    min="0" max="999.9" value={s.weight}
-                                    onChange={(e) =>
-                                      updateSetField(ex.id, s.id, 'weight', e.target.value)
-                                    }
-                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
-                                  />
-                                </div>
-
-                                <div className="col-span-3">
-                                  <input
-                                    type="number"
-                                    min="1" max="999" value={s.reps}
-                                    onChange={(e) =>
-                                      updateSetField(ex.id, s.id, 'reps', e.target.value)
-                                    }
-                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100"
-                                  />
-                                </div>
-
-                                <div className="col-span-2">
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    placeholder="0-6"
-                                    value={rirDisplay}
-                                    onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
-                                    onBlur={() => commitRoutineRirDraft(ex.id, s.id, s.rir)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        commitRoutineRirDraft(ex.id, s.id, s.rir);
-                                        e.currentTarget.blur();
-                                      }
-                                    }}
-                                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-sky-400 rounded-lg py-1 text-center text-xs font-semibold tabular-nums text-zinc-100 focus:outline-none"
-                                  />
-                                </div>
-
-                                <div className="col-span-2 flex justify-end">
-                                  <button
-                                    onClick={() => toggleSetDone(ex.id, s.id)}
-                                    className={'w-8 h-8 rounded-lg flex items-center justify-center transition ' + (
-                                      s.done
-                                        ? 'bg-emerald-500 text-zinc-950'
-                                        : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
-                                    )}
-                                  >
-                                    <Check className="w-4 h-4 stroke-[2.5]" />
-                                  </button>
-                                </div>
-                              </div>
-
-                              {/* Faixa de descanso logo abaixo da série */}
-                              <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/60 border border-zinc-800/60 text-[11px] tabular-nums">
-                                <span className={'font-semibold ' + (isThisRestAnchor && restActive ? 'text-amber-300' : 'text-sky-400')}>
-                                  Descanso: {formatDurationCompact(isThisRestAnchor ? restSeconds : restDuration)}
+                            <div className="text-right shrink-0 tabular-nums">
+                              <span className="text-[11px] font-bold text-zinc-200 block">
+                                {svCount > 0 ? `${svCount} SV` : `${setsArr.length} séries`}
+                                {aqCount > 0 ? ` • ${aqCount} AQ` : ''}
+                              </span>
+                              {topSet && (
+                                <span className="text-[10px] text-zinc-400 block">
+                                  {Number(topSet.weight) || 0} kg × {Number(topSet.reps) || 0}
                                 </span>
-
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (isThisRestAnchor && restActive) {
-                                        setRestActive(false);
-                                      } else if (isThisRestAnchor && restSeconds > 0) {
-                                        setRestActive(true);
-                                      } else {
-                                        startRestCountdown(s.id, restDuration);
-                                      }
-                                    }}
-                                    title={isThisRestAnchor && restActive ? 'Pausar descanso' : 'Iniciar descanso'}
-                                    className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-zinc-800"
-                                  >
-                                    {isThisRestAnchor && restActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveRestAnchorId(s.id);
-                                      setRestActive(false);
-                                      setRestSeconds(restDuration);
-                                    }}
-                                    title="Reiniciar descanso"
-                                    className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800"
-                                  >
-                                    <RotateCcw className="w-3 h-3" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (inlineRestEditingSetId === s.id) {
-                                        setInlineRestEditingSetId(null);
-                                      } else {
-                                        setInlineRestEditingSetId(s.id);
-                                        setInlineRestDraft(String(restDuration));
-                                      }
-                                    }}
-                                    title="Editar tempo de descanso"
-                                    className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-zinc-800"
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </div>
-
-                              {inlineRestEditingSetId === s.id && (
-                                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-amber-500/30">
-                                  <span className="text-[10px] text-zinc-400">Segundos:</span>
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    maxLength={3} value={inlineRestDraft}
-                                    onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
-                                    className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextSec = clampRange(Number(inlineRestDraft) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
-                                      setRestDuration(nextSec);
-                                      setRestSeconds(nextSec);
-                                      setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
-                                      setInlineRestEditingSetId(null);
-                                    }}
-                                    className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
-                                  >
-                                    Salvar
-                                  </button>
-                                </div>
                               )}
                             </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex gap-2 pt-1">
-                        <button
-                          onClick={() => addSetToExercise(ex.id, 'AQ')}
-                          className="flex-1 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-amber-400 font-medium"
-                        >
-                          + Série AQ
-                        </button>
-                        <button
-                          onClick={() => addSetToExercise(ex.id, 'SV')}
-                          className="flex-1 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-violet-300 font-medium"
-                        >
-                          + Série Válida
-                        </button>
-                      </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                    );
-                  })}
+                  ) : (
+                    <p className="text-xs text-zinc-500 py-2">
+                      Nenhum exercício nesta ficha. Toque em Exercícios para adicionar.
+                    </p>
+                  )}
                 </div>
 
                 <button
@@ -18942,7 +18879,7 @@ export default function App() {
               const financeMirrors = (Array.isArray(state.finances?.entries) ? state.finances.entries : [])
                 .filter((fe) => fe && fe.kind === 'expense' && Boolean(fe.alarmEnabled) && !fe.paid)
                 .map((fe) => {
-                  const catObj = FINANCE_EXPENSE_TYPES.find((t) => t.id === fe.expenseType);
+                  const catObj = getFinanceCategoriesList(state.finances).find((t) => t.id === fe.expenseType);
                   const cleanTime = /^\d{2}:\d{2}$/.test(String(fe.alarmTime || '').trim()) ? String(fe.alarmTime).trim() : '09:00';
                   return {
                     id: 'other_tab_fin_' + fe.id,
