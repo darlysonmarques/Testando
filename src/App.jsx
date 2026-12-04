@@ -1567,7 +1567,7 @@ function checkersChooseAIMove(board, difficulty) {
   if (moves.length === 1) return moves[0];
 
   if (difficulty === 'easy') {
-    if (Math.random() < 0.42) {
+    if (Math.random() < 0.4) {
       return moves[Math.floor(Math.random() * moves.length)];
     }
     let best = moves[0];
@@ -1584,13 +1584,28 @@ function checkersChooseAIMove(board, difficulty) {
   }
 
   const counts = checkersCountPieces(board);
-  const maxDepth = difficulty === 'hard' ? (counts.total <= 10 ? 6 : 5) : 3;
-  const detailed = difficulty === 'hard';
-  const timeBudgetMs = difficulty === 'hard' ? 400 : 170;
-  const maxNodes = difficulty === 'hard' ? 28000 : 7500;
+  const isMaster = difficulty === 'master';
+  const isHard = difficulty === 'hard';
+  const maxDepth = isMaster
+    ? (counts.total <= 10 ? 7 : 6)
+    : isHard
+      ? 5
+      : 3;
+  const detailed = isHard || isMaster;
+  const timeBudgetMs = isMaster ? 550 : isHard ? 380 : 170;
+  const maxNodes = isMaster ? 45000 : isHard ? 28000 : 7500;
   const startTime = Date.now();
   let nodes = 0;
   let aborted = false;
+
+  function evalPos(curBoard, legalCount, maximizing) {
+    let sc = checkersEvaluateBoard(curBoard, detailed);
+    if (isMaster) {
+      // Bônus leve de mobilidade no modo Mestre
+      sc += maximizing ? legalCount * 2 : -legalCount * 2;
+    }
+    return sc;
+  }
 
   function alphabeta(curBoard, depth, alpha, beta, maximizing) {
     nodes++;
@@ -1609,7 +1624,7 @@ function checkersChooseAIMove(board, difficulty) {
 
     if (depth <= 0) {
       if (!(detailed && legal[0].captures > 0 && depth > -2)) {
-        return checkersEvaluateBoard(curBoard, detailed);
+        return evalPos(curBoard, legal.length, maximizing);
       }
     }
 
@@ -1654,7 +1669,10 @@ function checkersChooseAIMove(board, difficulty) {
       const nb = checkersApplyFullMove(board, m);
       let val = alphabeta(nb, d - 1, alpha, Infinity, false);
       if (aborted) break;
-      val += difficulty === 'medium' ? (Math.random() * 6 - 3) : (Math.random() * 1.5 - 0.75);
+      if (difficulty === 'medium') val += Math.random() * 6 - 3;
+      else if (difficulty === 'hard') val += Math.random() * 1.5 - 0.75;
+      else val += Math.random() * 0.4 - 0.2;
+
       if (val > curBestVal) {
         curBestVal = val;
         curBest = m;
@@ -1671,6 +1689,116 @@ function checkersChooseAIMove(board, difficulty) {
   }
 
   return bestMove;
+}
+
+// ============================================================
+// MOTOR DE JOGO DA VELHA (3x3) — NORMAL & IMBATÍVEL (MINIMAX)
+// ============================================================
+
+const TTT_LINES = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6]
+];
+
+function tttEvaluate(cells) {
+  for (let i = 0; i < TTT_LINES.length; i++) {
+    const [a, b, c] = TTT_LINES[i];
+    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) {
+      return { winner: cells[a], line: TTT_LINES[i] };
+    }
+  }
+  if (cells.every((x) => x !== null)) {
+    return { winner: 'draw', line: null };
+  }
+  return { winner: null, line: null };
+}
+
+function tttChooseAIMove(cells, aiMark, level) {
+  const humanMark = aiMark === 'O' ? 'X' : 'O';
+  const empty = [];
+  for (let i = 0; i < 9; i++) {
+    if (cells[i] === null) empty.push(i);
+  }
+  if (empty.length === 0) return -1;
+
+  // Modo Normal: vence se tiver lance ganhador imediato, bloqueia na maioria das vezes, mas deixa brechas estratégicas
+  if (level === 'normal') {
+    for (let i = 0; i < empty.length; i++) {
+      const idx = empty[i];
+      const copy = cells.slice();
+      copy[idx] = aiMark;
+      if (tttEvaluate(copy).winner === aiMark) return idx;
+    }
+    if (Math.random() < 0.72) {
+      for (let i = 0; i < empty.length; i++) {
+        const idx = empty[i];
+        const copy = cells.slice();
+        copy[idx] = humanMark;
+        if (tttEvaluate(copy).winner === humanMark) return idx;
+      }
+    }
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  // Modo Imbatível: Minimax perfeito com sorteio entre lances equivalentes
+  if (empty.length === 9) {
+    const openings = [0, 2, 4, 6, 8];
+    return openings[Math.floor(Math.random() * openings.length)];
+  }
+
+  function minimax(boardArr, depth, isMax) {
+    const res = tttEvaluate(boardArr);
+    if (res.winner === aiMark) return 10 - depth;
+    if (res.winner === humanMark) return depth - 10;
+    if (res.winner === 'draw') return 0;
+
+    if (isMax) {
+      let best = -Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (boardArr[i] !== null) continue;
+        boardArr[i] = aiMark;
+        const val = minimax(boardArr, depth + 1, false);
+        boardArr[i] = null;
+        if (val > best) best = val;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (boardArr[i] !== null) continue;
+        boardArr[i] = humanMark;
+        const val = minimax(boardArr, depth + 1, true);
+        boardArr[i] = null;
+        if (val < best) best = val;
+      }
+      return best;
+    }
+  }
+
+  let bestScore = -Infinity;
+  let bestMoves = [];
+  const work = cells.slice();
+
+  for (let i = 0; i < empty.length; i++) {
+    const idx = empty[i];
+    work[idx] = aiMark;
+    const score = minimax(work, 0, false);
+    work[idx] = null;
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [idx];
+    } else if (score === bestScore) {
+      bestMoves.push(idx);
+    }
+  }
+
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
 
 class GamesErrorBoundary extends React.Component {
@@ -1720,6 +1848,33 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
 
   // Estado de animação (deslize da peça + captura com encolhimento e fade-out)
   const [animStep, setAnimStep] = React.useState(null);
+
+  // Estados do Jogo da Velha (3x3)
+  const [tttMode, setTttMode] = React.useState('ai'); // 'ai' | 'pvp'
+  const [tttLevel, setTttLevel] = React.useState('unbeatable'); // 'normal' | 'unbeatable'
+  const [tttStarter, setTttStarter] = React.useState('player'); // 'player' | 'ai'
+  const [tttBoard, setTttBoard] = React.useState(() => Array(9).fill(null));
+  const [tttTurn, setTttTurn] = React.useState('X'); // 'X' (Você / J1) | 'O' (IA / J2)
+  const [tttScore, setTttScore] = React.useState({ p1: 0, draws: 0, p2: 0 });
+  const [tttAiThinking, setTttAiThinking] = React.useState(false);
+  const tttTimerRef = React.useRef(null);
+  const tttPrevWinnerRef = React.useRef(null);
+
+  const tttResult = React.useMemo(() => tttEvaluate(tttBoard), [tttBoard]);
+
+  const resetTttRound = (nextMode = tttMode, nextLevel = tttLevel, nextStarter = tttStarter, clearScore = false) => {
+    if (tttTimerRef.current) clearTimeout(tttTimerRef.current);
+    setTttMode(nextMode);
+    setTttLevel(nextLevel);
+    setTttStarter(nextStarter);
+    setTttBoard(Array(9).fill(null));
+    setTttTurn(nextMode === 'ai' && nextStarter === 'ai' ? 'O' : 'X');
+    setTttAiThinking(false);
+    tttPrevWinnerRef.current = null;
+    if (clearScore) {
+      setTttScore({ p1: 0, draws: 0, p2: 0 });
+    }
+  };
 
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const soundEnabledRef = React.useRef(true);
@@ -1861,6 +2016,62 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     }
     prevStatusRef.current = gameResult.status;
   }, [gameResult.status, gameResult.winner, mode]);
+
+  React.useEffect(() => {
+    if (activeGame !== 'tictactoe') return;
+    if (!tttPrevWinnerRef.current && tttResult.winner) {
+      if (tttResult.winner === 'draw') {
+        setTttScore((s) => ({ ...s, draws: s.draws + 1 }));
+        playCheckersSound('draw');
+      } else if (tttResult.winner === 'X') {
+        setTttScore((s) => ({ ...s, p1: s.p1 + 1 }));
+        playCheckersSound('win');
+      } else if (tttResult.winner === 'O') {
+        setTttScore((s) => ({ ...s, p2: s.p2 + 1 }));
+        playCheckersSound(tttMode === 'ai' ? 'lose' : 'win');
+      }
+    }
+    tttPrevWinnerRef.current = tttResult.winner;
+  }, [activeGame, tttResult.winner, tttMode]);
+
+  React.useEffect(() => {
+    if (activeGame !== 'tictactoe') return;
+    if (tttMode !== 'ai') return;
+    if (tttTurn !== 'O') return;
+    if (tttResult.winner) return;
+
+    setTttAiThinking(true);
+    tttTimerRef.current = setTimeout(() => {
+      const moveIdx = tttChooseAIMove(tttBoard, 'O', tttLevel);
+      if (moveIdx >= 0) {
+        setTttBoard((prev) => {
+          if (prev[moveIdx] !== null) return prev;
+          const next = prev.slice();
+          next[moveIdx] = 'O';
+          return next;
+        });
+        playCheckersSound('move');
+        setTttTurn('X');
+      }
+      setTttAiThinking(false);
+    }, 240);
+
+    return () => {
+      if (tttTimerRef.current) clearTimeout(tttTimerRef.current);
+    };
+  }, [activeGame, tttMode, tttTurn, tttBoard, tttLevel, tttResult.winner]);
+
+  const handleTttCellClick = (idx) => {
+    if (tttResult.winner || tttAiThinking) return;
+    if (tttMode === 'ai' && tttTurn === 'O') return;
+    if (tttBoard[idx] !== null) return;
+
+    const next = tttBoard.slice();
+    next[idx] = tttTurn;
+    setTttBoard(next);
+    playCheckersSound('move');
+    setTttTurn(tttTurn === 'X' ? 'O' : 'X');
+  };
 
   const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
 
@@ -2123,7 +2334,8 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   const diffLabels = {
     easy: 'Fácil',
     medium: 'Médio',
-    hard: 'Difícil'
+    hard: 'Difícil',
+    master: 'Mestre'
   };
 
   const statusText = (() => {
@@ -2232,12 +2444,306 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                 <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
                   Dama livre
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-emerald-400/90">
-                  100% offline
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectGame('tictactoe')}
+              className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
+                    <span className="rounded-sm bg-zinc-900/80 flex items-center justify-center text-[11px] font-black text-emerald-400">
+                      X
+                    </span>
+                    <span className="rounded-sm bg-zinc-900/40 flex items-center justify-center text-[11px] font-black text-amber-400">
+                      O
+                    </span>
+                    <span className="rounded-sm bg-zinc-900/40 flex items-center justify-center text-[11px] font-black text-amber-400">
+                      O
+                    </span>
+                    <span className="rounded-sm bg-zinc-900/80 flex items-center justify-center text-[11px] font-black text-emerald-400">
+                      X
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
+                      Jogo da Velha
+                    </h4>
+                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                      I.A ou 2 jogadores
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1 shrink-0">
+                  <span>Jogar</span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                  Tabuleiro 3×3
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                  Minimax
                 </span>
               </div>
             </button>
 
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================
+  // TELA 2: JOGO DA VELHA (3x3)
+  // ==========================================================
+  if (activeGame === 'tictactoe') {
+    const tttStatus = (() => {
+      if (tttResult.winner === 'draw') return 'Empate!';
+      if (tttResult.winner === 'X') {
+        return tttMode === 'ai' ? 'Você venceu!' : 'Jogador 1 (X) venceu!';
+      }
+      if (tttResult.winner === 'O') {
+        return tttMode === 'ai' ? 'A IA venceu!' : 'Jogador 2 (O) venceu!';
+      }
+      if (tttAiThinking) return 'IA pensando...';
+      if (tttMode === 'ai') return tttTurn === 'X' ? 'Sua vez (X)' : 'Vez da IA (O)';
+      return tttTurn === 'X' ? 'Vez do Jogador 1 (X)' : 'Vez do Jogador 2 (O)';
+    })();
+
+    return (
+      <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+        <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (tttTimerRef.current) clearTimeout(tttTimerRef.current);
+                  setTttAiThinking(false);
+                  onSelectGame(null);
+                }}
+                title="Voltar ao menu de jogos"
+                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
+                  Jogo da Velha
+                </h3>
+                <p className="text-[10px] text-zinc-400 truncate">
+                  Tabuleiro 3×3 • {tttMode === 'ai' ? (tttLevel === 'unbeatable' ? 'Imbatível' : 'Normal') : '2 Jogadores'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSoundEnabled((prev) => !prev)}
+                title={soundEnabled ? 'Silenciar sons' : 'Ativar sons'}
+                aria-label={soundEnabled ? 'Silenciar sons' : 'Ativar sons'}
+                className={'p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 transition shrink-0 ' + (
+                  soundEnabled ? 'text-emerald-400 hover:text-emerald-300' : 'text-zinc-500 hover:text-zinc-300'
+                )}
+              >
+                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => resetTttRound(tttMode, tttLevel, tttStarter, false)}
+                title="Nova rodada"
+                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-400 transition shrink-0"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (tttTimerRef.current) clearTimeout(tttTimerRef.current);
+                  clearAllTimers();
+                  onClose();
+                }}
+                title="Fechar jogos"
+                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+            <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 space-y-2">
+              <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80">
+                <button
+                  type="button"
+                  onClick={() => resetTttRound('ai', tttLevel, tttStarter, true)}
+                  className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                    tttMode === 'ai'
+                      ? 'bg-emerald-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  Contra IA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetTttRound('pvp', tttLevel, 'player', true)}
+                  className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                    tttMode === 'pvp'
+                      ? 'bg-emerald-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  2 Jogadores
+                </button>
+              </div>
+
+              {tttMode === 'ai' && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
+                    className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                      tttLevel === 'normal'
+                        ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
+                        : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    )}
+                  >
+                    Normal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
+                    className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                      tttLevel === 'unbeatable'
+                        ? 'bg-violet-500/20 border-violet-500/45 text-violet-300'
+                        : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    )}
+                  >
+                    Imbatível
+                  </button>
+                </div>
+              )}
+
+              {tttMode === 'ai' && (
+                <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+                  <span className="text-[11px] text-zinc-400">Quem começa:</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => resetTttRound('ai', tttLevel, 'player', false)}
+                      className={'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ' + (
+                        tttStarter === 'player'
+                          ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                      )}
+                    >
+                      Você (X)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resetTttRound('ai', tttLevel, 'ai', false)}
+                      className={'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ' + (
+                        tttStarter === 'ai'
+                          ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                      )}
+                    >
+                      IA (O)
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl py-2.5 px-3 text-center">
+                <span className="text-[10px] text-zinc-400 block">
+                  {tttMode === 'ai' ? 'Você (X)' : 'J1 (X)'}
+                </span>
+                <span className="text-base font-extrabold text-emerald-400 tabular-nums">
+                  {tttScore.p1}
+                </span>
+              </div>
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl py-2.5 px-3 text-center">
+                <span className="text-[10px] text-zinc-400 block">Empates</span>
+                <span className="text-base font-extrabold text-zinc-200 tabular-nums">
+                  {tttScore.draws}
+                </span>
+              </div>
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl py-2.5 px-3 text-center">
+                <span className="text-[10px] text-zinc-400 block">
+                  {tttMode === 'ai' ? 'IA (O)' : 'J2 (O)'}
+                </span>
+                <span className="text-base font-extrabold text-amber-400 tabular-nums">
+                  {tttScore.p2}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-center">
+              <span className={'text-xs font-extrabold ' + (
+                tttResult.winner === 'X'
+                  ? 'text-emerald-300'
+                  : tttResult.winner === 'O'
+                    ? 'text-amber-300'
+                    : 'text-zinc-200'
+              )}>
+                {tttStatus}
+              </span>
+            </div>
+
+            <div className="w-full max-w-[300px] mx-auto bg-zinc-900 border border-zinc-800 rounded-3xl p-3 shadow-lg">
+              <div className="grid grid-cols-3 gap-2.5 aspect-square">
+                {tttBoard.map((cell, idx) => {
+                  const isWinCell = Array.isArray(tttResult.line) && tttResult.line.includes(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleTttCellClick(idx)}
+                      className={'rounded-2xl border flex items-center justify-center text-4xl font-black select-none transition-all active:scale-95 ' + (
+                        isWinCell
+                          ? cell === 'X'
+                            ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-300 scale-[1.03]'
+                            : 'bg-amber-500/20 border-amber-400/70 text-amber-300 scale-[1.03]'
+                          : 'bg-zinc-950 border-zinc-800/90 hover:border-zinc-700 ' + (
+                            cell === 'X' ? 'text-emerald-400' : cell === 'O' ? 'text-amber-400' : 'text-zinc-700'
+                          )
+                      )}
+                    >
+                      {cell || ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 max-w-[300px] mx-auto">
+              <button
+                type="button"
+                onClick={() => resetTttRound(tttMode, tttLevel, tttStarter, false)}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Nova partida</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => resetTttRound(tttMode, tttLevel, tttStarter, true)}
+                className="py-2.5 px-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300 transition"
+              >
+                Zerar placar
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2337,19 +2843,21 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             </div>
 
             {mode === 'ai' && (
-              <div className="grid grid-cols-3 gap-1.5">
-                {['easy', 'medium', 'hard'].map((lvl) => (
+              <div className="grid grid-cols-4 gap-1.5">
+                {['easy', 'medium', 'hard', 'master'].map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
                     onClick={() => resetGame('ai', lvl)}
                     className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
                       difficulty === lvl
-                        ? lvl === 'hard'
-                          ? 'bg-rose-500/20 border-rose-500/45 text-rose-300'
-                          : lvl === 'medium'
-                            ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
-                            : 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                        ? lvl === 'master'
+                          ? 'bg-violet-500/20 border-violet-500/45 text-violet-300'
+                          : lvl === 'hard'
+                            ? 'bg-rose-500/20 border-rose-500/45 text-rose-300'
+                            : lvl === 'medium'
+                              ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
+                              : 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
                         : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                     )}
                   >
