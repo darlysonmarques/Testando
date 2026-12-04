@@ -67,7 +67,9 @@ import {
   AlertCircle,
   Bookmark,
   HelpCircle,
+  Gamepad2,
 } from 'lucide-react';
+import CheckersGame from './CheckersGame.jsx';
 
 const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.5' }) => {
   if (categoryId === 'rotina') {
@@ -1896,6 +1898,7 @@ export default function App() {
   });
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
   const [calendarFilter, setCalendarFilter] = useState('all');
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
   const [calendarEventTitle, setCalendarEventTitle] = useState('');
   const [calendarEventTime, setCalendarEventTime] = useState('09:00');
@@ -7019,7 +7022,8 @@ export default function App() {
     editingNoteId: null,
     editingTodoId: null,
     calendarOpen: false,
-    calendarEventFormOpen: false
+    calendarEventFormOpen: false,
+    gamesOpen: false
   });
 
   backStateRef.current = {
@@ -7035,7 +7039,8 @@ export default function App() {
     editingNoteId,
     editingTodoId,
     calendarOpen,
-    calendarEventFormOpen
+    calendarEventFormOpen,
+    gamesOpen
   };
 
   React.useEffect(() => {
@@ -7052,6 +7057,10 @@ export default function App() {
       }
       if (cur.foodSearchOpen) {
         setFoodSearchOpen(false);
+        return 'closed_modal';
+      }
+      if (cur.gamesOpen) {
+        setGamesOpen(false);
         return 'closed_modal';
       }
       if (cur.calendarOpen) {
@@ -9171,6 +9180,39 @@ export default function App() {
         );
       })()}
 
+      {gamesOpen && (
+        <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+          <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                  <Gamepad2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos Offline</h3>
+                  <p className="text-[10px] text-zinc-400 truncate">
+                    Damas • IA (Fácil, Médio, Difícil) e 2P
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setGamesOpen(false)}
+                title="Fechar jogos"
+                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              <CheckersGame />
+            </div>
+          </div>
+        </div>
+      )}
+
       {calendarOpen && (() => {
         const MONTH_NAMES = [
           'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -10341,6 +10383,15 @@ export default function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setGamesOpen(true)}
+              aria-label="Jogos Offline"
+              title="Jogos Offline"
+              className="w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
+            >
+              <Gamepad2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 const todayStr = getTodayKey();
                 const now = new Date();
@@ -10350,7 +10401,7 @@ export default function App() {
               }}
               aria-label="Calendário"
               title="Calendário"
-              className="w-9 h-9 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
+              className="w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
             >
               <Calendar className="w-4 h-4" />
             </button>
@@ -10359,7 +10410,7 @@ export default function App() {
               onClick={() => setGlobalSearchOpen(true)}
               aria-label="Busca"
               title="Busca"
-              className="w-9 h-9 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
+              className="w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
             >
               <Search className="w-4 h-4" />
             </button>
