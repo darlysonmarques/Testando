@@ -5297,6 +5297,37 @@ export default function App() {
     triggerToast('Categoria criada');
   };
 
+  const handleDeleteCustomFinanceCategory = (catId) => {
+    const cleanId = String(catId || '');
+    if (!cleanId) return;
+    setState((prev) => {
+      const currentFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
+      const existingCustom = Array.isArray(currentFin.customCategories) ? currentFin.customCategories : [];
+      const nextCustom = existingCustom.filter((c) => String(c?.id || '') !== cleanId);
+      const existingEntries = Array.isArray(currentFin.entries) ? currentFin.entries : [];
+      const nextEntries = existingEntries.map((item) =>
+        item && item.expenseType === cleanId
+          ? { ...item, expenseType: 'essencial' }
+          : item
+      );
+      return {
+        ...prev,
+        finances: {
+          ...currentFin,
+          customCategories: nextCustom,
+          entries: nextEntries
+        }
+      };
+    });
+    if (financeExpenseType === cleanId) {
+      setFinanceExpenseType('essencial');
+    }
+    if (editFinanceExpenseType === cleanId) {
+      setEditFinanceExpenseType('essencial');
+    }
+    triggerToast('Categoria removida');
+  };
+
   const handleAddFinanceEntry = (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const cleaned = String(financeAmount || '').replace(',', '.').replace(/[^0-9.]/g, '');
@@ -14910,12 +14941,20 @@ export default function App() {
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
                             <span className="text-[10px] text-zinc-400 block">Data</span>
-                            <input
-                              type="date"
-                              value={financeIncomeDate}
-                              onChange={(e) => setFinanceIncomeDate(e.target.value)}
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
-                            />
+                            <div className="relative flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100">
+                              <span className="tabular-nums font-semibold">
+                                {financeIncomeDate ? financeIncomeDate.split('-').reverse().join('/') : 'Selecionar'}
+                              </span>
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                              <input
+                                type="date"
+                                value={financeIncomeDate}
+                                onChange={(e) => setFinanceIncomeDate(e.target.value)}
+                                aria-label="Data da entrada"
+                                style={{ colorScheme: 'dark' }}
+                                className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                              />
+                            </div>
                           </div>
 
                           <div className="space-y-1">
@@ -14995,6 +15034,35 @@ export default function App() {
                                   />
                                 ))}
                               </div>
+
+                              {Array.isArray(state.finances?.customCategories) && state.finances.customCategories.length > 0 && (
+                                <div className="pt-2 border-t border-zinc-800/80 space-y-1.5">
+                                  <span className="text-[10px] font-semibold text-zinc-400 block">
+                                    Categorias criadas (toque no X para apagar):
+                                  </span>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {getFinanceCategoriesList(state.finances)
+                                      .filter((c) => c.isCustom)
+                                      .map((c) => (
+                                        <span
+                                          key={'del_cat_' + c.id}
+                                          className={'inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border text-[11px] font-semibold ' + c.badge}
+                                        >
+                                          <span className="truncate max-w-[120px]">{c.label}</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteCustomFinanceCategory(c.id)}
+                                            title={`Apagar categoria ${c.label}`}
+                                            aria-label={`Apagar categoria ${c.label}`}
+                                            className="p-0.5 rounded-full hover:bg-rose-500/25 text-zinc-300 hover:text-rose-300 transition"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        </span>
+                                      ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -17930,7 +17998,6 @@ export default function App() {
                       onClick={() => setShowExercisePicker(!showExercisePicker)}
                       className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-emerald-400 text-xs font-semibold flex items-center gap-1"
                     >
-                      <Plus className="w-4 h-4" />
                       <span>Exercícios</span>
                     </button>
                     <button
@@ -18039,13 +18106,15 @@ export default function App() {
                     <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                       Exercícios da ficha ({(activeRoutine.exercises || []).length})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => openEditRoutineTemplate(activeRoutine)}
-                      className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
-                    >
-                      Ajustar séries
-                    </button>
+                    {(activeRoutine.exercises || []).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openEditRoutineTemplate(activeRoutine)}
+                        className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
+                      >
+                        Ajustar séries
+                      </button>
+                    )}
                   </div>
 
                   {(activeRoutine.exercises || []).length > 0 ? (
@@ -18094,21 +18163,6 @@ export default function App() {
                   )}
                 </div>
 
-                <button
-                  onClick={finishWorkout}
-                  className={'w-full py-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-95 ' + (
-                    state.workoutCompletedToday
-                      ? 'bg-zinc-800 text-emerald-400 border border-emerald-500/30'
-                      : 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'
-                  )}
-                >
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>
-                    {state.workoutCompletedToday
-                      ? 'Treino de Hoje Registrado (+200 XP)'
-                      : 'Concluir ' + activeRoutine.name + ' (+200 XP)'}
-                  </span>
-                </button>
               </>
             )}
               </>
