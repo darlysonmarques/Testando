@@ -1956,9 +1956,9 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
       if (type === 'select') {
         playTone({ freqStart: 540, freqEnd: 460, duration: 0.04, volume: 0.06, wave: 'sine' });
       } else if (type === 'move') {
-        // Toque seco e abafado de peça no tabuleiro
-        playTone({ freqStart: 230, freqEnd: 120, duration: 0.065, volume: 0.14, wave: 'triangle' });
-        playTone({ freqStart: 420, freqEnd: 180, duration: 0.03, volume: 0.05, wave: 'sine' });
+        // Toque seco e bem audível de peça no tabuleiro
+        playTone({ freqStart: 245, freqEnd: 118, duration: 0.075, volume: 0.24, wave: 'triangle' });
+        playTone({ freqStart: 490, freqEnd: 200, duration: 0.038, volume: 0.11, wave: 'sine' });
       } else if (type === 'capture') {
         // Estalo mais encorpado e nítido ao capturar
         playTone({ freqStart: 320, freqEnd: 95, duration: 0.095, volume: 0.2, wave: 'triangle' });
@@ -1969,21 +1969,26 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         playTone({ freqStart: 659.25, duration: 0.13, delay: 0.08, volume: 0.12, wave: 'triangle' });
         playTone({ freqStart: 783.99, duration: 0.18, delay: 0.16, volume: 0.13, wave: 'sine' });
       } else if (type === 'win') {
-        playTone({ freqStart: 523.25, duration: 0.12, delay: 0.0, volume: 0.11, wave: 'triangle' });
-        playTone({ freqStart: 659.25, duration: 0.12, delay: 0.1, volume: 0.11, wave: 'triangle' });
-        playTone({ freqStart: 783.99, duration: 0.14, delay: 0.2, volume: 0.12, wave: 'triangle' });
-        playTone({ freqStart: 1046.5, duration: 0.26, delay: 0.3, volume: 0.13, wave: 'sine' });
+        // Fanfarra curta e clara de vitória
+        playTone({ freqStart: 523.25, duration: 0.13, delay: 0.0, volume: 0.23, wave: 'triangle' });
+        playTone({ freqStart: 659.25, duration: 0.13, delay: 0.1, volume: 0.24, wave: 'triangle' });
+        playTone({ freqStart: 783.99, duration: 0.15, delay: 0.2, volume: 0.24, wave: 'triangle' });
+        playTone({ freqStart: 1046.5, duration: 0.3, delay: 0.3, volume: 0.25, wave: 'triangle' });
+        playTone({ freqStart: 523.25, duration: 0.28, delay: 0.3, volume: 0.11, wave: 'sine' });
       } else if (type === 'lose') {
-        playTone({ freqStart: 392.0, duration: 0.14, delay: 0.0, volume: 0.1, wave: 'triangle' });
-        playTone({ freqStart: 329.63, duration: 0.16, delay: 0.13, volume: 0.1, wave: 'triangle' });
-        playTone({ freqStart: 261.63, duration: 0.24, delay: 0.27, volume: 0.09, wave: 'sine' });
+        // Cadência descendente clara de derrota
+        playTone({ freqStart: 392.0, freqEnd: 370.0, duration: 0.16, delay: 0.0, volume: 0.23, wave: 'triangle' });
+        playTone({ freqStart: 329.63, freqEnd: 311.13, duration: 0.18, delay: 0.15, volume: 0.23, wave: 'triangle' });
+        playTone({ freqStart: 246.94, freqEnd: 207.65, duration: 0.3, delay: 0.31, volume: 0.22, wave: 'triangle' });
       } else if (type === 'mark_x') {
-        playTone({ freqStart: 520, freqEnd: 380, duration: 0.05, volume: 0.09, wave: 'triangle' });
+        playTone({ freqStart: 560, freqEnd: 390, duration: 0.075, volume: 0.21, wave: 'triangle' });
+        playTone({ freqStart: 840, freqEnd: 620, duration: 0.035, volume: 0.08, wave: 'sine' });
       } else if (type === 'mark_o') {
-        playTone({ freqStart: 340, freqEnd: 230, duration: 0.055, volume: 0.09, wave: 'triangle' });
+        playTone({ freqStart: 350, freqEnd: 225, duration: 0.08, volume: 0.22, wave: 'triangle' });
+        playTone({ freqStart: 510, freqEnd: 340, duration: 0.035, volume: 0.08, wave: 'sine' });
       } else if (type === 'draw') {
-        playTone({ freqStart: 440, duration: 0.12, delay: 0.0, volume: 0.09, wave: 'sine' });
-        playTone({ freqStart: 440, duration: 0.16, delay: 0.14, volume: 0.08, wave: 'sine' });
+        playTone({ freqStart: 440, duration: 0.13, delay: 0.0, volume: 0.2, wave: 'triangle' });
+        playTone({ freqStart: 392, duration: 0.18, delay: 0.14, volume: 0.19, wave: 'triangle' });
       }
     } catch {
       // ignora erro de áudio no WebView
@@ -2033,15 +2038,15 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
 
   React.useEffect(() => {
     if (prevStatusRef.current === 'playing' && gameResult.status !== 'playing') {
-      if (gameResult.status === 'draw') {
-        playCheckersSound('draw');
-      } else if (gameResult.status === 'win') {
-        if (mode === 'ai' && gameResult.winner === -1) {
-          playCheckersSound('lose');
-        } else {
-          playCheckersSound('win');
-        }
-      }
+      const endType =
+        gameResult.status === 'draw'
+          ? 'draw'
+          : mode === 'ai' && gameResult.winner === -1
+            ? 'lose'
+            : 'win';
+      scheduleTimer(() => {
+        playCheckersSound(endType);
+      }, 180);
     }
     prevStatusRef.current = gameResult.status;
   }, [gameResult.status, gameResult.winner, mode]);
@@ -2094,13 +2099,17 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     setAnimStep(null);
   };
 
+  const animIdRef = React.useRef(0);
+
   // Executa um passo animado (deslize + fade-out da peça capturada) e chama onComplete ao final
   const runAnimatedStep = (curBoard, fromR, fromC, step, onComplete) => {
     const piece = curBoard[fromR][fromC];
     const hasCap = step.capR >= 0 && step.capC >= 0;
     const capPiece = hasCap ? curBoard[step.capR][step.capC] : 0;
+    const stepId = ++animIdRef.current;
 
     setAnimStep({
+      id: stepId,
       fromR,
       fromC,
       toR: step.toR,
@@ -2113,14 +2122,16 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     });
 
     requestAnimationFrame(() => {
-      setAnimStep((prev) => (prev ? { ...prev, active: true } : null));
-      playCheckersSound(hasCap ? 'capture' : 'move');
+      requestAnimationFrame(() => {
+        setAnimStep((prev) => (prev && prev.id === stepId ? { ...prev, active: true } : prev));
+        playCheckersSound(hasCap ? 'capture' : 'move');
+      });
     });
 
     scheduleTimer(() => {
-      setAnimStep(null);
+      setAnimStep((prev) => (prev && prev.id === stepId ? null : prev));
       onComplete();
-    }, hasCap ? 195 : 155);
+    }, hasCap ? 210 : 170);
   };
 
   // Turno da IA com animação salto por salto em capturas múltiplas
@@ -2342,13 +2353,13 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
 
     if (tttResult.winner === 'draw') {
       setTttScore((prev) => ({ ...prev, draws: prev.draws + 1 }));
-      playCheckersSound('draw');
+      scheduleTimer(() => playCheckersSound('draw'), 110);
     } else if (tttResult.winner === 'X') {
       setTttScore((prev) => ({ ...prev, x: prev.x + 1 }));
-      playCheckersSound('win');
+      scheduleTimer(() => playCheckersSound('win'), 110);
     } else if (tttResult.winner === 'O') {
       setTttScore((prev) => ({ ...prev, o: prev.o + 1 }));
-      playCheckersSound(tttMode === 'ai' ? 'lose' : 'win');
+      scheduleTimer(() => playCheckersSound(tttMode === 'ai' ? 'lose' : 'win'), 110);
     }
   }, [activeGame, tttResult.winner, tttMode]);
 
@@ -3060,6 +3071,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               {/* Peça flutuante deslizando via GPU (translate3d) */}
               {animStep && (
                 <div
+                  key={animStep.id}
                   className="pointer-events-none absolute top-0 left-0 z-20 flex items-center justify-center"
                   style={{
                     width: '12.5%',
@@ -3068,7 +3080,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                       ((animStep.active ? animStep.toC : animStep.fromC) * 100) + '%, ' +
                       ((animStep.active ? animStep.toR : animStep.fromR) * 100) + '%, 0)',
                     transition: animStep.active
-                      ? 'transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+                      ? 'transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1)'
                       : 'none',
                     willChange: 'transform'
                   }}
