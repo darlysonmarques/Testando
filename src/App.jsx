@@ -3846,6 +3846,7 @@ export default function App() {
 
   const [createExName, setCreateExName] = useState('');
   const [createExMuscle, setCreateExMuscle] = useState('');
+  const [createExMuscleCustomMode, setCreateExMuscleCustomMode] = useState(false);
   const [createExWeight, setCreateExWeight] = useState(20);
   const [createExReps, setCreateExReps] = useState(10);
 
@@ -3853,6 +3854,40 @@ export default function App() {
   const [showExerciseManagerModal, setShowExerciseManagerModal] = useState(false);
   const [customExName, setCustomExName] = useState('');
   const [customExMuscle, setCustomExMuscle] = useState('');
+  const [customExMuscleCustomMode, setCustomExMuscleCustomMode] = useState(false);
+
+  const DEFAULT_MUSCLE_GROUPS = [
+    'Peito',
+    'Costas',
+    'Pernas',
+    'Ombros',
+    'Bíceps',
+    'Tríceps',
+    'Abdômen',
+    'Glúteos',
+    'Panturrilha',
+    'Antebraço'
+  ];
+
+  const getAvailableMuscleGroups = () => {
+    const seen = new Set();
+    const result = [];
+    const addGroup = (raw) => {
+      const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+      if (!clean) return;
+      const lower = clean.toLowerCase();
+      if (lower === 'corpo todo' || lower === 'geral' || lower === 'personalizar') return;
+      if (seen.has(lower)) return;
+      seen.add(lower);
+      result.push(clean);
+    };
+    (Array.isArray(state.userExercises) ? state.userExercises : []).forEach((u) => addGroup(u?.muscle));
+    (Array.isArray(state.routines) ? state.routines : []).forEach((r) => {
+      (Array.isArray(r?.exercises) ? r.exercises : []).forEach((ex) => addGroup(ex?.muscle));
+    });
+    DEFAULT_MUSCLE_GROUPS.forEach(addGroup);
+    return result;
+  };
   const [customExWeight, setCustomExWeight] = useState(20);
   const [customExReps, setCustomExReps] = useState(10);
 
@@ -8309,6 +8344,7 @@ export default function App() {
     setSelectedUserExerciseIds((prev) => [...prev, newEx.id]);
     setCreateExName('');
     setCreateExMuscle('');
+    setCreateExMuscleCustomMode(false);
   };
 
   const beginEditSavedExercise = (ex) => {
@@ -8546,6 +8582,7 @@ export default function App() {
 
     setCustomExName('');
     setCustomExMuscle('');
+    setCustomExMuscleCustomMode(false);
     setShowExercisePicker(false);
   };
 
@@ -10918,14 +10955,44 @@ export default function App() {
                   onChange={(e) => setCreateExName(e.target.value)}
                   className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
+                <div className="relative w-32 shrink-0 flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100">
+                  <span className={'truncate flex-1 pr-1 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                    {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Grupo')}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <select
+                    aria-label="Selecionar grupamento muscular"
+                    value={createExMuscleCustomMode ? '__custom__' : createExMuscle}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__custom__') {
+                        setCreateExMuscleCustomMode(true);
+                        setCreateExMuscle('');
+                      } else {
+                        setCreateExMuscleCustomMode(false);
+                        setCreateExMuscle(val);
+                      }
+                    }}
+                    className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                  >
+                    <option value="">Grupo</option>
+                    {getAvailableMuscleGroups().map((grp) => (
+                      <option key={'mgr_grp_' + grp} value={grp}>{grp}</option>
+                    ))}
+                    <option value="__custom__">Personalizar</option>
+                  </select>
+                </div>
+              </div>
+              {createExMuscleCustomMode && (
                 <input
                   type="text"
-                  placeholder="Grupo"
-                  maxLength={25} value={createExMuscle}
+                  placeholder="Digite o grupo ou região específica"
+                  maxLength={25}
+                  value={createExMuscle}
                   onChange={(e) => setCreateExMuscle(e.target.value)}
-                  className="w-24 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  className="w-full bg-zinc-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                 />
-              </div>
+              )}
               <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="number"
@@ -17865,14 +17932,44 @@ export default function App() {
                         onChange={(e) => setCreateExName(e.target.value)}
                         className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
                       />
+                      <div className="relative w-28 shrink-0 flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2 py-1.5 text-xs text-zinc-100">
+                        <span className={'truncate flex-1 pr-1 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                          {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Grupo')}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        <select
+                          aria-label="Selecionar grupamento muscular"
+                          value={createExMuscleCustomMode ? '__custom__' : createExMuscle}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '__custom__') {
+                              setCreateExMuscleCustomMode(true);
+                              setCreateExMuscle('');
+                            } else {
+                              setCreateExMuscleCustomMode(false);
+                              setCreateExMuscle(val);
+                            }
+                          }}
+                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                        >
+                          <option value="">Grupo</option>
+                          {getAvailableMuscleGroups().map((grp) => (
+                            <option key={'nr_grp_' + grp} value={grp}>{grp}</option>
+                          ))}
+                          <option value="__custom__">Personalizar</option>
+                        </select>
+                      </div>
+                    </div>
+                    {createExMuscleCustomMode && (
                       <input
                         type="text"
-                        placeholder="Grupo"
-                        maxLength={25} value={createExMuscle}
+                        placeholder="Digite o grupo ou região específica"
+                        maxLength={25}
+                        value={createExMuscle}
                         onChange={(e) => setCreateExMuscle(e.target.value)}
-                        className="w-20 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-100"
+                        className="w-full bg-zinc-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                       />
-                    </div>
+                    )}
                     <div className="flex gap-1.5 items-center">
                       <input
                         type="number"
@@ -17973,9 +18070,11 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-bold text-base text-zinc-100">{activeRoutine.name}</h3>
-                    <p className="text-xs text-zinc-400">
-                      {activeRoutine.focus} • AQ = Aquecimento • SV = Série Válida
-                    </p>
+                    {activeRoutine.focus && (
+                      <p className="text-xs text-zinc-400">
+                        {activeRoutine.focus}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap justify-end">
                     <button
@@ -18067,14 +18166,44 @@ export default function App() {
                           onChange={(e) => setCustomExName(e.target.value)}
                           className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                         />
+                        <div className="relative w-32 shrink-0 flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100">
+                          <span className={'truncate flex-1 pr-1 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                            {customExMuscleCustomMode ? 'Personalizar' : (customExMuscle || 'Grupo')}
+                          </span>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          <select
+                            aria-label="Selecionar grupamento muscular"
+                            value={customExMuscleCustomMode ? '__custom__' : customExMuscle}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '__custom__') {
+                                setCustomExMuscleCustomMode(true);
+                                setCustomExMuscle('');
+                              } else {
+                                setCustomExMuscleCustomMode(false);
+                                setCustomExMuscle(val);
+                              }
+                            }}
+                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                          >
+                            <option value="">Grupo</option>
+                            {getAvailableMuscleGroups().map((grp) => (
+                              <option key={'cust_grp_' + grp} value={grp}>{grp}</option>
+                            ))}
+                            <option value="__custom__">Personalizar</option>
+                          </select>
+                        </div>
+                      </div>
+                      {customExMuscleCustomMode && (
                         <input
                           type="text"
-                          placeholder="Grupo"
-                          maxLength={25} value={customExMuscle}
+                          placeholder="Digite o grupo ou região específica"
+                          maxLength={25}
+                          value={customExMuscle}
                           onChange={(e) => setCustomExMuscle(e.target.value)}
-                          className="w-24 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100"
+                          className="w-full bg-zinc-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                         />
-                      </div>
+                      )}
                       <div className="flex gap-2 items-center">
                         <input
                           type="number"
