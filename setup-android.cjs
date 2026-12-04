@@ -1858,13 +1858,24 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONObject;
 
-@CapacitorPlugin(name = "NativeAlarm")
+@CapacitorPlugin(
+    name = "NativeAlarm",
+    permissions = {
+        @Permission(
+            alias = "microphone",
+            strings = { android.Manifest.permission.RECORD_AUDIO }
+        )
+    }
+)
 public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     private SensorManager sensorManager;
     private Sensor stepCounterSensor;
@@ -2519,25 +2530,38 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         }
     }
 
+    private void launchVoiceRecorderService(PluginCall call) {
+        Context ctx = getContext();
+        Intent it = new Intent(ctx, VoiceRecorderService.class);
+        it.setAction("START");
+        it.putExtra("title", call.getString("title", "Gravação de voz"));
+        it.putExtra("area", call.getString("area", "pessoal"));
+        ContextCompat.startForegroundService(ctx, it);
+        call.resolve();
+    }
+
     @PluginMethod
     public void startBackgroundRecording(PluginCall call) {
         try {
-            Context ctx = getContext();
-            Activity act = getActivity();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && act != null) {
-                if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    ActivityCompat.requestPermissions(act, new String[]{android.Manifest.permission.RECORD_AUDIO}, 709);
-                    call.reject("Permissão de microfone solicitada");
-                    return;
-                }
+            if (getPermissionState("microphone") != PermissionState.GRANTED) {
+                requestPermissionForAlias("microphone", call, "microphonePermsCallback");
+                return;
             }
-            Intent it = new Intent(ctx, VoiceRecorderService.class);
-            it.setAction("START");
-            it.putExtra("title", call.getString("title", "Gravação de voz"));
-            it.putExtra("area", call.getString("area", "pessoal"));
-            ContextCompat.startForegroundService(ctx, it);
-            call.resolve();
+            launchVoiceRecorderService(call);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PermissionCallback
+    private void microphonePermsCallback(PluginCall call) {
+        if (call == null) return;
+        try {
+            if (getPermissionState("microphone") == PermissionState.GRANTED) {
+                launchVoiceRecorderService(call);
+            } else {
+                call.reject("Permissão de microfone negada");
+            }
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
