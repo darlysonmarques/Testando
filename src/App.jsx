@@ -1996,6 +1996,12 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   };
 
   const timersRef = React.useRef([]);
+  const boardRef = React.useRef(board);
+  const aiRunningRef = React.useRef(false);
+
+  React.useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
 
   const clearAllTimers = () => {
     for (let i = 0; i < timersRef.current.length; i++) {
@@ -2006,6 +2012,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
       clearTimeout(tttTimerRef.current);
       tttTimerRef.current = null;
     }
+    aiRunningRef.current = false;
   };
 
   const scheduleTimer = (fn, ms) => {
@@ -2134,23 +2141,26 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     }, hasCap ? 210 : 170);
   };
 
-  // Turno da IA com animação salto por salto em capturas múltiplas
+  // Turno da IA com trava rígida (aiRunningRef) para animar capturas múltiplas sem disparos duplicados
   React.useEffect(() => {
     if (activeGame !== 'checkers') return;
     if (mode !== 'ai') return;
     if (turn !== -1) return;
     if (gameResult.status !== 'playing') return;
-    if (isAnimating) return;
+    if (aiRunningRef.current) return;
 
+    aiRunningRef.current = true;
     setAiThinking(true);
     scheduleTimer(() => {
-      const aiMove = checkersChooseAIMove(board, difficulty);
+      const startBoard = boardRef.current;
+      const aiMove = checkersChooseAIMove(startBoard, difficulty);
       if (!aiMove || !aiMove.steps || aiMove.steps.length === 0) {
+        aiRunningRef.current = false;
         setAiThinking(false);
         return;
       }
 
-      const origPiece = board[aiMove.fromR][aiMove.fromC];
+      const origPiece = startBoard[aiMove.fromR][aiMove.fromC];
       const isResetQuiet = aiMove.captures > 0 || !checkersIsKing(origPiece);
       const totalSteps = aiMove.steps.length;
 
@@ -2173,6 +2183,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           }
           nextBoard[st.toR][st.toC] = placedPiece;
 
+          boardRef.current = nextBoard;
           setBoard(nextBoard);
           setLastMove({
             fromR: aiMove.fromR,
@@ -2190,14 +2201,15 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             setTurn(1);
             setSelected(null);
             setChainState(null);
+            aiRunningRef.current = false;
             setAiThinking(false);
           }
         });
       };
 
-      executeStepIndex(0, board, aiMove.fromR, aiMove.fromC);
+      executeStepIndex(0, startBoard, aiMove.fromR, aiMove.fromC);
     }, difficulty === 'master' ? 180 : difficulty === 'hard' ? 160 : 140);
-  }, [activeGame, mode, turn, board, difficulty, gameResult.status]);
+  }, [activeGame, mode, turn, difficulty, gameResult.status]);
 
   const handleSquareClick = (r, c) => {
     if (gameResult.status !== 'playing') return;
