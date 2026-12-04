@@ -4070,9 +4070,25 @@ export default function App() {
             const nextCdRunning = Boolean(info.cdRunning);
             const nextCdRem = Number(info.cdRemainingMs) || 0;
             const nextCdEnd = Number(info.cdEndWall) || 0;
-            const nextCdDurSec = Math.max(5, Math.round((Number(info.cdDurationMs) || 300000) / 1000));
+            const rawNativeDurMs = Number(info.cdDurationMs) || 0;
+            let savedLocalDurSec = 0;
+            try {
+              const rawSaved = localStorage.getItem('apexpulse_cd_duration_sec');
+              const parsedSaved = Number(rawSaved);
+              if (Number.isFinite(parsedSaved) && parsedSaved >= 5 && parsedSaved <= 7200) {
+                savedLocalDurSec = Math.round(parsedSaved);
+              }
+            } catch {}
+            const nextCdDurSec =
+              !nextCdRunning && rawNativeDurMs === 300000 && savedLocalDurSec > 0
+                ? savedLocalDurSec
+                : rawNativeDurMs >= 5000
+                ? Math.max(5, Math.round(rawNativeDurMs / 1000))
+                : savedLocalDurSec || 300;
             setCdDurationSec(nextCdDurSec);
-            setCdRemainingMs(nextCdRem);
+            setCdCustomMin(String(Math.floor(nextCdDurSec / 60)));
+            setCdCustomSec(String(nextCdDurSec % 60));
+            setCdRemainingMs(!nextCdRunning && nextCdRem === 300000 && savedLocalDurSec > 0 ? savedLocalDurSec * 1000 : nextCdRem);
             setCdRunning(nextCdRunning);
             setCdEndsAt(nextCdRunning && nextCdEnd > 0 ? nextCdEnd : null);
           });
@@ -4916,20 +4932,17 @@ export default function App() {
     if (!log || sharingWorkoutId === log.id) return;
     setSharingWorkoutId(log.id);
     try {
-      const doneExercises = Array.isArray(log.exerciseSummaries)
-        ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
-        : [];
-      const visibleRows = doneExercises.slice(0, 8);
-      const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
-
       const width = 1080;
-      const baseHeight = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
-      const height = Math.max(1080, Math.min(1620, baseHeight));
+      const height = 1920;
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      if (ctx) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+      }
       drawWorkoutShareFrame(ctx, width, height, log, 1);
 
       const dataUrl = canvas.toDataURL('image/png');
@@ -18779,7 +18792,7 @@ export default function App() {
                 setCdEndsAt(null);
                 setCdDurationSec(clamped);
                 setCdRemainingMs(clamped * 1000);
-                syncCountdownSystemNotifications(false, null);
+                syncCountdownSystemNotifications(false, null, clamped * 1000, clamped);
                 setCdCustomMin(String(Math.floor(clamped / 60)));
                 setCdCustomSec(String(clamped % 60));
               };
@@ -18892,10 +18905,11 @@ export default function App() {
                       type="button"
                       onClick={() => {
                                 if (cdRunning) {
-                          setCdRemainingMs(Math.max(0, cdEndsAt - Date.now()));
+                          const pausedRem = Math.max(0, cdEndsAt - Date.now());
+                          setCdRemainingMs(pausedRem);
                           setCdRunning(false);
                           setCdEndsAt(null);
-                          syncCountdownSystemNotifications(false, null);
+                          syncCountdownSystemNotifications(false, null, pausedRem, cdDurationSec);
                         } else {
                           getOrUnlockFxAudioCtx();
                           const startFrom = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
@@ -18903,7 +18917,7 @@ export default function App() {
                           setCdRemainingMs(startFrom);
                           setCdEndsAt(targetEnd);
                           setCdRunning(true);
-                          syncCountdownSystemNotifications(true, targetEnd);
+                          syncCountdownSystemNotifications(true, targetEnd, startFrom, cdDurationSec);
                         }
                       }}
                       className={'py-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 ' + (
@@ -18921,8 +18935,8 @@ export default function App() {
                       onClick={() => {
                         setCdRunning(false);
                         setCdEndsAt(null);
-                                setCdRemainingMs(cdDurationSec * 1000);
-                        syncCountdownSystemNotifications(false, null);
+                        setCdRemainingMs(cdDurationSec * 1000);
+                        syncCountdownSystemNotifications(false, null, cdDurationSec * 1000, cdDurationSec);
                       }}
                       className="py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
                     >
@@ -19763,7 +19777,7 @@ export default function App() {
                     </div>
                     <div>
                       <span className="text-xs font-bold text-zinc-100 block">
-                        Visualização e automático
+                        Tema
                       </span>
                       <span className="text-[10px] text-zinc-400 block">
                         {themeMode === 'auto'
