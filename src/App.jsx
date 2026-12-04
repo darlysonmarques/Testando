@@ -3909,6 +3909,14 @@ export default function App() {
   const [cdCustomMin, setCdCustomMin] = useState('5');
   const [cdCustomSec, setCdCustomSec] = useState('0');
   const [cdFinishedBanner, setCdFinishedBanner] = useState(false);
+  const [cdSoundEnabled, setCdSoundEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem('apexpulse_cd_sound_enabled');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
 
   const STOPWATCH_NOTIF_ID = 9201;
   const TIMER_ACTIVE_NOTIF_ID = 9202;
@@ -4091,7 +4099,9 @@ export default function App() {
         try {
           LocalNotifications.cancel({ notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }] });
         } catch {}
-        playWorkoutSoundFx('timer_end');
+        if (cdSoundEnabled) {
+          playWorkoutSoundFx('timer_end');
+        }
         try {
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
             navigator.vibrate([300, 150, 300, 150, 400]);
@@ -4103,7 +4113,7 @@ export default function App() {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [cdRunning, cdEndsAt]);
+  }, [cdRunning, cdEndsAt, cdSoundEnabled]);
   const [newAlarmLabel, setNewAlarmLabel] = useState('');
   const [newAlarmTime, setNewAlarmTime] = useState('07:00');
   const [newAlarmMode, setNewAlarmMode] = useState('weekly');
@@ -7817,13 +7827,19 @@ export default function App() {
     }
     const timer = setInterval(() => {
       setRestSeconds((prev) => {
-        if (prev <= 1) {
+        const nextVal = prev - 1;
+        if (nextVal <= 0) {
           setRestActive(false);
           playWorkoutSoundFx('rest_end');
           triggerToast('Descanso concluído! Próxima série.');
           return 0;
         }
-        return prev - 1;
+        if (restDuration >= 4 && (nextVal === 3 || nextVal === 2)) {
+          playWorkoutSoundFx('rest_tick');
+        } else if (restDuration >= 4 && nextVal === 1) {
+          playWorkoutSoundFx('rest_tick_last');
+        }
+        return nextVal;
       });
     }, 1000);
     return () => clearInterval(timer);
@@ -9298,14 +9314,25 @@ export default function App() {
           scheduleTone(523.25, 0.0, 0.16, 0.18, 'triangle');
           scheduleTone(783.99, 0.12, 0.26, 0.21, 'triangle');
           scheduleTone(1046.5, 0.12, 0.24, 0.09, 'sine');
+        } else if (type === 'set_done') {
+          // Confirmação curta e limpa ao marcar série como concluída
+          scheduleTone(659.25, 0.0, 0.075, 0.14, 'triangle');
+          scheduleTone(987.77, 0.055, 0.11, 0.16, 'sine');
+        } else if (type === 'rest_tick') {
+          // Pulso curto de contagem regressiva (3, 2, 1) no fim do descanso
+          scheduleTone(740.0, 0.0, 0.09, 0.16, 'sine');
+        } else if (type === 'rest_tick_last') {
+          // Pulso levemente mais firme no "1" antes de ir para a próxima série
+          scheduleTone(880.0, 0.0, 0.11, 0.19, 'triangle');
         } else if (type === 'cancel') {
           // Tom curto descendente ao encerrar/descartar sessão
           scheduleTone(587.33, 0.0, 0.13, 0.14, 'triangle');
           scheduleTone(440.0, 0.11, 0.18, 0.14, 'triangle');
         } else if (type === 'rest_end') {
-          // Aviso duplo limpo quando o descanso termina
-          scheduleTone(880, 0.0, 0.14, 0.17, 'sine');
-          scheduleTone(1046.5, 0.18, 0.24, 0.19, 'sine');
+          // Som distinto estilo Strong para iniciar a próxima série/exercício
+          scheduleTone(1046.5, 0.0, 0.14, 0.2, 'triangle');
+          scheduleTone(1318.51, 0.13, 0.26, 0.23, 'triangle');
+          scheduleTone(1567.98, 0.13, 0.24, 0.09, 'sine');
         } else if (type === 'timer_end') {
           // Toque digital rítmico de 3 pulsos duplos para o Temporizador
           [0.0, 0.36, 0.72].forEach((offset) => {
@@ -9419,6 +9446,7 @@ export default function App() {
           if (s.id !== setId) return s;
           const nextDone = !s.done;
           if (nextDone) {
+            playWorkoutSoundFx('set_done');
             triggeredRestSetId = setId;
             startRestCountdown(setId);
           }
@@ -18565,20 +18593,31 @@ export default function App() {
                       <AlarmClock className="w-4 h-4 text-emerald-400" />
                       <h2 className="font-semibold text-sm text-zinc-100">Temporizador</h2>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => playWorkoutSoundFx('timer_end')}
-                        title="Ouvir toque do temporizador"
-                        className="px-2 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-emerald-300 flex items-center gap-1 transition"
-                      >
-                        <Volume2 className="w-3 h-3" />
-                        <span>Toque</span>
-                      </button>
-                      <span className="text-[11px] text-zinc-400 tabular-nums">
-                        {Math.floor(cdDurationSec / 60)}m {cdDurationSec % 60 > 0 ? `${cdDurationSec % 60}s` : ''}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCdSoundEnabled((prev) => {
+                          const next = !prev;
+                          try {
+                            localStorage.setItem('apexpulse_cd_sound_enabled', String(next));
+                          } catch {}
+                          if (next) {
+                            getOrUnlockFxAudioCtx();
+                          }
+                          return next;
+                        });
+                      }}
+                      title={cdSoundEnabled ? 'Som do temporizador ativado (toque para silenciar)' : 'Som do temporizador desativado (toque para ativar)'}
+                      aria-label={cdSoundEnabled ? 'Desativar som do temporizador' : 'Ativar som do temporizador'}
+                      className={
+                        'p-2 rounded-xl border transition ' +
+                        (cdSoundEnabled
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300')
+                      }
+                    >
+                      {cdSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                    </button>
                   </div>
 
                   {cdFinishedBanner && (
@@ -20410,9 +20449,11 @@ export default function App() {
                     <h2 className="text-xl font-extrabold text-zinc-100 truncate">
                       {activeSession.routineName}
                     </h2>
-                    <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
-                      {activeSession.routineFocus} • {formatDurationCompact(activeSession.elapsedSeconds)}
-                    </p>
+                    {activeSession.routineFocus && (
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        {activeSession.routineFocus}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
