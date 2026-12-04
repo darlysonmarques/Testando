@@ -10415,38 +10415,6 @@ export default function App() {
 
             {todaySubTab === 'overview' && (
               <>
-            <section className="grid grid-cols-3 gap-2.5">
-              <div className="bg-zinc-900/60 border border-zinc-800/70 rounded-2xl p-3">
-                <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1">
-                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Total XP</span>
-                </div>
-                <p className="text-lg font-bold tabular-nums text-zinc-100">
-                  {state.xp}
-                </p>
-              </div>
-
-              <div className="bg-zinc-900/60 border border-zinc-800/70 rounded-2xl p-3">
-                <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1">
-                  <Dumbbell className="w-3.5 h-3.5 text-violet-400" />
-                  <span>Séries</span>
-                </div>
-                <p className="text-lg font-bold tabular-nums text-zinc-100">
-                  {doneSets}/{totalSets}
-                </p>
-              </div>
-
-              <div className="bg-zinc-900/60 border border-zinc-800/70 rounded-2xl p-3">
-                <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1">
-                  <Scale className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Peso</span>
-                </div>
-                <p className="text-lg font-bold tabular-nums text-zinc-100">
-                  {state.profile.weight}kg
-                </p>
-              </div>
-            </section>
-
             <div className="grid grid-cols-2 gap-3">
               <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between gap-2">
@@ -11542,16 +11510,23 @@ export default function App() {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                           Hora (opc.)
                         </span>
-                        <input
-                          type="time"
-                          value={todoDueTime}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setTodoDueTime(val);
-                            if (!val) setTodoAlarmEnabled(false);
-                          }}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200 tabular-nums focus:outline-none focus:border-emerald-500/50"
-                        />
+                        <div className="relative w-full">
+                          <div className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-2 text-xs text-zinc-200 tabular-nums flex items-center justify-between pointer-events-none">
+                            <span>{todoDueTime || '--:--'}</span>
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          </div>
+                          <input
+                            type="time"
+                            value={todoDueTime}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setTodoDueTime(val);
+                              if (!val) setTodoAlarmEnabled(false);
+                            }}
+                            style={{ colorScheme: 'dark' }}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                        </div>
                       </div>
 
                       <div>
@@ -11940,16 +11915,23 @@ export default function App() {
                                       <option value="none">Sem data</option>
                                     </select>
 
-                                    <input
-                                      type="time"
-                                      value={editTodoDueTime}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        setEditTodoDueTime(val);
-                                        if (!val) setEditTodoAlarmEnabled(false);
-                                      }}
-                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200 tabular-nums"
-                                    />
+                                    <div className="relative w-24 shrink-0">
+                                      <div className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-1.5 text-[11px] text-zinc-200 tabular-nums flex items-center justify-between pointer-events-none">
+                                        <span>{editTodoDueTime || '--:--'}</span>
+                                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                      </div>
+                                      <input
+                                        type="time"
+                                        value={editTodoDueTime}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setEditTodoDueTime(val);
+                                          if (!val) setEditTodoAlarmEnabled(false);
+                                        }}
+                                        style={{ colorScheme: 'dark' }}
+                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                      />
+                                    </div>
                                   </div>
 
                                   {editTodoDueMode === 'custom' && (
@@ -13494,13 +13476,19 @@ export default function App() {
                                         <div className="grid grid-cols-2 gap-2">
                                           <div>
                                             <span className="text-[10px] text-zinc-400 block mb-0.5">Horário</span>
-                                            <input
-                                              type="time"
-                                              value={editFinanceAlarmTime}
-                                              onChange={(e) => setEditFinanceAlarmTime(e.target.value)}
-                                              style={{ colorScheme: 'dark' }}
-                                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100 tabular-nums"
-                                            />
+                                            <div className="relative w-full">
+                                              <div className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-1 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
+                                                <span>{editFinanceAlarmTime || '09:00'}</span>
+                                                <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                              </div>
+                                              <input
+                                                type="time"
+                                                value={editFinanceAlarmTime}
+                                                onChange={(e) => setEditFinanceAlarmTime(e.target.value)}
+                                                style={{ colorScheme: 'dark' }}
+                                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                              />
+                                            </div>
                                           </div>
                                           <div>
                                             <span className="text-[10px] text-zinc-400 block mb-0.5">Aviso</span>
@@ -14481,37 +14469,51 @@ export default function App() {
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <span className="text-[10px] text-zinc-400 block mb-1">Início</span>
-                          <input
-                            type="time"
-                            value={state.hydrationReminder.startTime}
-                            onChange={(e) =>
-                              setState((prev) => ({
-                                ...prev,
-                                hydrationReminder: {
-                                  ...prev.hydrationReminder,
-                                  startTime: e.target.value
-                                }
-                              }))
-                            }
-                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
-                          />
+                          <div className="relative w-full">
+                            <div className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 flex items-center justify-between pointer-events-none">
+                              <span>{state.hydrationReminder.startTime || '07:00'}</span>
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                            </div>
+                            <input
+                              type="time"
+                              value={state.hydrationReminder.startTime}
+                              onChange={(e) =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  hydrationReminder: {
+                                    ...prev.hydrationReminder,
+                                    startTime: e.target.value
+                                  }
+                                }))
+                              }
+                              style={{ colorScheme: 'dark' }}
+                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+                          </div>
                         </div>
                         <div>
                           <span className="text-[10px] text-zinc-400 block mb-1">Fim</span>
-                          <input
-                            type="time"
-                            value={state.hydrationReminder.endTime}
-                            onChange={(e) =>
-                              setState((prev) => ({
-                                ...prev,
-                                hydrationReminder: {
-                                  ...prev.hydrationReminder,
-                                  endTime: e.target.value
-                                }
-                              }))
-                            }
-                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
-                          />
+                          <div className="relative w-full">
+                            <div className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 flex items-center justify-between pointer-events-none">
+                              <span>{state.hydrationReminder.endTime || '21:50'}</span>
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                            </div>
+                            <input
+                              type="time"
+                              value={state.hydrationReminder.endTime}
+                              onChange={(e) =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  hydrationReminder: {
+                                    ...prev.hydrationReminder,
+                                    endTime: e.target.value
+                                  }
+                                }))
+                              }
+                              style={{ colorScheme: 'dark' }}
+                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+                          </div>
                         </div>
                       </div>
 
@@ -14573,12 +14575,19 @@ export default function App() {
                   ) : (
                     <div className="space-y-2.5">
                       <div className="flex items-center gap-2">
-                        <input
-                          type="time"
-                          value={newReminderTime}
-                          onChange={(e) => setNewReminderTime(e.target.value)}
-                          className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100"
-                        />
+                        <div className="relative w-24 shrink-0">
+                          <div className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 flex items-center justify-between pointer-events-none">
+                            <span>{newReminderTime || '--:--'}</span>
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          </div>
+                          <input
+                            type="time"
+                            value={newReminderTime}
+                            onChange={(e) => setNewReminderTime(e.target.value)}
+                            style={{ colorScheme: 'dark' }}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                        </div>
                         <button
                           type="button"
                           onClick={addCustomReminderTime}
@@ -16550,10 +16559,15 @@ export default function App() {
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-zinc-100">Meus Alarmes</h3>
               <button
+                type="button"
                 onClick={() => setShowAddAlarm(!showAddAlarm)}
-                className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-emerald-400 text-xs font-semibold flex items-center gap-1"
+                className={'px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1 transition ' + (
+                  showAddAlarm
+                    ? 'bg-zinc-900/80 border-zinc-700 text-zinc-300'
+                    : 'bg-zinc-900 border-zinc-800 text-emerald-400'
+                )}
               >
-                <span>Novo Alarme</span>
+                <span>{showAddAlarm ? 'Ocultar' : 'Novo Alarme'}</span>
               </button>
             </div>
 
@@ -16567,12 +16581,19 @@ export default function App() {
                     onChange={(e) => setNewAlarmLabel(e.target.value)}
                     className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100"
                   />
-                  <input
-                    type="time"
-                    value={newAlarmTime}
-                    onChange={(e) => setNewAlarmTime(e.target.value)}
-                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm font-bold tabular-nums text-zinc-100"
-                  />
+                  <div className="relative w-28 shrink-0">
+                    <div className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-3 py-2 text-sm font-bold tabular-nums text-zinc-100 flex items-center justify-between pointer-events-none">
+                      <span>{newAlarmTime || '07:00'}</span>
+                      <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
+                    </div>
+                    <input
+                      type="time"
+                      value={newAlarmTime}
+                      onChange={(e) => setNewAlarmTime(e.target.value)}
+                      style={{ colorScheme: 'dark' }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
@@ -16759,12 +16780,19 @@ export default function App() {
                     {isEditing && (
                       <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
                         <div className="flex items-center gap-2">
-                          <input
-                            type="time"
-                            value={editAlarmTime}
-                            onChange={(e) => setEditAlarmTime(e.target.value)}
-                            className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm font-bold tabular-nums text-zinc-100"
-                          />
+                          <div className="relative w-28 shrink-0">
+                            <div className="w-full bg-zinc-900 border border-zinc-700 rounded-xl pl-3 pr-3 py-2 text-sm font-bold tabular-nums text-zinc-100 flex items-center justify-between pointer-events-none">
+                              <span>{editAlarmTime || '07:00'}</span>
+                              <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
+                            </div>
+                            <input
+                              type="time"
+                              value={editAlarmTime}
+                              onChange={(e) => setEditAlarmTime(e.target.value)}
+                              style={{ colorScheme: 'dark' }}
+                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+                          </div>
                           <input
                             type="text"
                             maxLength={30} value={editAlarmLabel}
@@ -17387,23 +17415,37 @@ export default function App() {
                           <div className="grid grid-cols-2 gap-2.5">
                             <label className="space-y-1 block">
                               <span className="text-[10px] text-zinc-400 block">Início</span>
-                              <input
-                                type="time"
-                                value={scheduleDraft.softStart}
-                                onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softStart: e.target.value }))}
-                                className="w-full min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
-                                required
-                              />
+                              <div className="relative w-full min-w-0">
+                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
+                                  <span>{scheduleDraft.softStart || '--:--'}</span>
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                </div>
+                                <input
+                                  type="time"
+                                  value={scheduleDraft.softStart}
+                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softStart: e.target.value }))}
+                                  style={{ colorScheme: 'dark' }}
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  required
+                                />
+                              </div>
                             </label>
                             <label className="space-y-1 block">
                               <span className="text-[10px] text-zinc-400 block">Fim</span>
-                              <input
-                                type="time"
-                                value={scheduleDraft.softEnd}
-                                onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softEnd: e.target.value }))}
-                                className="w-full min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
-                                required
-                              />
+                              <div className="relative w-full min-w-0">
+                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
+                                  <span>{scheduleDraft.softEnd || '--:--'}</span>
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                </div>
+                                <input
+                                  type="time"
+                                  value={scheduleDraft.softEnd}
+                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softEnd: e.target.value }))}
+                                  style={{ colorScheme: 'dark' }}
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  required
+                                />
+                              </div>
                             </label>
                           </div>
                         </div>
@@ -17413,23 +17455,37 @@ export default function App() {
                           <div className="grid grid-cols-2 gap-2.5">
                             <label className="space-y-1 block">
                               <span className="text-[10px] text-zinc-400 block">Início</span>
-                              <input
-                                type="time"
-                                value={scheduleDraft.oledStart}
-                                onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledStart: e.target.value }))}
-                                className="w-full min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
-                                required
-                              />
+                              <div className="relative w-full min-w-0">
+                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
+                                  <span>{scheduleDraft.oledStart || '--:--'}</span>
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                </div>
+                                <input
+                                  type="time"
+                                  value={scheduleDraft.oledStart}
+                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledStart: e.target.value }))}
+                                  style={{ colorScheme: 'dark' }}
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  required
+                                />
+                              </div>
                             </label>
                             <label className="space-y-1 block">
                               <span className="text-[10px] text-zinc-400 block">Fim</span>
-                              <input
-                                type="time"
-                                value={scheduleDraft.oledEnd}
-                                onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledEnd: e.target.value }))}
-                                className="w-full min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100 tabular-nums"
-                                required
-                              />
+                              <div className="relative w-full min-w-0">
+                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
+                                  <span>{scheduleDraft.oledEnd || '--:--'}</span>
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                </div>
+                                <input
+                                  type="time"
+                                  value={scheduleDraft.oledEnd}
+                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledEnd: e.target.value }))}
+                                  style={{ colorScheme: 'dark' }}
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  required
+                                />
+                              </div>
                             </label>
                           </div>
                         </div>
