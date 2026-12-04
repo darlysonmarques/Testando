@@ -1706,7 +1706,7 @@ class GamesErrorBoundary extends React.Component {
   }
 }
 
-function GamesHubModal({ onClose }) {
+function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   const [mode, setMode] = React.useState('ai');
   const [difficulty, setDifficulty] = React.useState('medium');
   const [board, setBoard] = React.useState(() => checkersCreateBoard());
@@ -1718,7 +1718,32 @@ function GamesHubModal({ onClose }) {
   const [quietCounter, setQuietCounter] = React.useState(0);
   const [aiThinking, setAiThinking] = React.useState(false);
 
-  const aiTimerRef = React.useRef(null);
+  // Estado de animação (deslize da peça + captura com encolhimento e fade-out)
+  const [animStep, setAnimStep] = React.useState(null);
+
+  const timersRef = React.useRef([]);
+
+  const clearAllTimers = () => {
+    for (let i = 0; i < timersRef.current.length; i++) {
+      clearTimeout(timersRef.current[i]);
+    }
+    timersRef.current = [];
+  };
+
+  const scheduleTimer = (fn, ms) => {
+    const id = setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  };
+
+  React.useEffect(() => {
+    return () => clearAllTimers();
+  }, []);
+
+  const isAnimating = Boolean(animStep);
 
   const legalMoves = React.useMemo(() => checkersGetAllLegalMoves(board, turn), [board, turn]);
   const counts = React.useMemo(() => checkersCountPieces(board), [board]);
@@ -1726,12 +1751,12 @@ function GamesHubModal({ onClose }) {
   const gameResult = React.useMemo(() => {
     if (counts.p1 === 0) return { status: 'win', winner: -1 };
     if (counts.p2 === 0) return { status: 'win', winner: 1 };
-    if (!chainState && legalMoves.length === 0) {
+    if (!chainState && !isAnimating && legalMoves.length === 0) {
       return { status: 'win', winner: turn === 1 ? -1 : 1 };
     }
     if (quietCounter >= 40) return { status: 'draw', winner: 0 };
     return { status: 'playing', winner: 0 };
-  }, [counts, legalMoves, turn, chainState, quietCounter]);
+  }, [counts, legalMoves, turn, chainState, quietCounter, isAnimating]);
 
   const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
 
@@ -1767,7 +1792,7 @@ function GamesHubModal({ onClose }) {
   }, [selected, legalMoves, chainState]);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty) => {
-    if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    clearAllTimers();
     setMode(nextMode);
     setDifficulty(nextDiff);
     setBoard(checkersCreateBoard());
@@ -1778,47 +1803,104 @@ function GamesHubModal({ onClose }) {
     setHistory([]);
     setQuietCounter(0);
     setAiThinking(false);
+    setAnimStep(null);
   };
 
+  // Executa um passo animado (deslize + fade-out da peça capturada) e chama onComplete ao final
+  const runAnimatedStep = (curBoard, fromR, fromC, step, onComplete) => {
+    const piece = curBoard[fromR][fromC];
+    const hasCap = step.capR >= 0 && step.capC >= 0;
+    const capPiece = hasCap ? curBoard[step.capR][step.capC] : 0;
+
+    setAnimStep({
+      fromR,
+      fromC,
+      toR: step.toR,
+      toC: step.toC,
+      piece,
+      capR: hasCap ? step.capR : -1,
+      capC: hasCap ? step.capC : -1,
+      capPiece,
+      active: false
+    });
+
+    scheduleTimer(() => {
+      setAnimStep((prev) => (prev ? { ...prev, active: true } : null));
+    }, 20);
+
+    scheduleTimer(() => {
+      setAnimStep(null);
+      onComplete();
+    }, hasCap ? 260 : 210);
+  };
+
+  // Turno da IA com animação salto por salto em capturas múltiplas
   React.useEffect(() => {
+    if (activeGame !== 'checkers') return;
     if (mode !== 'ai') return;
     if (turn !== -1) return;
     if (gameResult.status !== 'playing') return;
+    if (isAnimating) return;
 
     setAiThinking(true);
-    aiTimerRef.current = setTimeout(() => {
+    scheduleTimer(() => {
       const aiMove = checkersChooseAIMove(board, difficulty);
-      if (!aiMove) {
+      if (!aiMove || !aiMove.steps || aiMove.steps.length === 0) {
         setAiThinking(false);
         return;
       }
-      const movingPiece = board[aiMove.fromR][aiMove.fromC];
-      const nextBoard = checkersApplyFullMove(board, aiMove);
-      const endStep = aiMove.steps[aiMove.steps.length - 1];
-      const isResetQuiet = aiMove.captures > 0 || !checkersIsKing(movingPiece);
 
-      setBoard(nextBoard);
-      setLastMove({
-        fromR: aiMove.fromR,
-        fromC: aiMove.fromC,
-        toR: endStep.toR,
-        toC: endStep.toC
-      });
-      setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
-      setTurn(1);
-      setSelected(null);
-      setChainState(null);
-      setAiThinking(false);
-    }, difficulty === 'hard' ? 280 : 220);
+      const origPiece = board[aiMove.fromR][aiMove.fromC];
+      const isResetQuiet = aiMove.captures > 0 || !checkersIsKing(origPiece);
+      const totalSteps = aiMove.steps.length;
 
-    return () => {
-      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
-    };
-  }, [mode, turn, board, difficulty, gameResult.status]);
+      const executeStepIndex = (idx, workingBoard, curR, curC) => {
+        const st = aiMove.steps[idx];
+        const isLastStep = idx === totalSteps - 1;
+
+        runAnimatedStep(workingBoard, curR, curC, st, () => {
+          const nextBoard = checkersCloneBoard(workingBoard);
+          const p = nextBoard[curR][curC];
+          nextBoard[curR][curC] = 0;
+          if (st.capR >= 0 && st.capC >= 0) {
+            nextBoard[st.capR][st.capC] = 0;
+          }
+
+          let placedPiece = p;
+          if (isLastStep && p === -1 && st.toR === 7) {
+            placedPiece = -2;
+          }
+          nextBoard[st.toR][st.toC] = placedPiece;
+
+          setBoard(nextBoard);
+          setLastMove({
+            fromR: aiMove.fromR,
+            fromC: aiMove.fromC,
+            toR: st.toR,
+            toC: st.toC
+          });
+
+          if (!isLastStep) {
+            scheduleTimer(() => {
+              executeStepIndex(idx + 1, nextBoard, st.toR, st.toC);
+            }, 95);
+          } else {
+            setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
+            setTurn(1);
+            setSelected(null);
+            setChainState(null);
+            setAiThinking(false);
+          }
+        });
+      };
+
+      executeStepIndex(0, board, aiMove.fromR, aiMove.fromC);
+    }, difficulty === 'hard' ? 240 : 190);
+  }, [activeGame, mode, turn, board, difficulty, gameResult.status]);
 
   const handleSquareClick = (r, c) => {
     if (gameResult.status !== 'playing') return;
-    if (aiThinking) return;
+    if (aiThinking || isAnimating) return;
     if (mode === 'ai' && turn === -1) return;
 
     const targetKey = `${r},${c}`;
@@ -1827,8 +1909,10 @@ function GamesHubModal({ onClose }) {
       const matchingMoves = activeTargetMap.get(targetKey);
       const step = matchingMoves[0].steps[0];
       const piece = board[selected.r][selected.c];
+      const originSnap = { r: selected.r, c: selected.c };
+      const chainSnap = chainState;
 
-      if (!chainState) {
+      if (!chainSnap) {
         setHistory((prev) => [
           ...prev.slice(-19),
           {
@@ -1840,55 +1924,59 @@ function GamesHubModal({ onClose }) {
         ]);
       }
 
-      const nextBoard = checkersCloneBoard(board);
-      nextBoard[selected.r][selected.c] = 0;
-      if (step.capR >= 0 && step.capC >= 0) {
-        nextBoard[step.capR][step.capC] = 0;
-      }
-
       const continuations = matchingMoves
         .filter((m) => m.steps.length > 1)
         .map((m) => ({ ...m, steps: m.steps.slice(1) }));
 
-      if (continuations.length > 0) {
-        nextBoard[step.toR][step.toC] = piece;
+      setSelected(null);
+
+      runAnimatedStep(board, originSnap.r, originSnap.c, step, () => {
+        const nextBoard = checkersCloneBoard(board);
+        nextBoard[originSnap.r][originSnap.c] = 0;
+        if (step.capR >= 0 && step.capC >= 0) {
+          nextBoard[step.capR][step.capC] = 0;
+        }
+
+        if (continuations.length > 0) {
+          nextBoard[step.toR][step.toC] = piece;
+          setBoard(nextBoard);
+          setSelected({ r: step.toR, c: step.toC });
+          setChainState({
+            curR: step.toR,
+            curC: step.toC,
+            originR: chainSnap ? chainSnap.originR : originSnap.r,
+            originC: chainSnap ? chainSnap.originC : originSnap.c,
+            remainingMoves: continuations
+          });
+          setLastMove({
+            fromR: originSnap.r,
+            fromC: originSnap.c,
+            toR: step.toR,
+            toC: step.toC
+          });
+          return;
+        }
+
+        let finalPiece = piece;
+        if (piece === 1 && step.toR === 0) finalPiece = 2;
+        else if (piece === -1 && step.toR === 7) finalPiece = -2;
+        nextBoard[step.toR][step.toC] = finalPiece;
+
+        const hadCapture = step.capR >= 0 || Boolean(chainSnap);
+        const isResetQuiet = hadCapture || !checkersIsKing(piece);
+
         setBoard(nextBoard);
-        setSelected({ r: step.toR, c: step.toC });
-        setChainState({
-          curR: step.toR,
-          curC: step.toC,
-          originR: chainState ? chainState.originR : selected.r,
-          originC: chainState ? chainState.originC : selected.c,
-          remainingMoves: continuations
-        });
         setLastMove({
-          fromR: selected.r,
-          fromC: selected.c,
+          fromR: chainSnap ? chainSnap.originR : originSnap.r,
+          fromC: chainSnap ? chainSnap.originC : originSnap.c,
           toR: step.toR,
           toC: step.toC
         });
-        return;
-      }
-
-      let finalPiece = piece;
-      if (piece === 1 && step.toR === 0) finalPiece = 2;
-      else if (piece === -1 && step.toR === 7) finalPiece = -2;
-      nextBoard[step.toR][step.toC] = finalPiece;
-
-      const hadCapture = step.capR >= 0 || Boolean(chainState);
-      const isResetQuiet = hadCapture || !checkersIsKing(piece);
-
-      setBoard(nextBoard);
-      setLastMove({
-        fromR: chainState ? chainState.originR : selected.r,
-        fromC: chainState ? chainState.originC : selected.c,
-        toR: step.toR,
-        toC: step.toC
+        setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
+        setSelected(null);
+        setChainState(null);
+        setTurn(turn === 1 ? -1 : 1);
       });
-      setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
-      setSelected(null);
-      setChainState(null);
-      setTurn(turn === 1 ? -1 : 1);
       return;
     }
 
@@ -1906,8 +1994,8 @@ function GamesHubModal({ onClose }) {
   };
 
   const handleUndo = () => {
-    if (aiThinking || history.length === 0) return;
-    if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    if (aiThinking || isAnimating || history.length === 0) return;
+    clearAllTimers();
     const prev = history[history.length - 1];
     setBoard(prev.board);
     setTurn(prev.turn);
@@ -1917,6 +2005,7 @@ function GamesHubModal({ onClose }) {
     setSelected(null);
     setChainState(null);
     setAiThinking(false);
+    setAnimStep(null);
   };
 
   const diffLabels = {
@@ -1942,18 +2031,139 @@ function GamesHubModal({ onClose }) {
     return turn === 1 ? 'Vez do Jogador 1 (Verde)' : 'Vez do Jogador 2 (Âmbar)';
   })();
 
+  const renderPieceDisc = (owner, king, extraClass = '') => (
+    <div
+      className={
+        'w-[76%] h-[76%] rounded-full flex items-center justify-center transition-transform duration-150 ' +
+        (owner === 1
+          ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 border-2 border-emerald-200/70 shadow-md '
+          : 'bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-amber-200/70 shadow-md ') +
+        extraClass
+      }
+    >
+      {king ? (
+        <CrownIcon className="w-3.5 h-3.5 text-zinc-950" />
+      ) : (
+        <span className="w-[56%] h-[56%] rounded-full border border-white/25 block" />
+      )}
+    </div>
+  );
+
+  // ==========================================================
+  // TELA 1: MENU DA CENTRAL DE JOGOS OFFLINE
+  // ==========================================================
+  if (!activeGame) {
+    return (
+      <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+        <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                <GamepadIcon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos Offline</h3>
+                <p className="text-[10px] text-zinc-400 truncate">
+                  Escolha um jogo para jogar sem internet
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              title="Fechar jogos"
+              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+            <button
+              type="button"
+              onClick={() => onSelectGame('checkers')}
+              className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
+                    <span className="rounded-sm bg-zinc-900/60 block" />
+                    <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
+                      <span className="w-3 h-3 rounded-full bg-amber-400" />
+                    </span>
+                    <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
+                      <span className="w-3 h-3 rounded-full bg-emerald-400" />
+                    </span>
+                    <span className="rounded-sm bg-zinc-900/60 block" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
+                      Damas Brasileiras
+                    </h4>
+                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                      Tabuleiro 8×8 • IA (Fácil, Médio, Difícil) ou 2 Jogadores
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1 shrink-0">
+                  <span>Jogar</span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                  Captura obrigatória
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                  Dama livre
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-emerald-400/90">
+                  100% offline
+                </span>
+              </div>
+            </button>
+
+            <div className="bg-zinc-900/35 border border-dashed border-zinc-800/80 rounded-2xl p-4 text-center">
+              <p className="text-[11px] text-zinc-500">
+                Mais jogos offline podem ser adicionados aqui no futuro.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================
+  // TELA 2: DAMAS BRASILEIRAS (8x8) COM ANIMAÇÕES
+  // ==========================================================
   return (
     <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
       <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-              <GamepadIcon className="w-4 h-4" />
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearAllTimers();
+                setAnimStep(null);
+                setAiThinking(false);
+                onSelectGame(null);
+              }}
+              title="Voltar ao menu de jogos"
+              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
             <div className="min-w-0">
-              <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos Offline</h3>
+              <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
+                Damas Brasileiras
+              </h3>
               <p className="text-[10px] text-zinc-400 truncate">
-                Damas Brasileiras • 8×8
+                Tabuleiro 8×8 • Regras brasileiras
               </p>
             </div>
           </div>
@@ -1969,7 +2179,10 @@ function GamesHubModal({ onClose }) {
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                clearAllTimers();
+                onClose();
+              }}
               title="Fechar jogos"
               className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
             >
@@ -2088,75 +2301,97 @@ function GamesHubModal({ onClose }) {
             </div>
           )}
 
+          {/* Tabuleiro 8x8 com camada de animação */}
           <div className="w-full max-w-[360px] mx-auto bg-zinc-900 border border-zinc-800 rounded-2xl p-1.5 shadow-lg">
-            <div className="grid grid-cols-8 aspect-square w-full rounded-xl overflow-hidden border border-zinc-800/90">
-              {board.map((row, r) =>
-                row.map((cell, c) => {
-                  const isDark = (r + c) % 2 === 1;
-                  const key = `${r},${c}`;
-                  const isSel = selected && selected.r === r && selected.c === c;
-                  const isTarget = activeTargetMap.has(key);
-                  const isLastFrom = lastMove && lastMove.fromR === r && lastMove.fromC === c;
-                  const isLastTo = lastMove && lastMove.toR === r && lastMove.toC === c;
-                  const isForcedHighlight =
-                    gameResult.status === 'playing' &&
-                    !aiThinking &&
-                    (mode === 'pvp' || turn === 1) &&
-                    (mustCapture || Boolean(chainState)) &&
-                    movableOriginSet.has(key);
+            <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-800/90">
+              <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
+                {board.map((row, r) =>
+                  row.map((cell, c) => {
+                    const isDark = (r + c) % 2 === 1;
+                    const key = `${r},${c}`;
+                    const isSel = selected && selected.r === r && selected.c === c;
+                    const isTarget = !isAnimating && activeTargetMap.has(key);
+                    const isLastFrom = lastMove && lastMove.fromR === r && lastMove.fromC === c;
+                    const isLastTo = lastMove && lastMove.toR === r && lastMove.toC === c;
+                    const isMovingOrigin = animStep && animStep.fromR === r && animStep.fromC === c;
+                    const isBeingCaptured = animStep && animStep.capR === r && animStep.capC === c;
 
-                  const owner = checkersOwner(cell);
-                  const king = checkersIsKing(cell);
+                    const isForcedHighlight =
+                      gameResult.status === 'playing' &&
+                      !aiThinking &&
+                      !isAnimating &&
+                      (mode === 'pvp' || turn === 1) &&
+                      (mustCapture || Boolean(chainState)) &&
+                      movableOriginSet.has(key);
 
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => handleSquareClick(r, c)}
-                      className={'relative flex items-center justify-center select-none transition-colors ' + (
-                        !isDark
-                          ? 'bg-zinc-900/40'
-                          : isSel
-                            ? 'bg-emerald-500/30'
-                            : isTarget
-                              ? 'bg-emerald-500/20'
-                              : isLastFrom || isLastTo
-                                ? 'bg-amber-500/15'
-                                : 'bg-zinc-950'
-                      )}
-                    >
-                      {isTarget && cell === 0 && (
-                        <span className={'w-3 h-3 rounded-full ' + (
-                          mustCapture || chainState
-                            ? 'bg-amber-400/90 ring-4 ring-amber-400/25'
-                            : 'bg-emerald-400/80 ring-4 ring-emerald-400/20'
-                        )} />
-                      )}
+                    const owner = checkersOwner(cell);
+                    const king = checkersIsKing(cell);
 
-                      {owner !== 0 && (
-                        <div
-                          className={
-                            'w-[76%] h-[76%] rounded-full flex items-center justify-center transition-transform duration-150 ' +
-                            (owner === 1
-                              ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 border-2 border-emerald-200/70 shadow-md '
-                              : 'bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-amber-200/70 shadow-md ') +
-                            (isSel
-                              ? 'scale-110 ring-2 ring-white/80'
-                              : isForcedHighlight
-                                ? 'ring-2 ring-amber-300/90'
-                                : '')
-                          }
-                        >
-                          {king ? (
-                            <CrownIcon className="w-3.5 h-3.5 text-zinc-950" />
-                          ) : (
-                            <span className="w-[56%] h-[56%] rounded-full border border-white/25 block" />
-                          )}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => handleSquareClick(r, c)}
+                        className={'relative flex items-center justify-center select-none transition-colors ' + (
+                          !isDark
+                            ? 'bg-zinc-900/40'
+                            : isBeingCaptured
+                              ? 'bg-rose-500/30'
+                              : isSel
+                                ? 'bg-emerald-500/30'
+                                : isTarget
+                                  ? 'bg-emerald-500/20'
+                                  : isLastFrom || isLastTo
+                                    ? 'bg-amber-500/15'
+                                    : 'bg-zinc-950'
+                        )}
+                      >
+                        {isTarget && cell === 0 && (
+                          <span className={'w-3 h-3 rounded-full ' + (
+                            mustCapture || chainState
+                              ? 'bg-amber-400/90 ring-4 ring-amber-400/25'
+                              : 'bg-emerald-400/80 ring-4 ring-emerald-400/20'
+                          )} />
+                        )}
+
+                        {owner !== 0 && !isMovingOrigin && (
+                          renderPieceDisc(
+                            owner,
+                            king,
+                            isBeingCaptured
+                              ? (animStep.active
+                                  ? 'transition-all duration-200 scale-0 opacity-0'
+                                  : 'transition-all duration-200 scale-110 opacity-90 ring-2 ring-rose-400')
+                              : isSel
+                                ? 'scale-110 ring-2 ring-white/80'
+                                : isForcedHighlight
+                                  ? 'ring-2 ring-amber-300/90'
+                                  : ''
+                          )
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Peça flutuante deslizando da origem ao destino */}
+              {animStep && (
+                <div
+                  className="pointer-events-none absolute z-20 flex items-center justify-center transition-all duration-200 ease-out"
+                  style={{
+                    width: '12.5%',
+                    height: '12.5%',
+                    top: ((animStep.active ? animStep.toR : animStep.fromR) * 12.5) + '%',
+                    left: ((animStep.active ? animStep.toC : animStep.fromC) * 12.5) + '%'
+                  }}
+                >
+                  {renderPieceDisc(
+                    checkersOwner(animStep.piece),
+                    checkersIsKing(animStep.piece),
+                    'scale-110 shadow-xl ring-2 ring-white/60'
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -2165,7 +2400,7 @@ function GamesHubModal({ onClose }) {
             <button
               type="button"
               onClick={handleUndo}
-              disabled={history.length === 0 || aiThinking}
+              disabled={history.length === 0 || aiThinking || isAnimating}
               className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 disabled:opacity-40 flex items-center justify-center gap-1.5 transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -2867,6 +3102,7 @@ export default function App() {
   const [globalSearchCategory, setGlobalSearchCategory] = useState('all');
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
+  const [activeGame, setActiveGame] = useState(null);
   const [calendarViewMonth, setCalendarViewMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -7997,7 +8233,8 @@ export default function App() {
     editingTodoId: null,
     calendarOpen: false,
     calendarEventFormOpen: false,
-    gamesOpen: false
+    gamesOpen: false,
+    activeGame: null
   });
 
   backStateRef.current = {
@@ -8014,7 +8251,8 @@ export default function App() {
     editingTodoId,
     calendarOpen,
     calendarEventFormOpen,
-    gamesOpen
+    gamesOpen,
+    activeGame
   };
 
   React.useEffect(() => {
@@ -8034,7 +8272,11 @@ export default function App() {
         return 'closed_modal';
       }
       if (cur.gamesOpen) {
-        setGamesOpen(false);
+        if (cur.activeGame) {
+          setActiveGame(null);
+        } else {
+          setGamesOpen(false);
+        }
         return 'closed_modal';
       }
       if (cur.calendarOpen) {
@@ -10155,8 +10397,12 @@ export default function App() {
       })()}
 
       {gamesOpen && (
-        <GamesErrorBoundary onClose={() => setGamesOpen(false)}>
-          <GamesHubModal onClose={() => setGamesOpen(false)} />
+        <GamesErrorBoundary onClose={() => { setActiveGame(null); setGamesOpen(false); }}>
+          <GamesHubModal
+            activeGame={activeGame}
+            onSelectGame={setActiveGame}
+            onClose={() => { setActiveGame(null); setGamesOpen(false); }}
+          />
         </GamesErrorBoundary>
       )}
 
@@ -11330,7 +11576,7 @@ export default function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setGamesOpen(true)}
+              onClick={() => { setActiveGame(null); setGamesOpen(true); }}
               aria-label="Jogos Offline"
               title="Jogos Offline"
               className="w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
