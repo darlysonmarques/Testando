@@ -1874,14 +1874,84 @@ class GamesErrorBoundary extends React.Component {
 function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   const [mode, setMode] = React.useState('ai');
   const [difficulty, setDifficulty] = React.useState('medium');
+  const [checkersStartMode, setCheckersStartMode] = React.useState(() => {
+    try {
+      const saved = localStorage.getItem('apexpulse_checkers_start_mode');
+      if (saved === 'random' || saved === 'p1' || saved === 'p2') return saved;
+    } catch {}
+    return 'random';
+  });
+  const checkersLastStarterRef = React.useRef(null);
+  const resolveCheckersStarter = (cfg = checkersStartMode) => {
+    if (cfg === 'p1') return 1;
+    if (cfg === 'p2') return -1;
+    const prev = checkersLastStarterRef.current;
+    const picked = prev === 1 && Math.random() < 0.65 ? -1 : prev === -1 && Math.random() < 0.65 ? 1 : Math.random() < 0.5 ? 1 : -1;
+    checkersLastStarterRef.current = picked;
+    return picked;
+  };
+  const [checkersActualStarter, setCheckersActualStarter] = React.useState(() => {
+    try {
+      const saved = localStorage.getItem('apexpulse_checkers_start_mode');
+      if (saved === 'p1') return 1;
+      if (saved === 'p2') return -1;
+    } catch {}
+    const first = Math.random() < 0.5 ? 1 : -1;
+    checkersLastStarterRef.current = first;
+    return first;
+  });
   const [board, setBoard] = React.useState(() => checkersCreateBoard());
-  const [turn, setTurn] = React.useState(1);
+  const [turn, setTurn] = React.useState(() => checkersActualStarter);
   const [selected, setSelected] = React.useState(null);
   const [chainState, setChainState] = React.useState(null);
   const [lastMove, setLastMove] = React.useState(null);
   const [history, setHistory] = React.useState([]);
   const [quietCounter, setQuietCounter] = React.useState(0);
   const [aiThinking, setAiThinking] = React.useState(false);
+
+  // Histórico persistente de partidas (Damas + Jogo da Velha: I.A e PvP)
+  const [gameMatchHistory, setGameMatchHistory] = React.useState(() => {
+    try {
+      const raw = localStorage.getItem('apexpulse_games_match_history');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [checkersSubTab, setCheckersSubTab] = React.useState('play'); // 'play' | 'history'
+  const [checkersHistFilter, setCheckersHistFilter] = React.useState('all'); // 'all' | 'ai' | 'pvp'
+  const [tttSubTab, setTttSubTab] = React.useState('play'); // 'play' | 'history'
+  const [tttHistFilter, setTttHistFilter] = React.useState('all'); // 'all' | 'ai' | 'pvp'
+
+  const appendGameMatchRecord = React.useCallback((entry) => {
+    setGameMatchHistory((prev) => {
+      const next = [entry, ...prev].slice(0, 80);
+      try {
+        localStorage.setItem('apexpulse_games_match_history', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const clearGameHistoryByType = (gameKey) => {
+    setGameMatchHistory((prev) => {
+      const next = prev.filter((item) => item.game !== gameKey);
+      try {
+        localStorage.setItem('apexpulse_games_match_history', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const formatMatchClock = () => {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mi = String(now.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm} às ${hh}:${mi}`;
+  };
 
   // Estado de animação (deslize da peça + captura com encolhimento e fade-out)
   const [animStep, setAnimStep] = React.useState(null);
@@ -2051,12 +2121,42 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           : mode === 'ai' && gameResult.winner === -1
             ? 'lose'
             : 'win';
+      const outcomeLabel =
+        gameResult.status === 'draw'
+          ? 'Empate'
+          : mode === 'ai'
+            ? gameResult.winner === 1
+              ? 'Vitória'
+              : 'Derrota'
+            : gameResult.winner === 1
+              ? 'Vitória J1 (Verde)'
+              : 'Vitória J2 (Âmbar)';
+      const starterLabel =
+        mode === 'ai'
+          ? checkersActualStarter === 1
+            ? 'Você'
+            : 'I.A.'
+          : checkersActualStarter === 1
+            ? 'J1 (Verde)'
+            : 'J2 (Âmbar)';
+      appendGameMatchRecord({
+        id: 'gm-chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        game: 'checkers',
+        mode,
+        difficulty: mode === 'ai' ? difficulty : null,
+        outcome: endType,
+        outcomeLabel,
+        starterLabel,
+        startMode: checkersStartMode,
+        movesCount: history.length + 1,
+        playedAt: formatMatchClock()
+      });
       scheduleTimer(() => {
         playCheckersSound(endType);
       }, 180);
     }
     prevStatusRef.current = gameResult.status;
-  }, [gameResult.status, gameResult.winner, mode]);
+  }, [gameResult.status, gameResult.winner, mode, difficulty, checkersActualStarter, checkersStartMode]);
 
   const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
 
@@ -2091,12 +2191,19 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     return map;
   }, [selected, legalMoves, chainState]);
 
-  const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+  const resetGame = (nextMode = mode, nextDiff = difficulty, nextStartMode = checkersStartMode) => {
     clearAllTimers();
+    const initialTurn = resolveCheckersStarter(nextStartMode);
+    try {
+      localStorage.setItem('apexpulse_checkers_start_mode', nextStartMode);
+    } catch {}
+    prevStatusRef.current = 'playing';
     setMode(nextMode);
     setDifficulty(nextDiff);
+    setCheckersStartMode(nextStartMode);
+    setCheckersActualStarter(initialTurn);
     setBoard(checkersCreateBoard());
-    setTurn(1);
+    setTurn(initialTurn);
     setSelected(null);
     setChainState(null);
     setLastMove(null);
@@ -2363,17 +2470,58 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     if (tttScoreRecordedRef.current) return;
     tttScoreRecordedRef.current = true;
 
+    const movesPlayed = tttCells.filter(Boolean).length;
+    const starterLabel =
+      tttMode === 'ai'
+        ? tttStarter === 'ai'
+          ? 'I.A. (O)'
+          : 'Você (X)'
+        : 'J1 (X)';
+
     if (tttResult.winner === 'draw') {
       setTttScore((prev) => ({ ...prev, draws: prev.draws + 1 }));
+      appendGameMatchRecord({
+        id: 'gm-ttt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        game: 'tictactoe',
+        mode: tttMode,
+        difficulty: tttMode === 'ai' ? tttDifficulty : null,
+        outcome: 'draw',
+        outcomeLabel: 'Empate',
+        starterLabel,
+        movesCount: movesPlayed,
+        playedAt: formatMatchClock()
+      });
       scheduleTimer(() => playCheckersSound('draw'), 110);
     } else if (tttResult.winner === 'X') {
       setTttScore((prev) => ({ ...prev, x: prev.x + 1 }));
+      appendGameMatchRecord({
+        id: 'gm-ttt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        game: 'tictactoe',
+        mode: tttMode,
+        difficulty: tttMode === 'ai' ? tttDifficulty : null,
+        outcome: 'win',
+        outcomeLabel: tttMode === 'ai' ? 'Vitória' : 'Vitória J1 (X)',
+        starterLabel,
+        movesCount: movesPlayed,
+        playedAt: formatMatchClock()
+      });
       scheduleTimer(() => playCheckersSound('win'), 110);
     } else if (tttResult.winner === 'O') {
       setTttScore((prev) => ({ ...prev, o: prev.o + 1 }));
+      appendGameMatchRecord({
+        id: 'gm-ttt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        game: 'tictactoe',
+        mode: tttMode,
+        difficulty: tttMode === 'ai' ? tttDifficulty : null,
+        outcome: tttMode === 'ai' ? 'lose' : 'win',
+        outcomeLabel: tttMode === 'ai' ? 'Derrota' : 'Vitória J2 (O)',
+        starterLabel,
+        movesCount: movesPlayed,
+        playedAt: formatMatchClock()
+      });
       scheduleTimer(() => playCheckersSound(tttMode === 'ai' ? 'lose' : 'win'), 110);
     }
-  }, [activeGame, tttResult.winner, tttMode]);
+  }, [activeGame, tttResult.winner, tttMode, tttDifficulty, tttStarter, tttCells]);
 
   // Turno da IA no Jogo da Velha
   React.useEffect(() => {
@@ -2429,7 +2577,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     if (mustCapture) {
       return turn === 1 ? 'Sua vez • Captura obrigatória' : 'Vez do Jogador 2 • Captura obrigatória';
     }
-    if (mode === 'ai') return 'Sua vez (Verde)';
+    if (mode === 'ai') return turn === 1 ? 'Sua vez (Verde)' : 'Vez da IA (Âmbar)';
     return turn === 1 ? 'Vez do Jogador 1 (Verde)' : 'Vez do Jogador 2 (Âmbar)';
   })();
 
@@ -2653,6 +2801,143 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+            <div className="grid grid-cols-2 gap-1 bg-zinc-900/70 p-1 rounded-2xl border border-zinc-800/80">
+              <button
+                type="button"
+                onClick={() => setTttSubTab('play')}
+                className={'py-1.5 px-2 rounded-xl text-xs font-bold transition-colors ' + (
+                  tttSubTab === 'play'
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                Partida
+              </button>
+              <button
+                type="button"
+                onClick={() => setTttSubTab('history')}
+                className={'py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ' + (
+                  tttSubTab === 'history'
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Histórico ({gameMatchHistory.filter((m) => m.game === 'tictactoe').length})</span>
+              </button>
+            </div>
+
+            {tttSubTab === 'history' ? (() => {
+              const allTtt = gameMatchHistory.filter((m) => m.game === 'tictactoe');
+              const filteredTtt =
+                tttHistFilter === 'all' ? allTtt : allTtt.filter((m) => m.mode === tttHistFilter);
+              const aiMatches = allTtt.filter((m) => m.mode === 'ai');
+              const aiWins = aiMatches.filter((m) => m.outcome === 'win').length;
+              const aiDraws = aiMatches.filter((m) => m.outcome === 'draw').length;
+              const aiLosses = aiMatches.filter((m) => m.outcome === 'lose').length;
+              const pvpMatches = allTtt.filter((m) => m.mode === 'pvp').length;
+
+              return (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-4 gap-1.5 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center tabular-nums">
+                    <div>
+                      <span className="text-[10px] text-zinc-400 block">Total</span>
+                      <strong className="text-sm font-extrabold text-zinc-100">{allTtt.length}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-emerald-400 block">Vitórias IA</span>
+                      <strong className="text-sm font-extrabold text-emerald-300">{aiWins}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-400 block">Empates</span>
+                      <strong className="text-sm font-extrabold text-zinc-200">{aiDraws}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-amber-400 block">PvP</span>
+                      <strong className="text-sm font-extrabold text-amber-300">{pvpMatches}</strong>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 flex-1">
+                      {[
+                        { id: 'all', label: 'Todos' },
+                        { id: 'ai', label: 'Contra IA' },
+                        { id: 'pvp', label: '2 Jogadores' }
+                      ].map((f) => (
+                        <button
+                          key={'ttt_hf_' + f.id}
+                          type="button"
+                          onClick={() => setTttHistFilter(f.id)}
+                          className={'py-1 px-2 rounded-lg text-[11px] font-bold transition ' + (
+                            tttHistFilter === f.id
+                              ? 'bg-zinc-800 text-zinc-100'
+                              : 'text-zinc-400 hover:text-zinc-200'
+                          )}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    {allTtt.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => clearGameHistoryByType('tictactoe')}
+                        title="Limpar histórico do Jogo da Velha"
+                        className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {filteredTtt.length > 0 ? (
+                    <div className="space-y-2">
+                      {filteredTtt.map((item) => (
+                        <div
+                          key={item.id}
+                          className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={
+                                  'px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ' +
+                                  (item.outcome === 'win'
+                                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                    : item.outcome === 'lose'
+                                      ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
+                                      : 'bg-zinc-800 border-zinc-700 text-zinc-300')
+                                }
+                              >
+                                {item.outcomeLabel}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                                {item.mode === 'ai'
+                                  ? `I.A. (${item.difficulty === 'unbeatable' ? 'Imbatível' : 'Normal'})`
+                                  : 'Player vs Player'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong> • {item.movesCount || 0} jogadas
+                            </p>
+                          </div>
+                          <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">{item.playedAt}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-6 text-center space-y-1">
+                      <p className="text-xs font-bold text-zinc-300">Nenhuma partida registrada</p>
+                      <p className="text-[11px] text-zinc-500">
+                        Finalize uma rodada contra a I.A. ou em 2 Jogadores para aparecer aqui.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })() : (
+              <>
             <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl p-2 space-y-1.5">
               <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                 <button
@@ -2823,6 +3108,8 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                 Zerar placar
               </button>
             </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -2895,6 +3182,143 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+          <div className="grid grid-cols-2 gap-1 bg-zinc-900/70 p-1 rounded-2xl border border-zinc-800/80">
+            <button
+              type="button"
+              onClick={() => setCheckersSubTab('play')}
+              className={'py-1.5 px-2 rounded-xl text-xs font-bold transition-colors ' + (
+                checkersSubTab === 'play'
+                  ? 'bg-emerald-500 text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              )}
+            >
+              Partida
+            </button>
+            <button
+              type="button"
+              onClick={() => setCheckersSubTab('history')}
+              className={'py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ' + (
+                checkersSubTab === 'history'
+                  ? 'bg-emerald-500 text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              )}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Histórico ({gameMatchHistory.filter((m) => m.game === 'checkers').length})</span>
+            </button>
+          </div>
+
+          {checkersSubTab === 'history' ? (() => {
+            const allChk = gameMatchHistory.filter((m) => m.game === 'checkers');
+            const filteredChk =
+              checkersHistFilter === 'all' ? allChk : allChk.filter((m) => m.mode === checkersHistFilter);
+            const aiChk = allChk.filter((m) => m.mode === 'ai');
+            const aiChkWins = aiChk.filter((m) => m.outcome === 'win').length;
+            const aiChkLosses = aiChk.filter((m) => m.outcome === 'lose').length;
+            const pvpChkCount = allChk.filter((m) => m.mode === 'pvp').length;
+
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-4 gap-1.5 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center tabular-nums">
+                  <div>
+                    <span className="text-[10px] text-zinc-400 block">Total</span>
+                    <strong className="text-sm font-extrabold text-zinc-100">{allChk.length}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-emerald-400 block">Vitórias IA</span>
+                    <strong className="text-sm font-extrabold text-emerald-300">{aiChkWins}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-rose-400 block">Derrotas IA</span>
+                    <strong className="text-sm font-extrabold text-rose-300">{aiChkLosses}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-amber-400 block">PvP</span>
+                    <strong className="text-sm font-extrabold text-amber-300">{pvpChkCount}</strong>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 flex-1">
+                    {[
+                      { id: 'all', label: 'Todos' },
+                      { id: 'ai', label: 'Contra IA' },
+                      { id: 'pvp', label: '2 Jogadores' }
+                    ].map((f) => (
+                      <button
+                        key={'chk_hf_' + f.id}
+                        type="button"
+                        onClick={() => setCheckersHistFilter(f.id)}
+                        className={'py-1 px-2 rounded-lg text-[11px] font-bold transition ' + (
+                          checkersHistFilter === f.id
+                            ? 'bg-zinc-800 text-zinc-100'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  {allChk.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => clearGameHistoryByType('checkers')}
+                      title="Limpar histórico de Damas"
+                      className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {filteredChk.length > 0 ? (
+                  <div className="space-y-2">
+                    {filteredChk.map((item) => (
+                      <div
+                        key={item.id}
+                        className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={
+                                'px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ' +
+                                (item.outcome === 'win'
+                                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                  : item.outcome === 'lose'
+                                    ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
+                                    : 'bg-zinc-800 border-zinc-700 text-zinc-300')
+                              }
+                            >
+                              {item.outcomeLabel}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                              {item.mode === 'ai'
+                                ? `I.A. (${diffLabels[item.difficulty] || item.difficulty})`
+                                : 'Player vs Player'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-400 truncate">
+                            Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong>
+                            {item.startMode === 'random' ? ' (Sorteio)' : ''}
+                          </p>
+                        </div>
+                        <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">{item.playedAt}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-6 text-center space-y-1">
+                    <p className="text-xs font-bold text-zinc-300">Nenhuma partida registrada</p>
+                    <p className="text-[11px] text-zinc-500">
+                      Finalize uma partida contra a I.A. ou em 2 Jogadores para aparecer aqui.
+                    </p>
+                  </div>
+                )}
+              </div>
+            );
+          })() : (
+            <>
           <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl p-2 space-y-1.5">
             <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
               <button
@@ -2945,6 +3369,32 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                 ))}
               </div>
             )}
+
+            <div className="flex items-center justify-between gap-1.5 pt-0.5">
+              <span className="text-[10px] font-semibold text-zinc-400 pl-1 shrink-0">
+                Saída:
+              </span>
+              <div className="grid grid-cols-3 gap-1 flex-1">
+                {[
+                  { id: 'random', label: 'Aleatório' },
+                  { id: 'p1', label: mode === 'ai' ? 'Você' : 'J1 Verde' },
+                  { id: 'p2', label: mode === 'ai' ? 'I.A.' : 'J2 Âmbar' }
+                ].map((opt) => (
+                  <button
+                    key={'chk_start_' + opt.id}
+                    type="button"
+                    onClick={() => resetGame(mode, difficulty, opt.id)}
+                    className={'py-1 px-1.5 rounded-lg text-[10px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                      checkersStartMode === opt.id
+                        ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                        : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -3130,6 +3580,8 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           <p className="text-[10px] text-zinc-500 text-center max-w-[340px] mx-auto leading-relaxed">
             Regras brasileiras: captura obrigatória pelo maior número de peças, captura para trás permitida e Dama com movimento livre na diagonal.
           </p>
+            </>
+          )}
         </div>
       </div>
     </div>
