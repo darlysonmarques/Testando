@@ -6634,57 +6634,19 @@ export default function App() {
   };
 
   const voiceStartingRef = React.useRef(false);
-  const voicePermRetryPendingRef = React.useRef(false);
 
   const startVoiceRecording = async () => {
     if (voiceStartingRef.current || isRecordingVoice) return;
     voiceStartingRef.current = true;
     try {
       if (isNativeAndroid() && typeof NativeAlarm.startBackgroundRecording === 'function') {
-        const payload = {
+        await NativeAlarm.startBackgroundRecording({
           title: (recTitle || '').trim() || 'Gravação de voz',
           area: recArea
-        };
-        try {
-          await NativeAlarm.startBackgroundRecording(payload);
-          voicePermRetryPendingRef.current = false;
-          setRecordingSeconds(0);
-          setIsPausedVoice(false);
-          setIsRecordingVoice(true);
-        } catch (nativeErr) {
-          setIsRecordingVoice(false);
-          setIsPausedVoice(false);
-          setRecordingSeconds(0);
-          const msg = String(nativeErr?.message || nativeErr || '');
-          if (msg.toLowerCase().includes('permiss') && !voicePermRetryPendingRef.current) {
-            voicePermRetryPendingRef.current = true;
-            triggerToast('Permita o uso do microfone para gravar');
-            const retryAfterGrant = () => {
-              if (document.visibilityState === 'hidden') return;
-              window.removeEventListener('focus', retryAfterGrant);
-              document.removeEventListener('visibilitychange', retryAfterGrant);
-              setTimeout(() => {
-                if (!voicePermRetryPendingRef.current) return;
-                voicePermRetryPendingRef.current = false;
-                NativeAlarm.startBackgroundRecording(payload)
-                  .then(() => {
-                    setRecordingSeconds(0);
-                    setIsPausedVoice(false);
-                    setIsRecordingVoice(true);
-                  })
-                  .catch(() => {
-                    setIsRecordingVoice(false);
-                    setIsPausedVoice(false);
-                  });
-              }, 250);
-            };
-            window.addEventListener('focus', retryAfterGrant);
-            document.addEventListener('visibilitychange', retryAfterGrant);
-          } else {
-            voicePermRetryPendingRef.current = false;
-            triggerToast('Permita o uso do microfone para gravar');
-          }
-        }
+        });
+        setRecordingSeconds(0);
+        setIsPausedVoice(false);
+        setIsRecordingVoice(true);
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -10994,17 +10956,17 @@ export default function App() {
               <span className="text-xs font-bold text-zinc-200 block">
                 Novo exercício no banco
               </span>
-              <div className="flex gap-2">
+              <div className="space-y-2">
                 <input
                   type="text"
                   placeholder="Nome do exercício (ex: Supino reto)"
                   maxLength={35} value={createExName}
                   onChange={(e) => setCreateExName(e.target.value)}
-                  className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
-                <div className="relative w-28 sm:w-32 min-w-0 shrink-0 overflow-hidden flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100">
-                  <span className={'truncate flex-1 pr-1 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                    {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Grupo')}
+                <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
+                  <span className={'truncate pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                    {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                   <select
@@ -11022,7 +10984,7 @@ export default function App() {
                     }}
                     className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                   >
-                    <option value="">Grupo</option>
+                    <option value="">Selecionar grupo muscular</option>
                     {getAvailableMuscleGroups().map((grp) => (
                       <option key={'mgr_grp_' + grp} value={grp}>{grp}</option>
                     ))}
@@ -17971,17 +17933,17 @@ export default function App() {
 
                   <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-2.5 space-y-2 overflow-hidden">
                     <span className="text-[11px] text-zinc-400 block">Criar exercício:</span>
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="space-y-1.5">
                       <input
                         type="text"
                         placeholder="Nome do exercício"
                         maxLength={35} value={createExName}
                         onChange={(e) => setCreateExName(e.target.value)}
-                        className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
                       />
-                      <div className="relative w-24 sm:w-28 min-w-0 shrink-0 overflow-hidden flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2 py-1.5 text-xs text-zinc-100">
-                        <span className={'truncate flex-1 pr-1 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                          {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Grupo')}
+                      <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100">
+                        <span className={'truncate pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                          {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
                         </span>
                         <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         <select
@@ -17999,7 +17961,7 @@ export default function App() {
                           }}
                           className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                         >
-                          <option value="">Grupo</option>
+                          <option value="">Selecionar grupo muscular</option>
                           {getAvailableMuscleGroups().map((grp) => (
                             <option key={'nr_grp_' + grp} value={grp}>{grp}</option>
                           ))}
@@ -18205,17 +18167,17 @@ export default function App() {
                       <span className="text-[11px] text-zinc-400 block">
                         Novo exercício neste treino:
                       </span>
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="space-y-2">
                         <input
                           type="text"
                           placeholder="Nome do exercício"
                           maxLength={35} value={customExName}
                           onChange={(e) => setCustomExName(e.target.value)}
-                          className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                         />
-                        <div className="relative w-28 sm:w-32 min-w-0 shrink-0 overflow-hidden flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-2.5 py-2 text-xs text-zinc-100">
-                          <span className={'truncate flex-1 pr-1 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                            {customExMuscleCustomMode ? 'Personalizar' : (customExMuscle || 'Grupo')}
+                        <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
+                          <span className={'truncate pr-2 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                            {customExMuscleCustomMode ? 'Personalizar' : (customExMuscle || 'Selecionar grupo muscular')}
                           </span>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           <select
@@ -18233,7 +18195,7 @@ export default function App() {
                             }}
                             className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                           >
-                            <option value="">Grupo</option>
+                            <option value="">Selecionar grupo muscular</option>
                             {getAvailableMuscleGroups().map((grp) => (
                               <option key={'cust_grp_' + grp} value={grp}>{grp}</option>
                             ))}
