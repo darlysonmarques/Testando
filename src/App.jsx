@@ -1721,6 +1721,95 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   // Estado de animação (deslize da peça + captura com encolhimento e fade-out)
   const [animStep, setAnimStep] = React.useState(null);
 
+  const [soundEnabled, setSoundEnabled] = React.useState(true);
+  const soundEnabledRef = React.useRef(true);
+  const audioCtxRef = React.useRef(null);
+  const prevStatusRef = React.useRef('playing');
+
+  React.useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  const getAudioCtx = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+        audioCtxRef.current = new AudioCtx();
+      }
+      if (audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
+
+  const playCheckersSound = (type) => {
+    if (!soundEnabledRef.current) return;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+
+      const playTone = ({
+        freqStart,
+        freqEnd = freqStart,
+        duration = 0.08,
+        delay = 0,
+        volume = 0.12,
+        wave = 'triangle'
+      }) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freqStart, now + delay);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + delay + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now + delay);
+        gain.gain.linearRampToValueAtTime(volume, now + delay + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + duration + 0.015);
+      };
+
+      if (type === 'select') {
+        playTone({ freqStart: 540, freqEnd: 460, duration: 0.04, volume: 0.06, wave: 'sine' });
+      } else if (type === 'move') {
+        // Toque seco e abafado de peça no tabuleiro
+        playTone({ freqStart: 230, freqEnd: 120, duration: 0.065, volume: 0.14, wave: 'triangle' });
+        playTone({ freqStart: 420, freqEnd: 180, duration: 0.03, volume: 0.05, wave: 'sine' });
+      } else if (type === 'capture') {
+        // Estalo mais encorpado e nítido ao capturar
+        playTone({ freqStart: 320, freqEnd: 95, duration: 0.095, volume: 0.2, wave: 'triangle' });
+        playTone({ freqStart: 680, freqEnd: 240, duration: 0.055, delay: 0.01, volume: 0.09, wave: 'square' });
+      } else if (type === 'king') {
+        // Acorde curto ascendente para coroação
+        playTone({ freqStart: 523.25, duration: 0.12, delay: 0.0, volume: 0.11, wave: 'triangle' });
+        playTone({ freqStart: 659.25, duration: 0.13, delay: 0.08, volume: 0.12, wave: 'triangle' });
+        playTone({ freqStart: 783.99, duration: 0.18, delay: 0.16, volume: 0.13, wave: 'sine' });
+      } else if (type === 'win') {
+        playTone({ freqStart: 523.25, duration: 0.12, delay: 0.0, volume: 0.11, wave: 'triangle' });
+        playTone({ freqStart: 659.25, duration: 0.12, delay: 0.1, volume: 0.11, wave: 'triangle' });
+        playTone({ freqStart: 783.99, duration: 0.14, delay: 0.2, volume: 0.12, wave: 'triangle' });
+        playTone({ freqStart: 1046.5, duration: 0.26, delay: 0.3, volume: 0.13, wave: 'sine' });
+      } else if (type === 'lose') {
+        playTone({ freqStart: 392.0, duration: 0.14, delay: 0.0, volume: 0.1, wave: 'triangle' });
+        playTone({ freqStart: 329.63, duration: 0.16, delay: 0.13, volume: 0.1, wave: 'triangle' });
+        playTone({ freqStart: 261.63, duration: 0.24, delay: 0.27, volume: 0.09, wave: 'sine' });
+      } else if (type === 'draw') {
+        playTone({ freqStart: 440, duration: 0.12, delay: 0.0, volume: 0.09, wave: 'sine' });
+        playTone({ freqStart: 440, duration: 0.16, delay: 0.14, volume: 0.08, wave: 'sine' });
+      }
+    } catch {
+      // ignora erro de áudio no WebView
+    }
+  };
+
   const timersRef = React.useRef([]);
 
   const clearAllTimers = () => {
@@ -1757,6 +1846,21 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     if (quietCounter >= 40) return { status: 'draw', winner: 0 };
     return { status: 'playing', winner: 0 };
   }, [counts, legalMoves, turn, chainState, quietCounter, isAnimating]);
+
+  React.useEffect(() => {
+    if (prevStatusRef.current === 'playing' && gameResult.status !== 'playing') {
+      if (gameResult.status === 'draw') {
+        playCheckersSound('draw');
+      } else if (gameResult.status === 'win') {
+        if (mode === 'ai' && gameResult.winner === -1) {
+          playCheckersSound('lose');
+        } else {
+          playCheckersSound('win');
+        }
+      }
+    }
+    prevStatusRef.current = gameResult.status;
+  }, [gameResult.status, gameResult.winner, mode]);
 
   const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
 
@@ -1826,6 +1930,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
 
     scheduleTimer(() => {
       setAnimStep((prev) => (prev ? { ...prev, active: true } : null));
+      playCheckersSound(hasCap ? 'capture' : 'move');
     }, 20);
 
     scheduleTimer(() => {
@@ -1869,6 +1974,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           let placedPiece = p;
           if (isLastStep && p === -1 && st.toR === 7) {
             placedPiece = -2;
+            playCheckersSound('king');
           }
           nextBoard[st.toR][st.toC] = placedPiece;
 
@@ -1958,8 +2064,13 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         }
 
         let finalPiece = piece;
-        if (piece === 1 && step.toR === 0) finalPiece = 2;
-        else if (piece === -1 && step.toR === 7) finalPiece = -2;
+        if (piece === 1 && step.toR === 0) {
+          finalPiece = 2;
+          playCheckersSound('king');
+        } else if (piece === -1 && step.toR === 7) {
+          finalPiece = -2;
+          playCheckersSound('king');
+        }
         nextBoard[step.toR][step.toC] = finalPiece;
 
         const hadCapture = step.capR >= 0 || Boolean(chainSnap);
@@ -1987,6 +2098,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         setSelected(null);
       } else {
         setSelected({ r, c });
+        playCheckersSound('select');
       }
     } else {
       setSelected(null);
@@ -2102,7 +2214,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                       Damas Brasileiras
                     </h4>
                     <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                      Tabuleiro 8×8 • IA (Fácil, Médio, Difícil) ou 2 Jogadores
+                      I.A ou 2 jogadores
                     </p>
                   </div>
                 </div>
@@ -2126,11 +2238,6 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               </div>
             </button>
 
-            <div className="bg-zinc-900/35 border border-dashed border-zinc-800/80 rounded-2xl p-4 text-center">
-              <p className="text-[11px] text-zinc-500">
-                Mais jogos offline podem ser adicionados aqui no futuro.
-              </p>
-            </div>
           </div>
         </div>
       </div>
@@ -2169,6 +2276,17 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              title={soundEnabled ? 'Silenciar sons' : 'Ativar sons'}
+              aria-label={soundEnabled ? 'Silenciar sons' : 'Ativar sons'}
+              className={'p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 transition shrink-0 ' + (
+                soundEnabled ? 'text-emerald-400 hover:text-emerald-300' : 'text-zinc-500 hover:text-zinc-300'
+              )}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={() => resetGame(mode, difficulty)}
