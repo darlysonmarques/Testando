@@ -67,9 +67,7 @@ import {
   AlertCircle,
   Bookmark,
   HelpCircle,
-  Gamepad2,
 } from 'lucide-react';
-import GamesHub from './GamesHub';
 
 const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.5' }) => {
   if (categoryId === 'rotina') {
@@ -1215,6 +1213,982 @@ const AlarmCalendarPicker = ({ selectedDates = [], onToggleDate }) => {
     </div>
   );
 };
+
+
+// ============================================================
+// CENTRAL DE JOGOS OFFLINE — DAMAS BRASILEIRAS (8x8)
+// Isolado em componente interno + ErrorBoundary + SVGs inline
+// ============================================================
+
+const GamepadIcon = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <line x1="6" y1="11" x2="10" y2="11" />
+    <line x1="8" y1="9" x2="8" y2="13" />
+    <line x1="15" y1="12" x2="15.01" y2="12" />
+    <line x1="18" y1="10" x2="18.01" y2="10" />
+    <path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" />
+  </svg>
+);
+
+const CrownIcon = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M3 18h18l-2-11-5 4-2-6-2 6-5-4-2 11z" />
+  </svg>
+);
+
+const CHECKERS_DIRS = [
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1]
+];
+
+function checkersCreateBoard() {
+  const b = Array.from({ length: 8 }, () => Array(8).fill(0));
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if ((r + c) % 2 === 1) {
+        if (r < 3) b[r][c] = -1;
+        else if (r > 4) b[r][c] = 1;
+      }
+    }
+  }
+  return b;
+}
+
+function checkersCloneBoard(b) {
+  return b.map((row) => row.slice());
+}
+
+function checkersInBounds(r, c) {
+  return r >= 0 && r < 8 && c >= 0 && c < 8;
+}
+
+function checkersOwner(val) {
+  if (val > 0) return 1;
+  if (val < 0) return -1;
+  return 0;
+}
+
+function checkersIsKing(val) {
+  return val === 2 || val === -2;
+}
+
+function checkersCapturesForPiece(board, r, c) {
+  const val = board[r][c];
+  const owner = checkersOwner(val);
+  if (owner === 0) return [];
+  const king = checkersIsKing(val);
+  const results = [];
+
+  function dfs(curR, curC, capturedList, steps) {
+    let foundNext = false;
+
+    if (!king) {
+      for (let d = 0; d < 4; d++) {
+        const dr = CHECKERS_DIRS[d][0];
+        const dc = CHECKERS_DIRS[d][1];
+        const midR = curR + dr;
+        const midC = curC + dc;
+        const landR = curR + dr * 2;
+        const landC = curC + dc * 2;
+        if (!checkersInBounds(landR, landC)) continue;
+        const midVal = board[midR][midC];
+        if (checkersOwner(midVal) !== -owner) continue;
+        if (capturedList.some((p) => p.r === midR && p.c === midC)) continue;
+        const landVal = board[landR][landC];
+        const isOrigin = landR === r && landC === c;
+        if (landVal === 0 || isOrigin) {
+          foundNext = true;
+          dfs(
+            landR,
+            landC,
+            capturedList.concat({ r: midR, c: midC }),
+            steps.concat({ toR: landR, toC: landC, capR: midR, capC: midC })
+          );
+        }
+      }
+    } else {
+      for (let d = 0; d < 4; d++) {
+        const dr = CHECKERS_DIRS[d][0];
+        const dc = CHECKERS_DIRS[d][1];
+        let sr = curR + dr;
+        let sc = curC + dc;
+        let enemy = null;
+
+        while (checkersInBounds(sr, sc)) {
+          const cellVal = board[sr][sc];
+          const isOrigin = sr === r && sc === c;
+          const isAlreadyCap = capturedList.some((p) => p.r === sr && p.c === sc);
+
+          if (cellVal === 0 || isOrigin) {
+            if (enemy) {
+              foundNext = true;
+              dfs(
+                sr,
+                sc,
+                capturedList.concat(enemy),
+                steps.concat({ toR: sr, toC: sc, capR: enemy.r, capC: enemy.c })
+              );
+            }
+          } else if (isAlreadyCap) {
+            break;
+          } else if (checkersOwner(cellVal) === -owner) {
+            if (enemy) break;
+            enemy = { r: sr, c: sc };
+          } else {
+            break;
+          }
+          sr += dr;
+          sc += dc;
+        }
+      }
+    }
+
+    if (!foundNext && steps.length > 0) {
+      results.push({
+        fromR: r,
+        fromC: c,
+        steps,
+        captures: capturedList.length
+      });
+    }
+  }
+
+  dfs(r, c, [], []);
+  return results;
+}
+
+function checkersQuietMovesForPiece(board, r, c) {
+  const val = board[r][c];
+  const owner = checkersOwner(val);
+  if (owner === 0) return [];
+  const king = checkersIsKing(val);
+  const moves = [];
+
+  if (!king) {
+    const forwardDr = owner === 1 ? -1 : 1;
+    const cols = [c - 1, c + 1];
+    for (let i = 0; i < cols.length; i++) {
+      const nr = r + forwardDr;
+      const nc = cols[i];
+      if (checkersInBounds(nr, nc) && board[nr][nc] === 0) {
+        moves.push({
+          fromR: r,
+          fromC: c,
+          steps: [{ toR: nr, toC: nc, capR: -1, capC: -1 }],
+          captures: 0
+        });
+      }
+    }
+  } else {
+    for (let d = 0; d < 4; d++) {
+      const dr = CHECKERS_DIRS[d][0];
+      const dc = CHECKERS_DIRS[d][1];
+      let nr = r + dr;
+      let nc = c + dc;
+      while (checkersInBounds(nr, nc) && board[nr][nc] === 0) {
+        moves.push({
+          fromR: r,
+          fromC: c,
+          steps: [{ toR: nr, toC: nc, capR: -1, capC: -1 }],
+          captures: 0
+        });
+        nr += dr;
+        nc += dc;
+      }
+    }
+  }
+
+  return moves;
+}
+
+function checkersGetAllLegalMoves(board, player) {
+  let maxCap = 0;
+  const allCaptures = [];
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (checkersOwner(board[r][c]) !== player) continue;
+      const caps = checkersCapturesForPiece(board, r, c);
+      for (let i = 0; i < caps.length; i++) {
+        if (caps[i].captures > maxCap) maxCap = caps[i].captures;
+        allCaptures.push(caps[i]);
+      }
+    }
+  }
+
+  if (maxCap > 0) {
+    return allCaptures.filter((m) => m.captures === maxCap);
+  }
+
+  const quiet = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (checkersOwner(board[r][c]) !== player) continue;
+      const qm = checkersQuietMovesForPiece(board, r, c);
+      for (let i = 0; i < qm.length; i++) quiet.push(qm[i]);
+    }
+  }
+  return quiet;
+}
+
+function checkersApplyFullMove(board, move) {
+  const next = checkersCloneBoard(board);
+  const piece = next[move.fromR][move.fromC];
+  next[move.fromR][move.fromC] = 0;
+
+  let endR = move.fromR;
+  let endC = move.fromC;
+  for (let i = 0; i < move.steps.length; i++) {
+    const st = move.steps[i];
+    if (st.capR >= 0 && st.capC >= 0) {
+      next[st.capR][st.capC] = 0;
+    }
+    endR = st.toR;
+    endC = st.toC;
+  }
+
+  let finalPiece = piece;
+  if (piece === 1 && endR === 0) finalPiece = 2;
+  else if (piece === -1 && endR === 7) finalPiece = -2;
+
+  next[endR][endC] = finalPiece;
+  return next;
+}
+
+function checkersCountPieces(board) {
+  let p1 = 0;
+  let p2 = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const v = board[r][c];
+      if (v > 0) p1++;
+      else if (v < 0) p2++;
+    }
+  }
+  return { p1, p2, total: p1 + p2 };
+}
+
+function checkersEvaluateBoard(board, detailed) {
+  let score = 0;
+  let p1Count = 0;
+  let p2Count = 0;
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const v = board[r][c];
+      if (v === 0) continue;
+
+      if (v === -1) {
+        p2Count++;
+        score += 100;
+        if (detailed) {
+          score += r * 7;
+          if (r === 0) score += 18;
+          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score += 14;
+          if (c === 0 || c === 7) score += 4;
+          if (r === 6) score += 14;
+        }
+      } else if (v === -2) {
+        p2Count++;
+        score += 330;
+        if (detailed) {
+          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score += 20;
+          if (r === c || r + c === 7) score += 10;
+        }
+      } else if (v === 1) {
+        p1Count++;
+        score -= 100;
+        if (detailed) {
+          score -= (7 - r) * 7;
+          if (r === 7) score -= 18;
+          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score -= 14;
+          if (c === 0 || c === 7) score -= 4;
+          if (r === 1) score -= 14;
+        }
+      } else if (v === 2) {
+        p1Count++;
+        score -= 330;
+        if (detailed) {
+          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score -= 20;
+          if (r === c || r + c === 7) score -= 10;
+        }
+      }
+    }
+  }
+
+  if (p1Count === 0) return 50000;
+  if (p2Count === 0) return -50000;
+  if (detailed && p2Count > p1Count) {
+    score += (24 - (p1Count + p2Count)) * 4;
+  }
+  return score;
+}
+
+function checkersOrderMoves(moves, board, player) {
+  return moves.slice().sort((a, b) => {
+    let sa = a.captures * 100;
+    let sb = b.captures * 100;
+    const endA = a.steps[a.steps.length - 1];
+    const endB = b.steps[b.steps.length - 1];
+    const pieceA = board[a.fromR][a.fromC];
+    const pieceB = board[b.fromR][b.fromC];
+
+    if (!checkersIsKing(pieceA) && ((player === -1 && endA.toR === 7) || (player === 1 && endA.toR === 0))) sa += 80;
+    if (!checkersIsKing(pieceB) && ((player === -1 && endB.toR === 7) || (player === 1 && endB.toR === 0))) sb += 80;
+    if (endA.toR >= 2 && endA.toR <= 5 && endA.toC >= 2 && endA.toC <= 5) sa += 10;
+    if (endB.toR >= 2 && endB.toR <= 5 && endB.toC >= 2 && endB.toC <= 5) sb += 10;
+    return sb - sa;
+  });
+}
+
+function checkersChooseAIMove(board, difficulty) {
+  const moves = checkersGetAllLegalMoves(board, -1);
+  if (moves.length === 0) return null;
+  if (moves.length === 1) return moves[0];
+
+  if (difficulty === 'easy') {
+    if (Math.random() < 0.42) {
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+    let best = moves[0];
+    let bestVal = -Infinity;
+    for (let i = 0; i < moves.length; i++) {
+      const nb = checkersApplyFullMove(board, moves[i]);
+      const val = checkersEvaluateBoard(nb, false) + (Math.random() * 26 - 13);
+      if (val > bestVal) {
+        bestVal = val;
+        best = moves[i];
+      }
+    }
+    return best;
+  }
+
+  const counts = checkersCountPieces(board);
+  const maxDepth = difficulty === 'hard' ? (counts.total <= 10 ? 6 : 5) : 3;
+  const detailed = difficulty === 'hard';
+  const timeBudgetMs = difficulty === 'hard' ? 400 : 170;
+  const maxNodes = difficulty === 'hard' ? 28000 : 7500;
+  const startTime = Date.now();
+  let nodes = 0;
+  let aborted = false;
+
+  function alphabeta(curBoard, depth, alpha, beta, maximizing) {
+    nodes++;
+    if ((nodes & 255) === 0) {
+      if (nodes > maxNodes || Date.now() - startTime > timeBudgetMs) {
+        aborted = true;
+        return checkersEvaluateBoard(curBoard, detailed);
+      }
+    }
+
+    const player = maximizing ? -1 : 1;
+    const legal = checkersGetAllLegalMoves(curBoard, player);
+    if (legal.length === 0) {
+      return maximizing ? -40000 - depth * 10 : 40000 + depth * 10;
+    }
+
+    if (depth <= 0) {
+      if (!(detailed && legal[0].captures > 0 && depth > -2)) {
+        return checkersEvaluateBoard(curBoard, detailed);
+      }
+    }
+
+    const ordered = depth >= 2 ? checkersOrderMoves(legal, curBoard, player) : legal;
+
+    if (maximizing) {
+      let value = -Infinity;
+      for (let i = 0; i < ordered.length; i++) {
+        const nextB = checkersApplyFullMove(curBoard, ordered[i]);
+        const childVal = alphabeta(nextB, depth - 1, alpha, beta, false);
+        if (aborted) return value === -Infinity ? checkersEvaluateBoard(curBoard, detailed) : value;
+        if (childVal > value) value = childVal;
+        if (value > alpha) alpha = value;
+        if (alpha >= beta) break;
+      }
+      return value;
+    } else {
+      let value = Infinity;
+      for (let i = 0; i < ordered.length; i++) {
+        const nextB = checkersApplyFullMove(curBoard, ordered[i]);
+        const childVal = alphabeta(nextB, depth - 1, alpha, beta, true);
+        if (aborted) return value === Infinity ? checkersEvaluateBoard(curBoard, detailed) : value;
+        if (childVal < value) value = childVal;
+        if (value < beta) beta = value;
+        if (alpha >= beta) break;
+      }
+      return value;
+    }
+  }
+
+  let bestMove = moves[0];
+  const orderedRoot = checkersOrderMoves(moves, board, -1);
+
+  for (let d = 1; d <= maxDepth; d++) {
+    aborted = false;
+    let curBest = orderedRoot[0];
+    let curBestVal = -Infinity;
+    let alpha = -Infinity;
+
+    for (let i = 0; i < orderedRoot.length; i++) {
+      const m = orderedRoot[i];
+      const nb = checkersApplyFullMove(board, m);
+      let val = alphabeta(nb, d - 1, alpha, Infinity, false);
+      if (aborted) break;
+      val += difficulty === 'medium' ? (Math.random() * 6 - 3) : (Math.random() * 1.5 - 0.75);
+      if (val > curBestVal) {
+        curBestVal = val;
+        curBest = m;
+      }
+      if (val > alpha) alpha = val;
+    }
+
+    if (!aborted) {
+      bestMove = curBest;
+      if (curBestVal > 35000) break;
+    } else {
+      break;
+    }
+  }
+
+  return bestMove;
+}
+
+class GamesErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(err) {
+    console.error('Erro na central de jogos:', err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="fixed inset-0 z-50 bg-[#09090B] flex items-center justify-center p-6">
+          <div className="w-full max-w-xs bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-center space-y-3">
+            <p className="text-sm font-bold text-zinc-100">Não foi possível abrir o jogo</p>
+            <p className="text-xs text-zinc-400">O restante do aplicativo continua intacto.</p>
+            <button
+              type="button"
+              onClick={this.props.onClose}
+              className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold"
+            >
+              Voltar ao app
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function GamesHubModal({ onClose }) {
+  const [mode, setMode] = React.useState('ai');
+  const [difficulty, setDifficulty] = React.useState('medium');
+  const [board, setBoard] = React.useState(() => checkersCreateBoard());
+  const [turn, setTurn] = React.useState(1);
+  const [selected, setSelected] = React.useState(null);
+  const [chainState, setChainState] = React.useState(null);
+  const [lastMove, setLastMove] = React.useState(null);
+  const [history, setHistory] = React.useState([]);
+  const [quietCounter, setQuietCounter] = React.useState(0);
+  const [aiThinking, setAiThinking] = React.useState(false);
+
+  const aiTimerRef = React.useRef(null);
+
+  const legalMoves = React.useMemo(() => checkersGetAllLegalMoves(board, turn), [board, turn]);
+  const counts = React.useMemo(() => checkersCountPieces(board), [board]);
+
+  const gameResult = React.useMemo(() => {
+    if (counts.p1 === 0) return { status: 'win', winner: -1 };
+    if (counts.p2 === 0) return { status: 'win', winner: 1 };
+    if (!chainState && legalMoves.length === 0) {
+      return { status: 'win', winner: turn === 1 ? -1 : 1 };
+    }
+    if (quietCounter >= 40) return { status: 'draw', winner: 0 };
+    return { status: 'playing', winner: 0 };
+  }, [counts, legalMoves, turn, chainState, quietCounter]);
+
+  const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
+
+  const movableOriginSet = React.useMemo(() => {
+    const s = new Set();
+    if (chainState) {
+      s.add(`${chainState.curR},${chainState.curC}`);
+      return s;
+    }
+    for (let i = 0; i < legalMoves.length; i++) {
+      s.add(`${legalMoves[i].fromR},${legalMoves[i].fromC}`);
+    }
+    return s;
+  }, [legalMoves, chainState]);
+
+  const activeTargetMap = React.useMemo(() => {
+    const map = new Map();
+    if (!selected) return map;
+
+    const sourceMoves = chainState
+      ? chainState.remainingMoves
+      : legalMoves.filter((m) => m.fromR === selected.r && m.fromC === selected.c);
+
+    for (let i = 0; i < sourceMoves.length; i++) {
+      const m = sourceMoves[i];
+      if (!m.steps || m.steps.length === 0) continue;
+      const firstStep = m.steps[0];
+      const key = `${firstStep.toR},${firstStep.toC}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(m);
+    }
+    return map;
+  }, [selected, legalMoves, chainState]);
+
+  const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+    if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    setMode(nextMode);
+    setDifficulty(nextDiff);
+    setBoard(checkersCreateBoard());
+    setTurn(1);
+    setSelected(null);
+    setChainState(null);
+    setLastMove(null);
+    setHistory([]);
+    setQuietCounter(0);
+    setAiThinking(false);
+  };
+
+  React.useEffect(() => {
+    if (mode !== 'ai') return;
+    if (turn !== -1) return;
+    if (gameResult.status !== 'playing') return;
+
+    setAiThinking(true);
+    aiTimerRef.current = setTimeout(() => {
+      const aiMove = checkersChooseAIMove(board, difficulty);
+      if (!aiMove) {
+        setAiThinking(false);
+        return;
+      }
+      const movingPiece = board[aiMove.fromR][aiMove.fromC];
+      const nextBoard = checkersApplyFullMove(board, aiMove);
+      const endStep = aiMove.steps[aiMove.steps.length - 1];
+      const isResetQuiet = aiMove.captures > 0 || !checkersIsKing(movingPiece);
+
+      setBoard(nextBoard);
+      setLastMove({
+        fromR: aiMove.fromR,
+        fromC: aiMove.fromC,
+        toR: endStep.toR,
+        toC: endStep.toC
+      });
+      setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
+      setTurn(1);
+      setSelected(null);
+      setChainState(null);
+      setAiThinking(false);
+    }, difficulty === 'hard' ? 280 : 220);
+
+    return () => {
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    };
+  }, [mode, turn, board, difficulty, gameResult.status]);
+
+  const handleSquareClick = (r, c) => {
+    if (gameResult.status !== 'playing') return;
+    if (aiThinking) return;
+    if (mode === 'ai' && turn === -1) return;
+
+    const targetKey = `${r},${c}`;
+
+    if (selected && activeTargetMap.has(targetKey)) {
+      const matchingMoves = activeTargetMap.get(targetKey);
+      const step = matchingMoves[0].steps[0];
+      const piece = board[selected.r][selected.c];
+
+      if (!chainState) {
+        setHistory((prev) => [
+          ...prev.slice(-19),
+          {
+            board: checkersCloneBoard(board),
+            turn,
+            lastMove,
+            quietCounter
+          }
+        ]);
+      }
+
+      const nextBoard = checkersCloneBoard(board);
+      nextBoard[selected.r][selected.c] = 0;
+      if (step.capR >= 0 && step.capC >= 0) {
+        nextBoard[step.capR][step.capC] = 0;
+      }
+
+      const continuations = matchingMoves
+        .filter((m) => m.steps.length > 1)
+        .map((m) => ({ ...m, steps: m.steps.slice(1) }));
+
+      if (continuations.length > 0) {
+        nextBoard[step.toR][step.toC] = piece;
+        setBoard(nextBoard);
+        setSelected({ r: step.toR, c: step.toC });
+        setChainState({
+          curR: step.toR,
+          curC: step.toC,
+          originR: chainState ? chainState.originR : selected.r,
+          originC: chainState ? chainState.originC : selected.c,
+          remainingMoves: continuations
+        });
+        setLastMove({
+          fromR: selected.r,
+          fromC: selected.c,
+          toR: step.toR,
+          toC: step.toC
+        });
+        return;
+      }
+
+      let finalPiece = piece;
+      if (piece === 1 && step.toR === 0) finalPiece = 2;
+      else if (piece === -1 && step.toR === 7) finalPiece = -2;
+      nextBoard[step.toR][step.toC] = finalPiece;
+
+      const hadCapture = step.capR >= 0 || Boolean(chainState);
+      const isResetQuiet = hadCapture || !checkersIsKing(piece);
+
+      setBoard(nextBoard);
+      setLastMove({
+        fromR: chainState ? chainState.originR : selected.r,
+        fromC: chainState ? chainState.originC : selected.c,
+        toR: step.toR,
+        toC: step.toC
+      });
+      setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
+      setSelected(null);
+      setChainState(null);
+      setTurn(turn === 1 ? -1 : 1);
+      return;
+    }
+
+    if (chainState) return;
+
+    if (checkersOwner(board[r][c]) === turn && movableOriginSet.has(targetKey)) {
+      if (selected && selected.r === r && selected.c === c) {
+        setSelected(null);
+      } else {
+        setSelected({ r, c });
+      }
+    } else {
+      setSelected(null);
+    }
+  };
+
+  const handleUndo = () => {
+    if (aiThinking || history.length === 0) return;
+    if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    const prev = history[history.length - 1];
+    setBoard(prev.board);
+    setTurn(prev.turn);
+    setLastMove(prev.lastMove);
+    setQuietCounter(prev.quietCounter);
+    setHistory((h) => h.slice(0, -1));
+    setSelected(null);
+    setChainState(null);
+    setAiThinking(false);
+  };
+
+  const diffLabels = {
+    easy: 'Fácil',
+    medium: 'Médio',
+    hard: 'Difícil'
+  };
+
+  const statusText = (() => {
+    if (gameResult.status === 'draw') return 'Empate (40 lances sem captura)';
+    if (gameResult.status === 'win') {
+      if (mode === 'ai') {
+        return gameResult.winner === 1 ? 'Você venceu a partida!' : 'A IA venceu desta vez';
+      }
+      return gameResult.winner === 1 ? 'Jogador 1 (Verde) venceu!' : 'Jogador 2 (Âmbar) venceu!';
+    }
+    if (aiThinking) return 'IA pensando...';
+    if (chainState) return 'Continue a captura múltipla';
+    if (mustCapture) {
+      return turn === 1 ? 'Sua vez • Captura obrigatória' : 'Vez do Jogador 2 • Captura obrigatória';
+    }
+    if (mode === 'ai') return 'Sua vez (Verde)';
+    return turn === 1 ? 'Vez do Jogador 1 (Verde)' : 'Vez do Jogador 2 (Âmbar)';
+  })();
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+      <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+              <GamepadIcon className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos Offline</h3>
+              <p className="text-[10px] text-zinc-400 truncate">
+                Damas Brasileiras • 8×8
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => resetGame(mode, difficulty)}
+              title="Reiniciar partida"
+              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-400 transition shrink-0"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              title="Fechar jogos"
+              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+          <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 space-y-2">
+            <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80">
+              <button
+                type="button"
+                onClick={() => resetGame('ai', difficulty)}
+                className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                  mode === 'ai'
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                Contra IA
+              </button>
+              <button
+                type="button"
+                onClick={() => resetGame('pvp', difficulty)}
+                className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                  mode === 'pvp'
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                2 Jogadores
+              </button>
+            </div>
+
+            {mode === 'ai' && (
+              <div className="grid grid-cols-3 gap-1.5">
+                {['easy', 'medium', 'hard'].map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => resetGame('ai', lvl)}
+                    className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                      difficulty === lvl
+                        ? lvl === 'hard'
+                          ? 'bg-rose-500/20 border-rose-500/45 text-rose-300'
+                          : lvl === 'medium'
+                            ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
+                            : 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                        : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    )}
+                  >
+                    {diffLabels[lvl]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30 shrink-0" />
+              <div className="min-w-0">
+                <span className="text-[10px] text-zinc-400 block leading-none">
+                  {mode === 'ai' ? 'Você' : 'Jogador 1'}
+                </span>
+                <span className="text-xs font-extrabold text-zinc-100 tabular-nums">
+                  {counts.p1} {counts.p1 === 1 ? 'peça' : 'peças'}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-center px-2 min-w-0 flex-1">
+              <span className={'text-[11px] font-bold block truncate ' + (
+                gameResult.status === 'win'
+                  ? 'text-emerald-300'
+                  : mustCapture || chainState
+                    ? 'text-amber-300'
+                    : 'text-zinc-200'
+              )}>
+                {statusText}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="text-right min-w-0">
+                <span className="text-[10px] text-zinc-400 block leading-none">
+                  {mode === 'ai' ? `IA (${diffLabels[difficulty]})` : 'Jogador 2'}
+                </span>
+                <span className="text-xs font-extrabold text-zinc-100 tabular-nums">
+                  {counts.p2} {counts.p2 === 1 ? 'peça' : 'peças'}
+                </span>
+              </div>
+              <span className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-400/30 shrink-0" />
+            </div>
+          </div>
+
+          {gameResult.status !== 'playing' && (
+            <div className="bg-emerald-500/10 border border-emerald-500/35 rounded-2xl p-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-zinc-100 truncate">{statusText}</p>
+                  <p className="text-[10px] text-zinc-400">Toque em Jogar de novo para outra partida.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => resetGame(mode, difficulty)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 text-[11px] font-extrabold whitespace-nowrap shrink-0"
+              >
+                Jogar de novo
+              </button>
+            </div>
+          )}
+
+          <div className="w-full max-w-[360px] mx-auto bg-zinc-900 border border-zinc-800 rounded-2xl p-1.5 shadow-lg">
+            <div className="grid grid-cols-8 aspect-square w-full rounded-xl overflow-hidden border border-zinc-800/90">
+              {board.map((row, r) =>
+                row.map((cell, c) => {
+                  const isDark = (r + c) % 2 === 1;
+                  const key = `${r},${c}`;
+                  const isSel = selected && selected.r === r && selected.c === c;
+                  const isTarget = activeTargetMap.has(key);
+                  const isLastFrom = lastMove && lastMove.fromR === r && lastMove.fromC === c;
+                  const isLastTo = lastMove && lastMove.toR === r && lastMove.toC === c;
+                  const isForcedHighlight =
+                    gameResult.status === 'playing' &&
+                    !aiThinking &&
+                    (mode === 'pvp' || turn === 1) &&
+                    (mustCapture || Boolean(chainState)) &&
+                    movableOriginSet.has(key);
+
+                  const owner = checkersOwner(cell);
+                  const king = checkersIsKing(cell);
+
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => handleSquareClick(r, c)}
+                      className={'relative flex items-center justify-center select-none transition-colors ' + (
+                        !isDark
+                          ? 'bg-zinc-900/40'
+                          : isSel
+                            ? 'bg-emerald-500/30'
+                            : isTarget
+                              ? 'bg-emerald-500/20'
+                              : isLastFrom || isLastTo
+                                ? 'bg-amber-500/15'
+                                : 'bg-zinc-950'
+                      )}
+                    >
+                      {isTarget && cell === 0 && (
+                        <span className={'w-3 h-3 rounded-full ' + (
+                          mustCapture || chainState
+                            ? 'bg-amber-400/90 ring-4 ring-amber-400/25'
+                            : 'bg-emerald-400/80 ring-4 ring-emerald-400/20'
+                        )} />
+                      )}
+
+                      {owner !== 0 && (
+                        <div
+                          className={
+                            'w-[76%] h-[76%] rounded-full flex items-center justify-center transition-transform duration-150 ' +
+                            (owner === 1
+                              ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 border-2 border-emerald-200/70 shadow-md '
+                              : 'bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-amber-200/70 shadow-md ') +
+                            (isSel
+                              ? 'scale-110 ring-2 ring-white/80'
+                              : isForcedHighlight
+                                ? 'ring-2 ring-amber-300/90'
+                                : '')
+                          }
+                        >
+                          {king ? (
+                            <CrownIcon className="w-3.5 h-3.5 text-zinc-950" />
+                          ) : (
+                            <span className="w-[56%] h-[56%] rounded-full border border-white/25 block" />
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 max-w-[360px] mx-auto">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={history.length === 0 || aiThinking}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 disabled:opacity-40 flex items-center justify-center gap-1.5 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Desfazer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => resetGame(mode, difficulty)}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center justify-center gap-1.5 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Nova partida</span>
+            </button>
+          </div>
+
+          <p className="text-[10px] text-zinc-500 text-center max-w-[340px] mx-auto leading-relaxed">
+            Regras brasileiras: captura obrigatória pelo maior número de peças, captura para trás permitida e Dama com movimento livre na diagonal.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [state, setState] = useState(() => {
@@ -9180,7 +10154,11 @@ export default function App() {
         );
       })()}
 
-      {gamesOpen && <GamesHub onClose={() => setGamesOpen(false)} />}
+      {gamesOpen && (
+        <GamesErrorBoundary onClose={() => setGamesOpen(false)}>
+          <GamesHubModal onClose={() => setGamesOpen(false)} />
+        </GamesErrorBoundary>
+      )}
 
       {calendarOpen && (() => {
         const MONTH_NAMES = [
@@ -10357,7 +11335,7 @@ export default function App() {
               title="Jogos Offline"
               className="w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
             >
-              <Gamepad2 className="w-4 h-4" />
+              <GamepadIcon className="w-4 h-4" />
             </button>
             <button
               type="button"
