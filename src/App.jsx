@@ -1977,6 +1977,10 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         playTone({ freqStart: 392.0, duration: 0.14, delay: 0.0, volume: 0.1, wave: 'triangle' });
         playTone({ freqStart: 329.63, duration: 0.16, delay: 0.13, volume: 0.1, wave: 'triangle' });
         playTone({ freqStart: 261.63, duration: 0.24, delay: 0.27, volume: 0.09, wave: 'sine' });
+      } else if (type === 'mark_x') {
+        playTone({ freqStart: 520, freqEnd: 380, duration: 0.05, volume: 0.09, wave: 'triangle' });
+      } else if (type === 'mark_o') {
+        playTone({ freqStart: 340, freqEnd: 230, duration: 0.055, volume: 0.09, wave: 'triangle' });
       } else if (type === 'draw') {
         playTone({ freqStart: 440, duration: 0.12, delay: 0.0, volume: 0.09, wave: 'sine' });
         playTone({ freqStart: 440, duration: 0.16, delay: 0.14, volume: 0.08, wave: 'sine' });
@@ -2108,15 +2112,15 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
       active: false
     });
 
-    scheduleTimer(() => {
+    requestAnimationFrame(() => {
       setAnimStep((prev) => (prev ? { ...prev, active: true } : null));
       playCheckersSound(hasCap ? 'capture' : 'move');
-    }, 20);
+    });
 
     scheduleTimer(() => {
       setAnimStep(null);
       onComplete();
-    }, hasCap ? 260 : 210);
+    }, hasCap ? 195 : 155);
   };
 
   // Turno da IA com animação salto por salto em capturas múltiplas
@@ -2169,7 +2173,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           if (!isLastStep) {
             scheduleTimer(() => {
               executeStepIndex(idx + 1, nextBoard, st.toR, st.toC);
-            }, 95);
+            }, 60);
           } else {
             setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
             setTurn(1);
@@ -2181,7 +2185,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
       };
 
       executeStepIndex(0, board, aiMove.fromR, aiMove.fromC);
-    }, difficulty === 'master' ? 260 : difficulty === 'hard' ? 230 : 190);
+    }, difficulty === 'master' ? 180 : difficulty === 'hard' ? 160 : 140);
   }, [activeGame, mode, turn, board, difficulty, gameResult.status]);
 
   const handleSquareClick = (r, c) => {
@@ -2363,7 +2367,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         nextCells[moveIdx] = 'O';
         setTttCells(nextCells);
         setTttTurn('X');
-        playCheckersSound('move');
+        playCheckersSound('mark_o');
       }
       setTttAiThinking(false);
     }, 240);
@@ -2385,7 +2389,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
     const nextCells = tttCells.slice();
     nextCells[idx] = tttTurn;
     setTttCells(nextCells);
-    playCheckersSound('move');
+    playCheckersSound(tttTurn === 'X' ? 'mark_x' : 'mark_o');
     setTttTurn(tttTurn === 'X' ? 'O' : 'X');
   };
 
@@ -2409,10 +2413,10 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   const renderPieceDisc = (owner, king, extraClass = '') => (
     <div
       className={
-        'w-[76%] h-[76%] rounded-full flex items-center justify-center transition-transform duration-150 ' +
+        'w-[76%] h-[76%] rounded-full flex items-center justify-center ' +
         (owner === 1
-          ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 border-2 border-emerald-200/70 shadow-md '
-          : 'bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-amber-200/70 shadow-md ') +
+          ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 border border-emerald-200/60 '
+          : 'bg-gradient-to-br from-amber-400 to-orange-600 border border-amber-200/60 ') +
         extraClass
       }
     >
@@ -2626,12 +2630,12 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
-            <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 space-y-2">
-              <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80">
+            <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl p-2 space-y-1.5">
+              <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                 <button
                   type="button"
                   onClick={() => resetTttRound('ai', tttDifficulty, tttStarter, true)}
-                  className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                  className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
                     tttMode === 'ai'
                       ? 'bg-emerald-500 text-zinc-950'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -2642,7 +2646,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                 <button
                   type="button"
                   onClick={() => resetTttRound('pvp', tttDifficulty, 'human', true)}
-                  className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                  className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
                     tttMode === 'pvp'
                       ? 'bg-emerald-500 text-zinc-950'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -2653,15 +2657,15 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               </div>
 
               {tttMode === 'ai' && (
-                <>
-                  <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="grid grid-cols-2 gap-1 flex-1">
                     <button
                       type="button"
                       onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
-                      className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                      className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
                         tttDifficulty === 'normal'
-                          ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
-                          : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                       )}
                     >
                       Normal
@@ -2669,44 +2673,41 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                     <button
                       type="button"
                       onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
-                      className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                      className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
                         tttDifficulty === 'unbeatable'
-                          ? 'bg-violet-500/20 border-violet-500/45 text-violet-300'
-                          : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                       )}
                     >
                       Imbatível
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[10px] font-semibold text-zinc-400 pl-1">Quem começa:</span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => resetTttRound('ai', tttDifficulty, 'human', false)}
-                        className={'px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (
-                          tttStarter === 'human'
-                            ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
-                            : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
-                        )}
-                      >
-                        Você (X)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => resetTttRound('ai', tttDifficulty, 'ai', false)}
-                        className={'px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (
-                          tttStarter === 'ai'
-                            ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
-                            : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
-                        )}
-                      >
-                        IA (O)
-                      </button>
-                    </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => resetTttRound('ai', tttDifficulty, 'human', false)}
+                      className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
+                        tttStarter === 'human'
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
+                      )}
+                    >
+                      Você (X)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resetTttRound('ai', tttDifficulty, 'ai', false)}
+                      className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
+                        tttStarter === 'ai'
+                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
+                      )}
+                    >
+                      IA (O)
+                    </button>
                   </div>
-                </>
+                </div>
               )}
             </div>
 
@@ -2748,7 +2749,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             </div>
 
             {/* Tabuleiro 3x3 */}
-            <div className="w-full max-w-[310px] mx-auto bg-zinc-900 border border-zinc-800 rounded-3xl p-3 shadow-lg">
+            <div className="w-full max-w-[310px] mx-auto bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3">
               <div className="grid grid-cols-3 grid-rows-3 gap-2.5 aspect-square w-full">
                 {tttCells.map((cell, idx) => {
                   const isWinCell = tttResult.line.includes(idx);
@@ -2757,22 +2758,22 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                       key={idx}
                       type="button"
                       onClick={() => handleTttCellClick(idx)}
-                      className={'rounded-2xl border flex items-center justify-center transition-all duration-150 active:scale-95 ' + (
+                      className={'rounded-2xl border flex items-center justify-center transition-colors duration-100 ' + (
                         isWinCell
                           ? cell === 'X'
-                            ? 'bg-emerald-500/20 border-emerald-400/70 ring-2 ring-emerald-400/25'
-                            : 'bg-amber-500/20 border-amber-400/70 ring-2 ring-amber-400/25'
+                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300'
+                            : 'bg-amber-500/25 border-amber-400 text-amber-300'
                           : 'bg-zinc-950 border-zinc-800/90 hover:border-zinc-700'
                       )}
                     >
                       {cell === 'X' && (
-                        <svg viewBox="0 0 40 40" className="w-11 h-11 text-emerald-400" aria-hidden="true">
+                        <svg viewBox="0 0 40 40" className="w-11 h-11 text-emerald-400 apx-mark-pop" aria-hidden="true">
                           <line x1="9" y1="9" x2="31" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
                           <line x1="31" y1="9" x2="9" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
                         </svg>
                       )}
                       {cell === 'O' && (
-                        <svg viewBox="0 0 40 40" className="w-11 h-11 text-amber-400" aria-hidden="true">
+                        <svg viewBox="0 0 40 40" className="w-11 h-11 text-amber-400 apx-mark-pop" aria-hidden="true">
                           <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
                         </svg>
                       )}
@@ -2871,12 +2872,12 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
-          <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 space-y-2">
-            <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80">
+          <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl p-2 space-y-1.5">
+            <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
               <button
                 type="button"
                 onClick={() => resetGame('ai', difficulty)}
-                className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
                   mode === 'ai'
                     ? 'bg-emerald-500 text-zinc-950'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -2887,7 +2888,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               <button
                 type="button"
                 onClick={() => resetGame('pvp', difficulty)}
-                className={'py-1.5 px-2 rounded-lg text-xs font-bold transition ' + (
+                className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
                   mode === 'pvp'
                     ? 'bg-emerald-500 text-zinc-950'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -2898,22 +2899,22 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             </div>
 
             {mode === 'ai' && (
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-1">
                 {['easy', 'medium', 'hard', 'master'].map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
                     onClick={() => resetGame('ai', lvl)}
-                    className={'py-1.5 rounded-xl text-[11px] font-bold border transition ' + (
+                    className={'py-1 px-1 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
                       difficulty === lvl
                         ? lvl === 'master'
-                          ? 'bg-violet-500/20 border-violet-500/45 text-violet-300'
+                          ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
                           : lvl === 'hard'
-                            ? 'bg-rose-500/20 border-rose-500/45 text-rose-300'
+                            ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
                             : lvl === 'medium'
-                              ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
-                              : 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
-                        : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                              : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                     )}
                   >
                     {diffLabels[lvl]}
@@ -2982,8 +2983,8 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             </div>
           )}
 
-          {/* Tabuleiro 8x8 com camada de animação */}
-          <div className="w-full max-w-[360px] mx-auto bg-zinc-900 border border-zinc-800 rounded-2xl p-1.5 shadow-lg">
+          {/* Tabuleiro 8x8 com animação leve via translate3d */}
+          <div className="w-full max-w-[360px] mx-auto bg-zinc-900/80 border border-zinc-800 rounded-2xl p-1.5">
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-800/90">
               <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
                 {board.map((row, r) =>
@@ -3013,15 +3014,15 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                         key={key}
                         type="button"
                         onClick={() => handleSquareClick(r, c)}
-                        className={'relative flex items-center justify-center select-none transition-colors ' + (
+                        className={'relative flex items-center justify-center select-none transition-colors duration-100 ' + (
                           !isDark
                             ? 'bg-zinc-900/40'
                             : isBeingCaptured
-                              ? 'bg-rose-500/30'
+                              ? 'bg-rose-500/25'
                               : isSel
-                                ? 'bg-emerald-500/30'
+                                ? 'bg-emerald-500/25'
                                 : isTarget
-                                  ? 'bg-emerald-500/20'
+                                  ? 'bg-emerald-500/15'
                                   : isLastFrom || isLastTo
                                     ? 'bg-amber-500/15'
                                     : 'bg-zinc-950'
@@ -3030,8 +3031,8 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                         {isTarget && cell === 0 && (
                           <span className={'w-3 h-3 rounded-full ' + (
                             mustCapture || chainState
-                              ? 'bg-amber-400/90 ring-4 ring-amber-400/25'
-                              : 'bg-emerald-400/80 ring-4 ring-emerald-400/20'
+                              ? 'bg-amber-400/90'
+                              : 'bg-emerald-400/80'
                           )} />
                         )}
 
@@ -3041,12 +3042,12 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                             king,
                             isBeingCaptured
                               ? (animStep.active
-                                  ? 'transition-all duration-200 scale-0 opacity-0'
-                                  : 'transition-all duration-200 scale-110 opacity-90 ring-2 ring-rose-400')
+                                  ? 'transition-transform duration-150 scale-0'
+                                  : 'transition-transform duration-150 scale-105 ring-1 ring-rose-400')
                               : isSel
-                                ? 'scale-110 ring-2 ring-white/80'
+                                ? 'scale-105 ring-2 ring-white/80'
                                 : isForcedHighlight
-                                  ? 'ring-2 ring-amber-300/90'
+                                  ? 'ring-1 ring-amber-300/80'
                                   : ''
                           )
                         )}
@@ -3056,21 +3057,26 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                 )}
               </div>
 
-              {/* Peça flutuante deslizando da origem ao destino */}
+              {/* Peça flutuante deslizando via GPU (translate3d) */}
               {animStep && (
                 <div
-                  className="pointer-events-none absolute z-20 flex items-center justify-center transition-all duration-200 ease-out"
+                  className="pointer-events-none absolute top-0 left-0 z-20 flex items-center justify-center"
                   style={{
                     width: '12.5%',
                     height: '12.5%',
-                    top: ((animStep.active ? animStep.toR : animStep.fromR) * 12.5) + '%',
-                    left: ((animStep.active ? animStep.toC : animStep.fromC) * 12.5) + '%'
+                    transform: 'translate3d(' +
+                      ((animStep.active ? animStep.toC : animStep.fromC) * 100) + '%, ' +
+                      ((animStep.active ? animStep.toR : animStep.fromR) * 100) + '%, 0)',
+                    transition: animStep.active
+                      ? 'transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+                      : 'none',
+                    willChange: 'transform'
                   }}
                 >
                   {renderPieceDisc(
                     checkersOwner(animStep.piece),
                     checkersIsKing(animStep.piece),
-                    'scale-110 shadow-xl ring-2 ring-white/60'
+                    'scale-105 ring-1 ring-white/60'
                   )}
                 </div>
               )}
