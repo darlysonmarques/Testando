@@ -3285,7 +3285,9 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('today');
   const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'history'
-  const [activeSession, setActiveSession] = useState(null); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, activeRestSetId, exercises }
+  const [activeSession, setActiveSession] = useState(null);
+  const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
+  const sessionSetSwipeRef = React.useRef({ setId: null, startX: 0, startY: 0 }); // { routineId, routineName, routineFocus, startedAt, elapsedSeconds, minimized, activeRestSetId, exercises }
   const [workoutCelebration, setWorkoutCelebration] = useState(null);
   const [rirDrafts, setRirDrafts] = useState({}); // { [setId]: string }
   const [inlineRestEditingSetId, setInlineRestEditingSetId] = useState(null);
@@ -4718,7 +4720,7 @@ export default function App() {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#F4F4F5';
     ctx.font = '800 54px system-ui, -apple-system, sans-serif';
-    const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino Concluído', width - 176);
+    const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino concluído', width - 176);
     ctx.fillText(titleLine, 88, 215);
 
     ctx.fillStyle = '#A1A1AA';
@@ -9437,6 +9439,61 @@ export default function App() {
     });
   };
 
+  const cycleSessionSetType = (exId, setId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) => {
+          if (ex.id !== exId) return ex;
+          return {
+            ...ex,
+            sets: ex.sets.map((s) => {
+              if (s.id !== setId) return s;
+              const isCurAQ = s.type === 'AQ';
+              const isCurF = !isCurAQ && (s.type === 'F' || Number(s.rir) === 0);
+              if (isCurAQ) {
+                // AQ -> SV
+                const nextRir = Number(s.rir) === 0 ? 2 : (Number(s.rir) || 2);
+                return { ...s, type: 'SV', rir: nextRir };
+              }
+              if (!isCurF) {
+                // SV -> F
+                return { ...s, type: 'F', rir: 0 };
+              }
+              // F -> AQ
+              const nextRir = Number(s.rir) === 0 ? 3 : (Number(s.rir) || 3);
+              return { ...s, type: 'AQ', rir: nextRir };
+            })
+          };
+        })
+      };
+    });
+  };
+
+  const removeSetFromSessionExercise = (exId, setId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      const nextRestAnchor = prev.activeRestSetId === setId ? null : prev.activeRestSetId;
+      return {
+        ...prev,
+        activeRestSetId: nextRestAnchor,
+        exercises: prev.exercises.map((ex) =>
+          ex.id === exId
+            ? { ...ex, sets: ex.sets.filter((s) => s.id !== setId) }
+            : ex
+        )
+      };
+    });
+    setSwipedSessionSetId((prev) => (prev === setId ? null : prev));
+    setRirDrafts((prev) => {
+      if (!Object.prototype.hasOwnProperty.call(prev, setId)) return prev;
+      const next = { ...prev };
+      delete next[setId];
+      return next;
+    });
+  };
+
   const cancelActiveWorkoutSession = () => {
     setActiveSession(null);
     triggerToast('Treino descartado');
@@ -10594,7 +10651,7 @@ export default function App() {
               {isFinanceMode
                 ? 'PAGO'
                 : isTaskMode
-                  ? 'Tarefa Concluída.'
+                  ? 'Tarefa concluída'
                   : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
             </button>
             {isFinanceMode && (
@@ -10644,7 +10701,7 @@ export default function App() {
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 block">
                   Editor de Ficha
                 </span>
-                <h3 className="text-base font-extrabold text-zinc-100">Editar Template de Treino</h3>
+                <h3 className="text-base font-extrabold text-zinc-100">Editar ficha de treino</h3>
               </div>
               <button
                 type="button"
@@ -10936,7 +10993,7 @@ export default function App() {
                   <Dumbbell className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-zinc-100">Meus Exercícios</h3>
+                  <h3 className="text-sm font-extrabold text-zinc-100">Banco de exercícios</h3>
                   <p className="text-[11px] text-zinc-400">
                     Crie e gerencie seu banco pessoal ({state.userExercises.length})
                   </p>
@@ -10984,7 +11041,7 @@ export default function App() {
                     }}
                     className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                   >
-                    <option value="">Selecionar grupo muscular</option>
+                    <option value="" disabled hidden>Selecionar grupo muscular</option>
                     {getAvailableMuscleGroups().map((grp) => (
                       <option key={'mgr_grp_' + grp} value={grp}>{grp}</option>
                     ))}
@@ -12289,7 +12346,7 @@ export default function App() {
                 style={{ animation: 'apxFadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both' }}
               >
                 <h3 className="text-xl font-extrabold text-zinc-100 leading-tight break-words">
-                  {wLog.routineName || 'Treino Concluído'}
+                  {wLog.routineName || 'Treino concluído'}
                 </h3>
                 {wLog.dateLabel && (
                   <p className="text-xs text-zinc-400">{wLog.dateLabel}</p>
@@ -12383,7 +12440,7 @@ export default function App() {
                   className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/90 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
                   <Play className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{sharingAnimatedVideo ? 'Gravando vídeo...' : 'Enviar Vídeo Animado'}</span>
+                  <span>{sharingAnimatedVideo ? 'Gravando vídeo...' : 'Compartilhar vídeo'}</span>
                 </button>
 
                 <button
@@ -12393,7 +12450,7 @@ export default function App() {
                   className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/90 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
                   <Share2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{sharingWorkoutId === wLog.id ? 'Gerando...' : 'Enviar Imagem'}</span>
+                  <span>{sharingWorkoutId === wLog.id ? 'Gerando...' : 'Compartilhar imagem'}</span>
                 </button>
               </div>
 
@@ -12854,7 +12911,7 @@ export default function App() {
                 <div>
                   <h3 className="font-semibold text-sm text-zinc-100">
                     {state.workoutCompletedToday
-                      ? 'Treino Concluído!'
+                      ? 'Treino concluído'
                       : activeRoutine
                       ? activeRoutine.name
                       : 'Sem treino criado'}
@@ -17882,7 +17939,7 @@ export default function App() {
                     onClick={() => setShowNewRoutineModal(!showNewRoutineModal)}
                     className="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
                   >
-                    <span>Novo Treino</span>
+                    <span>Novo treino</span>
                   </button>
                 </div>
               </div>
@@ -17910,7 +17967,7 @@ export default function App() {
                 </div>
               ) : (
                 <p className="text-xs text-zinc-500">
-                  Nenhum treino criado ainda. Toque em "Novo Treino" para montar o seu.
+                  Nenhum treino criado ainda. Toque em "Novo treino" para montar o seu.
                 </p>
               )}
 
@@ -17961,7 +18018,7 @@ export default function App() {
                           }}
                           className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                         >
-                          <option value="">Selecionar grupo muscular</option>
+                          <option value="" disabled hidden>Selecionar grupo muscular</option>
                           {getAvailableMuscleGroups().map((grp) => (
                             <option key={'nr_grp_' + grp} value={grp}>{grp}</option>
                           ))}
@@ -18055,7 +18112,7 @@ export default function App() {
                     onClick={createCompleteWorkoutRoutine}
                     className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
                   >
-                    Salvar Treino Completo
+                    Salvar treino
                   </button>
                 </div>
               )}
@@ -18195,7 +18252,7 @@ export default function App() {
                             }}
                             className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                           >
-                            <option value="">Selecionar grupo muscular</option>
+                            <option value="" disabled hidden>Selecionar grupo muscular</option>
                             {getAvailableMuscleGroups().map((grp) => (
                               <option key={'cust_grp_' + grp} value={grp}>{grp}</option>
                             ))}
@@ -18641,7 +18698,7 @@ export default function App() {
             {renderRedConflictCard(redConflictCard, () => setRedConflictCard(null))}
 
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base text-zinc-100">Meus Alarmes</h3>
+              <h3 className="font-bold text-base text-zinc-100">Alarmes</h3>
               <button
                 type="button"
                 onClick={() => setShowAddAlarm(!showAddAlarm)}
@@ -20342,93 +20399,166 @@ export default function App() {
                   </div>
 
                   <div className="space-y-2.5">
-                    {ex.sets.map((s, idx) => {
+                    {ex.sets.map((s) => {
                       const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
                         ? rirDrafts[s.id]
                         : String(s.rir ?? 0);
                       const isSessionRestAnchor = activeSession.activeRestSetId === s.id;
+                      const isAQ = s.type === 'AQ';
+                      const isFailure = !isAQ && (s.type === 'F' || Number(s.rir) === 0);
+                      const setBadgeLabel = isAQ ? 'AQ' : isFailure ? 'F' : 'SV';
+                      const isSwiped = swipedSessionSetId === s.id;
                       return (
                         <div key={s.id} className="space-y-1.5">
                           <div
-                            className={
-                              'grid grid-cols-12 gap-1 items-center p-1.5 rounded-xl border transition ' +
-                              (s.done
-                                ? 'bg-emerald-500/15 border-emerald-500/40'
-                                : 'bg-zinc-950/80 border-zinc-800/80')
-                            }
+                            className="relative overflow-hidden rounded-xl touch-pan-y"
+                            onTouchStart={(e) => {
+                              const t = e.touches && e.touches[0];
+                              if (!t) return;
+                              sessionSetSwipeRef.current = {
+                                setId: s.id,
+                                startX: t.clientX,
+                                startY: t.clientY
+                              };
+                            }}
+                            onTouchMove={(e) => {
+                              const t = e.touches && e.touches[0];
+                              const st = sessionSetSwipeRef.current;
+                              if (!t || st.setId !== s.id) return;
+                              const dx = t.clientX - st.startX;
+                              const dy = t.clientY - st.startY;
+                              if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 18) {
+                                if (dx < -36 && swipedSessionSetId !== s.id) {
+                                  setSwipedSessionSetId(s.id);
+                                } else if (dx > 28 && swipedSessionSetId === s.id) {
+                                  setSwipedSessionSetId(null);
+                                }
+                              }
+                            }}
+                            onTouchEnd={() => {
+                              sessionSetSwipeRef.current = { setId: null, startX: 0, startY: 0 };
+                            }}
                           >
-                            <div className="col-span-2">
-                              <span
-                                className={
-                                  'text-[11px] font-extrabold px-2 py-1 rounded-md inline-block ' +
-                                  (s.type === 'AQ'
-                                    ? 'bg-amber-500/15 text-amber-400'
-                                    : Number(s.rir) === 0
-                                    ? 'bg-rose-500/15 text-rose-400'
-                                    : 'bg-zinc-800 text-zinc-200')
-                                }
-                              >
-                                {s.type === 'AQ' ? 'AQ' : Number(s.rir) === 0 ? 'F' : idx + 1}
-                              </span>
-                            </div>
-
-                            <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums truncate">
-                              {s.previousLabel || '—'}
-                            </div>
-
-                            <div className="col-span-2">
-                              <input
-                                type="number"
-                                min="0" max="999.9" value={s.weight}
-                                onChange={(e) =>
-                                  updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
-                                }
-                                className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
-                              />
-                            </div>
-
-                            <div className="col-span-2">
-                              <input
-                                type="number"
-                                min="1" max="999" value={s.reps}
-                                onChange={(e) =>
-                                  updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
-                                }
-                                className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
-                              />
-                            </div>
-
-                            <div className="col-span-1">
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                placeholder="0"
-                                value={rirDisplay}
-                                onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
-                                onBlur={() => commitSessionRirDraft(ex.id, s.id, s.rir)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    commitSessionRirDraft(ex.id, s.id, s.rir);
-                                    e.currentTarget.blur();
-                                  }
-                                }}
-                                className="w-full bg-zinc-900 border border-zinc-700/80 focus:border-sky-400 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                              />
-                            </div>
-
-                            <div className="col-span-2 flex justify-end">
+                            <div
+                              className={
+                                'absolute inset-y-0 right-0 w-14 flex items-center justify-center bg-rose-500/20 border border-rose-500/40 rounded-r-xl transition-opacity duration-200 ' +
+                                (isSwiped ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none')
+                              }
+                            >
                               <button
                                 type="button"
-                                onClick={() => toggleSessionSetDone(ex.id, s.id)}
-                                className={
-                                  'w-8 h-8 rounded-lg flex items-center justify-center transition ' +
-                                  (s.done
-                                    ? 'bg-emerald-500 text-zinc-950'
-                                    : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200')
-                                }
+                                onClick={() => removeSetFromSessionExercise(ex.id, s.id)}
+                                title="Excluir série"
+                                aria-label="Excluir série"
+                                className="w-9 h-9 rounded-lg bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center transition active:scale-95"
                               >
-                                <Check className="w-4 h-4 stroke-[2.5]" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
+                            </div>
+
+                            <div
+                              onClick={() => {
+                                if (isSwiped) setSwipedSessionSetId(null);
+                              }}
+                              style={{
+                                transform: isSwiped ? 'translate3d(-3.5rem, 0, 0)' : 'translate3d(0, 0, 0)'
+                              }}
+                              className={
+                                'relative z-10 grid grid-cols-12 gap-1 items-center p-1.5 rounded-xl border transition-transform duration-200 ' +
+                                (s.done
+                                  ? 'bg-[#0c261d] border-emerald-500/40'
+                                  : 'bg-[#0d0d10] border-zinc-800/80')
+                              }
+                            >
+                              <div className="col-span-2">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (isSwiped) {
+                                      setSwipedSessionSetId(null);
+                                      return;
+                                    }
+                                    cycleSessionSetType(ex.id, s.id);
+                                  }}
+                                  title="Toque para alternar entre AQ, SV e F"
+                                  className={
+                                    'text-[11px] font-extrabold px-2 py-1 rounded-md inline-flex items-center justify-center min-w-[2rem] border transition active:scale-95 ' +
+                                    (isAQ
+                                      ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                      : isFailure
+                                      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                      : 'bg-violet-500/15 text-violet-300 border-violet-500/30')
+                                  }
+                                >
+                                  {setBadgeLabel}
+                                </button>
+                              </div>
+
+                              <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums truncate">
+                                {s.previousLabel || '—'}
+                              </div>
+
+                              <div className="col-span-2">
+                                <input
+                                  type="number"
+                                  min="0" max="999.9" value={s.weight}
+                                  onChange={(e) =>
+                                    updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
+                                  }
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                                />
+                              </div>
+
+                              <div className="col-span-2">
+                                <input
+                                  type="number"
+                                  min="1" max="999" value={s.reps}
+                                  onChange={(e) =>
+                                    updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
+                                  }
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                                />
+                              </div>
+
+                              <div className="col-span-1">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="0"
+                                  value={rirDisplay}
+                                  onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
+                                  onBlur={() => commitSessionRirDraft(ex.id, s.id, s.rir)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      commitSessionRirDraft(ex.id, s.id, s.rir);
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 focus:border-sky-400 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="col-span-2 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (isSwiped) {
+                                      setSwipedSessionSetId(null);
+                                      return;
+                                    }
+                                    toggleSessionSetDone(ex.id, s.id);
+                                  }}
+                                  className={
+                                    'w-8 h-8 rounded-lg flex items-center justify-center transition ' +
+                                    (s.done
+                                      ? 'bg-emerald-500 text-zinc-950'
+                                      : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  <Check className="w-4 h-4 stroke-[2.5]" />
+                                </button>
+                              </div>
                             </div>
                           </div>
 
