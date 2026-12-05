@@ -7862,6 +7862,9 @@ export default function App() {
     setShowAppSettingsPanel(false);
     setShowPermissionsDrawer(false);
     setShowAvatarViewer(false);
+    setCalendarMonthYearPickerOpen(false);
+    setCalendarEventFormOpen(false);
+    setCalendarOpen(false);
   }, []);
 
   const isFirstTabRenderRef = React.useRef(true);
@@ -10031,6 +10034,7 @@ export default function App() {
     editingTodoId: null,
     calendarOpen: false,
     calendarEventFormOpen: false,
+    calendarMonthYearPickerOpen: false,
     gamesOpen: false,
     activeGame: null
   });
@@ -10049,6 +10053,7 @@ export default function App() {
     editingTodoId,
     calendarOpen,
     calendarEventFormOpen,
+    calendarMonthYearPickerOpen,
     gamesOpen,
     activeGame
   };
@@ -10078,10 +10083,13 @@ export default function App() {
         return 'closed_modal';
       }
       if (cur.calendarOpen) {
-        if (cur.calendarEventFormOpen) {
+        if (cur.calendarMonthYearPickerOpen) {
+          setCalendarMonthYearPickerOpen(false);
+        } else if (cur.calendarEventFormOpen) {
           setCalendarEventFormOpen(false);
         } else {
           setCalendarOpen(false);
+          setActiveTab('today');
         }
         return 'closed_modal';
       }
