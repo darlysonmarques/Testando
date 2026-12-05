@@ -1080,7 +1080,8 @@ const DEFAULT_STATE = {
   profile: {
     name: 'Atleta',
     age: 21,
-    birthDate: '2005-06-11',
+    birthDate: '',
+    birthDateUserSet: false,
     gender: 'male',
     height: 171,
     weight: 68.0,
@@ -3828,13 +3829,20 @@ export default function App() {
         );
 
         const rawBirthDate = String(parsed.profile?.birthDate ?? '').trim();
-        const cleanBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate)
-          ? rawBirthDate
-          : getDefaultBirthDateForAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age);
-        const cleanAge = calculateAgeFromBirthDate(
-          cleanBirthDate,
-          parsed.profile?.age ?? DEFAULT_STATE.profile.age
-        );
+        const hasValidIsoBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate);
+        const isLegacyUntouchedDefault =
+          hasValidIsoBirthDate &&
+          rawBirthDate === '2005-06-11' &&
+          parsed.profile?.birthDateUserSet !== true;
+        const cleanBirthDate =
+          hasValidIsoBirthDate && !isLegacyUntouchedDefault ? rawBirthDate : '';
+        const cleanBirthDateUserSet = Boolean(cleanBirthDate);
+        const cleanAge = cleanBirthDate
+          ? calculateAgeFromBirthDate(
+              cleanBirthDate,
+              parsed.profile?.age ?? DEFAULT_STATE.profile.age
+            )
+          : clampAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age);
         const cleanGender = normalizeProfileGender(parsed.profile?.gender);
         const cleanHeight = clampHeightCm(parsed.profile?.height ?? DEFAULT_STATE.profile.height, 171);
         const cleanWeight = clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight);
@@ -3941,6 +3949,7 @@ export default function App() {
             ...(parsed.profile || {}),
             age: cleanAge,
             birthDate: cleanBirthDate,
+            birthDateUserSet: cleanBirthDateUserSet,
             gender: cleanGender,
             height: cleanHeight,
             weight: cleanWeight
@@ -3974,7 +3983,7 @@ export default function App() {
 
   const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
   const [birthDateTextDraft, setBirthDateTextDraft] = useState(() =>
-    formatIsoBirthDateToBr(state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age))
+    state.profile.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
   );
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
@@ -4176,10 +4185,10 @@ export default function App() {
   const [onboardingStep, setOnboardingStep] = useState(1);
   const [onboardingGender, setOnboardingGender] = useState(() => normalizeProfileGender(state.profile?.gender));
   const [onboardingBirthDate, setOnboardingBirthDate] = useState(
-    () => state.profile?.birthDate || getDefaultBirthDateForAge(state.profile?.age ?? 21)
+    () => state.profile?.birthDate || ''
   );
   const [onboardingBirthDateText, setOnboardingBirthDateText] = useState(() =>
-    formatIsoBirthDateToBr(state.profile?.birthDate || getDefaultBirthDateForAge(state.profile?.age ?? 21))
+    state.profile?.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
   );
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -4850,9 +4859,9 @@ export default function App() {
   }, [state.profile.age]);
 
   useEffect(() => {
-    if (state.profile.birthDate) {
-      setBirthDateTextDraft(formatIsoBirthDateToBr(state.profile.birthDate));
-    }
+    setBirthDateTextDraft(
+      state.profile.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
+    );
   }, [state.profile.birthDate]);
 
   useEffect(() => {
@@ -4912,6 +4921,18 @@ export default function App() {
 
   const saveBirthDate = (rawDateStr) => {
     const clean = String(rawDateStr ?? '').trim();
+    if (!clean) {
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          birthDate: '',
+          birthDateUserSet: false
+        }
+      }));
+      setBirthDateTextDraft('');
+      return;
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return;
     const computedAge = calculateAgeFromBirthDate(clean, state.profile.age);
     setState((prev) => {
@@ -4922,6 +4943,7 @@ export default function App() {
         profile: {
           ...prev.profile,
           birthDate: clean,
+          birthDateUserSet: true,
           age: computedAge
         },
         phaseCalorieTargets: nextTargets,
@@ -6416,10 +6438,11 @@ export default function App() {
     const cleanWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
     const cleanHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
     const cleanGender = normalizeProfileGender(onboardingGender);
-    const cleanBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(onboardingBirthDate || '').trim())
-      ? String(onboardingBirthDate).trim()
-      : getDefaultBirthDateForAge(onboardingAge);
-    const cleanAge = calculateAgeFromBirthDate(cleanBirthDate, onboardingAge);
+    const rawOnbBd = String(onboardingBirthDate || '').trim();
+    const cleanBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawOnbBd) ? rawOnbBd : '';
+    const cleanAge = cleanBirthDate
+      ? calculateAgeFromBirthDate(cleanBirthDate, onboardingAge)
+      : clampAge(onboardingAge);
     const metabId = METABOLISM_RATE_OPTIONS.some((o) => o.id === onboardingMetabolism)
       ? onboardingMetabolism
       : 'normal';
@@ -6461,6 +6484,7 @@ export default function App() {
         ...prev.profile,
         gender: cleanGender,
         birthDate: cleanBirthDate,
+        birthDateUserSet: Boolean(cleanBirthDate),
         weight: cleanWeight,
         height: cleanHeight,
         age: cleanAge
@@ -11225,13 +11249,20 @@ export default function App() {
                             }
                           }}
                           onBlur={() => {
+                            if (!String(onboardingBirthDateText || '').trim()) {
+                              setOnboardingBirthDate('');
+                              setOnboardingBirthDateText('');
+                              return;
+                            }
                             const parsedIso = parseBrBirthDateToIso(onboardingBirthDateText);
                             if (parsedIso) {
                               setOnboardingBirthDate(parsedIso);
                               setOnboardingBirthDateText(formatIsoBirthDateToBr(parsedIso));
                               setOnboardingAge(String(calculateAgeFromBirthDate(parsedIso, previewOnboardingAge)));
                             } else {
-                              setOnboardingBirthDateText(formatIsoBirthDateToBr(onboardingBirthDate));
+                              setOnboardingBirthDateText(
+                                onboardingBirthDate ? formatIsoBirthDateToBr(onboardingBirthDate) : ''
+                              );
                             }
                           }}
                           placeholder="29/11/2026"
@@ -21179,14 +21210,16 @@ export default function App() {
                         }
                       }}
                       onBlur={() => {
+                        if (!String(birthDateTextDraft || '').trim()) {
+                          saveBirthDate('');
+                          return;
+                        }
                         const parsedIso = parseBrBirthDateToIso(birthDateTextDraft);
                         if (parsedIso) {
                           saveBirthDate(parsedIso);
                         } else {
                           setBirthDateTextDraft(
-                            formatIsoBirthDateToBr(
-                              state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)
-                            )
+                            state.profile.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
                           );
                         }
                       }}
