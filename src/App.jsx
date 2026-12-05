@@ -7654,6 +7654,96 @@ export default function App() {
     };
   }, [state.securityLock]);
 
+  // Fecha automaticamente todos os blocos recolhíveis e edições inline ao trocar de aba/sub-aba ou sair/minimizar o app
+  const collapseAllExpandablePanels = React.useCallback(() => {
+    setShowNewTaskCard(false);
+    setShowNewNoteCard(false);
+    setShowNewEntryCard(false);
+    setShowSubscriptionsCard(false);
+    setShowNewSubscriptionForm(false);
+    setExpandedTodoId(null);
+    setEditingTodoId(null);
+    setEditingNoteId(null);
+    setEditingRecId(null);
+    setEditingFinanceId(null);
+    setEditingFinanceBalance(false);
+    setEditingSubId(null);
+    setNewCategoryOpen(false);
+    setShowCustomMealForm(false);
+    setEditingMealPresetId(null);
+    setShowCustomDrinkForm(false);
+    setEditingPresetId(null);
+    setEditingPhaseTargets(false);
+    setShowActivityCalibrator(false);
+    setShowMetabolismHelp(false);
+    setShowMacrosHelp(false);
+    setShowReminderConfig(false);
+    setShowRestEditor(false);
+    setShowNewRoutineModal(false);
+    setShowExercisePicker(false);
+    setShowSessionSetLegend(false);
+    setShowWorkoutCompare(false);
+    setInlineRestEditingSetId(null);
+    setShowAddAlarm(false);
+    setEditingAlarmId(null);
+    setShowBiometricsSection(false);
+    setShowScheduleEditor(false);
+    setShowAmbientPanel(false);
+    setShowAppSettingsPanel(false);
+    setShowPermissionsDrawer(false);
+    setShowAvatarViewer(false);
+  }, []);
+
+  const isFirstTabRenderRef = React.useRef(true);
+  useEffect(() => {
+    if (isFirstTabRenderRef.current) {
+      isFirstTabRenderRef.current = false;
+      return;
+    }
+    collapseAllExpandablePanels();
+  }, [activeTab, todaySubTab, tasksSectionMode, nutritionSubTab, workoutSubTab, alarmSubTab, collapseAllExpandablePanels]);
+
+  useEffect(() => {
+    const onAppBackgroundCollapse = () => {
+      if (document.visibilityState === 'hidden') {
+        collapseAllExpandablePanels();
+      }
+    };
+    const onPageHideCollapse = () => {
+      collapseAllExpandablePanels();
+    };
+    document.addEventListener('visibilitychange', onAppBackgroundCollapse);
+    window.addEventListener('pagehide', onPageHideCollapse);
+
+    let appStateHandle = null;
+    try {
+      const capApp = window?.Capacitor?.Plugins?.App;
+      if (capApp && typeof capApp.addListener === 'function') {
+        Promise.resolve(
+          capApp.addListener('appStateChange', (st) => {
+            if (st && st.isActive === false) {
+              collapseAllExpandablePanels();
+            }
+          })
+        )
+          .then((h) => {
+            appStateHandle = h;
+          })
+          .catch(() => {});
+      }
+    } catch {}
+
+    return () => {
+      document.removeEventListener('visibilitychange', onAppBackgroundCollapse);
+      window.removeEventListener('pagehide', onPageHideCollapse);
+      if (appStateHandle && typeof appStateHandle.remove === 'function') {
+        try {
+          appStateHandle.remove();
+        } catch {}
+      }
+    };
+  }, [collapseAllExpandablePanels]);
+
   useEffect(() => {
     if (!appLocked) return;
     let cancelled = false;
