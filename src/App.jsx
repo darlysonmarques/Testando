@@ -4442,6 +4442,7 @@ export default function App() {
   const [newRoutineName, setNewRoutineName] = useState('');
   const [newRoutineFocus, setNewRoutineFocus] = useState('');
   const [selectedUserExerciseIds, setSelectedUserExerciseIds] = useState([]);
+  const [newRoutineVisibleBankIds, setNewRoutineVisibleBankIds] = useState([]);
 
   const [createExName, setCreateExName] = useState('');
   const [createExMuscle, setCreateExMuscle] = useState('');
@@ -8985,6 +8986,7 @@ export default function App() {
     };
     setState((prev) => ({ ...prev, userExercises: [...prev.userExercises, newEx] }));
     setSelectedUserExerciseIds((prev) => [...prev, newEx.id]);
+    setNewRoutineVisibleBankIds((prev) => (prev.includes(newEx.id) ? prev : [...prev, newEx.id]));
     setCreateExName('');
     setCreateExMuscle('');
     setCreateExMuscleCustomMode(false);
@@ -9260,6 +9262,8 @@ export default function App() {
     }));
     setNewRoutineName('');
     setNewRoutineFocus('');
+    setSelectedUserExerciseIds([]);
+    setNewRoutineVisibleBankIds([]);
     setShowNewRoutineModal(false);
   };
 
@@ -18808,7 +18812,13 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowNewRoutineModal(!showNewRoutineModal)}
+                    onClick={() => {
+                      if (!showNewRoutineModal) {
+                        setSelectedUserExerciseIds([]);
+                        setNewRoutineVisibleBankIds([]);
+                      }
+                      setShowNewRoutineModal(!showNewRoutineModal);
+                    }}
                     className="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
                   >
                     <span>Novo treino</span>
@@ -18933,52 +18943,104 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div>
-                    <span className="text-[11px] text-zinc-400 block mb-1.5">
-                      Selecione os exercícios desse treino:
-                    </span>
-                    {state.userExercises.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-                        {state.userExercises.map((item) => {
-                          const checked = selectedUserExerciseIds.includes(item.id);
-                          return (
-                            <div
-                              key={item.id}
-                              className={'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ' + (
-                                checked
-                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                                  : 'bg-zinc-900 text-zinc-400 border-zinc-800'
-                              )}
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSelectedUserExerciseIds((prev) =>
-                                    prev.includes(item.id)
-                                      ? prev.filter((x) => x !== item.id)
-                                      : [...prev, item.id]
-                                  )
-                                }
-                              >
-                                {item.name}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteSavedExercise(item.id)}
-                                className="text-zinc-500 hover:text-rose-400 ml-0.5"
-                              >
-                                ×
-                              </button>
+                  {(() => {
+                    const draftExercises = state.userExercises.filter(
+                      (item) =>
+                        selectedUserExerciseIds.includes(item.id) ||
+                        newRoutineVisibleBankIds.includes(item.id)
+                    );
+                    const availableBankExercises = state.userExercises.filter(
+                      (item) =>
+                        !selectedUserExerciseIds.includes(item.id) &&
+                        !newRoutineVisibleBankIds.includes(item.id)
+                    );
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div>
+                          <span className="text-[11px] text-zinc-400 block mb-1.5">
+                            Exercícios deste novo treino ({selectedUserExerciseIds.length} selecionado{selectedUserExerciseIds.length === 1 ? '' : 's'}):
+                          </span>
+                          {draftExercises.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                              {draftExercises.map((item) => {
+                                const checked = selectedUserExerciseIds.includes(item.id);
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className={'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ' + (
+                                      checked
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                        : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                                    )}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedUserExerciseIds((prev) =>
+                                          prev.includes(item.id)
+                                            ? prev.filter((x) => x !== item.id)
+                                            : [...prev, item.id]
+                                        )
+                                      }
+                                    >
+                                      {item.name}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title="Remover apenas deste treino"
+                                      onClick={() => {
+                                        setSelectedUserExerciseIds((prev) =>
+                                          prev.filter((x) => x !== item.id)
+                                        );
+                                        setNewRoutineVisibleBankIds((prev) =>
+                                          prev.filter((x) => x !== item.id)
+                                        );
+                                      }}
+                                      className="text-zinc-500 hover:text-rose-400 ml-0.5"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                );
+                              })}
                             </div>
-                          );
-                        })}
+                          ) : (
+                            <p className="text-[11px] text-zinc-500">
+                              Nenhum exercício adicionado a este treino ainda. Crie acima ou escolha do seu banco abaixo.
+                            </p>
+                          )}
+                        </div>
+
+                        {availableBankExercises.length > 0 && (
+                          <div className="pt-2 border-t border-zinc-800/80">
+                            <span className="text-[11px] text-zinc-400 block mb-1.5">
+                              Adicionar do banco de exercícios ({availableBankExercises.length}):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                              {availableBankExercises.map((item) => (
+                                <button
+                                  key={'nr_bank_' + item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setNewRoutineVisibleBankIds((prev) =>
+                                      prev.includes(item.id) ? prev : [...prev, item.id]
+                                    );
+                                    setSelectedUserExerciseIds((prev) =>
+                                      prev.includes(item.id) ? prev : [...prev, item.id]
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 text-[11px] text-zinc-300 font-medium transition"
+                                >
+                                  + {item.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      <p className="text-[11px] text-zinc-500">
-                        Nenhum exercício criado ainda. Crie acima para selecionar.
-                      </p>
-                    )}
-                  </div>
+                    );
+                  })()}
 
                   <button
                     onClick={createCompleteWorkoutRoutine}
