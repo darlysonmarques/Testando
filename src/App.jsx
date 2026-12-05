@@ -3999,6 +3999,7 @@ export default function App() {
   const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
   const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
   const [showMetabolismHelp, setShowMetabolismHelp] = useState(false);
+  const [showRotativeAlarmHelp, setShowRotativeAlarmHelp] = useState(false);
   const [showMacrosHelp, setShowMacrosHelp] = useState(false);
   const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
     String(state.phaseCalorieTargets.cutting)
@@ -7846,6 +7847,7 @@ export default function App() {
     setEditingPhaseTargets(false);
     setShowActivityCalibrator(false);
     setShowMetabolismHelp(false);
+    setShowRotativeAlarmHelp(false);
     setShowMacrosHelp(false);
     setShowReminderConfig(false);
     setShowRestEditor(false);
@@ -20103,13 +20105,37 @@ export default function App() {
             {alarmSubTab === 'alarms' && (
               <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-emerald-400" />
-                  <h2 className="font-semibold text-sm text-zinc-100">Ciclo Semanal Ativo</h2>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <h2 className="font-semibold text-sm text-zinc-100">Ciclo semanal</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowRotativeAlarmHelp((prev) => !prev)}
+                    aria-label="Como funciona o alarme rotativo"
+                    title="Como funciona o alarme rotativo"
+                    className={
+                      'p-1 rounded-full transition ' +
+                      (showRotativeAlarmHelp
+                        ? 'text-emerald-300 bg-emerald-500/15'
+                        : 'text-zinc-400 hover:text-emerald-300')
+                    }
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <span className="text-[11px] text-zinc-400">Alterna a cada semana</span>
+                <span className="text-[11px] text-zinc-400 shrink-0">Alterna a cada semana</span>
               </div>
+
+              {showRotativeAlarmHelp && (
+                <div className="mb-3 p-3 rounded-2xl bg-zinc-950/90 border border-emerald-500/25 text-[11px] leading-relaxed text-zinc-300">
+                  Alarmes com <span className="font-bold text-emerald-300">Rotativo: ON</span>{' '}
+                  alternam automaticamente entre os dias configurados na{' '}
+                  <span className="font-semibold text-zinc-100">Semana A</span> e na{' '}
+                  <span className="font-semibold text-zinc-100">Semana B</span> conforme a semana
+                  ativa acima — ideal para rotinas de turno ou escalas alternadas.
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2 p-1 bg-zinc-950 rounded-2xl border border-zinc-800/80">
                 {['A', 'B'].map((wk) => (
@@ -20527,10 +20553,7 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-1 border-t border-zinc-800/60">
-                      <span className="text-[11px] text-zinc-500">
-                        Bônus ao despertar: +{al.xpReward} XP
-                      </span>
+                    <div className="flex items-center justify-end pt-1 border-t border-zinc-800/60">
                       <div className="flex items-center gap-3">
                         <button
                           onClick={() =>
