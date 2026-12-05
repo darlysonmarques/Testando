@@ -4140,6 +4140,10 @@ export default function App() {
   const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
   const lastBgTimeRef = useRef(Number(localStorage.getItem('apexpulse_last_bg_at') || Date.now()));
   const [onboardingStep, setOnboardingStep] = useState(1);
+  const [onboardingGender, setOnboardingGender] = useState(() => normalizeProfileGender(state.profile?.gender));
+  const [onboardingBirthDate, setOnboardingBirthDate] = useState(
+    () => state.profile?.birthDate || getDefaultBirthDateForAge(state.profile?.age ?? 21)
+  );
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
   const [onboardingWeight, setOnboardingWeight] = useState(() => String(state.profile?.weight ?? 68));
@@ -6382,7 +6386,11 @@ export default function App() {
     if (e && e.preventDefault) e.preventDefault();
     const cleanWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
     const cleanHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
-    const cleanAge = clampAge(parseInt(String(onboardingAge || ''), 10));
+    const cleanGender = normalizeProfileGender(onboardingGender);
+    const cleanBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(onboardingBirthDate || '').trim())
+      ? String(onboardingBirthDate).trim()
+      : getDefaultBirthDateForAge(onboardingAge);
+    const cleanAge = calculateAgeFromBirthDate(cleanBirthDate, onboardingAge);
     const metabId = METABOLISM_RATE_OPTIONS.some((o) => o.id === onboardingMetabolism)
       ? onboardingMetabolism
       : 'normal';
@@ -6397,6 +6405,7 @@ export default function App() {
       weightKg: cleanWeight,
       heightCm: cleanHeight,
       age: cleanAge,
+      gender: cleanGender,
       workoutFreq: workoutId,
       cardioFreq: cardioId,
       metabolismRate: metabId
@@ -6421,6 +6430,8 @@ export default function App() {
       },
       profile: {
         ...prev.profile,
+        gender: cleanGender,
+        birthDate: cleanBirthDate,
         weight: cleanWeight,
         height: cleanHeight,
         age: cleanAge
@@ -11068,13 +11079,14 @@ export default function App() {
 
   const previewOnboardingWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
   const previewOnboardingHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
-  const previewOnboardingAge = clampAge(parseInt(String(onboardingAge || ''), 10));
+  const previewOnboardingAge = calculateAgeFromBirthDate(onboardingBirthDate, onboardingAge);
   const previewHeightM = previewOnboardingHeight / 100;
   const previewOnboardingBmi = (previewOnboardingWeight / (previewHeightM * previewHeightM)).toFixed(1);
   const previewOnboardingTargets = computeCalculatedPhaseTargets({
     weightKg: previewOnboardingWeight,
     heightCm: previewOnboardingHeight,
     age: previewOnboardingAge,
+    gender: onboardingGender,
     workoutFreq: onboardingWorkoutFreq,
     cardioFreq: onboardingCardioFreq,
     metabolismRate: onboardingMetabolism
@@ -11112,20 +11124,79 @@ export default function App() {
 
               <p className="text-xs text-zinc-400">
                 {onboardingStep === 1
-                  ? 'Informe altura, idade e peso para calcularmos seu IMC. Se pular, você poderá ajustar tudo depois pelo Perfil.'
+                  ? 'Informe gênero, nascimento, altura e peso para calcularmos seu IMC e metas. Se pular, você poderá ajustar tudo depois pelo Perfil.'
                   : 'Defina seu metabolismo, nível de atividade física e cárdio para calcular suas metas diárias.'}
               </p>
 
               {onboardingStep === 1 ? (
                 <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200">Cálculo de IMC</span>
+                    <span className="text-xs font-bold text-zinc-200">Dados Biométricos</span>
                     <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
                       IMC {previewOnboardingBmi}
                     </span>
                   </div>
 
                   <div className="space-y-3">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                        Gênero
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                        {[
+                          { id: 'male', label: 'Masculino' },
+                          { id: 'female', label: 'Feminino' }
+                        ].map((opt) => {
+                          const active = onboardingGender === opt.id;
+                          return (
+                            <button
+                              key={'onb_gender_' + opt.id}
+                              type="button"
+                              onClick={() => setOnboardingGender(opt.id)}
+                              className={
+                                'py-2.5 px-3 rounded-xl text-xs font-bold transition ' +
+                                (active
+                                  ? 'bg-emerald-500 text-zinc-950'
+                                  : 'text-zinc-400 hover:text-zinc-200')
+                              }
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label
+                          htmlFor="onb-birthdate-input"
+                          className="text-[11px] font-bold uppercase tracking-wider text-zinc-400"
+                        >
+                          Nascimento
+                        </label>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums">
+                          {previewOnboardingAge} anos
+                        </span>
+                      </div>
+                      <div className="relative w-full bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-2xl px-3.5 py-3">
+                        <input
+                          id="onb-birthdate-input"
+                          type="date"
+                          max={getTodayKey()}
+                          min="1920-01-01"
+                          value={onboardingBirthDate}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setOnboardingBirthDate(val);
+                            setOnboardingAge(String(calculateAgeFromBirthDate(val, previewOnboardingAge)));
+                          }}
+                          style={{ colorScheme: 'dark' }}
+                          className="apx-clean-date w-full bg-transparent text-sm font-bold text-zinc-100 tabular-nums focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
                     <div>
                       <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                         Altura (cm)
@@ -11137,21 +11208,6 @@ export default function App() {
                         value={onboardingHeight}
                         onChange={(e) => setOnboardingHeight(sanitizeIntMax(e.target.value, 250, 3))}
                         placeholder="Ex: 171"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                        Idade (anos)
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={3}
-                        value={onboardingAge}
-                        onChange={(e) => setOnboardingAge(sanitizeIntMax(e.target.value, 120, 3))}
-                        placeholder="Ex: 21"
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                       />
                     </div>
@@ -21044,16 +21100,18 @@ export default function App() {
                       {state.profile.age} anos
                     </span>
                   </div>
-                  <input
-                    id="profile-birthdate-input"
-                    type="date"
-                    max={getTodayKey()}
-                    min="1920-01-01"
-                    value={state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)}
-                    onChange={(e) => saveBirthDate(e.target.value)}
-                    style={{ colorScheme: 'dark' }}
-                    className="w-full min-w-0 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2 py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                  />
+                  <div className="relative w-full bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500 rounded-xl px-2.5 py-2">
+                    <input
+                      id="profile-birthdate-input"
+                      type="date"
+                      max={getTodayKey()}
+                      min="1920-01-01"
+                      value={state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)}
+                      onChange={(e) => saveBirthDate(e.target.value)}
+                      style={{ colorScheme: 'dark' }}
+                      className="apx-clean-date w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 min-w-0">
