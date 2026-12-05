@@ -11234,7 +11234,7 @@ export default function App() {
                               setOnboardingBirthDateText(formatIsoBirthDateToBr(onboardingBirthDate));
                             }
                           }}
-                          placeholder="DD/MM/AAAA"
+                          placeholder="29/11/2026"
                           className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                         />
                         <div className="relative w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 hover:border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 transition">
@@ -21197,7 +21197,7 @@ export default function App() {
                           e.currentTarget.blur();
                         }
                       }}
-                      placeholder="DD/MM/AAAA"
+                      placeholder="29/11/2026"
                       className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-sm font-bold tabular-nums text-zinc-100 focus:outline-none"
                     />
                     <div className="relative w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 transition">
