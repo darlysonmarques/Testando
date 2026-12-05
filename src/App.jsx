@@ -4125,6 +4125,7 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showSelfCareManager, setShowSelfCareManager] = useState(false);
+  const [selfCareCategoryFilter, setSelfCareCategoryFilter] = useState('all');
   const [editingSelfCareId, setEditingSelfCareId] = useState(null);
   const [selfCareTitleDraft, setSelfCareTitleDraft] = useState('');
   const [selfCareCategoryDraft, setSelfCareCategoryDraft] = useState('skincare');
@@ -11485,7 +11486,7 @@ export default function App() {
                           Idade
                         </label>
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums">
-                          {previewOnboardingAge} anos
+                          {onboardingBirthDate ? `${previewOnboardingAge} anos` : '0 anos'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -12937,13 +12938,33 @@ export default function App() {
                     return (
                       <div className="space-y-3 pt-1">
                         <div>
-                          <div className="flex items-center justify-between mb-1.5">
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                               Ano ({minYear}–{maxYear})
                             </span>
-                            <span className="text-[11px] font-extrabold text-emerald-300 tabular-nums">
-                              {calendarPickerDraft.year}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {calendarPickerDraft.year !== currentYear && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCalendarPickerDraft((prev) => ({ ...prev, year: currentYear }));
+                                    requestAnimationFrame(() => {
+                                      const container = calendarYearGridRef.current;
+                                      const targetBtn = container?.querySelector(`[data-year-val="${currentYear}"]`);
+                                      if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
+                                        targetBtn.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                                      }
+                                    });
+                                  }}
+                                  className="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-emerald-300 hover:border-emerald-500/40 transition"
+                                >
+                                  Ano atual ({currentYear})
+                                </button>
+                              )}
+                              <span className="text-[11px] font-extrabold text-emerald-300 tabular-nums">
+                                {calendarPickerDraft.year}
+                              </span>
+                            </div>
                           </div>
                           <div
                             ref={calendarYearGridRef}
@@ -12955,6 +12976,7 @@ export default function App() {
                                 <button
                                   key={'cal_yr_' + yr}
                                   type="button"
+                                  data-year-val={yr}
                                   data-active-year={activeYr ? 'true' : undefined}
                                   onClick={() =>
                                     setCalendarPickerDraft((prev) => ({ ...prev, year: yr }))
@@ -13001,27 +13023,35 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800/70">
-                          <button
-                            type="button"
-                            onClick={() => setCalendarMonthYearPickerOpen(false)}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCalendarViewMonth({
-                                year: calendarPickerDraft.year,
-                                month: calendarPickerDraft.month
-                              });
-                              setCalendarMonthYearPickerOpen(false);
-                            }}
-                            className="px-4 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold transition active:scale-95"
-                          >
-                            Confirmar
-                          </button>
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70">
+                          <span className="text-[10px] text-zinc-400 truncate tabular-nums">
+                            {SHORT_MONTHS[month]}/{year} →{' '}
+                            <strong className="text-emerald-300 font-bold">
+                              {SHORT_MONTHS[calendarPickerDraft.month]}/{calendarPickerDraft.year}
+                            </strong>
+                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setCalendarMonthYearPickerOpen(false)}
+                              className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCalendarViewMonth({
+                                  year: calendarPickerDraft.year,
+                                  month: calendarPickerDraft.month
+                                });
+                                setCalendarMonthYearPickerOpen(false);
+                              }}
+                              className="px-4 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold transition active:scale-95"
+                            >
+                              Confirmar
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -14346,11 +14376,22 @@ export default function App() {
                 dayDoneIds.includes(x.item.id)
               ).length;
 
-              const periodOrder = { morning: 0, night: 1, any: 2 };
-              const sortedTodayActive = [...todayActiveItems].sort(
-                (a, b) =>
-                  (periodOrder[a.item.period] ?? 2) - (periodOrder[b.item.period] ?? 2)
+              const filteredTodayActive = todayActiveItems.filter(
+                (x) => selfCareCategoryFilter === 'all' || x.item.category === selfCareCategoryFilter
               );
+              const filteredTodayRest = todayRestItems.filter(
+                (x) => selfCareCategoryFilter === 'all' || x.item.category === selfCareCategoryFilter
+              );
+
+              const periodGroups = SELFCARE_PERIODS.map((per) => {
+                const itemsInPeriod = filteredTodayActive.filter(
+                  (x) => (x.item.period || 'morning') === per.id
+                );
+                const doneInPeriod = itemsInPeriod.filter((x) =>
+                  dayDoneIds.includes(x.item.id)
+                ).length;
+                return { period: per, items: itemsInPeriod, doneCount: doneInPeriod };
+              }).filter((g) => g.items.length > 0);
 
               return (
                 <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 space-y-4">
@@ -14396,87 +14437,119 @@ export default function App() {
                     </button>
                   </div>
 
-                  {sortedTodayActive.length > 0 && (
-                    <div className="space-y-2">
-                      {sortedTodayActive.map(({ item, evalInfo }) => {
-                        const checked = dayDoneIds.includes(item.id);
-                        const catObj =
-                          SELFCARE_CATEGORIES.find((c) => c.id === item.category) ||
-                          SELFCARE_CATEGORIES[0];
-                        const periodObj =
-                          SELFCARE_PERIODS.find((p) => p.id === item.period) ||
-                          SELFCARE_PERIODS[0];
-
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleToggleSelfCareDoneToday(item.id)}
-                            className={
-                              'w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-2.5 transition ' +
-                              (checked
-                                ? 'bg-emerald-500/10 border-emerald-500/30'
-                                : 'bg-zinc-950/75 border-zinc-800/80 hover:border-zinc-700')
-                            }
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div
-                                className={
-                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
-                                  (checked
-                                    ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                                    : 'bg-zinc-900 border-zinc-700 text-transparent')
-                                }
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </div>
-
-                              <div className="min-w-0">
-                                <p
-                                  className={
-                                    'text-xs font-bold truncate ' +
-                                    (checked ? 'line-through text-zinc-400' : 'text-zinc-100')
-                                  }
-                                >
-                                  {item.title}
-                                </p>
-                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                  <span
-                                    className={
-                                      'px-1.5 py-0.5 rounded-md border text-[9px] font-bold ' +
-                                      catObj.badge
-                                    }
-                                  >
-                                    {catObj.label}
-                                  </span>
-                                  <span className="text-[10px] text-zinc-400">
-                                    {periodObj.label}
-                                  </span>
-                                  {item.freqType === 'cycle' && (
-                                    <span className="text-[10px] font-semibold text-amber-300">
-                                      • {evalInfo.statusLabel}
-                                    </span>
-                                  )}
-                                  {item.note && (
-                                    <span className="text-[10px] text-zinc-500 truncate">
-                                      • {item.note}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
+                  {allItems.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto">
+                      {[
+                        { id: 'all', label: 'Tudo' },
+                        ...SELFCARE_CATEGORIES.map((c) => ({ id: c.id, label: c.label }))
+                      ].map((tab) => (
+                        <button
+                          key={'sc_filter_' + tab.id}
+                          type="button"
+                          onClick={() => setSelfCareCategoryFilter(tab.id)}
+                          className={
+                            'px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 transition ' +
+                            (selfCareCategoryFilter === tab.id
+                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                              : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                          }
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
                     </div>
                   )}
 
-                  {todayRestItems.length > 0 && (
+                  {periodGroups.length > 0 && (
+                    <div className="space-y-3">
+                      {periodGroups.map(({ period, items: pItems, doneCount: pDone }) => (
+                        <div key={'sc_grp_' + period.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between px-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                              {period.label}
+                            </span>
+                            <span className="text-[10px] font-bold text-zinc-500 tabular-nums">
+                              {pDone}/{pItems.length}
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            {pItems.map(({ item, evalInfo }) => {
+                              const checked = dayDoneIds.includes(item.id);
+                              const catObj =
+                                SELFCARE_CATEGORIES.find((c) => c.id === item.category) ||
+                                SELFCARE_CATEGORIES[0];
+
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => handleToggleSelfCareDoneToday(item.id)}
+                                  className={
+                                    'w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-2.5 transition ' +
+                                    (checked
+                                      ? 'bg-emerald-500/10 border-emerald-500/30'
+                                      : 'bg-zinc-950/75 border-zinc-800/80 hover:border-zinc-700')
+                                  }
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div
+                                      className={
+                                        'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                        (checked
+                                          ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                          : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                      }
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                    </div>
+
+                                    <div className="min-w-0">
+                                      <p
+                                        className={
+                                          'text-xs font-bold truncate ' +
+                                          (checked ? 'line-through text-zinc-400' : 'text-zinc-100')
+                                        }
+                                      >
+                                        {item.title}
+                                      </p>
+                                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                        <span
+                                          className={
+                                            'px-1.5 py-0.5 rounded-md border text-[9px] font-bold ' +
+                                            catObj.badge
+                                          }
+                                        >
+                                          {catObj.label}
+                                        </span>
+                                        {item.freqType === 'cycle' && (
+                                          <span className="text-[10px] font-semibold text-amber-300">
+                                            • {evalInfo.statusLabel}
+                                          </span>
+                                        )}
+                                        {item.note && (
+                                          <span className="text-[10px] text-zinc-500 truncate">
+                                            • {item.note}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {filteredTodayRest.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                         Em pausa hoje:
                       </span>
-                      {todayRestItems.map(({ item, evalInfo }) => (
+                      {filteredTodayRest.map(({ item, evalInfo }) => (
                         <span
                           key={'rest_' + item.id}
                           className="px-2 py-0.5 rounded-lg bg-zinc-950 border border-zinc-800/80 text-[10px] text-zinc-400"
@@ -14661,6 +14734,42 @@ export default function App() {
                                 style={{ colorScheme: 'dark' }}
                                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500"
                               />
+                            </div>
+
+                            <div className="col-span-3 pt-1.5 border-t border-zinc-800/70 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] font-semibold text-zinc-400">
+                                Prévia:
+                              </span>
+                              {[0, 1, 2, 3].map((offset) => {
+                                const d = new Date();
+                                d.setDate(d.getDate() + offset);
+                                const dk = getTodayKey(d);
+                                const dayLabel =
+                                  offset === 0 ? 'Hoje' : offset === 1 ? 'Amanhã' : `+${offset}d`;
+                                const sim = evaluateSelfCareItemForDate(
+                                  {
+                                    active: true,
+                                    freqType: 'cycle',
+                                    cycleOnDays: selfCareCycleOnDraft,
+                                    cycleOffDays: selfCareCycleOffDraft,
+                                    cycleStartDate: selfCareCycleStartDraft
+                                  },
+                                  dk
+                                );
+                                return (
+                                  <span
+                                    key={'sim_' + offset}
+                                    className={
+                                      'px-2 py-0.5 rounded-md border text-[10px] font-bold tabular-nums ' +
+                                      (sim.isScheduled
+                                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                        : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                                    }
+                                  >
+                                    {dayLabel}: {sim.isScheduled ? 'ON' : 'OFF'}
+                                  </span>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -22022,7 +22131,7 @@ export default function App() {
                       Idade
                     </label>
                     <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums shrink-0">
-                      {state.profile.age} anos
+                      {state.profile.birthDate ? `${state.profile.age} anos` : '0 anos'}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
