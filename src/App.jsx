@@ -626,6 +626,37 @@ const clampAge = (val) => {
   return Math.min(MAX_AGE, num);
 };
 
+const normalizeProfileGender = (val) => (val === 'female' ? 'female' : 'male');
+
+const calculateAgeFromBirthDate = (birthDateStr, fallbackAge = 21) => {
+  const clean = String(birthDateStr ?? '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (!m) return clampAge(fallbackAge);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (!year || month < 1 || month > 12 || day < 1 || day > 31) {
+    return clampAge(fallbackAge);
+  }
+  const today = new Date();
+  let age = today.getFullYear() - year;
+  const curMonth = today.getMonth() + 1;
+  const curDay = today.getDate();
+  if (curMonth < month || (curMonth === month && curDay < day)) {
+    age -= 1;
+  }
+  return clampAge(age);
+};
+
+const getDefaultBirthDateForAge = (ageVal) => {
+  const cleanAge = clampAge(ageVal);
+  const today = new Date();
+  const y = today.getFullYear() - cleanAge;
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  return `${y}-${mm}-${dd}`;
+};
+
 const clampHeightCm = (val, fallback = 170) => {
   const trimmed = String(val ?? '').trim();
   if (!trimmed) return fallback;
@@ -639,6 +670,7 @@ const computeCalculatedPhaseTargets = ({
   weightKg = 68,
   heightCm = 171,
   age = 21,
+  gender = 'male',
   workoutFreq = 'moderate',
   cardioFreq = 'none',
   metabolismRate = 'normal'
@@ -646,8 +678,9 @@ const computeCalculatedPhaseTargets = ({
   const w = Number(weightKg) || 68;
   const h = Number(heightCm) || 171;
   const a = Number(age) || 21;
+  const sexOffset = normalizeProfileGender(gender) === 'female' ? -161 : 5;
 
-  const bmr = 10 * w + 6.25 * h - 5 * a + 5;
+  const bmr = 10 * w + 6.25 * h - 5 * a + sexOffset;
   const workoutOpt =
     WORKOUT_FREQUENCY_OPTIONS.find((o) => o.id === workoutFreq) || WORKOUT_FREQUENCY_OPTIONS[1];
   const cardioOpt =
@@ -1016,6 +1049,8 @@ const DEFAULT_STATE = {
   profile: {
     name: 'Atleta',
     age: 21,
+    birthDate: '2005-06-11',
+    gender: 'male',
     height: 171,
     weight: 68.0,
     avatarUrl: '',
@@ -3761,7 +3796,15 @@ export default function App() {
           restPresets[2] || 90
         );
 
-        const cleanAge = clampAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age);
+        const rawBirthDate = String(parsed.profile?.birthDate ?? '').trim();
+        const cleanBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate)
+          ? rawBirthDate
+          : getDefaultBirthDateForAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age);
+        const cleanAge = calculateAgeFromBirthDate(
+          cleanBirthDate,
+          parsed.profile?.age ?? DEFAULT_STATE.profile.age
+        );
+        const cleanGender = normalizeProfileGender(parsed.profile?.gender);
         const cleanHeight = clampHeightCm(parsed.profile?.height ?? DEFAULT_STATE.profile.height, 171);
         const cleanWeight = clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight);
         const wFreq = parsed.workoutFreq || DEFAULT_STATE.workoutFreq;
@@ -3771,6 +3814,7 @@ export default function App() {
           weightKg: cleanWeight,
           heightCm: cleanHeight,
           age: cleanAge,
+          gender: cleanGender,
           workoutFreq: wFreq,
           cardioFreq: cFreq,
           metabolismRate: mRate
@@ -3865,6 +3909,8 @@ export default function App() {
             ...DEFAULT_STATE.profile,
             ...(parsed.profile || {}),
             age: cleanAge,
+            birthDate: cleanBirthDate,
+            gender: cleanGender,
             height: cleanHeight,
             weight: cleanWeight
           }
@@ -4794,6 +4840,7 @@ export default function App() {
     const w = nextParams.weight ?? prevState.profile.weight;
     const h = nextParams.height ?? prevState.profile.height;
     const a = nextParams.age ?? prevState.profile.age;
+    const g = nextParams.gender ?? prevState.profile.gender ?? 'male';
     const wf = nextParams.workoutFreq ?? prevState.workoutFreq;
     const cf = nextParams.cardioFreq ?? prevState.cardioFreq;
     const mr = nextParams.metabolismRate ?? prevState.metabolismRate;
@@ -4802,6 +4849,7 @@ export default function App() {
       weightKg: w,
       heightCm: h,
       age: a,
+      gender: g,
       workoutFreq: wf,
       cardioFreq: cf,
       metabolismRate: mr
@@ -4828,6 +4876,44 @@ export default function App() {
       };
     });
     setAgeDraft(String(clamped));
+  };
+
+  const saveBirthDate = (rawDateStr) => {
+    const clean = String(rawDateStr ?? '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return;
+    const computedAge = calculateAgeFromBirthDate(clean, state.profile.age);
+    setState((prev) => {
+      const nextTargets = recalcAutomaticPhaseTargets(prev, { age: computedAge });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          birthDate: clean,
+          age: computedAge
+        },
+        phaseCalorieTargets: nextTargets,
+        calorieGoal: nextTargets[activePhase]
+      };
+    });
+    setAgeDraft(String(computedAge));
+  };
+
+  const saveProfileGender = (nextGenderRaw) => {
+    const cleanGender = normalizeProfileGender(nextGenderRaw);
+    setState((prev) => {
+      const nextTargets = recalcAutomaticPhaseTargets(prev, { gender: cleanGender });
+      const activePhase = prev.caloriePhase || 'maintenance';
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          gender: cleanGender
+        },
+        phaseCalorieTargets: nextTargets,
+        calorieGoal: nextTargets[activePhase]
+      };
+    });
   };
 
   const saveHeightDraft = (rawValue) => {
@@ -4898,6 +4984,7 @@ export default function App() {
         weightKg: prev.profile.weight,
         heightCm: prev.profile.height,
         age: prev.profile.age,
+        gender: prev.profile.gender || 'male',
         workoutFreq: prev.workoutFreq,
         cardioFreq: prev.cardioFreq,
         metabolismRate: prev.metabolismRate
@@ -20902,7 +20989,7 @@ export default function App() {
                   <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
                   {!showBiometricsSection && (
                     <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">
-                      {state.profile.weight} kg • IMC {bmi} • {formatKcalLabel(state.calorieGoal)}
+                      {state.profile.age} anos • {state.profile.weight} kg • IMC {bmi} • {formatKcalLabel(state.calorieGoal)}
                     </p>
                   )}
                 </div>
@@ -20917,32 +21004,59 @@ export default function App() {
 
               {showBiometricsSection && (
               <>
+              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 space-y-2">
+                <span className="text-[11px] text-zinc-400 block">Gênero</span>
+                <div className="grid grid-cols-2 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800/80">
+                  {[
+                    { id: 'male', label: 'Masculino' },
+                    { id: 'female', label: 'Feminino' }
+                  ].map((opt) => {
+                    const active = (state.profile.gender || 'male') === opt.id;
+                    return (
+                      <button
+                        key={'prof_gender_' + opt.id}
+                        type="button"
+                        onClick={() => saveProfileGender(opt.id)}
+                        className={
+                          'py-2 px-3 rounded-lg text-xs font-bold transition ' +
+                          (active
+                            ? 'bg-emerald-500 text-zinc-950'
+                            : 'text-zinc-400 hover:text-zinc-200')
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
-                <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5">
-                  <label
-                    htmlFor="profile-age-input"
-                    className="text-[11px] text-zinc-400 block mb-1"
-                  >
-                    Idade
-                  </label>
+                <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 min-w-0">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label
+                      htmlFor="profile-birthdate-input"
+                      className="text-[11px] text-zinc-400 truncate"
+                    >
+                      Nascimento
+                    </label>
+                    <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums shrink-0">
+                      {state.profile.age} anos
+                    </span>
+                  </div>
                   <input
-                    id="profile-age-input"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={3} value={ageDraft}
-                    onChange={(e) => setAgeDraft(e.target.value)}
-                    onBlur={(e) => saveAgeDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        saveAgeDraft(e.currentTarget.value);
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-lg font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    id="profile-birthdate-input"
+                    type="date"
+                    max={getTodayKey()}
+                    min="1920-01-01"
+                    value={state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)}
+                    onChange={(e) => saveBirthDate(e.target.value)}
+                    style={{ colorScheme: 'dark' }}
+                    className="w-full min-w-0 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2 py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
                 </div>
 
-                <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5">
+                <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 min-w-0">
                   <label
                     htmlFor="profile-height-input"
                     className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1"
