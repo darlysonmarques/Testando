@@ -4521,6 +4521,7 @@ export default function App() {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
+  const [calendarMonthYearPickerOpen, setCalendarMonthYearPickerOpen] = useState(false);
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
   const [calendarFilter, setCalendarFilter] = useState('all');
   const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
@@ -12562,6 +12563,7 @@ export default function App() {
                       const now = new Date();
                       setCalendarSelectedDate(todayStr);
                       setCalendarViewMonth({ year: now.getFullYear(), month: now.getMonth() });
+                      setCalendarMonthYearPickerOpen(false);
                       setCalendarEventFormOpen(false);
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-emerald-400 hover:border-emerald-500/40 transition whitespace-nowrap shrink-0"
@@ -12571,6 +12573,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      setCalendarMonthYearPickerOpen(false);
                       setCalendarEventFormOpen(false);
                       setCalendarOpen(false);
                     }}
@@ -12608,26 +12611,120 @@ export default function App() {
 
               <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
                 <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-3.5 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => changeMonth(-1)}
-                      className="p-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition"
+                      title="Mês anterior"
+                      className="p-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
-                    <span className="text-xs font-extrabold text-zinc-100 tracking-wide">
-                      {MONTH_NAMES[month]} {year}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCalendarMonthYearPickerOpen((prev) => !prev)}
+                      title="Escolher mês e ano rapidamente"
+                      className={
+                        'px-3 py-1.5 rounded-xl border text-xs font-extrabold tracking-wide flex items-center gap-1.5 transition ' +
+                        (calendarMonthYearPickerOpen
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-zinc-950/70 border-zinc-800/80 text-zinc-100 hover:border-emerald-500/40 hover:text-emerald-300')
+                      }
+                    >
+                      <span>{MONTH_NAMES[month]} {year}</span>
+                      <ChevronDown
+                        className={
+                          'w-3.5 h-3.5 text-zinc-400 transition-transform ' +
+                          (calendarMonthYearPickerOpen ? 'rotate-180 text-emerald-300' : '')
+                        }
+                      />
+                    </button>
                     <button
                       type="button"
                       onClick={() => changeMonth(1)}
-                      className="p-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition"
+                      title="Próximo mês"
+                      className="p-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
 
+                  {calendarMonthYearPickerOpen ? (() => {
+                    const currentYear = new Date().getFullYear();
+                    const yearsList = [];
+                    for (let y = currentYear + 5; y >= 1950; y--) {
+                      yearsList.push(y);
+                    }
+                    const SHORT_MONTHS = [
+                      'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+                      'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
+                    ];
+                    return (
+                      <div className="space-y-3 pt-1">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                              Ano (role para escolher)
+                            </span>
+                            <span className="text-[11px] font-extrabold text-emerald-300 tabular-nums">
+                              {year}
+                            </span>
+                          </div>
+                          <div className="max-h-36 overflow-y-auto grid grid-cols-4 gap-1.5 pr-0.5">
+                            {yearsList.map((yr) => {
+                              const activeYr = yr === year;
+                              return (
+                                <button
+                                  key={'cal_yr_' + yr}
+                                  type="button"
+                                  onClick={() =>
+                                    setCalendarViewMonth((prev) => ({ ...prev, year: yr }))
+                                  }
+                                  className={
+                                    'py-2 rounded-xl text-xs font-bold tabular-nums border transition ' +
+                                    (activeYr
+                                      ? 'bg-emerald-500 text-zinc-950 border-emerald-400 font-extrabold'
+                                      : 'bg-zinc-950/70 border-zinc-800/80 text-zinc-300 hover:border-zinc-700')
+                                  }
+                                >
+                                  {yr}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-zinc-800/70">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                            Mês
+                          </span>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {SHORT_MONTHS.map((mLabel, mIdx) => {
+                              const activeM = mIdx === month;
+                              return (
+                                <button
+                                  key={'cal_mo_' + mIdx}
+                                  type="button"
+                                  onClick={() => {
+                                    setCalendarViewMonth((prev) => ({ ...prev, month: mIdx }));
+                                    setCalendarMonthYearPickerOpen(false);
+                                  }}
+                                  className={
+                                    'py-2 rounded-xl text-xs font-bold border transition ' +
+                                    (activeM
+                                      ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-extrabold'
+                                      : 'bg-zinc-950/70 border-zinc-800/80 text-zinc-300 hover:border-zinc-700')
+                                  }
+                                >
+                                  {mLabel}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })() : (
                   <div className="grid grid-cols-7 gap-1 text-center">
                     {WEEKDAYS_MINI.map((w, idx) => (
                       <span key={idx} className="text-[10px] font-bold text-zinc-500 py-1">
@@ -12674,6 +12771,7 @@ export default function App() {
                       );
                     })}
                   </div>
+                  )}
                 </div>
 
                 <div className="space-y-2.5">
