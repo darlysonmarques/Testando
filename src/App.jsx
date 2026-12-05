@@ -657,20 +657,35 @@ const getDefaultBirthDateForAge = (ageVal) => {
   return `${y}-${mm}-${dd}`;
 };
 
-const syncBirthDateYearForAge = (ageVal, existingBirthDateStr = '') => {
-  const targetAge = clampAge(ageVal);
-  const clean = String(existingBirthDateStr ?? '').trim();
+const formatIsoBirthDateToBr = (isoStr) => {
+  const clean = String(isoStr ?? '').trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (!m) return '';
+  return `${m[3]}/${m[2]}/${m[1]}`;
+};
+
+const applyBirthDateSlashMask = (rawInput) => {
+  const digits = String(rawInput ?? '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+};
+
+const parseBrBirthDateToIso = (brStr) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(brStr ?? '').trim());
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
   const today = new Date();
-  const month = m ? Number(m[2]) : today.getMonth() + 1;
-  const day = m ? Number(m[3]) : today.getDate();
-  const curMonth = today.getMonth() + 1;
-  const curDay = today.getDate();
-  const hadBirthdayThisYear = curMonth > month || (curMonth === month && curDay >= day);
-  const birthYear = today.getFullYear() - targetAge - (hadBirthdayThisYear ? 0 : 1);
-  const maxDayInMonth = new Date(birthYear, month, 0).getDate();
-  const safeDay = Math.min(day, maxDayInMonth);
-  return `${String(birthYear).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+  const maxYear = today.getFullYear();
+  if (year < 1920 || year > maxYear) return null;
+  if (month < 1 || month > 12) return null;
+  const maxDay = new Date(year, month, 0).getDate();
+  if (day < 1 || day > maxDay) return null;
+  const iso = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  if (iso > getTodayKey()) return null;
+  return iso;
 };
 
 const clampHeightCm = (val, fallback = 170) => {
@@ -3958,6 +3973,9 @@ export default function App() {
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
   const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
+  const [birthDateTextDraft, setBirthDateTextDraft] = useState(() =>
+    formatIsoBirthDateToBr(state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age))
+  );
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
   const [waterGoalDraft, setWaterGoalDraft] = useState(() => String(state.waterGoal));
@@ -4159,6 +4177,9 @@ export default function App() {
   const [onboardingGender, setOnboardingGender] = useState(() => normalizeProfileGender(state.profile?.gender));
   const [onboardingBirthDate, setOnboardingBirthDate] = useState(
     () => state.profile?.birthDate || getDefaultBirthDateForAge(state.profile?.age ?? 21)
+  );
+  const [onboardingBirthDateText, setOnboardingBirthDateText] = useState(() =>
+    formatIsoBirthDateToBr(state.profile?.birthDate || getDefaultBirthDateForAge(state.profile?.age ?? 21))
   );
   const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
   const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
@@ -4829,6 +4850,12 @@ export default function App() {
   }, [state.profile.age]);
 
   useEffect(() => {
+    if (state.profile.birthDate) {
+      setBirthDateTextDraft(formatIsoBirthDateToBr(state.profile.birthDate));
+    }
+  }, [state.profile.birthDate]);
+
+  useEffect(() => {
     setHeightDraft(String(state.profile.height));
   }, [state.profile.height]);
 
@@ -4883,22 +4910,6 @@ export default function App() {
     };
   };
 
-  const saveAgeDraft = (rawValue) => {
-    const clamped = clampAge(rawValue);
-    setState((prev) => {
-      const nextBirthDate = syncBirthDateYearForAge(clamped, prev.profile.birthDate);
-      const nextTargets = recalcAutomaticPhaseTargets(prev, { age: clamped });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        profile: { ...prev.profile, age: clamped, birthDate: nextBirthDate },
-        phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase]
-      };
-    });
-    setAgeDraft(String(clamped));
-  };
-
   const saveBirthDate = (rawDateStr) => {
     const clean = String(rawDateStr ?? '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return;
@@ -4918,6 +4929,7 @@ export default function App() {
       };
     });
     setAgeDraft(String(computedAge));
+    setBirthDateTextDraft(formatIsoBirthDateToBr(clean));
   };
 
   const saveProfileGender = (nextGenderRaw) => {
@@ -11184,58 +11196,65 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
                         <label
-                          htmlFor="onb-age-input"
-                          className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1"
+                          htmlFor="onb-birthdate-text-input"
+                          className="text-[11px] font-bold uppercase tracking-wider text-zinc-400"
                         >
-                          Idade (anos)
+                          Idade
                         </label>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums">
+                          {previewOnboardingAge} anos
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
                         <input
-                          id="onb-age-input"
+                          id="onb-birthdate-text-input"
                           type="text"
                           inputMode="numeric"
-                          maxLength={3}
-                          value={onboardingAge}
+                          maxLength={10}
+                          value={onboardingBirthDateText}
                           onChange={(e) => {
-                            const nextRaw = sanitizeIntMax(e.target.value, 120, 3);
-                            setOnboardingAge(nextRaw);
-                            if (nextRaw) {
-                              setOnboardingBirthDate((prevBd) => syncBirthDateYearForAge(nextRaw, prevBd));
+                            const masked = applyBirthDateSlashMask(e.target.value);
+                            setOnboardingBirthDateText(masked);
+                            const parsedIso = parseBrBirthDateToIso(masked);
+                            if (parsedIso) {
+                              setOnboardingBirthDate(parsedIso);
+                              setOnboardingAge(String(calculateAgeFromBirthDate(parsedIso, previewOnboardingAge)));
                             }
                           }}
                           onBlur={() => {
-                            const clamped = clampAge(onboardingAge);
-                            setOnboardingAge(String(clamped));
-                            setOnboardingBirthDate((prevBd) => syncBirthDateYearForAge(clamped, prevBd));
+                            const parsedIso = parseBrBirthDateToIso(onboardingBirthDateText);
+                            if (parsedIso) {
+                              setOnboardingBirthDate(parsedIso);
+                              setOnboardingBirthDateText(formatIsoBirthDateToBr(parsedIso));
+                              setOnboardingAge(String(calculateAgeFromBirthDate(parsedIso, previewOnboardingAge)));
+                            } else {
+                              setOnboardingBirthDateText(formatIsoBirthDateToBr(onboardingBirthDate));
+                            }
                           }}
-                          placeholder="Ex: 21"
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
+                          placeholder="DD/MM/AAAA"
+                          className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-3 text-sm font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                         />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="onb-birthdate-input"
-                          className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1"
-                        >
-                          Nascimento
-                        </label>
-                        <div className="relative w-full bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-2xl px-3 py-3">
+                        <div className="relative w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 hover:border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 transition">
+                          <Calendar className="w-4 h-4 pointer-events-none" />
                           <input
                             id="onb-birthdate-input"
                             type="date"
+                            aria-label="Selecionar data de nascimento no calendário"
                             max={getTodayKey()}
                             min="1920-01-01"
                             value={onboardingBirthDate}
                             onChange={(e) => {
                               const val = e.target.value;
+                              if (!val) return;
                               setOnboardingBirthDate(val);
+                              setOnboardingBirthDateText(formatIsoBirthDateToBr(val));
                               setOnboardingAge(String(calculateAgeFromBirthDate(val, previewOnboardingAge)));
                             }}
                             style={{ colorScheme: 'dark' }}
-                            className="apx-clean-date w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
+                            className="apx-clean-date absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                           />
                         </div>
                       </div>
@@ -21131,88 +21150,100 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 min-w-0">
+                  <div className="flex items-center justify-between gap-1.5 mb-1">
+                    <label
+                      htmlFor="profile-birthdate-text-input"
+                      className="text-[11px] text-zinc-400"
+                    >
+                      Idade
+                    </label>
+                    <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums shrink-0">
+                      {state.profile.age} anos
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="profile-birthdate-text-input"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={birthDateTextDraft}
+                      onChange={(e) => {
+                        const masked = applyBirthDateSlashMask(e.target.value);
+                        setBirthDateTextDraft(masked);
+                        const parsedIso = parseBrBirthDateToIso(masked);
+                        if (parsedIso) {
+                          saveBirthDate(parsedIso);
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsedIso = parseBrBirthDateToIso(birthDateTextDraft);
+                        if (parsedIso) {
+                          saveBirthDate(parsedIso);
+                        } else {
+                          setBirthDateTextDraft(
+                            formatIsoBirthDateToBr(
+                              state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)
+                            )
+                          );
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const parsedIso = parseBrBirthDateToIso(e.currentTarget.value);
+                          if (parsedIso) saveBirthDate(parsedIso);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      placeholder="DD/MM/AAAA"
+                      className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-sm font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                    <div className="relative w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 transition">
+                      <Calendar className="w-4 h-4 pointer-events-none" />
+                      <input
+                        id="profile-birthdate-input"
+                        type="date"
+                        aria-label="Selecionar data de nascimento no calendário"
+                        max={getTodayKey()}
+                        min="1920-01-01"
+                        value={state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)}
+                        onChange={(e) => {
+                          if (e.target.value) saveBirthDate(e.target.value);
+                        }}
+                        style={{ colorScheme: 'dark' }}
+                        className="apx-clean-date absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 min-w-0">
                   <label
-                    htmlFor="profile-age-input"
-                    className="text-[11px] text-zinc-400 block mb-1"
+                    htmlFor="profile-height-input"
+                    className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1"
                   >
-                    Idade (anos)
+                    <Ruler className="w-3 h-3 text-emerald-400" />
+                    <span>Altura (cm)</span>
                   </label>
                   <input
-                    id="profile-age-input"
+                    id="profile-height-input"
                     type="text"
                     inputMode="numeric"
                     maxLength={3}
-                    value={ageDraft}
-                    onChange={(e) => {
-                      const nextRaw = sanitizeIntMax(e.target.value, 120, 3);
-                      setAgeDraft(nextRaw);
-                      if (nextRaw) {
-                        const syncedBd = syncBirthDateYearForAge(nextRaw, state.profile.birthDate);
-                        setState((prev) => ({
-                          ...prev,
-                          profile: { ...prev.profile, birthDate: syncedBd }
-                        }));
-                      }
-                    }}
-                    onBlur={(e) => saveAgeDraft(e.target.value)}
+                    value={heightDraft}
+                    onChange={(e) => setHeightDraft(e.target.value)}
+                    onBlur={(e) => saveHeightDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
-                        saveAgeDraft(e.currentTarget.value);
+                        saveHeightDraft(e.currentTarget.value);
                         e.currentTarget.blur();
                       }
                     }}
                     className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-lg font-bold tabular-nums text-zinc-100 focus:outline-none"
                   />
                 </div>
-
-                <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 min-w-0">
-                  <label
-                    htmlFor="profile-birthdate-input"
-                    className="text-[11px] text-zinc-400 block mb-1"
-                  >
-                    Nascimento
-                  </label>
-                  <div className="relative w-full bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500 rounded-xl px-2.5 py-2">
-                    <input
-                      id="profile-birthdate-input"
-                      type="date"
-                      max={getTodayKey()}
-                      min="1920-01-01"
-                      value={state.profile.birthDate || getDefaultBirthDateForAge(state.profile.age)}
-                      onChange={(e) => saveBirthDate(e.target.value)}
-                      style={{ colorScheme: 'dark' }}
-                      className="apx-clean-date w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5">
-                <label
-                  htmlFor="profile-height-input"
-                  className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1"
-                >
-                  <Ruler className="w-3 h-3 text-emerald-400" />
-                  <span>Altura (cm)</span>
-                </label>
-                <input
-                  id="profile-height-input"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={3}
-                  value={heightDraft}
-                  onChange={(e) => setHeightDraft(e.target.value)}
-                  onBlur={(e) => saveHeightDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      saveHeightDraft(e.currentTarget.value);
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-lg font-bold tabular-nums text-zinc-100 focus:outline-none"
-                />
               </div>
 
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
