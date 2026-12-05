@@ -1921,8 +1921,13 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   });
   const [checkersSubTab, setCheckersSubTab] = React.useState('play'); // 'play' | 'history'
   const [checkersHistFilter, setCheckersHistFilter] = React.useState('all'); // 'all' | 'ai' | 'pvp'
+  const [checkersConfigOpen, setCheckersConfigOpen] = React.useState(false);
+  const [checkersRulesOpen, setCheckersRulesOpen] = React.useState(false);
+  const [confirmClearChkHist, setConfirmClearChkHist] = React.useState(false);
   const [tttSubTab, setTttSubTab] = React.useState('play'); // 'play' | 'history'
   const [tttHistFilter, setTttHistFilter] = React.useState('all'); // 'all' | 'ai' | 'pvp'
+  const [tttConfigOpen, setTttConfigOpen] = React.useState(false);
+  const [confirmClearTttHist, setConfirmClearTttHist] = React.useState(false);
 
   const appendGameMatchRecord = React.useCallback((entry) => {
     setGameMatchHistory((prev) => {
@@ -2149,6 +2154,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
         starterLabel,
         startMode: checkersStartMode,
         movesCount: history.length + 1,
+        remainingPieces: `${counts.p1}×${counts.p2}`,
         playedAt: formatMatchClock()
       });
       scheduleTimer(() => {
@@ -2739,6 +2745,12 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
       return tttTurn === 'X' ? 'Vez do Jogador 1 (X)' : 'Vez do Jogador 2 (O)';
     })();
 
+    const tttHistoryCount = gameMatchHistory.filter((m) => m.game === 'tictactoe').length;
+    const tttConfigSummary =
+      tttMode === 'ai'
+        ? `Contra IA • ${tttDifficulty === 'unbeatable' ? 'Imbatível' : 'Normal'} • Saída: ${tttStarter === 'ai' ? 'IA (O)' : 'Você (X)'}`
+        : '2 Jogadores • Saída: J1 (X)';
+
     return (
       <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
         <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
@@ -2747,26 +2759,49 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               <button
                 type="button"
                 onClick={() => {
+                  if (tttSubTab === 'history') {
+                    setTttSubTab('play');
+                    setConfirmClearTttHist(false);
+                    return;
+                  }
                   clearAllTimers();
                   setTttAiThinking(false);
                   onSelectGame(null);
                 }}
-                title="Voltar ao menu de jogos"
+                title={tttSubTab === 'history' ? 'Voltar para a partida' : 'Voltar ao menu de jogos'}
                 className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
-                  Jogo da Velha
+                  {tttSubTab === 'history' ? 'Histórico • Jogo da Velha' : 'Jogo da Velha'}
                 </h3>
                 <p className="text-[10px] text-zinc-400 truncate">
-                  Tabuleiro 3×3 • Minimax
+                  {tttSubTab === 'history'
+                    ? `${tttHistoryCount} ${tttHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
+                    : 'Tabuleiro 3×3 • Minimax'}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setTttSubTab((prev) => (prev === 'history' ? 'play' : 'history'));
+                  setConfirmClearTttHist(false);
+                }}
+                title={tttSubTab === 'history' ? 'Voltar à partida' : 'Ver histórico de partidas'}
+                className={'px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition shrink-0 ' + (
+                  tttSubTab === 'history'
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-emerald-400'
+                )}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{tttHistoryCount}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setSoundEnabled((prev) => !prev)}
@@ -2777,14 +2812,6 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                 )}
               >
                 {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => resetTttRound(tttMode, tttDifficulty, tttStarter, false)}
-                title="Nova rodada"
-                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-400 transition shrink-0"
-              >
-                <RotateCcw className="w-4 h-4" />
               </button>
               <button
                 type="button"
@@ -2801,61 +2828,59 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
-            <div className="grid grid-cols-2 gap-1 bg-zinc-900/70 p-1 rounded-2xl border border-zinc-800/80">
-              <button
-                type="button"
-                onClick={() => setTttSubTab('play')}
-                className={'py-1.5 px-2 rounded-xl text-xs font-bold transition-colors ' + (
-                  tttSubTab === 'play'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                )}
-              >
-                Partida
-              </button>
-              <button
-                type="button"
-                onClick={() => setTttSubTab('history')}
-                className={'py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ' + (
-                  tttSubTab === 'history'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                )}
-              >
-                <History className="w-3.5 h-3.5" />
-                <span>Histórico ({gameMatchHistory.filter((m) => m.game === 'tictactoe').length})</span>
-              </button>
-            </div>
-
             {tttSubTab === 'history' ? (() => {
               const allTtt = gameMatchHistory.filter((m) => m.game === 'tictactoe');
               const filteredTtt =
                 tttHistFilter === 'all' ? allTtt : allTtt.filter((m) => m.mode === tttHistFilter);
-              const aiMatches = allTtt.filter((m) => m.mode === 'ai');
-              const aiWins = aiMatches.filter((m) => m.outcome === 'win').length;
-              const aiDraws = aiMatches.filter((m) => m.outcome === 'draw').length;
-              const aiLosses = aiMatches.filter((m) => m.outcome === 'lose').length;
-              const pvpMatches = allTtt.filter((m) => m.mode === 'pvp').length;
+
+              const statCells =
+                tttHistFilter === 'pvp'
+                  ? [
+                      { label: 'Partidas', value: filteredTtt.length, cls: 'text-zinc-100' },
+                      {
+                        label: 'J1 (X)',
+                        value: filteredTtt.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J1')).length,
+                        cls: 'text-emerald-300'
+                      },
+                      {
+                        label: 'Empates',
+                        value: filteredTtt.filter((m) => m.outcome === 'draw').length,
+                        cls: 'text-zinc-200'
+                      },
+                      {
+                        label: 'J2 (O)',
+                        value: filteredTtt.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J2')).length,
+                        cls: 'text-amber-300'
+                      }
+                    ]
+                  : [
+                      { label: 'Partidas', value: filteredTtt.length, cls: 'text-zinc-100' },
+                      {
+                        label: 'Vitórias',
+                        value: filteredTtt.filter((m) => m.outcome === 'win').length,
+                        cls: 'text-emerald-300'
+                      },
+                      {
+                        label: 'Empates',
+                        value: filteredTtt.filter((m) => m.outcome === 'draw').length,
+                        cls: 'text-zinc-200'
+                      },
+                      {
+                        label: 'Derrotas',
+                        value: filteredTtt.filter((m) => m.outcome === 'lose').length,
+                        cls: 'text-rose-300'
+                      }
+                    ];
 
               return (
                 <div className="space-y-3">
                   <div className="grid grid-cols-4 gap-1.5 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center tabular-nums">
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block">Total</span>
-                      <strong className="text-sm font-extrabold text-zinc-100">{allTtt.length}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-emerald-400 block">Vitórias IA</span>
-                      <strong className="text-sm font-extrabold text-emerald-300">{aiWins}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block">Empates</span>
-                      <strong className="text-sm font-extrabold text-zinc-200">{aiDraws}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-amber-400 block">PvP</span>
-                      <strong className="text-sm font-extrabold text-amber-300">{pvpMatches}</strong>
-                    </div>
+                    {statCells.map((st) => (
+                      <div key={'ttt_st_' + st.label}>
+                        <span className="text-[10px] text-zinc-400 block">{st.label}</span>
+                        <strong className={'text-sm font-extrabold ' + st.cls}>{st.value}</strong>
+                      </div>
+                    ))}
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
@@ -2868,7 +2893,10 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                         <button
                           key={'ttt_hf_' + f.id}
                           type="button"
-                          onClick={() => setTttHistFilter(f.id)}
+                          onClick={() => {
+                            setTttHistFilter(f.id);
+                            setConfirmClearTttHist(false);
+                          }}
                           className={'py-1 px-2 rounded-lg text-[11px] font-bold transition ' + (
                             tttHistFilter === f.id
                               ? 'bg-zinc-800 text-zinc-100'
@@ -2880,14 +2908,27 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                       ))}
                     </div>
                     {allTtt.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => clearGameHistoryByType('tictactoe')}
-                        title="Limpar histórico do Jogo da Velha"
-                        className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      confirmClearTttHist ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearGameHistoryByType('tictactoe');
+                            setConfirmClearTttHist(false);
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0"
+                        >
+                          Confirmar?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearTttHist(true)}
+                          title="Limpar histórico do Jogo da Velha"
+                          className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )
                     )}
                   </div>
 
@@ -2915,7 +2956,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                               <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
                                 {item.mode === 'ai'
                                   ? `I.A. (${item.difficulty === 'unbeatable' ? 'Imbatível' : 'Normal'})`
-                                  : 'Player vs Player'}
+                                  : '2 Jogadores'}
                               </span>
                             </div>
                             <p className="text-[11px] text-zinc-400 truncate">
@@ -2938,115 +2979,133 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               );
             })() : (
               <>
-            <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl p-2 space-y-1.5">
-              <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+            <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-300 truncate">
+                  {tttConfigSummary}
+                </span>
                 <button
                   type="button"
-                  onClick={() => resetTttRound('ai', tttDifficulty, tttStarter, true)}
-                  className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
-                    tttMode === 'ai'
-                      ? 'bg-emerald-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
+                  onClick={() => setTttConfigOpen((prev) => !prev)}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
                 >
-                  Contra IA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => resetTttRound('pvp', tttDifficulty, 'human', true)}
-                  className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
-                    tttMode === 'pvp'
-                      ? 'bg-emerald-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  2 Jogadores
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>{tttConfigOpen ? 'Ocultar' : 'Ajustar'}</span>
                 </button>
               </div>
 
-              {tttMode === 'ai' && (
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="grid grid-cols-2 gap-1 flex-1">
+              {tttConfigOpen && (
+                <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                  <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                     <button
                       type="button"
-                      onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
-                      className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
-                        tttDifficulty === 'normal'
-                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                      onClick={() => resetTttRound('ai', tttDifficulty, tttStarter, true)}
+                      className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                        tttMode === 'ai'
+                          ? 'bg-emerald-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
-                      Normal
+                      Contra IA
                     </button>
                     <button
                       type="button"
-                      onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
-                      className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
-                        tttDifficulty === 'unbeatable'
-                          ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
-                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                      onClick={() => resetTttRound('pvp', tttDifficulty, 'human', true)}
+                      className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                        tttMode === 'pvp'
+                          ? 'bg-emerald-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
-                      Imbatível
+                      2 Jogadores
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => resetTttRound('ai', tttDifficulty, 'human', false)}
-                      className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
-                        tttStarter === 'human'
-                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
-                      )}
-                    >
-                      Você (X)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resetTttRound('ai', tttDifficulty, 'ai', false)}
-                      className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
-                        tttStarter === 'ai'
-                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                          : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
-                      )}
-                    >
-                      IA (O)
-                    </button>
-                  </div>
+                  {tttMode === 'ai' && (
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="grid grid-cols-2 gap-1 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
+                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                            tttDifficulty === 'normal'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                          )}
+                        >
+                          Normal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
+                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                            tttDifficulty === 'unbeatable'
+                              ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                          )}
+                        >
+                          Imbatível
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => resetTttRound('ai', tttDifficulty, 'human', false)}
+                          className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
+                            tttStarter === 'human'
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
+                          )}
+                        >
+                          Você (X)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => resetTttRound('ai', tttDifficulty, 'ai', false)}
+                          className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
+                            tttStarter === 'ai'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
+                          )}
+                        >
+                          IA (O)
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
             {/* Placar da sessão */}
             <div className="grid grid-cols-3 gap-2">
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center">
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {tttMode === 'ai' ? 'Você (X)' : 'Jogador 1 (X)'}
                 </span>
-                <span className="text-lg font-extrabold text-zinc-100 tabular-nums">
+                <span className="text-base font-extrabold text-zinc-100 tabular-nums">
                   {tttScore.x}
                 </span>
               </div>
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center">
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
                 <span className="text-[10px] text-zinc-400 font-semibold block">Empates</span>
-                <span className="text-lg font-extrabold text-zinc-200 tabular-nums">
+                <span className="text-base font-extrabold text-zinc-200 tabular-nums">
                   {tttScore.draws}
                 </span>
               </div>
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center">
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
                 <span className="text-[10px] text-amber-400 font-semibold block">
                   {tttMode === 'ai' ? `IA (${tttDifficulty === 'unbeatable' ? 'Máx' : 'Norm'})` : 'Jogador 2 (O)'}
                 </span>
-                <span className="text-lg font-extrabold text-zinc-100 tabular-nums">
+                <span className="text-base font-extrabold text-zinc-100 tabular-nums">
                   {tttScore.o}
                 </span>
               </div>
             </div>
 
             {/* Status da rodada */}
-            <div className={'rounded-2xl px-3.5 py-2.5 border text-center ' + (
+            <div className={'rounded-2xl px-3.5 py-2 border text-center ' + (
               tttResult.winner === 'X'
                 ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
                 : tttResult.winner === 'O'
@@ -3119,6 +3178,22 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   // ==========================================================
   // TELA 2: DAMAS BRASILEIRAS (8x8) COM ANIMAÇÕES
   // ==========================================================
+  const chkHistoryCount = gameMatchHistory.filter((m) => m.game === 'checkers').length;
+  const chkStartLabel =
+    checkersStartMode === 'random'
+      ? 'Aleatório'
+      : checkersStartMode === 'p1'
+        ? mode === 'ai'
+          ? 'Você'
+          : 'J1 Verde'
+        : mode === 'ai'
+          ? 'I.A.'
+          : 'J2 Âmbar';
+  const chkConfigSummary =
+    mode === 'ai'
+      ? `Contra IA • ${diffLabels[difficulty]} • Saída: ${chkStartLabel}`
+      : `2 Jogadores • Saída: ${chkStartLabel}`;
+
   return (
     <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
       <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
@@ -3127,27 +3202,65 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             <button
               type="button"
               onClick={() => {
+                if (checkersSubTab === 'history') {
+                  setCheckersSubTab('play');
+                  setConfirmClearChkHist(false);
+                  return;
+                }
                 clearAllTimers();
                 setAnimStep(null);
                 setAiThinking(false);
                 onSelectGame(null);
               }}
-              title="Voltar ao menu de jogos"
+              title={checkersSubTab === 'history' ? 'Voltar para a partida' : 'Voltar ao menu de jogos'}
               className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <div className="min-w-0">
               <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
-                Damas Brasileiras
+                {checkersSubTab === 'history' ? 'Histórico • Damas' : 'Damas Brasileiras'}
               </h3>
               <p className="text-[10px] text-zinc-400 truncate">
-                Tabuleiro 8×8 • Regras brasileiras
+                {checkersSubTab === 'history'
+                  ? `${chkHistoryCount} ${chkHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
+                  : 'Tabuleiro 8×8 • Regras brasileiras'}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {checkersSubTab === 'play' && (
+              <button
+                type="button"
+                onClick={() => setCheckersRulesOpen((prev) => !prev)}
+                title="Regras brasileiras"
+                aria-label="Regras brasileiras"
+                className={'p-1.5 rounded-xl border transition shrink-0 ' + (
+                  checkersRulesOpen
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                )}
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setCheckersSubTab((prev) => (prev === 'history' ? 'play' : 'history'));
+                setConfirmClearChkHist(false);
+              }}
+              title={checkersSubTab === 'history' ? 'Voltar à partida' : 'Ver histórico de partidas'}
+              className={'px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition shrink-0 ' + (
+                checkersSubTab === 'history'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-emerald-400'
+              )}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span className="tabular-nums">{chkHistoryCount}</span>
+            </button>
             <button
               type="button"
               onClick={() => setSoundEnabled((prev) => !prev)}
@@ -3158,14 +3271,6 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               )}
             >
               {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => resetGame(mode, difficulty)}
-              title="Reiniciar partida"
-              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-400 transition shrink-0"
-            >
-              <RotateCcw className="w-4 h-4" />
             </button>
             <button
               type="button"
@@ -3181,61 +3286,60 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
-          <div className="grid grid-cols-2 gap-1 bg-zinc-900/70 p-1 rounded-2xl border border-zinc-800/80">
-            <button
-              type="button"
-              onClick={() => setCheckersSubTab('play')}
-              className={'py-1.5 px-2 rounded-xl text-xs font-bold transition-colors ' + (
-                checkersSubTab === 'play'
-                  ? 'bg-emerald-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              )}
-            >
-              Partida
-            </button>
-            <button
-              type="button"
-              onClick={() => setCheckersSubTab('history')}
-              className={'py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ' + (
-                checkersSubTab === 'history'
-                  ? 'bg-emerald-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              )}
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Histórico ({gameMatchHistory.filter((m) => m.game === 'checkers').length})</span>
-            </button>
-          </div>
-
+        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
           {checkersSubTab === 'history' ? (() => {
             const allChk = gameMatchHistory.filter((m) => m.game === 'checkers');
             const filteredChk =
               checkersHistFilter === 'all' ? allChk : allChk.filter((m) => m.mode === checkersHistFilter);
-            const aiChk = allChk.filter((m) => m.mode === 'ai');
-            const aiChkWins = aiChk.filter((m) => m.outcome === 'win').length;
-            const aiChkLosses = aiChk.filter((m) => m.outcome === 'lose').length;
-            const pvpChkCount = allChk.filter((m) => m.mode === 'pvp').length;
+
+            const chkStatCells =
+              checkersHistFilter === 'pvp'
+                ? [
+                    { label: 'Partidas', value: filteredChk.length, cls: 'text-zinc-100' },
+                    {
+                      label: 'J1 (Verde)',
+                      value: filteredChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J1')).length,
+                      cls: 'text-emerald-300'
+                    },
+                    {
+                      label: 'Empates',
+                      value: filteredChk.filter((m) => m.outcome === 'draw').length,
+                      cls: 'text-zinc-200'
+                    },
+                    {
+                      label: 'J2 (Âmbar)',
+                      value: filteredChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J2')).length,
+                      cls: 'text-amber-300'
+                    }
+                  ]
+                : [
+                    { label: 'Partidas', value: filteredChk.length, cls: 'text-zinc-100' },
+                    {
+                      label: 'Vitórias',
+                      value: filteredChk.filter((m) => m.outcome === 'win').length,
+                      cls: 'text-emerald-300'
+                    },
+                    {
+                      label: 'Empates',
+                      value: filteredChk.filter((m) => m.outcome === 'draw').length,
+                      cls: 'text-zinc-200'
+                    },
+                    {
+                      label: 'Derrotas',
+                      value: filteredChk.filter((m) => m.outcome === 'lose').length,
+                      cls: 'text-rose-300'
+                    }
+                  ];
 
             return (
               <div className="space-y-3">
                 <div className="grid grid-cols-4 gap-1.5 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2.5 text-center tabular-nums">
-                  <div>
-                    <span className="text-[10px] text-zinc-400 block">Total</span>
-                    <strong className="text-sm font-extrabold text-zinc-100">{allChk.length}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-emerald-400 block">Vitórias IA</span>
-                    <strong className="text-sm font-extrabold text-emerald-300">{aiChkWins}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-rose-400 block">Derrotas IA</span>
-                    <strong className="text-sm font-extrabold text-rose-300">{aiChkLosses}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-amber-400 block">PvP</span>
-                    <strong className="text-sm font-extrabold text-amber-300">{pvpChkCount}</strong>
-                  </div>
+                  {chkStatCells.map((st) => (
+                    <div key={'chk_st_' + st.label}>
+                      <span className="text-[10px] text-zinc-400 block">{st.label}</span>
+                      <strong className={'text-sm font-extrabold ' + st.cls}>{st.value}</strong>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
@@ -3248,7 +3352,10 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                       <button
                         key={'chk_hf_' + f.id}
                         type="button"
-                        onClick={() => setCheckersHistFilter(f.id)}
+                        onClick={() => {
+                          setCheckersHistFilter(f.id);
+                          setConfirmClearChkHist(false);
+                        }}
                         className={'py-1 px-2 rounded-lg text-[11px] font-bold transition ' + (
                           checkersHistFilter === f.id
                             ? 'bg-zinc-800 text-zinc-100'
@@ -3260,14 +3367,27 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                     ))}
                   </div>
                   {allChk.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => clearGameHistoryByType('checkers')}
-                      title="Limpar histórico de Damas"
-                      className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    confirmClearChkHist ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearGameHistoryByType('checkers');
+                          setConfirmClearChkHist(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0"
+                      >
+                        Confirmar?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearChkHist(true)}
+                        title="Limpar histórico de Damas"
+                        className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )
                   )}
                 </div>
 
@@ -3295,12 +3415,13 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
                             <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
                               {item.mode === 'ai'
                                 ? `I.A. (${diffLabels[item.difficulty] || item.difficulty})`
-                                : 'Player vs Player'}
+                                : '2 Jogadores'}
                             </span>
                           </div>
                           <p className="text-[11px] text-zinc-400 truncate">
                             Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong>
                             {item.startMode === 'random' ? ' (Sorteio)' : ''}
+                            {item.remainingPieces ? ` • Placar ${item.remainingPieces}` : ''}
                           </p>
                         </div>
                         <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">{item.playedAt}</span>
@@ -3319,85 +3440,109 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
             );
           })() : (
             <>
-          <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl p-2 space-y-1.5">
-            <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+          {checkersRulesOpen && (
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
+              <strong className="text-emerald-300">Regras brasileiras:</strong> captura obrigatória pelo maior número de peças, captura para trás permitida e Dama com movimento livre na diagonal.
+            </div>
+          )}
+
+          <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-zinc-300 truncate">
+                {chkConfigSummary}
+              </span>
               <button
                 type="button"
-                onClick={() => resetGame('ai', difficulty)}
-                className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
-                  mode === 'ai'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                )}
+                onClick={() => setCheckersConfigOpen((prev) => !prev)}
+                className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
               >
-                Contra IA
-              </button>
-              <button
-                type="button"
-                onClick={() => resetGame('pvp', difficulty)}
-                className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
-                  mode === 'pvp'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                )}
-              >
-                2 Jogadores
+                <SlidersHorizontal className="w-3 h-3" />
+                <span>{checkersConfigOpen ? 'Ocultar' : 'Ajustar'}</span>
               </button>
             </div>
 
-            {mode === 'ai' && (
-              <div className="grid grid-cols-4 gap-1">
-                {['easy', 'medium', 'hard', 'master'].map((lvl) => (
+            {checkersConfigOpen && (
+              <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                   <button
-                    key={lvl}
                     type="button"
-                    onClick={() => resetGame('ai', lvl)}
-                    className={'py-1 px-1 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
-                      difficulty === lvl
-                        ? lvl === 'master'
-                          ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
-                          : lvl === 'hard'
-                            ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                            : lvl === 'medium'
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                              : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                    onClick={() => resetGame('ai', difficulty)}
+                    className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                      mode === 'ai'
+                        ? 'bg-emerald-500 text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     )}
                   >
-                    {diffLabels[lvl]}
+                    Contra IA
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => resetGame('pvp', difficulty)}
+                    className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                      mode === 'pvp'
+                        ? 'bg-emerald-500 text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    )}
+                  >
+                    2 Jogadores
+                  </button>
+                </div>
+
+                {mode === 'ai' && (
+                  <div className="grid grid-cols-4 gap-1">
+                    {['easy', 'medium', 'hard', 'master'].map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => resetGame('ai', lvl)}
+                        className={'py-1 px-1 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                          difficulty === lvl
+                            ? lvl === 'master'
+                              ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+                              : lvl === 'hard'
+                                ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                                : lvl === 'medium'
+                                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                  : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                            : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        {diffLabels[lvl]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                  <span className="text-[10px] font-semibold text-zinc-400 pl-1 shrink-0">
+                    Saída:
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 flex-1">
+                    {[
+                      { id: 'random', label: 'Aleatório' },
+                      { id: 'p1', label: mode === 'ai' ? 'Você' : 'J1 Verde' },
+                      { id: 'p2', label: mode === 'ai' ? 'I.A.' : 'J2 Âmbar' }
+                    ].map((opt) => (
+                      <button
+                        key={'chk_start_' + opt.id}
+                        type="button"
+                        onClick={() => resetGame(mode, difficulty, opt.id)}
+                        className={'py-1 px-1.5 rounded-lg text-[10px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                          checkersStartMode === opt.id
+                            ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                            : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
-
-            <div className="flex items-center justify-between gap-1.5 pt-0.5">
-              <span className="text-[10px] font-semibold text-zinc-400 pl-1 shrink-0">
-                Saída:
-              </span>
-              <div className="grid grid-cols-3 gap-1 flex-1">
-                {[
-                  { id: 'random', label: 'Aleatório' },
-                  { id: 'p1', label: mode === 'ai' ? 'Você' : 'J1 Verde' },
-                  { id: 'p2', label: mode === 'ai' ? 'I.A.' : 'J2 Âmbar' }
-                ].map((opt) => (
-                  <button
-                    key={'chk_start_' + opt.id}
-                    type="button"
-                    onClick={() => resetGame(mode, difficulty, opt.id)}
-                    className={'py-1 px-1.5 rounded-lg text-[10px] font-bold border whitespace-nowrap truncate transition-colors ' + (
-                      checkersStartMode === opt.id
-                        ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                        : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
-          <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30 shrink-0" />
               <div className="min-w-0">
@@ -3576,10 +3721,6 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
               <span>Nova partida</span>
             </button>
           </div>
-
-          <p className="text-[10px] text-zinc-500 text-center max-w-[340px] mx-auto leading-relaxed">
-            Regras brasileiras: captura obrigatória pelo maior número de peças, captura para trás permitida e Dama com movimento livre na diagonal.
-          </p>
             </>
           )}
         </div>
@@ -19671,10 +19812,11 @@ export default function App() {
                           </div>
                           <input
                             type="text"
-                            maxLength={30} value={editAlarmLabel}
+                            maxLength={30}
+                            value={editAlarmLabel}
                             onChange={(e) => setEditAlarmLabel(e.target.value)}
                             placeholder="Rótulo (opcional)"
-                            className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                            className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                           />
                         </div>
 
@@ -19711,15 +19853,26 @@ export default function App() {
                             }
                           />
                         ) : (
-                          <label className="flex items-center justify-between text-xs text-zinc-300 pt-1">
-                            <span>Modo rotativo (Semana A / Semana B)</span>
-                            <input
-                              type="checkbox"
-                              checked={editAlarmRotative}
-                              onChange={(e) => setEditAlarmRotative(e.target.checked)}
-                              className="accent-emerald-500 w-4 h-4"
-                            />
-                          </label>
+                          <div className="flex items-center justify-between gap-3 pt-1">
+                            <span className="text-xs text-zinc-300 leading-snug">
+                              Modo rotativo (Semana A / Semana B)
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={editAlarmRotative}
+                              onClick={() => setEditAlarmRotative((prev) => !prev)}
+                              className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
+                                editAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
+                              )}
+                            >
+                              <span
+                                className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
+                                  editAlarmRotative ? 'translate-x-4' : 'translate-x-0'
+                                )}
+                              />
+                            </button>
+                          </div>
                         )}
 
                         <div className="flex justify-end gap-2">
