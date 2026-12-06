@@ -1357,6 +1357,39 @@ const INITIAL_PHASE_TARGETS = computeCalculatedPhaseTargets({
   metabolismRate: 'normal'
 });
 
+const WORKOUT_ROUTINE_CATEGORIES = [
+  {
+    id: 'gym',
+    label: 'Academia',
+    badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
+    activeBtnClass: 'bg-sky-400 text-zinc-950 border-sky-300'
+  },
+  {
+    id: 'calisthenics',
+    label: 'Calistenia',
+    badgeClass: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+    activeBtnClass: 'bg-emerald-400 text-zinc-950 border-emerald-300'
+  },
+  {
+    id: 'hybrid',
+    label: 'Híbrido',
+    badgeClass: 'bg-violet-500/15 border-violet-500/35 text-violet-300',
+    activeBtnClass: 'bg-violet-400 text-zinc-950 border-violet-300'
+  }
+];
+
+const normalizeWorkoutRoutineCategory = (val) => {
+  if (val === 'calisthenics' || val === 'hybrid' || val === 'gym') return val;
+  return 'gym';
+};
+
+const getWorkoutRoutineCategoryMeta = (val) => {
+  const norm = normalizeWorkoutRoutineCategory(val);
+  return (
+    WORKOUT_ROUTINE_CATEGORIES.find((c) => c.id === norm) || WORKOUT_ROUTINE_CATEGORIES[0]
+  );
+};
+
 const DEFAULT_STATE = {
   xp: 420,
   streak: 5,
@@ -1426,39 +1459,6 @@ const DEFAULT_STATE = {
   subscriptions: [],
   subscriptionsIncludeInMonth: true,
   calendarEvents: [],
-const WORKOUT_ROUTINE_CATEGORIES = [
-  {
-    id: 'gym',
-    label: 'Academia',
-    badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
-    activeBtnClass: 'bg-sky-400 text-zinc-950 border-sky-300'
-  },
-  {
-    id: 'calisthenics',
-    label: 'Calistenia',
-    badgeClass: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
-    activeBtnClass: 'bg-emerald-400 text-zinc-950 border-emerald-300'
-  },
-  {
-    id: 'hybrid',
-    label: 'Híbrido',
-    badgeClass: 'bg-violet-500/15 border-violet-500/35 text-violet-300',
-    activeBtnClass: 'bg-violet-400 text-zinc-950 border-violet-300'
-  }
-];
-
-const normalizeWorkoutRoutineCategory = (val) => {
-  if (val === 'calisthenics' || val === 'hybrid' || val === 'gym') return val;
-  return 'gym';
-};
-
-const getWorkoutRoutineCategoryMeta = (val) => {
-  const norm = normalizeWorkoutRoutineCategory(val);
-  return (
-    WORKOUT_ROUTINE_CATEGORIES.find((c) => c.id === norm) || WORKOUT_ROUTINE_CATEGORIES[0]
-  );
-};
-
   selfCareItems: [],
   selfCareProducts: [],
   selfCareLogs: {},
