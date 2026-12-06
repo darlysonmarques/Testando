@@ -8240,46 +8240,7 @@ export default function App() {
 
 
 
-  useEffect(() => {
-    const onAppBackgroundCollapse = () => {
-      if (document.visibilityState === 'hidden') {
-        collapseAllExpandablePanels();
-      }
-    };
-    const onPageHideCollapse = () => {
-      collapseAllExpandablePanels();
-    };
-    document.addEventListener('visibilitychange', onAppBackgroundCollapse);
-    window.addEventListener('pagehide', onPageHideCollapse);
 
-    let appStateHandle = null;
-    try {
-      const capApp = window?.Capacitor?.Plugins?.App;
-      if (capApp && typeof capApp.addListener === 'function') {
-        Promise.resolve(
-          capApp.addListener('appStateChange', (st) => {
-            if (st && st.isActive === false) {
-              collapseAllExpandablePanels();
-            }
-          })
-        )
-          .then((h) => {
-            appStateHandle = h;
-          })
-          .catch(() => {});
-      }
-    } catch {}
-
-    return () => {
-      document.removeEventListener('visibilitychange', onAppBackgroundCollapse);
-      window.removeEventListener('pagehide', onPageHideCollapse);
-      if (appStateHandle && typeof appStateHandle.remove === 'function') {
-        try {
-          appStateHandle.remove();
-        } catch {}
-      }
-    };
-  }, [collapseAllExpandablePanels]);
 
   useEffect(() => {
     if (!appLocked) return;
@@ -14548,7 +14509,7 @@ export default function App() {
                                   setSelfCareSubTab('products');
                                   setShowSelfCareProductForm(true);
                                 }}
-                                className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/25 whitespace-nowrap shrink-0 transition"
+                                className="w-24 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 text-center whitespace-nowrap shrink-0 transition"
                               >
                                 Cadastrar
                               </button>
@@ -14767,7 +14728,7 @@ export default function App() {
                                   ]);
                                   setSelfCareCustomStepDraft('');
                                 }}
-                                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-100 shrink-0 transition"
+                                className="w-24 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-xs font-bold text-zinc-100 text-center whitespace-nowrap shrink-0 transition"
                               >
                                 Adicionar
                               </button>
