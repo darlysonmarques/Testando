@@ -4416,6 +4416,11 @@ export default function App() {
   const [dismissedBirthdayDateKey, setDismissedBirthdayDateKey] = useState('');
   const [selfCareModuleOpen, setSelfCareModuleOpen] = useState(false);
   const [selfCareSubTab, setSelfCareSubTab] = useState('routines');
+  const [selfCareConsistencyMonth, setSelfCareConsistencyMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [selfCareConsistencySelectedDay, setSelfCareConsistencySelectedDay] = useState(() => getTodayKey());
   const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
   const [selfCareStepsListDraft, setSelfCareStepsListDraft] = useState([]);
   const [selfCareCustomStepDraft, setSelfCareCustomStepDraft] = useState('');
@@ -4439,11 +4444,6 @@ export default function App() {
   const [scProdPaoDraft, setScProdPaoDraft] = useState('');
   const [scProdNoteDraft, setScProdNoteDraft] = useState('');
   const [selfCareNoteFilter, setSelfCareNoteFilter] = useState('');
-  const [selfCareStatsMonth, setSelfCareStatsMonth] = useState(() => {
-    const n = new Date();
-    return { year: n.getFullYear(), month: n.getMonth() };
-  });
-  const [selfCareStatsSelectedDay, setSelfCareStatsSelectedDay] = useState(() => getTodayKey());
   const [showSelfCareManager, setShowSelfCareManager] = useState(false);
   const [selfCareCategoryFilter, setSelfCareCategoryFilter] = useState('all');
   const [editingSelfCareId, setEditingSelfCareId] = useState(null);
@@ -16000,69 +16000,110 @@ export default function App() {
                       )}
                     </section>
                   </div>
-                  );
-                })()}
+                )}
 
                 {selfCareSubTab === 'stats' && (() => {
-                  const stYear = selfCareStatsMonth.year;
-                  const stMonth = selfCareStatsMonth.month;
-                  const firstDow = new Date(stYear, stMonth, 1).getDay();
-                  const daysCount = new Date(stYear, stMonth + 1, 0).getDate();
-                  const monthCells = [];
-                  for (let i = 0; i < firstDow; i++) monthCells.push(null);
-                  for (let d = 1; d <= daysCount; d++) monthCells.push(d);
+                  const cYear = selfCareConsistencyMonth.year;
+                  const cMonth = selfCareConsistencyMonth.month;
+                  const daysInCMonth = new Date(cYear, cMonth + 1, 0).getDate();
+                  // Monday-first grid (Seg=0 .. Dom=6)
+                  const firstRawDow = new Date(cYear, cMonth, 1).getDay();
+                  const leadingEmpty = (firstRawDow + 6) % 7;
+                  const monthLabel = `${MONTHS_PT[cMonth]} de ${cYear}`;
 
                   const evaluateDayConsistency = (dk) => {
-                    const sched = allRoutines.filter(
+                    const schedItems = allRoutines.filter(
                       (it) => evaluateSelfCareItemForDate(it, dk).isScheduled
                     );
-                    const doneArr = Array.isArray(logsMap[dk]) ? logsMap[dk] : [];
-                    const daySteps =
+                    const doneIds = Array.isArray(logsMap[dk]) ? logsMap[dk] : [];
+                    const dayStepsObj =
                       stepLogsMap[dk] && typeof stepLogsMap[dk] === 'object' ? stepLogsMap[dk] : {};
-                    const doneCount = sched.filter((it) => doneArr.includes(it.id)).length;
-                    const anyStepChecked = Object.values(daySteps).some(
-                      (arr) => Array.isArray(arr) && arr.length > 0
-                    );
 
-                    if (sched.length === 0) {
-                      if (doneCount > 0 || anyStepChecked) {
-                        return { status: 'done', label: 'Feito', doneCount, schedCount: sched.length };
+                    const doneSchedCount = schedItems.filter((it) => doneIds.includes(it.id)).length;
+                    const extraDoneCount = allRoutines.filter(
+                      (it) => !schedItems.some((s) => s.id === it.id) && doneIds.includes(it.id)
+                    ).length;
+
+                    let hasPartialSteps = false;
+                    schedItems.forEach((it) => {
+                      if (doneIds.includes(it.id)) return;
+                      const stArr = Array.isArray(dayStepsObj[it.id]) ? dayStepsObj[it.id] : [];
+                      if (stArr.length > 0) hasPartialSteps = true;
+                    });
+
+                    const totalScheduled = schedItems.length;
+                    const totalCompleted = doneSchedCount + extraDoneCount;
+
+                    let status = 'neutral'; // 'done' | 'partial' | 'missed' | 'neutral'
+                    if (totalScheduled > 0) {
+                      if (doneSchedCount >= totalScheduled) {
+                        status = 'done';
+                      } else if (doneSchedCount > 0 || hasPartialSteps || extraDoneCount > 0) {
+                        status = 'partial';
+                      } else if (dk <= todayKey) {
+                        status = 'missed';
                       }
-                      return { status: 'off', label: 'Sem rotina', doneCount: 0, schedCount: 0 };
+                    } else if (extraDoneCount > 0) {
+                      status = 'done';
                     }
-                    if (doneCount >= sched.length) {
-                      return { status: 'done', label: 'Feito', doneCount, schedCount: sched.length };
-                    }
-                    if (doneCount > 0 || anyStepChecked) {
-                      return { status: 'partial', label: 'Parcial', doneCount, schedCount: sched.length };
-                    }
-                    return { status: 'missed', label: 'Não feito', doneCount: 0, schedCount: sched.length };
+
+                    const completedTitles = allRoutines
+                      .filter((it) => doneIds.includes(it.id))
+                      .map((it) => it.title);
+
+                    return {
+                      dateKey: dk,
+                      status,
+                      totalScheduled,
+                      doneSchedCount,
+                      totalCompleted,
+                      completedTitles
+                    };
                   };
 
+                  const monthDaysInfo = [];
                   let monthDoneDays = 0;
+                  let monthPartialDays = 0;
                   let monthActiveDays = 0;
-                  for (let d = 1; d <= daysCount; d++) {
-                    const dk = `${stYear}-${String(stMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                    const ev = evaluateDayConsistency(dk);
-                    if (ev.status !== 'off') {
+
+                  for (let d = 1; d <= daysInCMonth; d++) {
+                    const dk = `${cYear}-${String(cMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    const info = evaluateDayConsistency(dk);
+                    monthDaysInfo.push({ dayNum: d, ...info });
+                    if (dk <= todayKey && (info.totalScheduled > 0 || info.totalCompleted > 0)) {
                       monthActiveDays += 1;
-                      if (ev.status === 'done') monthDoneDays += 1;
+                      if (info.status === 'done') monthDoneDays += 1;
+                      else if (info.status === 'partial') monthPartialDays += 1;
                     }
                   }
-                  const monthConsistencyPct =
-                    monthActiveDays > 0 ? Math.round((monthDoneDays / monthActiveDays) * 100) : 0;
 
-                  const selConsistency = evaluateDayConsistency(selfCareStatsSelectedDay);
-                  const selParts = String(selfCareStatsSelectedDay || '').split('-');
-                  const selBrDate =
+                  const monthConsistencyPct =
+                    monthActiveDays > 0
+                      ? Math.round(((monthDoneDays + monthPartialDays * 0.5) / monthActiveDays) * 100)
+                      : 0;
+
+                  const gridCells = [];
+                  for (let i = 0; i < leadingEmpty; i++) gridCells.push(null);
+                  monthDaysInfo.forEach((item) => gridCells.push(item));
+
+                  const selectedDayInfo = evaluateDayConsistency(
+                    selfCareConsistencySelectedDay || todayKey
+                  );
+                  const selParts = String(selectedDayInfo.dateKey || todayKey).split('-');
+                  const selBrLabel =
                     selParts.length === 3 ? `${selParts[2]}/${selParts[1]}/${selParts[0]}` : '';
 
                   return (
                   <div className="space-y-4">
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                      <h4 className="text-xs font-extrabold text-zinc-100">
-                        Consistência e resumo
-                      </h4>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-extrabold text-zinc-100">
+                          Consistência e resumo
+                        </h4>
+                        <span className="text-[10px] font-bold text-emerald-300 tabular-nums">
+                          {monthConsistencyPct}% no mês
+                        </span>
+                      </div>
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="p-2.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/70">
                           <span className="text-sm font-extrabold text-emerald-300 tabular-nums block">
@@ -16085,29 +16126,27 @@ export default function App() {
                       </div>
                     </section>
 
-                    {/* Calendário de Consistência */}
+                    {/* Calendário de Consistência Mensal */}
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
                           <h4 className="text-xs font-extrabold text-zinc-100 truncate">
                             Calendário de Consistência
                           </h4>
-                          <p className="text-[10px] text-zinc-400 tabular-nums">
-                            {monthConsistencyPct}% concluído no mês
-                          </p>
                         </div>
-                        <div className="flex items-center gap-2.5 shrink-0 text-[10px] text-zinc-400">
-                          <span className="flex items-center gap-1 whitespace-nowrap">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold text-zinc-400 shrink-0">
+                          <span className="flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
-                            <span>Feito</span>
+                            Feito
                           </span>
-                          <span className="flex items-center gap-1 whitespace-nowrap">
+                          <span className="flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />
-                            <span>Parcial</span>
+                            Parcial
                           </span>
-                          <span className="flex items-center gap-1 whitespace-nowrap">
+                          <span className="flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full bg-zinc-600 inline-block" />
-                            <span>Não feito</span>
+                            Não
                           </span>
                         </div>
                       </div>
@@ -16116,98 +16155,122 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            const nxt = new Date(stYear, stMonth - 1, 1);
-                            setSelfCareStatsMonth({ year: nxt.getFullYear(), month: nxt.getMonth() });
+                            const prevDt = new Date(cYear, cMonth - 1, 1);
+                            setSelfCareConsistencyMonth({
+                              year: prevDt.getFullYear(),
+                              month: prevDt.getMonth()
+                            });
                           }}
-                          className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-100 transition"
+                          className="w-7 h-7 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center justify-center shrink-0 transition"
                           title="Mês anterior"
                         >
-                          <ChevronLeft className="w-4 h-4" />
+                          <ChevronLeft className="w-3.5 h-3.5" />
                         </button>
-                        <span className="text-xs font-bold text-zinc-100 tabular-nums">
-                          {MONTHS_PT[stMonth]} de {stYear}
+                        <span className="text-xs font-bold text-zinc-100 whitespace-nowrap">
+                          {monthLabel}
                         </span>
                         <button
                           type="button"
                           onClick={() => {
-                            const nxt = new Date(stYear, stMonth + 1, 1);
-                            setSelfCareStatsMonth({ year: nxt.getFullYear(), month: nxt.getMonth() });
+                            const nextDt = new Date(cYear, cMonth + 1, 1);
+                            setSelfCareConsistencyMonth({
+                              year: nextDt.getFullYear(),
+                              month: nextDt.getMonth()
+                            });
                           }}
-                          className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-100 transition"
+                          className="w-7 h-7 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center justify-center shrink-0 transition"
                           title="Próximo mês"
                         >
-                          <ChevronRight className="w-4 h-4" />
+                          <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
                       <div className="grid grid-cols-7 gap-1 text-center">
-                        {DAYS_SHORT.map((dw) => (
+                        {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((wd) => (
                           <span
-                            key={'sc_dw_' + dw}
-                            className="text-[10px] font-bold text-zinc-500 py-1"
+                            key={'sc_cc_wd_' + wd}
+                            className="text-[10px] font-bold text-zinc-500 py-0.5"
                           >
-                            {dw}
+                            {wd}
                           </span>
                         ))}
-                        {monthCells.map((dayNum, idx) => {
-                          if (!dayNum) {
-                            return <div key={'sc_empty_' + idx} className="h-8" />;
-                          }
-                          const dk = `${stYear}-${String(stMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-                          const ev = evaluateDayConsistency(dk);
-                          const isSelected = selfCareStatsSelectedDay === dk;
-                          const isToday = dk === todayKey;
 
-                          const cellTone =
-                            ev.status === 'done'
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 font-extrabold'
-                              : ev.status === 'partial'
-                              ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 font-extrabold'
-                              : ev.status === 'missed'
-                              ? 'bg-zinc-900 border-zinc-800 text-zinc-400 font-semibold'
-                              : 'bg-zinc-950/60 border-zinc-900 text-zinc-600 font-medium';
+                        {gridCells.map((cell, idx) => {
+                          if (!cell) {
+                            return <div key={'sc_cc_empty_' + idx} className="h-8" />;
+                          }
+                          const isSelected = selectedDayInfo.dateKey === cell.dateKey;
+                          const isTodayCell = cell.dateKey === todayKey;
+
+                          let circleClass =
+                            'bg-zinc-950/90 border-zinc-800/80 text-zinc-400';
+                          if (cell.status === 'done') {
+                            circleClass =
+                              'bg-emerald-500/20 border-emerald-400/70 text-emerald-200 font-extrabold';
+                          } else if (cell.status === 'partial') {
+                            circleClass =
+                              'bg-amber-500/20 border-amber-400/70 text-amber-200 font-extrabold';
+                          } else if (cell.status === 'missed') {
+                            circleClass =
+                              'bg-zinc-900 border-zinc-700/80 text-zinc-300';
+                          }
 
                           return (
                             <button
-                              key={'sc_day_' + dk}
+                              key={'sc_cc_day_' + cell.dateKey}
                               type="button"
-                              onClick={() => setSelfCareStatsSelectedDay(dk)}
-                              className={
-                                'h-8 rounded-xl border text-xs tabular-nums flex items-center justify-center transition ' +
-                                cellTone +
-                                (isSelected ? ' ring-2 ring-emerald-400/70' : '') +
-                                (isToday && !isSelected ? ' border-zinc-500' : '')
-                              }
+                              onClick={() => setSelfCareConsistencySelectedDay(cell.dateKey)}
+                              className="h-8 flex items-center justify-center"
                             >
-                              {dayNum}
+                              <span
+                                className={
+                                  'w-7 h-7 rounded-full border text-[11px] tabular-nums flex items-center justify-center transition ' +
+                                  circleClass +
+                                  (isSelected
+                                    ? ' ring-2 ring-emerald-400/70 scale-105'
+                                    : isTodayCell
+                                    ? ' ring-1 ring-sky-400/60'
+                                    : '')
+                                }
+                              >
+                                {cell.dayNum}
+                              </span>
                             </button>
                           );
                         })}
                       </div>
 
-                      <div className="p-2.5 rounded-2xl bg-zinc-950/85 border border-zinc-800/80 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-zinc-100 tabular-nums">
-                            {selBrDate}
-                          </p>
-                          <p className="text-[11px] text-zinc-400 truncate">
-                            {selConsistency.schedCount > 0
-                              ? `${selConsistency.doneCount} de ${selConsistency.schedCount} rotina(s) concluída(s)`
-                              : 'Nenhuma rotina programada neste dia'}
-                          </p>
+                      <div className="p-2.5 rounded-2xl bg-zinc-950/85 border border-zinc-800/80 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-zinc-200 tabular-nums">
+                            {selectedDayInfo.dateKey === todayKey ? `Hoje (${selBrLabel})` : selBrLabel}
+                          </span>
+                          <span
+                            className={
+                              'text-[10px] font-bold px-2 py-0.5 rounded-full border tabular-nums ' +
+                              (selectedDayInfo.status === 'done'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : selectedDayInfo.status === 'partial'
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                : selectedDayInfo.status === 'missed'
+                                ? 'bg-zinc-900 border-zinc-700 text-zinc-300'
+                                : 'bg-zinc-900 border-zinc-800 text-zinc-500')
+                            }
+                          >
+                            {selectedDayInfo.status === 'done'
+                              ? `Feito (${selectedDayInfo.doneSchedCount}/${Math.max(selectedDayInfo.totalScheduled, selectedDayInfo.totalCompleted)})`
+                              : selectedDayInfo.status === 'partial'
+                              ? `Parcial (${selectedDayInfo.doneSchedCount}/${selectedDayInfo.totalScheduled})`
+                              : selectedDayInfo.status === 'missed'
+                              ? `Não feito (0/${selectedDayInfo.totalScheduled})`
+                              : 'Sem rotina agendada'}
+                          </span>
                         </div>
-                        <span
-                          className={
-                            'px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ' +
-                            (selConsistency.status === 'done'
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : selConsistency.status === 'partial'
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                              : 'bg-zinc-900 border-zinc-800 text-zinc-400')
-                          }
-                        >
-                          {selConsistency.label}
-                        </span>
+                        {selectedDayInfo.completedTitles.length > 0 && (
+                          <p className="text-[10px] text-zinc-400 truncate">
+                            Concluídas: {selectedDayInfo.completedTitles.join(' • ')}
+                          </p>
+                        )}
                       </div>
                     </section>
 
@@ -16246,7 +16309,8 @@ export default function App() {
                       )}
                     </section>
                   </div>
-                )}
+                  );
+                })()}
 
                 {selfCareSubTab === 'history' && (
                   <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
