@@ -1430,6 +1430,15 @@ const DEFAULT_STATE = {
   selfCareProducts: [],
   selfCareLogs: {},
   selfCareStepLogs: {},
+  intermittentFasting: {
+    enabled: false,
+    protocol: '16:8',
+    customFastHours: 16,
+    isFasting: false,
+    startedAt: null,
+    targetEndAt: null,
+    completedDates: []
+  },
   profile: {
     name: 'Atleta',
     age: 21,
@@ -4269,6 +4278,21 @@ export default function App() {
             : Array.isArray(parsed.calorieLogs)
             ? parsed.calorieLogs
             : [],
+          intermittentFasting: {
+            ...DEFAULT_STATE.intermittentFasting,
+            ...(parsed.intermittentFasting && typeof parsed.intermittentFasting === 'object'
+              ? parsed.intermittentFasting
+              : {}),
+            customFastHours: clampRange(
+              Number(parsed.intermittentFasting?.customFastHours),
+              1,
+              23,
+              16
+            ),
+            completedDates: Array.isArray(parsed.intermittentFasting?.completedDates)
+              ? parsed.intermittentFasting.completedDates
+              : []
+          },
           mealPresets:
             Array.isArray(parsed.mealPresets) && parsed.mealPresets.length > 0
               ? parsed.mealPresets
@@ -4421,6 +4445,11 @@ export default function App() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [selfCareConsistencySelectedDay, setSelfCareConsistencySelectedDay] = useState(() => getTodayKey());
+  const [showFastingPanel, setShowFastingPanel] = useState(false);
+  const [fastingCustomHoursDraft, setFastingCustomHoursDraft] = useState(() =>
+    String(state.intermittentFasting?.customFastHours || 16)
+  );
+  const [fastingNowMs, setFastingNowMs] = useState(() => Date.now());
   const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
   const [selfCareStepsListDraft, setSelfCareStepsListDraft] = useState([]);
   const [selfCareCustomStepDraft, setSelfCareCustomStepDraft] = useState('');
@@ -5255,6 +5284,15 @@ export default function App() {
     };
     syncSelfCareReminders();
   }, [state.selfCareItems, state.selfCareProducts, state.selfCareLogs]);
+
+  useEffect(() => {
+    if (!state.intermittentFasting?.enabled) return;
+    setFastingNowMs(Date.now());
+    const id = setInterval(() => {
+      setFastingNowMs(Date.now());
+    }, 15000);
+    return () => clearInterval(id);
+  }, [state.intermittentFasting?.enabled, state.intermittentFasting?.isFasting]);
 
   const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
@@ -8411,6 +8449,7 @@ export default function App() {
     setShowScheduleEditor(false);
     setShowAmbientPanel(false);
     setShowSelfCarePanel(false);
+    setShowFastingPanel(false);
     setShowUpcomingSelfCare(false);
     setShowSelfCareManager(false);
     setEditingSelfCareId(null);
@@ -9434,6 +9473,14 @@ export default function App() {
         calorieLogs: [newEntry, ...prevLogs]
       };
     });
+
+    if (
+      state.intermittentFasting?.enabled &&
+      state.intermittentFasting?.isFasting &&
+      Number(state.intermittentFasting?.targetEndAt) > Date.now()
+    ) {
+      triggerToast('Refeição registrada • Jejum em andamento');
+    }
   };
 
   const calcKcalFromGrams = (gramsRaw, kcal100Raw) => {
@@ -17442,6 +17489,77 @@ export default function App() {
               )}
             </section>
 
+            {state.intermittentFasting?.enabled && (() => {
+              const jf = state.intermittentFasting;
+              const fastHrs = jf.protocol === 'custom'
+                ? clampRange(Number(jf.customFastHours), 1, 23, 16)
+                : 16;
+              const eatHrs = 24 - fastHrs;
+              const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
+              const remMs = isFastingActive ? Math.max(0, Number(jf.targetEndAt) - fastingNowMs) : 0;
+              const remH = Math.floor(remMs / 3600000);
+              const remM = Math.floor((remMs % 3600000) / 60000);
+              const finishedFast = isFastingActive && remMs === 0;
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={
+                        'w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ' +
+                        (isFastingActive && !finishedFast
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                          : 'bg-orange-500/15 border-orange-500/30 text-orange-400')
+                      }
+                    >
+                      <Clock className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h3 className="font-semibold text-sm text-zinc-100 truncate">
+                          Jejum {fastHrs}:{eatHrs}
+                        </h3>
+                        <span
+                          className={
+                            'text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ' +
+                            (finishedFast
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : isFastingActive
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-orange-500/15 border-orange-500/40 text-orange-300')
+                          }
+                        >
+                          {finishedFast
+                            ? 'Meta atingida'
+                            : isFastingActive
+                            ? 'Em jejum'
+                            : 'Janela alimentar'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 tabular-nums truncate mt-0.5">
+                        {finishedFast
+                          ? `Janela de ${fastHrs}h concluída`
+                          : isFastingActive
+                          ? `Restam ${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m • Fim às ${formatFinishClock(jf.targetEndAt)}`
+                          : 'Água liberada • Toque para gerenciar'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNutritionSubTab('calories');
+                      setShowFastingPanel(true);
+                      setActiveTab('nutrition');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs whitespace-nowrap shrink-0 transition"
+                  >
+                    Abrir
+                  </button>
+                </section>
+              );
+            })()}
+
             <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center">
@@ -21294,6 +21412,377 @@ export default function App() {
                 </p>
               )}
             </section>
+
+            {/* Jejum Intermitente (16:8 ou Personalizado) - recolhível */}
+            {(() => {
+              const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+              const isEnabled = Boolean(jf.enabled);
+              const protocol = jf.protocol === 'custom' ? 'custom' : '16:8';
+              const fastHours = protocol === 'custom'
+                ? clampRange(Number(jf.customFastHours), 1, 23, 16)
+                : 16;
+              const eatHours = 24 - fastHours;
+              const isFastingActive = Boolean(isEnabled && jf.isFasting && jf.startedAt && jf.targetEndAt);
+              const totalFastMs = Math.max(1, fastHours * 3600000);
+              const elapsedMs = isFastingActive
+                ? Math.max(0, fastingNowMs - Number(jf.startedAt))
+                : 0;
+              const remainingMs = isFastingActive
+                ? Math.max(0, Number(jf.targetEndAt) - fastingNowMs)
+                : 0;
+              const progressPct = isFastingActive
+                ? Math.min(100, Math.round((elapsedMs / totalFastMs) * 100))
+                : 0;
+
+              const elH = Math.floor(elapsedMs / 3600000);
+              const elM = Math.floor((elapsedMs % 3600000) / 60000);
+              const remH = Math.floor(remainingMs / 3600000);
+              const remM = Math.floor((remainingMs % 3600000) / 60000);
+
+              const completedDates = Array.isArray(jf.completedDates) ? jf.completedDates : [];
+              const todayKey = getTodayKey();
+              const todayDone = completedDates.includes(todayKey);
+
+              let doneLast7 = 0;
+              for (let i = 0; i < 7; i++) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                if (completedDates.includes(getTodayKey(d))) doneLast7 += 1;
+              }
+
+              const updateFastingState = (patch) => {
+                setState((prev) => {
+                  const cur = prev.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+                  return {
+                    ...prev,
+                    intermittentFasting: {
+                      ...cur,
+                      ...patch
+                    }
+                  };
+                });
+              };
+
+              const handleStartFast = () => {
+                const nowTs = Date.now();
+                const endTs = nowTs + fastHours * 3600000;
+                setFastingNowMs(nowTs);
+                updateFastingState({
+                  enabled: true,
+                  isFasting: true,
+                  startedAt: nowTs,
+                  targetEndAt: endTs
+                });
+                triggerToast(`Jejum ${fastHours}:${eatHours} iniciado`);
+              };
+
+              const handleFinishFast = (markCompleted) => {
+                const tk = getTodayKey();
+                const nextDates = markCompleted
+                  ? Array.from(new Set([tk, ...completedDates])).slice(0, 180)
+                  : completedDates;
+                updateFastingState({
+                  isFasting: false,
+                  startedAt: null,
+                  targetEndAt: null,
+                  completedDates: nextDates
+                });
+                triggerToast(
+                  markCompleted
+                    ? 'Jejum concluído e registrado!'
+                    : 'Jejum encerrado • Janela alimentar aberta'
+                );
+              };
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                        <Clock className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3 className="text-sm font-bold text-zinc-100 truncate">
+                            Jejum Intermitente
+                          </h3>
+                          {isEnabled && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
+                              {fastHours}:{eatHours}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 truncate">
+                          {!isEnabled
+                            ? 'Opcional • Protocolo 16:8 ou personalizado'
+                            : isFastingActive
+                            ? remainingMs === 0
+                              ? `Meta de ${fastHours}h concluída`
+                              : `Em jejum • Restam ${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m`
+                            : `Janela alimentar • ${doneLast7}/7 dias na semana`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowFastingPanel((prev) => !prev)}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+                    >
+                      {showFastingPanel ? 'Ocultar' : 'Abrir'}
+                    </button>
+                  </div>
+
+                  {showFastingPanel && (
+                    <div className="pt-2 border-t border-zinc-800/80 space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextEnabled = !isEnabled;
+                          updateFastingState({
+                            enabled: nextEnabled,
+                            ...(nextEnabled
+                              ? {}
+                              : { isFasting: false, startedAt: null, targetEndAt: null })
+                          });
+                        }}
+                        className="w-full py-2.5 px-3 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-zinc-100 block truncate">
+                            Ativar acompanhamento de jejum
+                          </span>
+                          <span className="text-[10px] text-zinc-400 block truncate">
+                            Exibe status na aba Hoje sem travar refeições ou água
+                          </span>
+                        </div>
+                        <span
+                          className={
+                            'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                            (isEnabled
+                              ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                              : 'bg-zinc-900 border-zinc-700 text-transparent')
+                          }
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      </button>
+
+                      {isEnabled && (
+                        <>
+                          <div className="space-y-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                              Protocolo
+                            </span>
+                            <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const patch = { protocol: '16:8' };
+                                  if (isFastingActive && jf.startedAt) {
+                                    patch.targetEndAt = Number(jf.startedAt) + 16 * 3600000;
+                                  }
+                                  updateFastingState(patch);
+                                }}
+                                className={
+                                  'py-2 px-2 rounded-xl text-xs font-bold transition ' +
+                                  (protocol === '16:8'
+                                    ? 'bg-emerald-400 text-zinc-950'
+                                    : 'text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                16:8 Padrão
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const hVal = clampRange(
+                                    Number(fastingCustomHoursDraft || jf.customFastHours),
+                                    1,
+                                    23,
+                                    16
+                                  );
+                                  setFastingCustomHoursDraft(String(hVal));
+                                  const patch = { protocol: 'custom', customFastHours: hVal };
+                                  if (isFastingActive && jf.startedAt) {
+                                    patch.targetEndAt = Number(jf.startedAt) + hVal * 3600000;
+                                  }
+                                  updateFastingState(patch);
+                                }}
+                                className={
+                                  'py-2 px-2 rounded-xl text-xs font-bold transition ' +
+                                  (protocol === 'custom'
+                                    ? 'bg-emerald-400 text-zinc-950'
+                                    : 'text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                Personalizar
+                              </button>
+                            </div>
+
+                            {protocol === 'custom' && (
+                              <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="text-xs font-bold text-zinc-200 block truncate">
+                                    Horas de jejum (1–23h)
+                                  </span>
+                                  <span className="text-[10px] text-zinc-400 tabular-nums">
+                                    Janela alimentar automática: {eatHours}h
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextH = clampRange(fastHours - 1, 1, 23, 16);
+                                      setFastingCustomHoursDraft(String(nextH));
+                                      const patch = { customFastHours: nextH };
+                                      if (isFastingActive && jf.startedAt) {
+                                        patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
+                                      }
+                                      updateFastingState(patch);
+                                    }}
+                                    className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={2}
+                                    value={fastingCustomHoursDraft}
+                                    onChange={(e) => {
+                                      const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                                      setFastingCustomHoursDraft(digits);
+                                      if (!digits) return;
+                                      const nextH = clampRange(Number(digits), 1, 23, 16);
+                                      const patch = { customFastHours: nextH };
+                                      if (isFastingActive && jf.startedAt) {
+                                        patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
+                                      }
+                                      updateFastingState(patch);
+                                    }}
+                                    onBlur={() => {
+                                      const validH = clampRange(
+                                        Number(fastingCustomHoursDraft),
+                                        1,
+                                        23,
+                                        16
+                                      );
+                                      setFastingCustomHoursDraft(String(validH));
+                                    }}
+                                    className="w-11 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-center text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextH = clampRange(fastHours + 1, 1, 23, 16);
+                                      setFastingCustomHoursDraft(String(nextH));
+                                      const patch = { customFastHours: nextH };
+                                      if (isFastingActive && jf.startedAt) {
+                                        patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
+                                      }
+                                      updateFastingState(patch);
+                                    }}
+                                    className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={
+                                  'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ' +
+                                  (isFastingActive
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                    : 'bg-orange-500/15 border-orange-500/40 text-orange-300')
+                                }
+                              >
+                                {isFastingActive
+                                  ? remainingMs === 0
+                                    ? 'Meta atingida'
+                                    : 'Em jejum'
+                                  : 'Janela de alimentação'}
+                              </span>
+                              <span className="text-[11px] font-bold text-zinc-400 tabular-nums">
+                                {doneLast7}/7 dias • {todayDone ? 'Hoje concluído' : 'Em aberto'}
+                              </span>
+                            </div>
+
+                            {isFastingActive ? (
+                              <>
+                                <div className="grid grid-cols-2 gap-2 text-center tabular-nums">
+                                  <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                    <span className="text-[10px] text-zinc-400 block">Decorrido</span>
+                                    <strong className="text-xs font-extrabold text-zinc-100">
+                                      {String(elH).padStart(2, '0')}h {String(elM).padStart(2, '0')}m
+                                    </strong>
+                                  </div>
+                                  <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                    <span className="text-[10px] text-zinc-400 block">
+                                      Previsão ({formatFinishClock(jf.targetEndAt)})
+                                    </span>
+                                    <strong className="text-xs font-extrabold text-emerald-300">
+                                      {remainingMs === 0
+                                        ? 'Concluído'
+                                        : `${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m`}
+                                    </strong>
+                                  </div>
+                                </div>
+
+                                <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden">
+                                  <div
+                                    className="h-full bg-emerald-400 rounded-full transition-all"
+                                    style={{ width: `${progressPct}%` }}
+                                  />
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleFinishFast(true)}
+                                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap transition"
+                                  >
+                                    Concluir jejum
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleFinishFast(false)}
+                                    className="py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold text-xs whitespace-nowrap transition"
+                                  >
+                                    Encerrar
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                                  Protocolo <strong className="text-zinc-200">{fastHours}h</strong> de jejum por{' '}
+                                  <strong className="text-zinc-200">{eatHours}h</strong> de alimentação. Água e bebidas sem calorias continuam liberadas normalmente.
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={handleStartFast}
+                                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition"
+                                >
+                                  Iniciar jejum ({fastHours}h)
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
           </>
               </div>
             ) : (
