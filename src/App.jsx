@@ -879,6 +879,33 @@ const formatIsoGenericDateToBr = (isoStr) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 };
 
+const BIRTHDAY_NOTIF_ID = 998100;
+
+const getBirthdayInfoForDate = (profile, dateKey = getTodayKey()) => {
+  if (!profile || !profile.birthDateUserSet) return null;
+  const bMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(profile.birthDate || '').trim());
+  const dMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || '').trim());
+  if (!bMatch || !dMatch) return null;
+  const bYear = Number(bMatch[1]);
+  const bMonth = bMatch[2];
+  const bDay = bMatch[3];
+  const dYear = Number(dMatch[1]);
+  const dMonth = dMatch[2];
+  const dDay = dMatch[3];
+  if (bMonth !== dMonth || bDay !== dDay) return null;
+  const turningAge = bYear >= 1900 && dYear >= bYear ? dYear - bYear : null;
+  const cleanName = String(profile.name || '').trim();
+  const title = cleanName && cleanName !== 'Atleta'
+    ? `Aniversário de ${cleanName}`
+    : 'Seu Aniversário';
+  return {
+    isBirthday: true,
+    title,
+    turningAge,
+    dateKey
+  };
+};
+
 const applySelfCareTimeMask = (raw) => {
   const digits = String(raw || '').replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) return digits;
@@ -4370,6 +4397,7 @@ export default function App() {
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showSelfCarePanel, setShowSelfCarePanel] = useState(false);
   const [showUpcomingSelfCare, setShowUpcomingSelfCare] = useState(false);
+  const [dismissedBirthdayDateKey, setDismissedBirthdayDateKey] = useState('');
   const [selfCareModuleOpen, setSelfCareModuleOpen] = useState(false);
   const [selfCareSubTab, setSelfCareSubTab] = useState('routines');
   const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
@@ -5071,6 +5099,52 @@ export default function App() {
       });
     } catch {}
   };
+
+  useEffect(() => {
+    const syncBirthdayNotification = async () => {
+      try {
+        await LocalNotifications.cancel({ notifications: [{ id: BIRTHDAY_NOTIF_ID }] });
+      } catch {}
+      if (!state.profile?.birthDateUserSet) return;
+      const bMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(
+        String(state.profile?.birthDate || '').trim()
+      );
+      if (!bMatch) return;
+      const bYear = Number(bMatch[1]);
+      const bMonth = Number(bMatch[2]);
+      const bDay = Number(bMatch[3]);
+
+      const now = new Date();
+      let target = new Date(now.getFullYear(), bMonth - 1, bDay, 11, 0, 0, 0);
+      if (target.getTime() <= now.getTime()) {
+        target = new Date(now.getFullYear() + 1, bMonth - 1, bDay, 11, 0, 0, 0);
+      }
+      const turningAge = bYear >= 1900 && target.getFullYear() >= bYear
+        ? target.getFullYear() - bYear
+        : null;
+      const bodyText =
+        turningAge !== null && turningAge > 0
+          ? `Feliz aniversário! Hoje você completa ${turningAge} anos.`
+          : 'Feliz aniversário! Aproveite o seu dia.';
+
+      try {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm?.display !== 'granted') return;
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: BIRTHDAY_NOTIF_ID,
+              title: 'Feliz Aniversário!',
+              body: bodyText,
+              schedule: { at: target },
+              extra: { type: 'birthday_reminder' }
+            }
+          ]
+        });
+      } catch {}
+    };
+    syncBirthdayNotification();
+  }, [state.profile?.birthDate, state.profile?.birthDateUserSet, state.profile?.name]);
 
   const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
@@ -13299,7 +13373,26 @@ export default function App() {
           const dObj = new Date(parseInt(parts[0], 10), (parseInt(parts[1], 10) || 1) - 1, dNum);
           const dow = dObj.getDay();
 
-          const dayEvents = calEventsList.filter((ev) => ev && ev.date === dateKey);
+          const bdayInfo = getBirthdayInfoForDate(state.profile, dateKey);
+          const birthdayVirtualEvents = bdayInfo
+            ? [
+                {
+                  id: 'bday_' + dateKey,
+                  date: dateKey,
+                  title: bdayInfo.title,
+                  time: '11:00',
+                  note:
+                    bdayInfo.turningAge !== null && bdayInfo.turningAge > 0
+                      ? `Completando ${bdayInfo.turningAge} anos • Sincronizado do Perfil`
+                      : 'Sincronizado automaticamente do Perfil',
+                  isBirthdayAuto: true
+                }
+              ]
+            : [];
+          const dayEvents = [
+            ...birthdayVirtualEvents,
+            ...calEventsList.filter((ev) => ev && ev.date === dateKey)
+          ];
           const dayTodos = todosList.filter((t) => t && t.dueDate === dateKey);
 
           const dayAlarms = alarmsList.filter((al) => {
@@ -13867,7 +13960,12 @@ export default function App() {
                               <p className="text-[10px] text-amber-300/80">Evento</p>
                             )}
                           </div>
-                          <button
+                          {ev.isBirthdayAuto ? (
+                            <span className="px-2 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 shrink-0">
+                              Aniversário
+                            </span>
+                          ) : (
+                            <button
                             type="button"
                             onClick={() => handleDeleteCalendarEvent(ev.id)}
                             title="Excluir evento"
@@ -13875,6 +13973,7 @@ export default function App() {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
+                          )}
                         </div>
                       ))}
 
@@ -14509,7 +14608,7 @@ export default function App() {
                                   setSelfCareSubTab('products');
                                   setShowSelfCareProductForm(true);
                                 }}
-                                className="w-24 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 text-center whitespace-nowrap shrink-0 transition"
+                                className="w-[88px] py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 text-center whitespace-nowrap shrink-0 transition"
                               >
                                 Cadastrar
                               </button>
@@ -14678,7 +14777,7 @@ export default function App() {
                               </div>
                             )}
 
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
                               <input
                                 type="text"
                                 maxLength={48}
@@ -14706,7 +14805,7 @@ export default function App() {
                                   }
                                 }}
                                 placeholder="Etapa livre (ex: Lavar rosto)"
-                                className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                                className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                               />
                               <button
                                 type="button"
@@ -14728,7 +14827,7 @@ export default function App() {
                                   ]);
                                   setSelfCareCustomStepDraft('');
                                 }}
-                                className="w-24 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-xs font-bold text-zinc-100 text-center whitespace-nowrap shrink-0 transition"
+                                className="w-[88px] py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-xs font-bold text-zinc-100 text-center whitespace-nowrap shrink-0 transition"
                               >
                                 Adicionar
                               </button>
@@ -16474,6 +16573,38 @@ export default function App() {
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && (
           <div className="space-y-5">
+            {(() => {
+              const todayBday = getBirthdayInfoForDate(state.profile, getTodayKey());
+              if (!todayBday || dismissedBirthdayDateKey === todayBday.dateKey) return null;
+              return (
+                <section className="bg-gradient-to-r from-emerald-500/15 via-sky-500/10 to-zinc-900/90 border border-emerald-500/35 rounded-3xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-zinc-100 truncate">
+                        Feliz Aniversário!
+                      </h3>
+                      <p className="text-xs text-zinc-300 truncate">
+                        {todayBday.turningAge !== null && todayBday.turningAge > 0
+                          ? `Hoje você completa ${todayBday.turningAge} anos`
+                          : 'Aproveite o seu dia especial'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedBirthdayDateKey(todayBday.dateKey)}
+                    className="p-1.5 rounded-xl bg-zinc-950/80 border border-zinc-800 text-zinc-400 hover:text-zinc-100 shrink-0 transition"
+                    title="Dispensar aviso"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </section>
+              );
+            })()}
+
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2">
               <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
                 <button
