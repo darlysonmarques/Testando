@@ -4193,9 +4193,14 @@ export default function App() {
         const cleanAge = cleanBirthDate
           ? calculateAgeFromBirthDate(
               cleanBirthDate,
-              parsed.profile?.age ?? DEFAULT_STATE.profile.age
+              parsed.profile?.age ?? 0
             )
-          : clampAge(parsed.profile?.age ?? DEFAULT_STATE.profile.age);
+          : parsed.profile?.birthDateUserSet === false &&
+            (parsed.profile?.age === undefined || parsed.profile?.age === 0 || parsed.profile?.age === DEFAULT_STATE.profile.age)
+          ? 0
+          : Number(parsed.profile?.age) === 0
+          ? 0
+          : clampAge(parsed.profile?.age ?? 0);
         const cleanGender = normalizeProfileGender(parsed.profile?.gender);
         const cleanHeight = clampHeightCm(parsed.profile?.height ?? DEFAULT_STATE.profile.height, 171);
         const cleanWeight = clampWeightKg(parsed.profile?.weight ?? DEFAULT_STATE.profile.weight);
@@ -5484,10 +5489,12 @@ export default function App() {
         profile: {
           ...prev.profile,
           birthDate: '',
-          birthDateUserSet: false
+          birthDateUserSet: false,
+          age: 0
         }
       }));
       setBirthDateTextDraft('');
+      setAgeDraft('0');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return;
@@ -14666,94 +14673,177 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="space-y-2">
-                            <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                                Horário (opcional)
-                              </span>
-                              <div className="h-10 bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-3 flex items-center gap-2">
-                                <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                <input
-                                  type="text"
-                                  inputMode="numeric"
-                                  maxLength={5}
-                                  value={selfCareTimeDraft}
-                                  onChange={(e) => {
-                                    const masked = applySelfCareTimeMask(e.target.value);
-                                    setSelfCareTimeDraft(masked);
-                                    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(masked)) {
-                                      setSelfCareReminderDraft(true);
-                                    } else if (!masked) {
-                                      setSelfCareReminderDraft(false);
-                                    }
-                                  }}
-                                  placeholder={
-                                    normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
-                                      ? '22:00'
-                                      : '07:00'
-                                  }
-                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none"
-                                />
-                                {selfCareTimeDraft && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelfCareTimeDraft('');
-                                      setSelfCareReminderDraft(false);
-                                    }}
-                                    className="text-zinc-500 hover:text-zinc-200 shrink-0"
-                                    title="Limpar horário"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(selfCareTimeDraft || '').trim())) {
-                                  triggerToast('Defina um horário válido (ex: 07:00) para ativar o lembrete');
+                          <div className="p-3 rounded-2xl bg-zinc-900/75 border border-zinc-800/80 space-y-2.5">
+                            {(() => {
+                              const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(
+                                String(selfCareTimeDraft || '').trim()
+                              );
+                              const [curHH, curMM] = validTime
+                                ? String(selfCareTimeDraft).split(':')
+                                : ['', ''];
+                              const updateHourMinute = (nextHH, nextMM) => {
+                                const hClean = String(nextHH ?? '').replace(/\D/g, '').slice(0, 2);
+                                const mClean = String(nextMM ?? '').replace(/\D/g, '').slice(0, 2);
+                                if (!hClean && !mClean) {
+                                  setSelfCareTimeDraft('');
+                                  setSelfCareReminderDraft(false);
                                   return;
                                 }
-                                const nextVal = !selfCareReminderDraft;
-                                setSelfCareReminderDraft(nextVal);
-                                if (nextVal) {
-                                  try {
-                                    const perm = await LocalNotifications.checkPermissions();
-                                    if (perm?.display !== 'granted') {
-                                      await LocalNotifications.requestPermissions();
-                                    }
-                                  } catch {}
-                                }
-                              }}
-                              className="w-full py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Bell
-                                  className={
-                                    'w-3.5 h-3.5 shrink-0 ' +
-                                    (selfCareReminderDraft && /^([01]\d|2[0-3]):[0-5]\d$/.test(selfCareTimeDraft)
-                                      ? 'text-emerald-400'
-                                      : 'text-zinc-500')
-                                  }
-                                />
-                                <span className="text-xs font-medium text-zinc-200 truncate">
-                                  Notificar no horário
-                                </span>
-                              </div>
-                              <span
-                                className={
-                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
-                                  (selfCareReminderDraft && /^([01]\d|2[0-3]):[0-5]\d$/.test(selfCareTimeDraft)
-                                    ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                                    : 'bg-zinc-950 border-zinc-700 text-transparent')
-                                }
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </span>
-                            </button>
+                                const hNum = Math.min(23, Math.max(0, Number(hClean || 0)));
+                                const mNum = Math.min(59, Math.max(0, Number(mClean || 0)));
+                                const formatted = `${String(hNum).padStart(2, '0')}:${String(mNum).padStart(2, '0')}`;
+                                setSelfCareTimeDraft(formatted);
+                                setSelfCareReminderDraft(true);
+                              };
+                              const quickTimes =
+                                normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
+                                  ? ['21:00', '22:00', '23:00']
+                                  : ['07:00', '08:00', '09:00'];
+
+                              return (
+                                <>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                                      Horário (opcional)
+                                    </span>
+                                    {selfCareTimeDraft && (
+                                      <button
+                                        type="button"
+                                        onClick={() => updateHourMinute('', '')}
+                                        className="text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 transition"
+                                      >
+                                        Limpar
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                                    <div className="bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-2.5 py-2 flex items-center justify-between">
+                                      <span className="text-[10px] font-bold text-zinc-500 uppercase">
+                                        Hora
+                                      </span>
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={2}
+                                        value={curHH}
+                                        onChange={(e) => {
+                                          const rawH = e.target.value.replace(/\D/g, '').slice(0, 2);
+                                          if (!rawH) {
+                                            updateHourMinute('', curMM);
+                                            return;
+                                          }
+                                          const hVal = Math.min(23, Number(rawH));
+                                          updateHourMinute(
+                                            String(hVal).padStart(2, '0'),
+                                            curMM || '00'
+                                          );
+                                        }}
+                                        placeholder="07"
+                                        className="w-10 bg-transparent text-right text-xs font-extrabold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
+                                      />
+                                    </div>
+
+                                    <span className="text-xs font-extrabold text-zinc-500">:</span>
+
+                                    <div className="bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-2.5 py-2 flex items-center justify-between">
+                                      <span className="text-[10px] font-bold text-zinc-500 uppercase">
+                                        Min
+                                      </span>
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={2}
+                                        value={curMM}
+                                        onChange={(e) => {
+                                          const rawM = e.target.value.replace(/\D/g, '').slice(0, 2);
+                                          if (!rawM) {
+                                            updateHourMinute(curHH || '07', '00');
+                                            return;
+                                          }
+                                          const mVal = Math.min(59, Number(rawM));
+                                          updateHourMinute(
+                                            curHH || '07',
+                                            String(mVal).padStart(2, '0')
+                                          );
+                                        }}
+                                        placeholder="00"
+                                        className="w-10 bg-transparent text-right text-xs font-extrabold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-3 gap-1.5">
+                                    {quickTimes.map((qt) => {
+                                      const activeQt = selfCareTimeDraft === qt;
+                                      return (
+                                        <button
+                                          key={'sc_qt_' + qt}
+                                          type="button"
+                                          onClick={() => {
+                                            const [qh, qm] = qt.split(':');
+                                            updateHourMinute(qh, qm);
+                                          }}
+                                          className={
+                                            'py-1 rounded-lg text-[10px] font-bold tabular-nums border transition ' +
+                                            (activeQt
+                                              ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                                              : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                          }
+                                        >
+                                          {qt}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (!validTime) {
+                                        triggerToast('Defina um horário para ativar o lembrete');
+                                        return;
+                                      }
+                                      const nextVal = !selfCareReminderDraft;
+                                      setSelfCareReminderDraft(nextVal);
+                                      if (nextVal) {
+                                        try {
+                                          const perm = await LocalNotifications.checkPermissions();
+                                          if (perm?.display !== 'granted') {
+                                            await LocalNotifications.requestPermissions();
+                                          }
+                                        } catch {}
+                                      }
+                                    }}
+                                    className="w-full py-2 px-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <Bell
+                                        className={
+                                          'w-3.5 h-3.5 shrink-0 ' +
+                                          (selfCareReminderDraft && validTime
+                                            ? 'text-emerald-400'
+                                            : 'text-zinc-500')
+                                        }
+                                      />
+                                      <span className="text-xs font-medium text-zinc-200 truncate">
+                                        Notificar no horário
+                                      </span>
+                                    </div>
+                                    <span
+                                      className={
+                                        'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                        (selfCareReminderDraft && validTime
+                                          ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                          : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                      }
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                    </span>
+                                  </button>
+                                </>
+                              );
+                            })()}
                           </div>
 
                           {/* Multi-product & steps builder */}
