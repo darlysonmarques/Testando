@@ -12288,6 +12288,11 @@ export default function App() {
                           onChange={(e) => {
                             const masked = applyBirthDateSlashMask(e.target.value);
                             setOnboardingBirthDateText(masked);
+                            if (!masked) {
+                              setOnboardingBirthDate('');
+                              setOnboardingAge('0');
+                              return;
+                            }
                             const parsedIso = parseBrBirthDateToIso(masked);
                             if (parsedIso) {
                               setOnboardingBirthDate(parsedIso);
@@ -12298,6 +12303,7 @@ export default function App() {
                             if (!String(onboardingBirthDateText || '').trim()) {
                               setOnboardingBirthDate('');
                               setOnboardingBirthDateText('');
+                              setOnboardingAge('0');
                               return;
                             }
                             const parsedIso = parseBrBirthDateToIso(onboardingBirthDateText);
@@ -14695,11 +14701,6 @@ export default function App() {
                                 setSelfCareTimeDraft(formatted);
                                 setSelfCareReminderDraft(true);
                               };
-                              const quickTimes =
-                                normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
-                                  ? ['21:00', '22:00', '23:00']
-                                  : ['07:00', '08:00', '09:00'];
-
                               return (
                                 <>
                                   <div className="flex items-center justify-between gap-2">
@@ -14739,7 +14740,7 @@ export default function App() {
                                             curMM || '00'
                                           );
                                         }}
-                                        placeholder="07"
+                                        placeholder="00"
                                         className="w-10 bg-transparent text-right text-xs font-extrabold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
                                       />
                                     </div>
@@ -14758,12 +14759,12 @@ export default function App() {
                                         onChange={(e) => {
                                           const rawM = e.target.value.replace(/\D/g, '').slice(0, 2);
                                           if (!rawM) {
-                                            updateHourMinute(curHH || '07', '00');
+                                            updateHourMinute(curHH || '00', '00');
                                             return;
                                           }
                                           const mVal = Math.min(59, Number(rawM));
                                           updateHourMinute(
-                                            curHH || '07',
+                                            curHH || '00',
                                             String(mVal).padStart(2, '0')
                                           );
                                         }}
@@ -14771,30 +14772,6 @@ export default function App() {
                                         className="w-10 bg-transparent text-right text-xs font-extrabold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
                                       />
                                     </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-3 gap-1.5">
-                                    {quickTimes.map((qt) => {
-                                      const activeQt = selfCareTimeDraft === qt;
-                                      return (
-                                        <button
-                                          key={'sc_qt_' + qt}
-                                          type="button"
-                                          onClick={() => {
-                                            const [qh, qm] = qt.split(':');
-                                            updateHourMinute(qh, qm);
-                                          }}
-                                          className={
-                                            'py-1 rounded-lg text-[10px] font-bold tabular-nums border transition ' +
-                                            (activeQt
-                                              ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
-                                              : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                                          }
-                                        >
-                                          {qt}
-                                        </button>
-                                      );
-                                    })}
                                   </div>
 
                                   <button
@@ -18098,7 +18075,7 @@ export default function App() {
                         </span>
                         <div className="relative w-full">
                           <div className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-2 text-xs text-zinc-200 tabular-nums flex items-center justify-between pointer-events-none">
-                            <span>{todoDueTime || '--:--'}</span>
+                            <span>{todoDueTime || '00:00'}</span>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           </div>
                           <input
@@ -24583,6 +24560,10 @@ export default function App() {
                       onChange={(e) => {
                         const masked = applyBirthDateSlashMask(e.target.value);
                         setBirthDateTextDraft(masked);
+                        if (!masked) {
+                          saveBirthDate('');
+                          return;
+                        }
                         const parsedIso = parseBrBirthDateToIso(masked);
                         if (parsedIso) {
                           saveBirthDate(parsedIso);
