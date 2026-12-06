@@ -14684,23 +14684,6 @@ export default function App() {
                               const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(
                                 String(selfCareTimeDraft || '').trim()
                               );
-                              const [curHH, curMM] = validTime
-                                ? String(selfCareTimeDraft).split(':')
-                                : ['', ''];
-                              const updateHourMinute = (nextHH, nextMM) => {
-                                const hClean = String(nextHH ?? '').replace(/\D/g, '').slice(0, 2);
-                                const mClean = String(nextMM ?? '').replace(/\D/g, '').slice(0, 2);
-                                if (!hClean && !mClean) {
-                                  setSelfCareTimeDraft('');
-                                  setSelfCareReminderDraft(false);
-                                  return;
-                                }
-                                const hNum = Math.min(23, Math.max(0, Number(hClean || 0)));
-                                const mNum = Math.min(59, Math.max(0, Number(mClean || 0)));
-                                const formatted = `${String(hNum).padStart(2, '0')}:${String(mNum).padStart(2, '0')}`;
-                                setSelfCareTimeDraft(formatted);
-                                setSelfCareReminderDraft(true);
-                              };
                               return (
                                 <>
                                   <div className="flex items-center justify-between gap-2">
@@ -14710,7 +14693,10 @@ export default function App() {
                                     {selfCareTimeDraft && (
                                       <button
                                         type="button"
-                                        onClick={() => updateHourMinute('', '')}
+                                        onClick={() => {
+                                          setSelfCareTimeDraft('');
+                                          setSelfCareReminderDraft(false);
+                                        }}
                                         className="text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 transition"
                                       >
                                         Limpar
@@ -14718,60 +14704,31 @@ export default function App() {
                                     )}
                                   </div>
 
-                                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                                    <div className="bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-2.5 py-2 flex items-center justify-between">
-                                      <span className="text-[10px] font-bold text-zinc-500 uppercase">
-                                        Hora
-                                      </span>
-                                      <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        maxLength={2}
-                                        value={curHH}
-                                        onChange={(e) => {
-                                          const rawH = e.target.value.replace(/\D/g, '').slice(0, 2);
-                                          if (!rawH) {
-                                            updateHourMinute('', curMM);
-                                            return;
-                                          }
-                                          const hVal = Math.min(23, Number(rawH));
-                                          updateHourMinute(
-                                            String(hVal).padStart(2, '0'),
-                                            curMM || '00'
-                                          );
-                                        }}
-                                        placeholder="00"
-                                        className="w-10 bg-transparent text-right text-xs font-extrabold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
-                                      />
+                                  <div className="relative w-full">
+                                    <div className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-bold text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
+                                      <div className="flex items-center gap-2">
+                                        <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                        <span className={validTime ? 'text-zinc-100' : 'text-zinc-400'}>
+                                          {selfCareTimeDraft || '00:00'}
+                                        </span>
+                                      </div>
+                                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                     </div>
-
-                                    <span className="text-xs font-extrabold text-zinc-500">:</span>
-
-                                    <div className="bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-2.5 py-2 flex items-center justify-between">
-                                      <span className="text-[10px] font-bold text-zinc-500 uppercase">
-                                        Min
-                                      </span>
-                                      <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        maxLength={2}
-                                        value={curMM}
-                                        onChange={(e) => {
-                                          const rawM = e.target.value.replace(/\D/g, '').slice(0, 2);
-                                          if (!rawM) {
-                                            updateHourMinute(curHH || '00', '00');
-                                            return;
-                                          }
-                                          const mVal = Math.min(59, Number(rawM));
-                                          updateHourMinute(
-                                            curHH || '00',
-                                            String(mVal).padStart(2, '0')
-                                          );
-                                        }}
-                                        placeholder="00"
-                                        className="w-10 bg-transparent text-right text-xs font-extrabold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
-                                      />
-                                    </div>
+                                    <input
+                                      type="time"
+                                      value={selfCareTimeDraft}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setSelfCareTimeDraft(val);
+                                        if (val) {
+                                          setSelfCareReminderDraft(true);
+                                        } else {
+                                          setSelfCareReminderDraft(false);
+                                        }
+                                      }}
+                                      style={{ colorScheme: 'dark' }}
+                                      className="apx-time-input absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                    />
                                   </div>
 
                                   <button
