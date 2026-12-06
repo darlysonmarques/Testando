@@ -8770,15 +8770,28 @@ export default function App() {
       });
     };
 
-    const reconcileHardwareCounter = (counterTotal) => {
-      if (typeof counterTotal !== 'number' || counterTotal < 0) return;
+    const reconcileHardwareCounter = (counterTotal, nativeSnapshot = null) => {
+      const hasValidCounter = typeof counterTotal === 'number' && counterTotal >= 0;
+      const nativeToday =
+        nativeSnapshot && typeof nativeSnapshot.nativeTodaySteps === 'number'
+          ? Math.max(0, Math.round(nativeSnapshot.nativeTodaySteps))
+          : 0;
+      const nativeHistObj =
+        nativeSnapshot &&
+        nativeSnapshot.nativeHistory &&
+        typeof nativeSnapshot.nativeHistory === 'object'
+          ? nativeSnapshot.nativeHistory
+          : null;
+
+      if (!hasValidCounter && nativeToday <= 0 && !nativeHistObj) return;
+
       setState((prev) => {
         const todayKey = getTodayKey();
         const isSameDay = prev.lastStepDate === todayKey;
         const currentDaySteps = isSameDay ? prev.steps : 0;
         let rawDelta = 0;
 
-        if (prev.lastSensorStepTotal !== null) {
+        if (hasValidCounter && prev.lastSensorStepTotal !== null) {
           if (counterTotal >= prev.lastSensorStepTotal) {
             rawDelta = counterTotal - prev.lastSensorStepTotal;
           } else if (isSameDay) {
@@ -8791,38 +8804,58 @@ export default function App() {
         const uncountedDelta = Math.max(0, rawDelta - alreadyCountedLive);
         liveDetectorSinceSync = Math.max(0, liveDetectorSinceSync - alreadyCountedLive);
 
-        const nextSteps = currentDaySteps + uncountedDelta;
-        if (uncountedDelta > 0 && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
+        const nextSteps = Math.max(currentDaySteps + uncountedDelta, nativeToday);
+        if (nextSteps > currentDaySteps && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
           setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
         }
 
-        if (
-          prev.steps === nextSteps &&
-          prev.lastStepDate === todayKey &&
-          prev.lastSensorStepTotal === counterTotal &&
-          prev.sensorActive === true
-        ) {
-          return prev;
-        }
+        const nextHwTotal = hasValidCounter ? counterTotal : prev.lastSensorStepTotal;
 
         const prevHist =
           prev.stepsHistory && typeof prev.stepsHistory === 'object' ? prev.stepsHistory : {};
         const nextHist = { ...prevHist };
+        let histChanged = false;
+
+        if (nativeHistObj) {
+          Object.entries(nativeHistObj).forEach(([dk, val]) => {
+            const nVal = Math.max(0, Math.round(Number(val) || 0));
+            if (nVal > (Number(nextHist[dk]) || 0)) {
+              nextHist[dk] = nVal;
+              histChanged = true;
+            }
+          });
+        }
+
         if (!isSameDay && prev.lastStepDate && Number(prev.steps) > 0) {
-          nextHist[prev.lastStepDate] = Math.max(
+          const prevDayBest = Math.max(
             Number(nextHist[prev.lastStepDate]) || 0,
             Number(prev.steps) || 0
           );
+          if (prevDayBest !== (Number(nextHist[prev.lastStepDate]) || 0)) {
+            nextHist[prev.lastStepDate] = prevDayBest;
+            histChanged = true;
+          }
         }
-        if (nextSteps > 0) {
+        if (nextSteps > 0 && nextSteps > (Number(nextHist[todayKey]) || 0)) {
           nextHist[todayKey] = nextSteps;
+          histChanged = true;
+        }
+
+        if (
+          !histChanged &&
+          prev.steps === nextSteps &&
+          prev.lastStepDate === todayKey &&
+          prev.lastSensorStepTotal === nextHwTotal &&
+          prev.sensorActive === true
+        ) {
+          return prev;
         }
 
         return {
           ...prev,
           steps: nextSteps,
           lastStepDate: todayKey,
-          lastSensorStepTotal: counterTotal,
+          lastSensorStepTotal: nextHwTotal,
           sensorActive: true,
           stepsHistory: nextHist
         };
@@ -8832,8 +8865,11 @@ export default function App() {
     const checkNativeSteps = async () => {
       try {
         const res = await NativeAlarm.getSensorSteps();
-        if (res && typeof res.counterTotal === 'number' && res.counterTotal >= 0) {
-          reconcileHardwareCounter(res.counterTotal);
+        if (res) {
+          reconcileHardwareCounter(
+            typeof res.counterTotal === 'number' ? res.counterTotal : -1,
+            res
+          );
         }
       } catch (e) {}
     };
@@ -8841,9 +8877,16 @@ export default function App() {
     const handleResumeSync = async () => {
       if (!isNativeAndroid()) return;
       try {
-        const status = await NativeAlarm.startStepSensor();
-        if (status && typeof status.counterTotal === 'number' && status.counterTotal >= 0) {
-          reconcileHardwareCounter(status.counterTotal);
+        const todayKey = getTodayKey();
+        const status = await NativeAlarm.startStepSensor({
+          dateKey: todayKey,
+          currentSteps: state.lastStepDate === todayKey ? Number(state.steps) || 0 : 0
+        });
+        if (status) {
+          reconcileHardwareCounter(
+            typeof status.counterTotal === 'number' ? status.counterTotal : -1,
+            status
+          );
         }
       } catch (e) {}
       checkNativeSteps();
@@ -8871,12 +8914,17 @@ export default function App() {
           });
         }
 
-        const status = await NativeAlarm.startStepSensor();
+        const todayKeyInit = getTodayKey();
+        const status = await NativeAlarm.startStepSensor({
+          dateKey: todayKeyInit,
+          currentSteps: state.lastStepDate === todayKeyInit ? Number(state.steps) || 0 : 0
+        });
         if (status && status.available) {
           setState((prev) => ({ ...prev, sensorActive: true }));
-          if (typeof status.counterTotal === 'number' && status.counterTotal >= 0) {
-            reconcileHardwareCounter(status.counterTotal);
-          }
+          reconcileHardwareCounter(
+            typeof status.counterTotal === 'number' ? status.counterTotal : -1,
+            status
+          );
           checkNativeSteps();
           pollTimer = setInterval(checkNativeSteps, 4000);
           if (typeof document !== 'undefined') {
@@ -14736,28 +14784,13 @@ export default function App() {
 
                     {/* Quick Manual Adjustment */}
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-extrabold text-zinc-100">
-                            Ajuste rápido de passos
-                          </h4>
-                          <p className="text-[10px] text-zinc-400 truncate">
-                            Some caminhadas feitas sem o celular no bolso
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2">
-                        {[250, 500, 1000].map((inc) => (
-                          <button
-                            key={'step_inc_' + inc}
-                            type="button"
-                            onClick={() => handleAdjustManualSteps(inc)}
-                            className="py-2 px-2 rounded-xl bg-zinc-950 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 text-xs font-bold text-emerald-300 tabular-nums whitespace-nowrap transition"
-                          >
-                            +{inc.toLocaleString('pt-BR')}
-                          </button>
-                        ))}
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-extrabold text-zinc-100">
+                          Adicionar passos manualmente
+                        </h4>
+                        <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">
+                          Some caminhadas feitas sem o celular no bolso
+                        </p>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -14769,7 +14802,7 @@ export default function App() {
                           onChange={(e) =>
                             setStepsManualAddDraft(e.target.value.replace(/\D/g, '').slice(0, 6))
                           }
-                          placeholder="Qtd. passos"
+                          placeholder="Quantidade de passos"
                           className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
                         />
                         <button
