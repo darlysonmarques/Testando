@@ -9571,7 +9571,6 @@ export default function App() {
     });
 
     if (
-      state.intermittentFasting?.enabled &&
       state.intermittentFasting?.isFasting &&
       Number(state.intermittentFasting?.targetEndAt) > Date.now()
     ) {
@@ -22206,7 +22205,7 @@ export default function App() {
                 ? clampRange(Number(jf.customFastHours), 1, 23, 16)
                 : 16;
               const eatHours = 24 - fastHours;
-              const isFastingActive = Boolean(isEnabled && jf.isFasting && jf.startedAt && jf.targetEndAt);
+              const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
               const totalFastMs = Math.max(1, fastHours * 3600000);
               const elapsedMs = isFastingActive
                 ? Math.max(0, fastingNowMs - Number(jf.startedAt))
@@ -22293,19 +22292,19 @@ export default function App() {
                           <h3 className="text-sm font-bold text-zinc-100 truncate">
                             Jejum Intermitente
                           </h3>
-                          {isEnabled && (
+                          {(isEnabled || isFastingActive || completedDates.length > 0) && (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
                               {fastHours}:{eatHours}
                             </span>
                           )}
                         </div>
                         <p className="text-[11px] text-zinc-400 truncate">
-                          {!isEnabled
-                            ? 'Opcional • Protocolo 16:8 ou personalizado'
-                            : isFastingActive
+                          {isFastingActive
                             ? remainingMs === 0
                               ? `Meta de ${fastHours}h concluída`
                               : `Em jejum • Restam ${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m`
+                            : !isEnabled && completedDates.length === 0
+                            ? 'Opcional • Protocolo 16:8 ou personalizado'
                             : `Janela alimentar • ${doneLast7}/7 dias na semana`}
                         </p>
                       </div>
@@ -22325,22 +22324,16 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          const nextEnabled = !isEnabled;
-                          updateFastingState({
-                            enabled: nextEnabled,
-                            ...(nextEnabled
-                              ? {}
-                              : { isFasting: false, startedAt: null, targetEndAt: null })
-                          });
+                          updateFastingState({ enabled: !isEnabled });
                         }}
                         className="w-full py-2.5 px-3 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
                       >
                         <div className="min-w-0">
                           <span className="text-xs font-bold text-zinc-100 block truncate">
-                            Ativar acompanhamento de jejum
+                            Exibir na aba Hoje
                           </span>
                           <span className="text-[10px] text-zinc-400 block truncate">
-                            Exibe status na aba Hoje sem travar refeições ou água
+                            Mostra o card de jejum na tela inicial sem travar refeições ou água
                           </span>
                         </div>
                         <span
@@ -22355,7 +22348,6 @@ export default function App() {
                         </span>
                       </button>
 
-                      {isEnabled && (
                         <>
                           <div className="space-y-2">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
@@ -22564,7 +22556,6 @@ export default function App() {
                             )}
                           </div>
                         </>
-                      )}
                     </div>
                   )}
                 </section>
