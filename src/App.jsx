@@ -25353,8 +25353,17 @@ export default function App() {
                         <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-400 font-extrabold text-[10px] shrink-0">
                           F
                         </span>
-                        <span>
+                        <span className="min-w-0">
                           <strong className="text-zinc-100">Falha:</strong> série levada até a falha muscular (RIR 0).
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2 pt-1 border-t border-zinc-800/70">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-extrabold text-[10px] tabular-nums shrink-0">
+                          RIR
+                        </span>
+                        <span className="min-w-0">
+                          <strong className="text-zinc-100">Repetições na reserva:</strong> quantas repetições ainda restariam antes da falha (<span className="tabular-nums text-zinc-200">0</span> = falha total, <span className="tabular-nums text-zinc-200">1–2</span> = margem curta, <span className="tabular-nums text-zinc-200">3+</span> = maior reserva).
                         </span>
                       </div>
                     </div>
