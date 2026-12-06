@@ -13789,40 +13789,44 @@ export default function App() {
               </div>
 
               <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  {[
-                    { id: 'all', label: 'Tudo' },
-                    ...SELFCARE_CATEGORIES.map((c) => ({ id: c.id, label: c.label }))
-                  ].map((cat) => (
-                    <button
-                      key={'sc_mod_cat_' + cat.id}
-                      type="button"
-                      onClick={() => setSelfCareCategoryFilter(cat.id)}
-                      className={
-                        'px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 transition ' +
-                        (selfCareCategoryFilter === cat.id
-                          ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                      }
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
+                {(selfCareSubTab === 'overview' ||
+                  selfCareSubTab === 'products' ||
+                  (selfCareSubTab === 'routines' && !showSelfCareManager)) && (
+                  <div className="grid grid-cols-5 gap-1">
+                    {[
+                      { id: 'all', label: 'Tudo' },
+                      ...SELFCARE_CATEGORIES.map((c) => ({ id: c.id, label: c.label }))
+                    ].map((cat) => (
+                      <button
+                        key={'sc_mod_cat_' + cat.id}
+                        type="button"
+                        onClick={() => setSelfCareCategoryFilter(cat.id)}
+                        className={
+                          'py-1.5 px-1 rounded-full text-[10px] font-bold border truncate text-center transition ' +
+                          (selfCareCategoryFilter === cat.id
+                            ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                        }
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {selfCareSubTab === 'overview' && (
                   <div className="space-y-4">
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block leading-none">
                             Progresso de hoje
                           </span>
-                          <h4 className="text-base font-extrabold text-zinc-100 tabular-nums">
+                          <h4 className="text-base font-extrabold text-zinc-100 tabular-nums mt-1">
                             {doneTodayCount} de {todayScheduled.length} concluídos
                           </h4>
                         </div>
-                        <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-extrabold text-emerald-300 tabular-nums">
+                        <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-extrabold text-emerald-300 tabular-nums shrink-0">
                           {todayCompletionPct}%
                         </span>
                       </div>
@@ -13870,14 +13874,14 @@ export default function App() {
                           }}
                           className="text-[11px] font-bold text-emerald-400 hover:underline"
                         >
-                          + Nova rotina
+                          Nova rotina
                         </button>
                       </div>
 
                       {filteredScheduled.length === 0 ? (
                         <p className="text-xs text-zinc-400 py-3 text-center">
                           {allRoutines.length === 0
-                            ? 'Nenhuma rotina cadastrada ainda. Toque em "+ Nova rotina" para começar.'
+                            ? 'Nenhuma rotina cadastrada ainda. Toque em "Nova rotina" para começar.'
                             : 'Nenhum cuidado ativo para hoje neste filtro.'}
                         </p>
                       ) : (
@@ -14056,7 +14060,7 @@ export default function App() {
                                 : 'bg-emerald-500 text-zinc-950 border-emerald-400 font-extrabold')
                             }
                           >
-                            {showSelfCareManager ? 'Ocultar' : '+ Nova rotina'}
+                            {showSelfCareManager ? 'Ocultar' : 'Nova rotina'}
                           </button>
                         </div>
                       </div>
@@ -14072,51 +14076,49 @@ export default function App() {
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                         />
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                              Categoria
-                            </span>
-                            <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-                              {SELFCARE_CATEGORIES.map((cat) => (
-                                <button
-                                  key={'mod_cat_' + cat.id}
-                                  type="button"
-                                  onClick={() => setSelfCareCategoryDraft(cat.id)}
-                                  className={
-                                    'py-1.5 rounded-lg text-[10px] font-bold transition ' +
-                                    (selfCareCategoryDraft === cat.id
-                                      ? 'bg-emerald-500 text-zinc-950'
-                                      : 'text-zinc-400 hover:text-zinc-200')
-                                  }
-                                >
-                                  {cat.label}
-                                </button>
-                              ))}
-                            </div>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                            Categoria
+                          </span>
+                          <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                            {SELFCARE_CATEGORIES.map((cat) => (
+                              <button
+                                key={'mod_cat_' + cat.id}
+                                type="button"
+                                onClick={() => setSelfCareCategoryDraft(cat.id)}
+                                className={
+                                  'py-1.5 px-1 rounded-lg text-[10px] font-bold truncate transition ' +
+                                  (selfCareCategoryDraft === cat.id
+                                    ? 'bg-emerald-500 text-zinc-950'
+                                    : 'text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                {cat.label}
+                              </button>
+                            ))}
                           </div>
+                        </div>
 
-                          <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                              Período
-                            </span>
-                            <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-                              {SELFCARE_PERIODS.map((per) => (
-                                <button
-                                  key={'mod_per_' + per.id}
-                                  type="button"
-                                  onClick={() => setSelfCarePeriodDraft(per.id)}
-                                  className={
-                                    'py-1.5 rounded-lg text-[10px] font-bold transition ' +
-                                    (selfCarePeriodDraft === per.id
-                                      ? 'bg-sky-400 text-zinc-950'
-                                      : 'text-zinc-400 hover:text-zinc-200')
-                                  }
-                                >
-                                  {per.label}
-                                </button>
-                              ))}
-                            </div>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                            Período
+                          </span>
+                          <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                            {SELFCARE_PERIODS.map((per) => (
+                              <button
+                                key={'mod_per_' + per.id}
+                                type="button"
+                                onClick={() => setSelfCarePeriodDraft(per.id)}
+                                className={
+                                  'py-1.5 rounded-lg text-[10px] font-bold transition ' +
+                                  (selfCarePeriodDraft === per.id
+                                    ? 'bg-sky-400 text-zinc-950'
+                                    : 'text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                {per.label}
+                              </button>
+                            ))}
                           </div>
                         </div>
 
@@ -14329,10 +14331,16 @@ export default function App() {
                       <h4 className="text-xs font-extrabold text-zinc-100">
                         Rotinas cadastradas ({allRoutines.length})
                       </h4>
-                      {allRoutines.length === 0 ? (
-                        <p className="text-xs text-zinc-400 py-2">Nenhuma rotina cadastrada.</p>
+                      {allRoutines.filter((it) => selfCareCategoryFilter === 'all' || it.category === selfCareCategoryFilter).length === 0 ? (
+                        <p className="text-xs text-zinc-400 py-2">
+                          {allRoutines.length === 0
+                            ? 'Nenhuma rotina cadastrada.'
+                            : 'Nenhuma rotina nesta categoria.'}
+                        </p>
                       ) : (
-                        allRoutines.map((it) => {
+                        allRoutines
+                          .filter((it) => selfCareCategoryFilter === 'all' || it.category === selfCareCategoryFilter)
+                          .map((it) => {
                           const catObj =
                             SELFCARE_CATEGORIES.find((c) => c.id === it.category) ||
                             SELFCARE_CATEGORIES[0];
@@ -14411,7 +14419,7 @@ export default function App() {
                           }}
                           className="px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold transition"
                         >
-                          {showSelfCareProductForm ? 'Fechar' : '+ Produto'}
+                          {showSelfCareProductForm ? 'Fechar' : 'Novo produto'}
                         </button>
                       </div>
 
@@ -14562,7 +14570,7 @@ export default function App() {
 
                       {allProducts.length === 0 ? (
                         <p className="text-xs text-zinc-400 py-3 text-center">
-                          Nenhum produto cadastrado. Toque em "+ Produto" para registrar seu estoque.
+                          Nenhum produto cadastrado. Toque em "Novo produto" para registrar seu estoque.
                         </p>
                       ) : (
                         <div className="space-y-2 pt-1">
