@@ -22298,13 +22298,13 @@ export default function App() {
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-zinc-400 truncate">
+                        <p className="text-[11px] text-zinc-400 leading-snug">
                           {isFastingActive
                             ? remainingMs === 0
                               ? `Meta de ${fastHours}h concluída`
                               : `Em jejum • Restam ${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m`
                             : !isEnabled && completedDates.length === 0
-                            ? 'Opcional • Protocolo 16:8 ou personalizado'
+                            ? 'Protocolo 16:8 ou personalizado'
                             : `Janela alimentar • ${doneLast7}/7 dias na semana`}
                         </p>
                       </div>
@@ -22326,14 +22326,14 @@ export default function App() {
                         onClick={() => {
                           updateFastingState({ enabled: !isEnabled });
                         }}
-                        className="w-full py-2.5 px-3 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
+                        className="w-full py-2.5 px-3 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2.5 text-left transition"
                       >
                         <div className="min-w-0">
-                          <span className="text-xs font-bold text-zinc-100 block truncate">
+                          <span className="text-xs font-bold text-zinc-100 block">
                             Exibir na aba Hoje
                           </span>
-                          <span className="text-[10px] text-zinc-400 block truncate">
-                            Mostra o card de jejum na tela inicial sem travar refeições ou água
+                          <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                            Mostra o atalho de jejum na tela inicial
                           </span>
                         </div>
                         <span
