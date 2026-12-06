@@ -802,6 +802,83 @@ const renderSelfCareProductIcon = (iconType, className = 'w-4 h-4') => {
 
 const normalizeSelfCarePeriod = (p) => (p === 'night' ? 'night' : 'morning');
 
+const playSelfCareStepSound = (muted = false) => {
+  if (muted) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.065);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.085);
+    setTimeout(() => {
+      try { ctx.close(); } catch {}
+    }, 180);
+  } catch {}
+};
+
+const playSelfCareCompleteSound = (muted = false) => {
+  if (muted) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 -> E5 -> G5 -> C6
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.065;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.1, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.25);
+    });
+    setTimeout(() => {
+      try { ctx.close(); } catch {}
+    }, 650);
+  } catch {}
+};
+
+const applyGenericDateMask = (raw) => {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+};
+
+const parseBrGenericDateToIso = (brStr) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(brStr || '').trim());
+  if (!m) return '';
+  const dd = Number(m[1]);
+  const mm = Number(m[2]);
+  const yyyy = Number(m[3]);
+  if (yyyy < 1950 || yyyy > 2100 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+  const dt = new Date(yyyy, mm - 1, dd);
+  if (dt.getFullYear() !== yyyy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return '';
+  return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+};
+
+const formatIsoGenericDateToBr = (isoStr) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoStr || '').trim());
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
 const applySelfCareTimeMask = (raw) => {
   const digits = String(raw || '').replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) return digits;
@@ -4292,6 +4369,7 @@ export default function App() {
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [showSelfCarePanel, setShowSelfCarePanel] = useState(false);
+  const [showUpcomingSelfCare, setShowUpcomingSelfCare] = useState(false);
   const [selfCareModuleOpen, setSelfCareModuleOpen] = useState(false);
   const [selfCareSubTab, setSelfCareSubTab] = useState('routines');
   const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
@@ -8147,6 +8225,7 @@ export default function App() {
     setShowScheduleEditor(false);
     setShowAmbientPanel(false);
     setShowSelfCarePanel(false);
+    setShowUpcomingSelfCare(false);
     setShowSelfCareManager(false);
     setEditingSelfCareId(null);
     setShowSelfCareProductForm(false);
@@ -8159,14 +8238,7 @@ export default function App() {
     setCalendarOpen(false);
   }, []);
 
-  const isFirstTabRenderRef = React.useRef(true);
-  useEffect(() => {
-    if (isFirstTabRenderRef.current) {
-      isFirstTabRenderRef.current = false;
-      return;
-    }
-    collapseAllExpandablePanels();
-  }, [activeTab, todaySubTab, tasksSectionMode, nutritionSubTab, workoutSubTab, alarmSubTab, collapseAllExpandablePanels]);
+
 
   useEffect(() => {
     const onAppBackgroundCollapse = () => {
@@ -11673,12 +11745,14 @@ export default function App() {
     const parsedPrice = parseFloat(String(scProdPriceDraft || '').replace(',', '.'));
     const cleanPrice =
       Number.isFinite(parsedPrice) && parsedPrice >= 0 ? Math.min(parsedPrice, 999999) : 0;
-    const cleanOpened = /^\d{4}-\d{2}-\d{2}$/.test(String(scProdOpenedDraft || '').trim())
-      ? String(scProdOpenedDraft).trim()
-      : '';
-    const cleanExpiry = /^\d{4}-\d{2}-\d{2}$/.test(String(scProdExpiryDraft || '').trim())
-      ? String(scProdExpiryDraft).trim()
-      : '';
+    const rawOpened = String(scProdOpenedDraft || '').trim();
+    const cleanOpened = /^\d{4}-\d{2}-\d{2}$/.test(rawOpened)
+      ? rawOpened
+      : parseBrGenericDateToIso(rawOpened);
+    const rawExpiry = String(scProdExpiryDraft || '').trim();
+    const cleanExpiry = /^\d{4}-\d{2}-\d{2}$/.test(rawExpiry)
+      ? rawExpiry
+      : parseBrGenericDateToIso(rawExpiry);
     const cleanPao = clampRange(parseInt(String(scProdPaoDraft || '0'), 10) || 0, 0, 60, 0);
     const cleanNote = String(scProdNoteDraft || '').trim().slice(0, 90);
 
@@ -11749,8 +11823,8 @@ export default function App() {
     setScProdUnitDraft(prod.unit || 'ml');
     setScProdMinQtyDraft(String(prod.lowStockThreshold ?? 0));
     setScProdPriceDraft(prod.price ? String(prod.price) : '');
-    setScProdOpenedDraft(prod.openedDate || '');
-    setScProdExpiryDraft(prod.expiryDate || '');
+    setScProdOpenedDraft(prod.openedDate ? formatIsoGenericDateToBr(prod.openedDate) : '');
+    setScProdExpiryDraft(prod.expiryDate ? formatIsoGenericDateToBr(prod.expiryDate) : '');
     setScProdPaoDraft(prod.paoMonths ? String(prod.paoMonths) : '');
     setScProdNoteDraft(prod.note || '');
     setShowSelfCareProductForm(true);
@@ -11800,6 +11874,12 @@ export default function App() {
 
   const handleToggleSelfCareDoneToday = (itemId) => {
     const todayKey = getTodayKey();
+    const curDoneList = Array.isArray(state.selfCareLogs?.[todayKey])
+      ? state.selfCareLogs[todayKey]
+      : [];
+    if (!curDoneList.includes(itemId)) {
+      playSelfCareCompleteSound(soundMuted);
+    }
     setState((prev) => {
       const logs = prev.selfCareLogs && typeof prev.selfCareLogs === 'object' ? prev.selfCareLogs : {};
       const dayDoneList = Array.isArray(logs[todayKey]) ? logs[todayKey] : [];
@@ -11870,6 +11950,22 @@ export default function App() {
   const handleToggleSelfCareStepToday = (item, stepIdx) => {
     if (!item) return;
     const todayKey = getTodayKey();
+    const allProdsNow = Array.isArray(state.selfCareProducts) ? state.selfCareProducts : [];
+    const normStepsNow = normalizeSelfCareSteps(item, allProdsNow);
+    const wasDoneNow = Array.isArray(state.selfCareLogs?.[todayKey]) && state.selfCareLogs[todayKey].includes(item.id);
+    const curStepsNow = wasDoneNow
+      ? normStepsNow.map((_, idx) => idx)
+      : Array.isArray(state.selfCareStepLogs?.[todayKey]?.[item.id])
+      ? state.selfCareStepLogs[todayKey][item.id]
+      : [];
+    if (!curStepsNow.includes(stepIdx)) {
+      const willCompleteAll = normStepsNow.length > 0 && curStepsNow.length + 1 >= normStepsNow.length;
+      if (willCompleteAll) {
+        playSelfCareCompleteSound(soundMuted);
+      } else {
+        playSelfCareStepSound(soundMuted);
+      }
+    }
     setState((prev) => {
       const allProds = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
       const normSteps = normalizeSelfCareSteps(item, allProds);
@@ -14168,10 +14264,6 @@ export default function App() {
                       key={'sc_tab_' + id}
                       type="button"
                       onClick={() => {
-                        if (id !== 'routines') {
-                          setShowSelfCareManager(false);
-                          resetSelfCareDraftForm();
-                        }
                         setSelfCareMenuOpenId(null);
                         setSelfCareSubTab(id);
                       }}
@@ -14250,41 +14342,41 @@ export default function App() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-3 gap-1 pt-0.5">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <div className="min-w-0">
-                              <span className="text-xs font-extrabold text-zinc-100 tabular-nums block leading-none">
+                        <div className="grid grid-cols-3 gap-1.5 pt-1">
+                          <div className="flex flex-col items-center text-center bg-zinc-950/60 border border-zinc-800/60 rounded-xl py-1.5 px-1">
+                            <div className="flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <span className="text-xs font-extrabold text-zinc-100 tabular-nums leading-none">
                                 {doneTodayCount}
                               </span>
-                              <span className="text-[9px] text-zinc-400 block truncate mt-0.5">
-                                Concluída
-                              </span>
                             </div>
+                            <span className="text-[9px] text-zinc-400 mt-1 leading-none">
+                              Concluída
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                            <div className="min-w-0">
-                              <span className="text-xs font-extrabold text-zinc-100 tabular-nums block leading-none">
+                          <div className="flex flex-col items-center text-center bg-zinc-950/60 border border-zinc-800/60 rounded-xl py-1.5 px-1">
+                            <div className="flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                              <span className="text-xs font-extrabold text-zinc-100 tabular-nums leading-none">
                                 {pendingNotLateCount}
                               </span>
-                              <span className="text-[9px] text-zinc-400 block truncate mt-0.5">
-                                Pendente
-                              </span>
                             </div>
+                            <span className="text-[9px] text-zinc-400 mt-1 leading-none">
+                              Pendente
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                            <div className="min-w-0">
-                              <span className="text-xs font-extrabold text-zinc-100 tabular-nums block leading-none">
+                          <div className="flex flex-col items-center text-center bg-zinc-950/60 border border-zinc-800/60 rounded-xl py-1.5 px-1">
+                            <div className="flex items-center gap-1">
+                              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                              <span className="text-xs font-extrabold text-zinc-100 tabular-nums leading-none">
                                 {lateTodayCount}
                               </span>
-                              <span className="text-[9px] text-zinc-400 block truncate mt-0.5">
-                                Atrasada
-                              </span>
                             </div>
+                            <span className="text-[9px] text-zinc-400 mt-1 leading-none">
+                              Atrasada
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -14383,11 +14475,7 @@ export default function App() {
                             maxLength={48}
                             value={selfCareTitleDraft}
                             onChange={(e) => setSelfCareTitleDraft(e.target.value)}
-                            placeholder={
-                              normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
-                                ? 'Nome personalizado (opcional — padrão: Rotina Noturna)'
-                                : 'Nome personalizado (opcional — padrão: Rotina Diurna)'
-                            }
+                            placeholder="Nome personalizado (opcional)" 
                             className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                           />
 
@@ -14414,79 +14502,56 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2.5 items-end">
-                            <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                                Período
-                              </span>
-                              <div className="h-10 grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
-                                {SELFCARE_PERIODS.map((per) => (
-                                  <button
-                                    key={'mod_per_' + per.id}
-                                    type="button"
-                                    onClick={() => setSelfCarePeriodDraft(per.id)}
-                                    className={
-                                      'h-full rounded-lg text-[11px] font-bold transition ' +
-                                      (normalizeSelfCarePeriod(selfCarePeriodDraft) === per.id
-                                        ? 'bg-sky-400 text-zinc-950'
-                                        : 'text-zinc-400 hover:text-zinc-200')
-                                    }
-                                  >
-                                    {per.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                                Horário
-                              </span>
-                              <div className="h-10 bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-2.5 flex items-center gap-2">
-                                <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                <input
-                                  type="text"
-                                  inputMode="numeric"
-                                  maxLength={5}
-                                  value={selfCareTimeDraft}
-                                  onChange={(e) =>
-                                    setSelfCareTimeDraft(applySelfCareTimeMask(e.target.value))
-                                  }
-                                  placeholder="07:00"
-                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none"
-                                />
-                                {selfCareTimeDraft && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelfCareTimeDraft('')}
-                                    className="text-zinc-500 hover:text-zinc-200 shrink-0"
-                                    title="Limpar horário"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                              Horário (opcional)
+                            </span>
+                            <div className="h-10 bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-3 flex items-center gap-2">
+                              <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={5}
+                                value={selfCareTimeDraft}
+                                onChange={(e) =>
+                                  setSelfCareTimeDraft(applySelfCareTimeMask(e.target.value))
+                                }
+                                placeholder={
+                                  normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
+                                    ? '22:00'
+                                    : '07:00'
+                                }
+                                className="w-full bg-transparent text-xs font-bold text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none"
+                              />
+                              {selfCareTimeDraft && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelfCareTimeDraft('')}
+                                  className="text-zinc-500 hover:text-zinc-200 shrink-0"
+                                  title="Limpar horário"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </div>
 
                           {/* Multi-product & steps builder */}
                           <div className="space-y-2.5 p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800/80">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                                Produtos e etapas da rotina ({selfCareStepsListDraft.length})
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 whitespace-nowrap">
+                                Produtos e etapas ({selfCareStepsListDraft.length})
                               </span>
-                              {allProducts.length === 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelfCareSubTab('products');
-                                    setShowSelfCareProductForm(true);
-                                  }}
-                                  className="text-[10px] font-bold text-emerald-400 hover:underline"
-                                >
-                                  Cadastrar produtos
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelfCareSubTab('products');
+                                  setShowSelfCareProductForm(true);
+                                }}
+                                className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/25 whitespace-nowrap shrink-0 transition"
+                              >
+                                Cadastrar
+                              </button>
                             </div>
 
                             {selfCareStepsListDraft.length > 0 && (
@@ -14679,7 +14744,7 @@ export default function App() {
                                     setSelfCareCustomStepDraft('');
                                   }
                                 }}
-                                placeholder="Ou adicione etapa livre (ex: Lavar rosto)"
+                                placeholder="Etapa livre (ex: Lavar rosto)"
                                 className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                               />
                               <button
@@ -14988,15 +15053,24 @@ export default function App() {
                                       type="button"
                                       onClick={() => handleToggleSelfCareDoneToday(item.id)}
                                       className={
-                                        'px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1 transition ' +
+                                        'px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 transition ' +
                                         (isDone
                                           ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
                                           : isLate
                                           ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                                          : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-emerald-500/40')
+                                          : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:border-emerald-500/40')
                                       }
                                     >
-                                      {isDone && <CheckCircle2 className="w-3.5 h-3.5" />}
+                                      <span
+                                        className={
+                                          'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition ' +
+                                          (isDone
+                                            ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                            : 'bg-zinc-950 border-zinc-600 text-transparent')
+                                        }
+                                      >
+                                        <Check className="w-2.5 h-2.5" />
+                                      </span>
                                       <span>
                                         {isDone ? 'Concluída' : isLate ? 'Atrasada' : 'Concluir'}
                                       </span>
@@ -15033,6 +15107,21 @@ export default function App() {
                                       className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-rose-400"
                                     >
                                       Remover
+                                    </button>
+                                  </div>
+                                )}
+
+                                {steps.length === 0 && allProducts.length > 0 && (
+                                  <div className="pt-2 border-t border-zinc-800/70 flex items-center justify-between gap-2">
+                                    <span className="text-[11px] text-zinc-500">
+                                      Nenhum produto vinculado a esta rotina
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditSelfCareItem(item)}
+                                      className="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-emerald-300 hover:border-emerald-500/40 whitespace-nowrap shrink-0 transition"
+                                    >
+                                      Vincular produtos
                                     </button>
                                   </div>
                                 )}
@@ -15147,17 +15236,25 @@ export default function App() {
                       return (
                         <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Bell className="w-4 h-4 text-emerald-400" />
-                              <h4 className="text-sm font-extrabold text-zinc-100">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Bell className="w-4 h-4 text-emerald-400 shrink-0" />
+                              <h4 className="text-sm font-extrabold text-zinc-100 truncate">
                                 Próximas Rotinas
                               </h4>
+                              <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-[10px] font-bold text-sky-300 tabular-nums shrink-0">
+                                {upcomingPending.length}
+                              </span>
                             </div>
-                            <span className="text-[11px] font-semibold text-sky-300 tabular-nums">
-                              {upcomingPending.length} pendente(s)
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowUpcomingSelfCare((prev) => !prev)}
+                              className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-300 hover:text-zinc-100 transition shrink-0"
+                            >
+                              {showUpcomingSelfCare ? 'Ocultar' : 'Ver'}
+                            </button>
                           </div>
 
+                          {showUpcomingSelfCare && (
                           <div className="p-3.5 rounded-2xl bg-zinc-950/85 border border-zinc-800/80 space-y-3">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
@@ -15233,6 +15330,7 @@ export default function App() {
                               </button>
                             </div>
                           </div>
+                          )}
                         </section>
                       );
                     })()}
@@ -15390,26 +15488,36 @@ export default function App() {
                             placeholder="Nome do produto (ex: Protetor Solar FPS 60)"
                             className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-emerald-500"
                           />
-                          <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="text"
-                              maxLength={36}
-                              value={scProdBrandDraft}
-                              onChange={(e) => setScProdBrandDraft(e.target.value)}
-                              placeholder="Marca (opcional)"
-                              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500"
-                            />
-                            <select
-                              value={scProdCatDraft}
-                              onChange={(e) => setScProdCatDraft(e.target.value)}
-                              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500"
-                            >
+                          <input
+                            type="text"
+                            maxLength={36}
+                            value={scProdBrandDraft}
+                            onChange={(e) => setScProdBrandDraft(e.target.value)}
+                            placeholder="Marca (opcional)"
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500"
+                          />
+
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                              Categoria
+                            </span>
+                            <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                               {SELFCARE_CATEGORIES.map((c) => (
-                                <option key={'pcat_' + c.id} value={c.id}>
+                                <button
+                                  key={'pcat_' + c.id}
+                                  type="button"
+                                  onClick={() => setScProdCatDraft(c.id)}
+                                  className={
+                                    'py-1.5 px-1 rounded-lg text-[10px] font-bold truncate transition ' +
+                                    (scProdCatDraft === c.id
+                                      ? 'bg-emerald-500 text-zinc-950'
+                                      : 'text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
                                   {c.label}
-                                </option>
+                                </button>
                               ))}
-                            </select>
+                            </div>
                           </div>
 
                           <div>
@@ -15475,23 +15583,35 @@ export default function App() {
                           <div className="grid grid-cols-3 gap-2">
                             <div>
                               <label className="text-[10px] text-zinc-400 block mb-1">Abertura</label>
-                              <input
-                                type="date"
-                                value={scProdOpenedDraft}
-                                onChange={(e) => setScProdOpenedDraft(e.target.value)}
-                                style={{ colorScheme: 'dark' }}
-                                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-100 tabular-nums"
-                              />
+                              <div className="bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500 rounded-xl px-2 py-1.5 flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={10}
+                                  value={scProdOpenedDraft}
+                                  onChange={(e) =>
+                                    setScProdOpenedDraft(applyGenericDateMask(e.target.value))
+                                  }
+                                  placeholder="DD/MM/AAAA"
+                                  className="w-full bg-transparent text-[11px] font-semibold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
+                                />
+                              </div>
                             </div>
                             <div>
                               <label className="text-[10px] text-zinc-400 block mb-1">Validade</label>
-                              <input
-                                type="date"
-                                value={scProdExpiryDraft}
-                                onChange={(e) => setScProdExpiryDraft(e.target.value)}
-                                style={{ colorScheme: 'dark' }}
-                                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-100 tabular-nums"
-                              />
+                              <div className="bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500 rounded-xl px-2 py-1.5 flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={10}
+                                  value={scProdExpiryDraft}
+                                  onChange={(e) =>
+                                    setScProdExpiryDraft(applyGenericDateMask(e.target.value))
+                                  }
+                                  placeholder="DD/MM/AAAA"
+                                  className="w-full bg-transparent text-[11px] font-semibold text-zinc-100 placeholder:text-zinc-600 tabular-nums focus:outline-none"
+                                />
+                              </div>
                             </div>
                             <div>
                               <label className="text-[10px] text-zinc-400 block mb-1">PAO (meses)</label>
@@ -15504,7 +15624,7 @@ export default function App() {
                                   setScProdPaoDraft(sanitizeIntMax(e.target.value, 60, 2))
                                 }
                                 placeholder="Ex: 6"
-                                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-zinc-100 tabular-nums"
+                                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500"
                               />
                             </div>
                           </div>
@@ -15538,9 +15658,11 @@ export default function App() {
                       )}
 
                       {allProducts.length === 0 ? (
-                        <p className="text-xs text-zinc-400 py-3 text-center">
-                          Nenhum produto cadastrado. Toque em "Novo produto" para registrar seu estoque.
-                        </p>
+                        !showSelfCareProductForm && (
+                          <p className="text-xs text-zinc-400 py-3 text-center">
+                            Nenhum produto cadastrado. Toque em "Novo produto" para registrar seu estoque.
+                          </p>
+                        )
                       ) : (
                         <div className="space-y-2 pt-1">
                           {allProducts
