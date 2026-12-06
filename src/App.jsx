@@ -4986,7 +4986,6 @@ export default function App() {
   const [restDuration, setRestDuration] = useState(() => state.restDefaultSeconds);
   const [restActive, setRestActive] = useState(false);
   const [showRestEditor, setShowRestEditor] = useState(false);
-  const [showWorkoutRestPanel, setShowWorkoutRestPanel] = useState(false);
   const [editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode] = useState(false);
   const [editTplCustomMuscleIds, setEditTplCustomMuscleIds] = useState({});
 
@@ -8476,7 +8475,6 @@ export default function App() {
     setShowMacrosHelp(false);
     setShowReminderConfig(false);
     setShowRestEditor(false);
-    setShowWorkoutRestPanel(false);
     setShowNewRoutineModal(false);
     setShowExercisePicker(false);
     setShowSessionSetLegend(false);
@@ -23111,178 +23109,166 @@ export default function App() {
             ) : (
               <>
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
                     <Clock className="w-5 h-5 text-amber-400" />
                   </div>
-                  <div className="min-w-0">
+                  <div>
                     <span className="text-[11px] text-zinc-400 block">Descanso</span>
-                    <span className="text-2xl font-bold tabular-nums text-zinc-100 block leading-tight">
+                    <span className="text-2xl font-bold tabular-nums text-zinc-100">
                       {String(Math.floor(restSeconds / 60)).padStart(2, '0')}:
                       {String(restSeconds % 60).padStart(2, '0')}
                     </span>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowWorkoutRestPanel((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
-                >
-                  {showWorkoutRestPanel ? 'Ocultar' : 'Abrir'}
-                </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowRestEditor(!showRestEditor)}
+                    className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0 transition hover:border-zinc-700"
+                  >
+                    {showRestEditor ? 'Fechar' : 'Editar'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (restSeconds === 0) {
+                        setRestSeconds(restDuration);
+                        setRestActive(true);
+                      } else {
+                        setRestActive((prev) => !prev);
+                      }
+                    }}
+                    className={'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition active:scale-95 ' + (
+                      restActive
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-emerald-500 text-zinc-950'
+                    )}
+                  >
+                    {restActive ? (
+                      <>
+                        <Pause className="w-4 h-4" />
+                        <span>Pausar</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4" />
+                        <span>Iniciar</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRestActive(false);
+                      setRestSeconds(restDuration);
+                    }}
+                    title="Resetar cronômetro"
+                    className="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition active:scale-95"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              {showWorkoutRestPanel && (
-                <div className="pt-3 border-t border-zinc-800/80 space-y-3">
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowRestEditor(!showRestEditor)}
-                      className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0 transition hover:border-zinc-700"
-                    >
-                      {showRestEditor ? 'Fechar' : 'Editar'}
-                    </button>
+              <div className="flex flex-wrap gap-1.5">
+                {state.restPresets.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => {
+                      setRestDuration(sec);
+                      setRestSeconds(sec);
+                      setRestActive(true);
+                      setState((prev) => ({ ...prev, restDefaultSeconds: sec }));
+                    }}
+                    className={'px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums border transition ' + (
+                      restDuration === sec
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                    )}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (restSeconds === 0) {
-                          setRestSeconds(restDuration);
-                          setRestActive(true);
-                        } else {
-                          setRestActive((prev) => !prev);
-                        }
-                      }}
-                      className={'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition active:scale-95 ' + (
-                        restActive
-                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          : 'bg-emerald-500 text-zinc-950'
-                      )}
-                    >
-                      {restActive ? (
-                        <>
-                          <Pause className="w-4 h-4" />
-                          <span>Pausar</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-4 h-4" />
-                          <span>Iniciar</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRestActive(false);
-                        setRestSeconds(restDuration);
-                      }}
-                      title="Resetar cronômetro"
-                      className="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition active:scale-95"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {state.restPresets.map((sec) => (
+              {showRestEditor && (
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-zinc-300">
+                      Ajustar tempo atual (s)
+                    </span>
+                    <div className="flex items-center gap-1.5">
                       <button
-                        key={sec}
                         type="button"
                         onClick={() => {
-                          setRestDuration(sec);
-                          setRestSeconds(sec);
-                          setRestActive(true);
-                          setState((prev) => ({ ...prev, restDefaultSeconds: sec }));
+                          const next = clampRange(restSeconds - 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
+                          setRestSeconds(next);
+                          setRestDuration(next);
                         }}
-                        className={'px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums border transition ' + (
-                          restDuration === sec
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                            : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                        )}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
                       >
-                        {sec}s
+                        -15s
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = clampRange(restSeconds + 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
+                          setRestSeconds(next);
+                          setRestDuration(next);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
+                      >
+                        +15s
+                      </button>
+                    </div>
                   </div>
 
-                  {showRestEditor && (
-                    <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-zinc-300">
-                          Ajustar tempo atual (s)
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = clampRange(restSeconds - 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
-                              setRestSeconds(next);
-                              setRestDuration(next);
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
-                          >
-                            -15s
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = clampRange(restSeconds + 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
-                              setRestSeconds(next);
-                              setRestDuration(next);
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
-                          >
-                            +15s
-                          </button>
-                        </div>
-                      </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3} value={customRestSecDraft}
+                      onChange={(e) => setCustomRestSecDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          saveCustomRestDraft(e.currentTarget.value);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="w-24 bg-zinc-900 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveCustomRestDraft(customRestSecDraft)}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
+                    >
+                      + Salvar tempo
+                    </button>
+                  </div>
 
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={3} value={customRestSecDraft}
-                          onChange={(e) => setCustomRestSecDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              saveCustomRestDraft(e.currentTarget.value);
-                              e.currentTarget.blur();
-                            }
-                          }}
-                          className="w-24 bg-zinc-900 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => saveCustomRestDraft(customRestSecDraft)}
-                          className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
+                  {state.restPresets.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {state.restPresets.map((sec) => (
+                        <span
+                          key={sec}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] tabular-nums text-zinc-300"
                         >
-                          + Salvar tempo
-                        </button>
-                      </div>
-
-                      {state.restPresets.length > 1 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {state.restPresets.map((sec) => (
-                            <span
-                              key={sec}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] tabular-nums text-zinc-300"
-                            >
-                              <span>{sec}s</span>
-                              <button
-                                type="button"
-                                onClick={() => removeRestPreset(sec)}
-                                className="text-zinc-500 hover:text-rose-400"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                          <span>{sec}s</span>
+                          <button
+                            type="button"
+                            onClick={() => removeRestPreset(sec)}
+                            className="text-zinc-500 hover:text-rose-400"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>
