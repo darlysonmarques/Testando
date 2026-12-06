@@ -880,6 +880,17 @@ const formatIsoGenericDateToBr = (isoStr) => {
 };
 
 const BIRTHDAY_NOTIF_ID = 998100;
+const SELFCARE_NOTIF_BASE_ID = 997000;
+
+const getSelfCareRoutineNotifIds = (routineId) => {
+  const s = String(routineId || '');
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    hash = ((hash * 31) + s.charCodeAt(i)) % 900;
+  }
+  const base = SELFCARE_NOTIF_BASE_ID + Math.abs(hash) * 10;
+  return [0, 1, 2, 3, 4, 5, 6].map((offset) => base + offset);
+};
 
 const getBirthdayInfoForDate = (profile, dateKey = getTodayKey()) => {
   if (!profile || !profile.birthDateUserSet) return null;
@@ -4407,6 +4418,7 @@ export default function App() {
   const [selfCareProductIdDraft, setSelfCareProductIdDraft] = useState('');
   const [selfCareConsumeAmtDraft, setSelfCareConsumeAmtDraft] = useState('');
   const [selfCarePausedDraft, setSelfCarePausedDraft] = useState(false);
+  const [selfCareReminderDraft, setSelfCareReminderDraft] = useState(false);
   const [showSelfCareProductForm, setShowSelfCareProductForm] = useState(false);
   const [editingSelfCareProductId, setEditingSelfCareProductId] = useState(null);
   const [scProdNameDraft, setScProdNameDraft] = useState('');
@@ -5145,6 +5157,94 @@ export default function App() {
     };
     syncBirthdayNotification();
   }, [state.profile?.birthDate, state.profile?.birthDateUserSet, state.profile?.name]);
+
+  useEffect(() => {
+    const syncSelfCareReminders = async () => {
+      const items = Array.isArray(state.selfCareItems) ? state.selfCareItems : [];
+      const products = Array.isArray(state.selfCareProducts) ? state.selfCareProducts : [];
+      const logsMap =
+        state.selfCareLogs && typeof state.selfCareLogs === 'object' ? state.selfCareLogs : {};
+
+      // Cancel previously scheduled self-care notifications cleanly
+      try {
+        const pending = await LocalNotifications.getPending();
+        const toCancel = (Array.isArray(pending?.notifications) ? pending.notifications : [])
+          .filter(
+            (n) =>
+              n?.extra?.type === 'selfcare_reminder' ||
+              (Number(n?.id) >= SELFCARE_NOTIF_BASE_ID &&
+                Number(n?.id) < SELFCARE_NOTIF_BASE_ID + 10000)
+          )
+          .map((n) => ({ id: n.id }));
+        if (toCancel.length > 0) {
+          await LocalNotifications.cancel({ notifications: toCancel });
+        }
+      } catch {}
+
+      const activeWithReminder = items.filter(
+        (it) =>
+          it &&
+          it.active !== false &&
+          it.reminderEnabled &&
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(String(it.time || '').trim())
+      );
+      if (activeWithReminder.length === 0) return;
+
+      try {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm?.display !== 'granted') return;
+
+        const now = new Date();
+        const notificationsToSchedule = [];
+
+        activeWithReminder.forEach((it) => {
+          const [hh, mm] = String(it.time).split(':').map(Number);
+          const notifIds = getSelfCareRoutineNotifIds(it.id);
+          const steps = normalizeSelfCareSteps(it, products);
+          const bodyText =
+            steps.length > 0
+              ? steps.map((s) => s.label).join(' • ')
+              : it.note
+              ? String(it.note)
+              : 'Hora da sua rotina de autocuidado';
+
+          // Schedule up to the next 7 days on active cycle/weekly/daily days
+          for (let offset = 0; offset < 7; offset++) {
+            const targetDt = new Date(
+              now.getFullYear(),
+              now.getMonth(),
+              now.getDate() + offset,
+              hh,
+              mm,
+              0,
+              0
+            );
+            if (targetDt.getTime() <= now.getTime() + 5000) continue;
+            const dk = getTodayKey(targetDt);
+            const dayDone = Array.isArray(logsMap[dk]) ? logsMap[dk] : [];
+            if (dayDone.includes(it.id)) continue;
+            const schedInfo = evaluateSelfCareItemForDate(it, dk);
+            if (!schedInfo.isScheduled) continue;
+
+            notificationsToSchedule.push({
+              id: notifIds[offset],
+              title: it.title || 'Autocuidado',
+              body: bodyText.slice(0, 120),
+              schedule: { at: targetDt },
+              extra: { type: 'selfcare_reminder', routineId: it.id }
+            });
+          }
+        });
+
+        if (notificationsToSchedule.length > 0) {
+          await LocalNotifications.schedule({
+            notifications: notificationsToSchedule.slice(0, 48)
+          });
+        }
+      } catch {}
+    };
+    syncSelfCareReminders();
+  }, [state.selfCareItems, state.selfCareProducts, state.selfCareLogs]);
 
   const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
@@ -11581,6 +11681,7 @@ export default function App() {
     setSelfCareProductIdDraft('');
     setSelfCareConsumeAmtDraft('');
     setSelfCarePausedDraft(false);
+    setSelfCareReminderDraft(false);
   };
 
   const resetSelfCareProductForm = () => {
@@ -11674,6 +11775,7 @@ export default function App() {
                 cycleStartDate: cleanCycleStart,
                 productId: cleanProductId,
                 consumeAmount: cleanConsumeAmt,
+                reminderEnabled: Boolean(cleanTime && selfCareReminderDraft),
                 active: isActiveRoutine
               }
             : it
@@ -11697,6 +11799,7 @@ export default function App() {
         cycleStartDate: cleanCycleStart,
         productId: cleanProductId,
         consumeAmount: cleanConsumeAmt,
+        reminderEnabled: Boolean(cleanTime && selfCareReminderDraft),
         active: isActiveRoutine
       };
       setState((prev) => ({
@@ -11756,6 +11859,7 @@ export default function App() {
     setSelfCareProductIdDraft(item.productId || '');
     setSelfCareConsumeAmtDraft(item.consumeAmount ? String(item.consumeAmount) : '');
     setSelfCarePausedDraft(item.active === false);
+    setSelfCareReminderDraft(Boolean(item.time && item.reminderEnabled));
     setSelfCareMenuOpenId(null);
     setShowSelfCareManager(true);
   };
@@ -14562,38 +14666,94 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                              Horário (opcional)
-                            </span>
-                            <div className="h-10 bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-3 flex items-center gap-2">
-                              <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                maxLength={5}
-                                value={selfCareTimeDraft}
-                                onChange={(e) =>
-                                  setSelfCareTimeDraft(applySelfCareTimeMask(e.target.value))
-                                }
-                                placeholder={
-                                  normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
-                                    ? '22:00'
-                                    : '07:00'
-                                }
-                                className="w-full bg-transparent text-xs font-bold text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none"
-                              />
-                              {selfCareTimeDraft && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelfCareTimeDraft('')}
-                                  className="text-zinc-500 hover:text-zinc-200 shrink-0"
-                                  title="Limpar horário"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                          <div className="space-y-2">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                                Horário (opcional)
+                              </span>
+                              <div className="h-10 bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-3 flex items-center gap-2">
+                                <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={5}
+                                  value={selfCareTimeDraft}
+                                  onChange={(e) => {
+                                    const masked = applySelfCareTimeMask(e.target.value);
+                                    setSelfCareTimeDraft(masked);
+                                    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(masked)) {
+                                      setSelfCareReminderDraft(true);
+                                    } else if (!masked) {
+                                      setSelfCareReminderDraft(false);
+                                    }
+                                  }}
+                                  placeholder={
+                                    normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
+                                      ? '22:00'
+                                      : '07:00'
+                                  }
+                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none"
+                                />
+                                {selfCareTimeDraft && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelfCareTimeDraft('');
+                                      setSelfCareReminderDraft(false);
+                                    }}
+                                    className="text-zinc-500 hover:text-zinc-200 shrink-0"
+                                    title="Limpar horário"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(selfCareTimeDraft || '').trim())) {
+                                  triggerToast('Defina um horário válido (ex: 07:00) para ativar o lembrete');
+                                  return;
+                                }
+                                const nextVal = !selfCareReminderDraft;
+                                setSelfCareReminderDraft(nextVal);
+                                if (nextVal) {
+                                  try {
+                                    const perm = await LocalNotifications.checkPermissions();
+                                    if (perm?.display !== 'granted') {
+                                      await LocalNotifications.requestPermissions();
+                                    }
+                                  } catch {}
+                                }
+                              }}
+                              className="w-full py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Bell
+                                  className={
+                                    'w-3.5 h-3.5 shrink-0 ' +
+                                    (selfCareReminderDraft && /^([01]\d|2[0-3]):[0-5]\d$/.test(selfCareTimeDraft)
+                                      ? 'text-emerald-400'
+                                      : 'text-zinc-500')
+                                  }
+                                />
+                                <span className="text-xs font-medium text-zinc-200 truncate">
+                                  Notificar no horário
+                                </span>
+                              </div>
+                              <span
+                                className={
+                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                  (selfCareReminderDraft && /^([01]\d|2[0-3]):[0-5]\d$/.test(selfCareTimeDraft)
+                                    ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                    : 'bg-zinc-950 border-zinc-700 text-transparent')
+                                }
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            </button>
                           </div>
 
                           {/* Multi-product & steps builder */}
@@ -15241,7 +15401,11 @@ export default function App() {
 
                                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70 text-[10px] text-zinc-400">
                                   <span className="flex items-center gap-1 tabular-nums">
-                                    <Clock className="w-3 h-3 text-zinc-500" />
+                                    {item.time && item.reminderEnabled ? (
+                                      <Bell className="w-3 h-3 text-emerald-400" />
+                                    ) : (
+                                      <Clock className="w-3 h-3 text-zinc-500" />
+                                    )}
                                     <span>{item.time || periodObj.label}</span>
                                   </span>
                                   <span className="flex items-center gap-1 truncate">
