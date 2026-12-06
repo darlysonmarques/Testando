@@ -4439,6 +4439,11 @@ export default function App() {
   const [scProdPaoDraft, setScProdPaoDraft] = useState('');
   const [scProdNoteDraft, setScProdNoteDraft] = useState('');
   const [selfCareNoteFilter, setSelfCareNoteFilter] = useState('');
+  const [selfCareStatsMonth, setSelfCareStatsMonth] = useState(() => {
+    const n = new Date();
+    return { year: n.getFullYear(), month: n.getMonth() };
+  });
+  const [selfCareStatsSelectedDay, setSelfCareStatsSelectedDay] = useState(() => getTodayKey());
   const [showSelfCareManager, setShowSelfCareManager] = useState(false);
   const [selfCareCategoryFilter, setSelfCareCategoryFilter] = useState('all');
   const [editingSelfCareId, setEditingSelfCareId] = useState(null);
@@ -15995,9 +16000,64 @@ export default function App() {
                       )}
                     </section>
                   </div>
-                )}
+                  );
+                })()}
 
-                {selfCareSubTab === 'stats' && (
+                {selfCareSubTab === 'stats' && (() => {
+                  const stYear = selfCareStatsMonth.year;
+                  const stMonth = selfCareStatsMonth.month;
+                  const firstDow = new Date(stYear, stMonth, 1).getDay();
+                  const daysCount = new Date(stYear, stMonth + 1, 0).getDate();
+                  const monthCells = [];
+                  for (let i = 0; i < firstDow; i++) monthCells.push(null);
+                  for (let d = 1; d <= daysCount; d++) monthCells.push(d);
+
+                  const evaluateDayConsistency = (dk) => {
+                    const sched = allRoutines.filter(
+                      (it) => evaluateSelfCareItemForDate(it, dk).isScheduled
+                    );
+                    const doneArr = Array.isArray(logsMap[dk]) ? logsMap[dk] : [];
+                    const daySteps =
+                      stepLogsMap[dk] && typeof stepLogsMap[dk] === 'object' ? stepLogsMap[dk] : {};
+                    const doneCount = sched.filter((it) => doneArr.includes(it.id)).length;
+                    const anyStepChecked = Object.values(daySteps).some(
+                      (arr) => Array.isArray(arr) && arr.length > 0
+                    );
+
+                    if (sched.length === 0) {
+                      if (doneCount > 0 || anyStepChecked) {
+                        return { status: 'done', label: 'Feito', doneCount, schedCount: sched.length };
+                      }
+                      return { status: 'off', label: 'Sem rotina', doneCount: 0, schedCount: 0 };
+                    }
+                    if (doneCount >= sched.length) {
+                      return { status: 'done', label: 'Feito', doneCount, schedCount: sched.length };
+                    }
+                    if (doneCount > 0 || anyStepChecked) {
+                      return { status: 'partial', label: 'Parcial', doneCount, schedCount: sched.length };
+                    }
+                    return { status: 'missed', label: 'Não feito', doneCount: 0, schedCount: sched.length };
+                  };
+
+                  let monthDoneDays = 0;
+                  let monthActiveDays = 0;
+                  for (let d = 1; d <= daysCount; d++) {
+                    const dk = `${stYear}-${String(stMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    const ev = evaluateDayConsistency(dk);
+                    if (ev.status !== 'off') {
+                      monthActiveDays += 1;
+                      if (ev.status === 'done') monthDoneDays += 1;
+                    }
+                  }
+                  const monthConsistencyPct =
+                    monthActiveDays > 0 ? Math.round((monthDoneDays / monthActiveDays) * 100) : 0;
+
+                  const selConsistency = evaluateDayConsistency(selfCareStatsSelectedDay);
+                  const selParts = String(selfCareStatsSelectedDay || '').split('-');
+                  const selBrDate =
+                    selParts.length === 3 ? `${selParts[2]}/${selParts[1]}/${selParts[0]}` : '';
+
+                  return (
                   <div className="space-y-4">
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
                       <h4 className="text-xs font-extrabold text-zinc-100">
@@ -16022,6 +16082,132 @@ export default function App() {
                           </span>
                           <span className="text-[10px] text-zinc-400">Produtos</span>
                         </div>
+                      </div>
+                    </section>
+
+                    {/* Calendário de Consistência */}
+                    <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-extrabold text-zinc-100 truncate">
+                            Calendário de Consistência
+                          </h4>
+                          <p className="text-[10px] text-zinc-400 tabular-nums">
+                            {monthConsistencyPct}% concluído no mês
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0 text-[10px] text-zinc-400">
+                          <span className="flex items-center gap-1 whitespace-nowrap">
+                            <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
+                            <span>Feito</span>
+                          </span>
+                          <span className="flex items-center gap-1 whitespace-nowrap">
+                            <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />
+                            <span>Parcial</span>
+                          </span>
+                          <span className="flex items-center gap-1 whitespace-nowrap">
+                            <span className="w-2 h-2 rounded-full bg-zinc-600 inline-block" />
+                            <span>Não feito</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-2.5 py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nxt = new Date(stYear, stMonth - 1, 1);
+                            setSelfCareStatsMonth({ year: nxt.getFullYear(), month: nxt.getMonth() });
+                          }}
+                          className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-100 transition"
+                          title="Mês anterior"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="text-xs font-bold text-zinc-100 tabular-nums">
+                          {MONTHS_PT[stMonth]} de {stYear}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nxt = new Date(stYear, stMonth + 1, 1);
+                            setSelfCareStatsMonth({ year: nxt.getFullYear(), month: nxt.getMonth() });
+                          }}
+                          className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-100 transition"
+                          title="Próximo mês"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1 text-center">
+                        {DAYS_SHORT.map((dw) => (
+                          <span
+                            key={'sc_dw_' + dw}
+                            className="text-[10px] font-bold text-zinc-500 py-1"
+                          >
+                            {dw}
+                          </span>
+                        ))}
+                        {monthCells.map((dayNum, idx) => {
+                          if (!dayNum) {
+                            return <div key={'sc_empty_' + idx} className="h-8" />;
+                          }
+                          const dk = `${stYear}-${String(stMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                          const ev = evaluateDayConsistency(dk);
+                          const isSelected = selfCareStatsSelectedDay === dk;
+                          const isToday = dk === todayKey;
+
+                          const cellTone =
+                            ev.status === 'done'
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 font-extrabold'
+                              : ev.status === 'partial'
+                              ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 font-extrabold'
+                              : ev.status === 'missed'
+                              ? 'bg-zinc-900 border-zinc-800 text-zinc-400 font-semibold'
+                              : 'bg-zinc-950/60 border-zinc-900 text-zinc-600 font-medium';
+
+                          return (
+                            <button
+                              key={'sc_day_' + dk}
+                              type="button"
+                              onClick={() => setSelfCareStatsSelectedDay(dk)}
+                              className={
+                                'h-8 rounded-xl border text-xs tabular-nums flex items-center justify-center transition ' +
+                                cellTone +
+                                (isSelected ? ' ring-2 ring-emerald-400/70' : '') +
+                                (isToday && !isSelected ? ' border-zinc-500' : '')
+                              }
+                            >
+                              {dayNum}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="p-2.5 rounded-2xl bg-zinc-950/85 border border-zinc-800/80 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-zinc-100 tabular-nums">
+                            {selBrDate}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 truncate">
+                            {selConsistency.schedCount > 0
+                              ? `${selConsistency.doneCount} de ${selConsistency.schedCount} rotina(s) concluída(s)`
+                              : 'Nenhuma rotina programada neste dia'}
+                          </p>
+                        </div>
+                        <span
+                          className={
+                            'px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ' +
+                            (selConsistency.status === 'done'
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : selConsistency.status === 'partial'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                              : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                          }
+                        >
+                          {selConsistency.label}
+                        </span>
                       </div>
                     </section>
 
