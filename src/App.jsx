@@ -8042,7 +8042,6 @@ export default function App() {
     setEditingSelfCareId(null);
     setShowSelfCareProductForm(false);
     setEditingSelfCareProductId(null);
-    setSelfCareModuleOpen(false);
     setShowAppSettingsPanel(false);
     setShowPermissionsDrawer(false);
     setShowAvatarViewer(false);
@@ -13770,7 +13769,13 @@ export default function App() {
                   <button
                     key={'sc_tab_' + tab.id}
                     type="button"
-                    onClick={() => setSelfCareSubTab(tab.id)}
+                    onClick={() => {
+                      if (tab.id !== 'routines') {
+                        setShowSelfCareManager(false);
+                        resetSelfCareDraftForm();
+                      }
+                      setSelfCareSubTab(tab.id);
+                    }}
                     className={
                       'py-2 px-1.5 rounded-xl text-[11px] font-bold border truncate transition ' +
                       (selfCareSubTab === tab.id
@@ -14019,22 +14024,45 @@ export default function App() {
                 {selfCareSubTab === 'routines' && (
                   <div className="space-y-4">
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <h4 className="text-xs font-extrabold text-zinc-100">
                           {editingSelfCareId ? 'Editar rotina' : 'Nova rotina'}
                         </h4>
-                        {editingSelfCareId && (
+                        <div className="flex items-center gap-2">
+                          {editingSelfCareId && (
+                            <button
+                              type="button"
+                              onClick={resetSelfCareDraftForm}
+                              className="text-[11px] text-zinc-400 hover:text-zinc-200"
+                            >
+                              Cancelar
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={resetSelfCareDraftForm}
-                            className="text-[11px] text-zinc-400 hover:text-zinc-200"
+                            onClick={() => {
+                              if (showSelfCareManager) {
+                                setShowSelfCareManager(false);
+                                resetSelfCareDraftForm();
+                              } else {
+                                resetSelfCareDraftForm();
+                                setShowSelfCareManager(true);
+                              }
+                            }}
+                            className={
+                              'px-3 py-1.5 rounded-xl text-xs font-bold border transition ' +
+                              (showSelfCareManager
+                                ? 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:text-zinc-100'
+                                : 'bg-emerald-500 text-zinc-950 border-emerald-400 font-extrabold')
+                            }
                           >
-                            Cancelar
+                            {showSelfCareManager ? 'Ocultar' : '+ Nova rotina'}
                           </button>
-                        )}
+                        </div>
                       </div>
 
-                      <form onSubmit={handleSaveSelfCareItem} className="space-y-3">
+                      {showSelfCareManager && (
+                      <form onSubmit={handleSaveSelfCareItem} className="space-y-3 pt-1">
                         <input
                           type="text"
                           maxLength={48}
@@ -14267,15 +14295,25 @@ export default function App() {
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                         />
 
-                        <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={selfCarePausedDraft}
-                            onChange={(e) => setSelfCarePausedDraft(e.target.checked)}
-                            className="accent-emerald-500 rounded"
-                          />
-                          <span>Pausar rotina temporariamente</span>
-                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setSelfCarePausedDraft((prev) => !prev)}
+                          className="w-full py-2 px-3 rounded-2xl bg-zinc-950/80 border border-zinc-800/80 flex items-center justify-between gap-2 text-left transition hover:border-zinc-700"
+                        >
+                          <span className="text-xs font-medium text-zinc-200">
+                            Pausar rotina temporariamente
+                          </span>
+                          <span
+                            className={
+                              'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                              (selfCarePausedDraft
+                                ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                : 'bg-zinc-900 border-zinc-700 text-transparent')
+                            }
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        </button>
 
                         <button
                           type="submit"
@@ -14284,6 +14322,7 @@ export default function App() {
                           {editingSelfCareId ? 'Salvar alterações' : 'Adicionar rotina'}
                         </button>
                       </form>
+                      )}
                     </section>
 
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-2.5">
