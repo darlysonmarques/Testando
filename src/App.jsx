@@ -72,6 +72,7 @@ import {
   Package,
   BarChart3,
   MoreVertical,
+  ChevronUp,
 } from 'lucide-react';
 
 const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.5' }) => {
@@ -746,9 +747,102 @@ const getProductAlertInfo = (prod, todayKey = getTodayKey()) => {
 
 const SELFCARE_PERIODS = [
   { id: 'morning', label: 'Manhã' },
-  { id: 'night', label: 'Noite' },
-  { id: 'any', label: 'Livre' }
+  { id: 'night', label: 'Noite' }
 ];
+
+const SELFCARE_PRODUCT_TYPES = [
+  {
+    id: 'sunscreen',
+    label: 'Protetor',
+    badge: 'text-amber-300 bg-amber-500/15 border-amber-500/35'
+  },
+  {
+    id: 'moisturizer',
+    label: 'Hidratante',
+    badge: 'text-sky-300 bg-sky-500/15 border-sky-500/35'
+  },
+  {
+    id: 'serum',
+    label: 'Sérum',
+    badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35'
+  },
+  {
+    id: 'cleanser',
+    label: 'Limpeza',
+    badge: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/35'
+  },
+  {
+    id: 'hair',
+    label: 'Capilar',
+    badge: 'text-violet-300 bg-violet-500/15 border-violet-500/35'
+  },
+  {
+    id: 'other',
+    label: 'Outro',
+    badge: 'text-zinc-300 bg-zinc-800/80 border-zinc-700'
+  }
+];
+
+const renderSelfCareProductIcon = (iconType, className = 'w-4 h-4') => {
+  switch (iconType) {
+    case 'sunscreen':
+      return <Sun className={className} />;
+    case 'moisturizer':
+      return <Droplets className={className} />;
+    case 'serum':
+      return <Sparkles className={className} />;
+    case 'cleanser':
+      return <Waves className={className} />;
+    case 'hair':
+      return <Wind className={className} />;
+    default:
+      return <Package className={className} />;
+  }
+};
+
+const normalizeSelfCarePeriod = (p) => (p === 'night' ? 'night' : 'morning');
+
+const applySelfCareTimeMask = (raw) => {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  let hh = digits.slice(0, 2);
+  let mm = digits.slice(2, 4);
+  if (Number(hh) > 23) hh = '23';
+  if (mm.length === 2 && Number(mm) > 59) mm = '59';
+  return `${hh}:${mm}`;
+};
+
+const normalizeSelfCareSteps = (item, allProducts = []) => {
+  if (!item) return [];
+  const rawSteps = Array.isArray(item.steps) ? item.steps : [];
+  if (rawSteps.length > 0) {
+    return rawSteps
+      .map((st, idx) => {
+        if (typeof st === 'string') {
+          const clean = st.trim();
+          return clean
+            ? { id: `st_${idx}`, label: clean, productId: '', consumeAmount: 0 }
+            : null;
+        }
+        if (st && typeof st === 'object') {
+          const prod = st.productId
+            ? allProducts.find((p) => p.id === st.productId)
+            : null;
+          const label = String(st.label || prod?.name || '').trim();
+          if (!label) return null;
+          return {
+            id: st.id || `st_${idx}`,
+            label,
+            productId: st.productId || '',
+            consumeAmount: Number(st.consumeAmount) || 0
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }
+  return [];
+};
 
 const parseLocalDateKey = (dateKeyStr) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKeyStr ?? '').trim());
@@ -4201,7 +4295,8 @@ export default function App() {
   const [selfCareModuleOpen, setSelfCareModuleOpen] = useState(false);
   const [selfCareSubTab, setSelfCareSubTab] = useState('routines');
   const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
-  const [selfCareStepsDraft, setSelfCareStepsDraft] = useState('');
+  const [selfCareStepsListDraft, setSelfCareStepsListDraft] = useState([]);
+  const [selfCareCustomStepDraft, setSelfCareCustomStepDraft] = useState('');
   const [selfCareMenuOpenId, setSelfCareMenuOpenId] = useState(null);
   const [selfCareProductIdDraft, setSelfCareProductIdDraft] = useState('');
   const [selfCareConsumeAmtDraft, setSelfCareConsumeAmtDraft] = useState('');
@@ -4211,6 +4306,7 @@ export default function App() {
   const [scProdNameDraft, setScProdNameDraft] = useState('');
   const [scProdBrandDraft, setScProdBrandDraft] = useState('');
   const [scProdCatDraft, setScProdCatDraft] = useState('skincare');
+  const [scProdIconTypeDraft, setScProdIconTypeDraft] = useState('serum');
   const [scProdQtyDraft, setScProdQtyDraft] = useState('100');
   const [scProdUnitDraft, setScProdUnitDraft] = useState('ml');
   const [scProdMinQtyDraft, setScProdMinQtyDraft] = useState('20');
@@ -11373,7 +11469,8 @@ export default function App() {
     setSelfCareCycleOffDraft('2');
     setSelfCareCycleStartDraft(getTodayKey());
     setSelfCareTimeDraft('');
-    setSelfCareStepsDraft('');
+    setSelfCareStepsListDraft([]);
+    setSelfCareCustomStepDraft('');
     setSelfCareProductIdDraft('');
     setSelfCareConsumeAmtDraft('');
     setSelfCarePausedDraft(false);
@@ -11384,6 +11481,7 @@ export default function App() {
     setScProdNameDraft('');
     setScProdBrandDraft('');
     setScProdCatDraft('skincare');
+    setScProdIconTypeDraft('serum');
     setScProdQtyDraft('100');
     setScProdUnitDraft('ml');
     setScProdMinQtyDraft('20');
@@ -11396,17 +11494,12 @@ export default function App() {
 
   const handleSaveSelfCareItem = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    const cleanTitle = String(selfCareTitleDraft || '').trim().slice(0, 48);
-    if (!cleanTitle) {
-      triggerToast('Digite o nome do cuidado ou produto');
-      return;
-    }
+    const cleanPeriod = normalizeSelfCarePeriod(selfCarePeriodDraft);
+    const defaultTitle = cleanPeriod === 'night' ? 'Rotina Noturna' : 'Rotina Diurna';
+    const cleanTitle = String(selfCareTitleDraft || '').trim().slice(0, 48) || defaultTitle;
     const cleanCat = SELFCARE_CATEGORIES.some((c) => c.id === selfCareCategoryDraft)
       ? selfCareCategoryDraft
       : 'skincare';
-    const cleanPeriod = SELFCARE_PERIODS.some((p) => p.id === selfCarePeriodDraft)
-      ? selfCarePeriodDraft
-      : 'morning';
     const cleanNote = String(selfCareNoteDraft || '').trim().slice(0, 80);
     const cleanFreq = ['daily', 'weekly', 'cycle'].includes(selfCareFreqTypeDraft)
       ? selfCareFreqTypeDraft
@@ -11420,18 +11513,39 @@ export default function App() {
     const cleanCycleStart = /^\d{4}-\d{2}-\d{2}$/.test(String(selfCareCycleStartDraft || '').trim())
       ? String(selfCareCycleStartDraft).trim()
       : getTodayKey();
-    const parsedConsume = parseFloat(String(selfCareConsumeAmtDraft || '').replace(',', '.'));
-    const cleanConsumeAmt =
-      Number.isFinite(parsedConsume) && parsedConsume > 0 ? Math.min(parsedConsume, 5000) : 0;
-    const cleanProductId = String(selfCareProductIdDraft || '').trim();
     const isActiveRoutine = !selfCarePausedDraft;
     const rawTime = String(selfCareTimeDraft || '').trim();
-    const cleanTime = /^\d{2}:\d{2}$/.test(rawTime) ? rawTime : '';
-    const cleanSteps = String(selfCareStepsDraft || '')
-      .split(/[,\n]+/)
-      .map((s) => s.trim().slice(0, 32))
+    const cleanTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '';
+
+    const cleanSteps = (Array.isArray(selfCareStepsListDraft) ? selfCareStepsListDraft : [])
+      .map((st, idx) => {
+        const lbl = String(st?.label || '').trim().slice(0, 48);
+        if (!lbl) return null;
+        const parsedAmt = parseFloat(String(st?.consumeAmount ?? '').replace(',', '.'));
+        const amt = Number.isFinite(parsedAmt) && parsedAmt > 0 ? Math.min(parsedAmt, 5000) : 0;
+        return {
+          id: st.id || `st_${Date.now()}_${idx}`,
+          label: lbl,
+          productId: String(st.productId || '').trim(),
+          consumeAmount: amt
+        };
+      })
       .filter(Boolean)
-      .slice(0, 8);
+      .slice(0, 12);
+
+    const pendingFreeStep = String(selfCareCustomStepDraft || '').trim().slice(0, 48);
+    if (pendingFreeStep && cleanSteps.length < 12) {
+      cleanSteps.push({
+        id: `st_${Date.now()}_free`,
+        label: pendingFreeStep,
+        productId: '',
+        consumeAmount: 0
+      });
+    }
+
+    const firstLinkedStep = cleanSteps.find((s) => s.productId);
+    const cleanProductId = firstLinkedStep ? firstLinkedStep.productId : '';
+    const cleanConsumeAmt = firstLinkedStep ? firstLinkedStep.consumeAmount : 0;
 
     if (editingSelfCareId) {
       setState((prev) => ({
@@ -11458,7 +11572,7 @@ export default function App() {
             : it
         )
       }));
-      triggerToast('Rotina de autocuidado atualizada');
+      triggerToast('Rotina atualizada');
     } else {
       const newItem = {
         id: 'sc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -11490,12 +11604,40 @@ export default function App() {
 
   const handleEditSelfCareItem = (item) => {
     if (!item) return;
+    const allProds = Array.isArray(state.selfCareProducts) ? state.selfCareProducts : [];
+    const normPeriod = normalizeSelfCarePeriod(item.period);
+    const normSteps = normalizeSelfCareSteps(item, allProds);
+    const fallbackSteps =
+      normSteps.length === 0 && item.productId
+        ? (() => {
+            const p = allProds.find((x) => x.id === item.productId);
+            return p
+              ? [
+                  {
+                    id: 'st_leg_' + p.id,
+                    label: p.name,
+                    productId: p.id,
+                    consumeAmount: Number(item.consumeAmount) || 0
+                  }
+                ]
+              : [];
+          })()
+        : normSteps;
+
     setEditingSelfCareId(item.id);
-    setSelfCareTitleDraft(item.title || '');
+    setSelfCareTitleDraft(
+      item.title === 'Rotina Diurna' || item.title === 'Rotina Noturna' ? '' : item.title || ''
+    );
     setSelfCareCategoryDraft(item.category || 'skincare');
-    setSelfCarePeriodDraft(item.period || 'morning');
+    setSelfCarePeriodDraft(normPeriod);
     setSelfCareTimeDraft(item.time || '');
-    setSelfCareStepsDraft(Array.isArray(item.steps) ? item.steps.join(', ') : '');
+    setSelfCareStepsListDraft(
+      fallbackSteps.map((s) => ({
+        ...s,
+        consumeAmount: s.consumeAmount ? String(s.consumeAmount) : ''
+      }))
+    );
+    setSelfCareCustomStepDraft('');
     setSelfCareNoteDraft(item.note || '');
     setSelfCareFreqTypeDraft(item.freqType || 'daily');
     setSelfCareWeekDaysDraft(
@@ -11551,6 +11693,7 @@ export default function App() {
                   name: cleanName,
                   brand: cleanBrand,
                   category: cleanCat,
+                  iconType: scProdIconTypeDraft || 'serum',
                   quantity: cleanQty,
                   initialQuantity: Math.max(Number(p.initialQuantity) || 0, cleanQty),
                   unit: cleanUnit,
@@ -11571,6 +11714,7 @@ export default function App() {
         name: cleanName,
         brand: cleanBrand,
         category: cleanCat,
+        iconType: scProdIconTypeDraft || 'serum',
         quantity: cleanQty,
         initialQuantity: cleanQty,
         unit: cleanUnit,
@@ -11600,6 +11744,7 @@ export default function App() {
     setScProdNameDraft(prod.name || '');
     setScProdBrandDraft(prod.brand || '');
     setScProdCatDraft(prod.category || 'skincare');
+    setScProdIconTypeDraft(prod.iconType || 'serum');
     setScProdQtyDraft(String(prod.quantity ?? 0));
     setScProdUnitDraft(prod.unit || 'ml');
     setScProdMinQtyDraft(String(prod.lowStockThreshold ?? 0));
@@ -11617,9 +11762,21 @@ export default function App() {
       selfCareProducts: (Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : []).filter(
         (p) => p.id !== prodId
       ),
-      selfCareItems: (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).map((it) =>
-        it.productId === prodId ? { ...it, productId: '', consumeAmount: 0 } : it
-      )
+      selfCareItems: (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).map((it) => {
+        const nextSteps = Array.isArray(it.steps)
+          ? it.steps.map((st) =>
+              st && typeof st === 'object' && st.productId === prodId
+                ? { ...st, productId: '', consumeAmount: 0 }
+                : st
+            )
+          : it.steps;
+        return {
+          ...it,
+          steps: nextSteps,
+          productId: it.productId === prodId ? '' : it.productId,
+          consumeAmount: it.productId === prodId ? 0 : it.consumeAmount
+        };
+      })
     }));
     if (editingSelfCareProductId === prodId) {
       resetSelfCareProductForm();
@@ -11651,34 +11808,48 @@ export default function App() {
         ? dayDoneList.filter((id) => id !== itemId)
         : [...dayDoneList, itemId];
 
-      const routineObj = (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).find(
-        (it) => it.id === itemId
-      );
-      const consumeAmt = Number(routineObj?.consumeAmount) || 0;
-      const linkedProdId = routineObj?.productId || '';
-      let nextProducts = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
-
-      if (linkedProdId && consumeAmt > 0) {
-        nextProducts = nextProducts.map((p) => {
-          if (p.id !== linkedProdId) return p;
-          const curQty = Number(p.quantity) || 0;
-          const updatedQty = alreadyDone
-            ? Math.min(99999, Number((curQty + consumeAmt).toFixed(2)))
-            : Math.max(0, Number((curQty - consumeAmt).toFixed(2)));
-          return { ...p, quantity: updatedQty };
-        });
-      }
-
       const stepLogs =
         prev.selfCareStepLogs && typeof prev.selfCareStepLogs === 'object'
           ? prev.selfCareStepLogs
           : {};
       const dayStepMap =
         stepLogs[todayKey] && typeof stepLogs[todayKey] === 'object' ? stepLogs[todayKey] : {};
-      const routineSteps = Array.isArray(routineObj?.steps) ? routineObj.steps : [];
+      const prevCheckedSteps = Array.isArray(dayStepMap[itemId]) ? dayStepMap[itemId] : [];
+
+      const allProds = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
+      const routineObj = (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).find(
+        (it) => it.id === itemId
+      );
+      const normSteps = normalizeSelfCareSteps(routineObj, allProds);
+
+      const deltas = {};
+      if (normSteps.length > 0) {
+        normSteps.forEach((st, idx) => {
+          if (!st.productId || !(Number(st.consumeAmount) > 0)) return;
+          const wasChecked = alreadyDone || prevCheckedSteps.includes(idx);
+          if (!alreadyDone && !wasChecked) {
+            deltas[st.productId] = (deltas[st.productId] || 0) - Number(st.consumeAmount);
+          } else if (alreadyDone && wasChecked) {
+            deltas[st.productId] = (deltas[st.productId] || 0) + Number(st.consumeAmount);
+          }
+        });
+      } else if (routineObj?.productId && Number(routineObj?.consumeAmount) > 0) {
+        deltas[routineObj.productId] = alreadyDone
+          ? Number(routineObj.consumeAmount)
+          : -Number(routineObj.consumeAmount);
+      }
+
+      const nextProducts = allProds.map((p) => {
+        const d = deltas[p.id];
+        if (!d) return p;
+        const curQty = Number(p.quantity) || 0;
+        const updatedQty = Math.min(99999, Math.max(0, Number((curQty + d).toFixed(2))));
+        return { ...p, quantity: updatedQty };
+      });
+
       const nextDayStepMap = {
         ...dayStepMap,
-        [itemId]: alreadyDone ? [] : routineSteps.map((_, idx) => idx)
+        [itemId]: alreadyDone ? [] : normSteps.map((_, idx) => idx)
       };
 
       return {
@@ -11699,48 +11870,50 @@ export default function App() {
   const handleToggleSelfCareStepToday = (item, stepIdx) => {
     if (!item) return;
     const todayKey = getTodayKey();
-    const routineSteps = Array.isArray(item.steps) ? item.steps : [];
     setState((prev) => {
+      const allProds = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
+      const normSteps = normalizeSelfCareSteps(item, allProds);
+      const stepObj = normSteps[stepIdx];
+
       const stepLogs =
         prev.selfCareStepLogs && typeof prev.selfCareStepLogs === 'object'
           ? prev.selfCareStepLogs
           : {};
       const dayStepMap =
         stepLogs[todayKey] && typeof stepLogs[todayKey] === 'object' ? stepLogs[todayKey] : {};
-      const curSteps = Array.isArray(dayStepMap[item.id]) ? dayStepMap[item.id] : [];
+
+      const logs = prev.selfCareLogs && typeof prev.selfCareLogs === 'object' ? prev.selfCareLogs : {};
+      const dayDoneList = Array.isArray(logs[todayKey]) ? logs[todayKey] : [];
+      const wasDone = dayDoneList.includes(item.id);
+
+      const curSteps = wasDone
+        ? normSteps.map((_, idx) => idx)
+        : Array.isArray(dayStepMap[item.id])
+        ? dayStepMap[item.id]
+        : [];
       const hasStep = curSteps.includes(stepIdx);
       const nextSteps = hasStep
         ? curSteps.filter((i) => i !== stepIdx)
         : [...curSteps, stepIdx].sort((a, b) => a - b);
 
-      const logs = prev.selfCareLogs && typeof prev.selfCareLogs === 'object' ? prev.selfCareLogs : {};
-      const dayDoneList = Array.isArray(logs[todayKey]) ? logs[todayKey] : [];
-      const wasDone = dayDoneList.includes(item.id);
-      const allStepsDone = routineSteps.length > 0 && nextSteps.length >= routineSteps.length;
+      const allStepsDone = normSteps.length > 0 && nextSteps.length >= normSteps.length;
+      const nextDayList = allStepsDone
+        ? wasDone
+          ? dayDoneList
+          : [...dayDoneList, item.id]
+        : dayDoneList.filter((id) => id !== item.id);
 
-      let nextDayList = dayDoneList;
-      let nextProducts = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
-      const consumeAmt = Number(item.consumeAmount) || 0;
-      const linkedProdId = item.productId || '';
-
-      if (allStepsDone && !wasDone) {
-        nextDayList = [...dayDoneList, item.id];
-        if (linkedProdId && consumeAmt > 0) {
-          nextProducts = nextProducts.map((p) =>
-            p.id === linkedProdId
-              ? { ...p, quantity: Math.max(0, Number(((Number(p.quantity) || 0) - consumeAmt).toFixed(2))) }
-              : p
-          );
-        }
-      } else if (!allStepsDone && wasDone) {
-        nextDayList = dayDoneList.filter((id) => id !== item.id);
-        if (linkedProdId && consumeAmt > 0) {
-          nextProducts = nextProducts.map((p) =>
-            p.id === linkedProdId
-              ? { ...p, quantity: Math.min(99999, Number(((Number(p.quantity) || 0) + consumeAmt).toFixed(2))) }
-              : p
-          );
-        }
+      let nextProducts = allProds;
+      if (stepObj?.productId && Number(stepObj.consumeAmount) > 0) {
+        const delta = hasStep ? Number(stepObj.consumeAmount) : -Number(stepObj.consumeAmount);
+        nextProducts = allProds.map((p) => {
+          if (p.id !== stepObj.productId) return p;
+          const curQty = Number(p.quantity) || 0;
+          return {
+            ...p,
+            quantity: Math.min(99999, Math.max(0, Number((curQty + delta).toFixed(2))))
+          };
+        });
       }
 
       return {
@@ -13836,9 +14009,13 @@ export default function App() {
         const nextUpcoming = upcomingPending[0] || null;
 
         // Linked products for "Produtos Associados" (fallback to first 4 inventory products)
-        const linkedProdIds = new Set(
-          allRoutines.map((r) => r.productId).filter(Boolean)
-        );
+        const linkedProdIds = new Set();
+        allRoutines.forEach((r) => {
+          if (r.productId) linkedProdIds.add(r.productId);
+          normalizeSelfCareSteps(r, allProducts).forEach((st) => {
+            if (st.productId) linkedProdIds.add(st.productId);
+          });
+        });
         const associatedProducts =
           linkedProdIds.size > 0
             ? allProducts.filter((p) => linkedProdIds.has(p.id)).slice(0, 4)
@@ -14147,7 +14324,7 @@ export default function App() {
                       {showSelfCareManager && (
                         <form
                           onSubmit={handleSaveSelfCareItem}
-                          className="p-3.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-3"
+                          className="p-3.5 rounded-2xl bg-zinc-950/95 border border-zinc-800 space-y-3.5"
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-zinc-200">
@@ -14167,17 +14344,55 @@ export default function App() {
                             )}
                           </div>
 
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                              Tipo de rotina
+                            </span>
+                            <div className="grid grid-cols-2 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                              <button
+                                type="button"
+                                onClick={() => setSelfCarePeriodDraft('morning')}
+                                className={
+                                  'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ' +
+                                  (normalizeSelfCarePeriod(selfCarePeriodDraft) === 'morning'
+                                    ? 'bg-amber-400/20 border border-amber-400/45 text-amber-300'
+                                    : 'text-zinc-400 hover:text-zinc-200 border border-transparent')
+                                }
+                              >
+                                <Sun className="w-3.5 h-3.5 shrink-0" />
+                                <span>Rotina diurna</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSelfCarePeriodDraft('night')}
+                                className={
+                                  'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ' +
+                                  (normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
+                                    ? 'bg-violet-500/20 border border-violet-400/45 text-violet-300'
+                                    : 'text-zinc-400 hover:text-zinc-200 border border-transparent')
+                                }
+                              >
+                                <Moon className="w-3.5 h-3.5 shrink-0" />
+                                <span>Rotina noturna</span>
+                              </button>
+                            </div>
+                          </div>
+
                           <input
                             type="text"
                             maxLength={48}
                             value={selfCareTitleDraft}
                             onChange={(e) => setSelfCareTitleDraft(e.target.value)}
-                            placeholder="Ex: Rotina Matinal, Rotina Noturna, Bioretinol..."
-                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                            placeholder={
+                              normalizeSelfCarePeriod(selfCarePeriodDraft) === 'night'
+                                ? 'Nome personalizado (opcional — padrão: Rotina Noturna)'
+                                : 'Nome personalizado (opcional — padrão: Rotina Diurna)'
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                           />
 
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
                               Categoria
                             </span>
                             <div className="grid grid-cols-4 gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
@@ -14199,20 +14414,20 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-2">
-                            <div className="col-span-2">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                          <div className="grid grid-cols-2 gap-2.5 items-end">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
                                 Período
                               </span>
-                              <div className="grid grid-cols-3 gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                              <div className="h-10 grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
                                 {SELFCARE_PERIODS.map((per) => (
                                   <button
                                     key={'mod_per_' + per.id}
                                     type="button"
                                     onClick={() => setSelfCarePeriodDraft(per.id)}
                                     className={
-                                      'py-1.5 rounded-lg text-[10px] font-bold transition ' +
-                                      (selfCarePeriodDraft === per.id
+                                      'h-full rounded-lg text-[11px] font-bold transition ' +
+                                      (normalizeSelfCarePeriod(selfCarePeriodDraft) === per.id
                                         ? 'bg-sky-400 text-zinc-950'
                                         : 'text-zinc-400 hover:text-zinc-200')
                                     }
@@ -14224,35 +14439,278 @@ export default function App() {
                             </div>
 
                             <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
                                 Horário
                               </span>
+                              <div className="h-10 bg-zinc-900 border border-zinc-800 focus-within:border-emerald-500/60 rounded-xl px-2.5 flex items-center gap-2">
+                                <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={5}
+                                  value={selfCareTimeDraft}
+                                  onChange={(e) =>
+                                    setSelfCareTimeDraft(applySelfCareTimeMask(e.target.value))
+                                  }
+                                  placeholder="07:00"
+                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none"
+                                />
+                                {selfCareTimeDraft && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelfCareTimeDraft('')}
+                                    className="text-zinc-500 hover:text-zinc-200 shrink-0"
+                                    title="Limpar horário"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Multi-product & steps builder */}
+                          <div className="space-y-2.5 p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800/80">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                                Produtos e etapas da rotina ({selfCareStepsListDraft.length})
+                              </span>
+                              {allProducts.length === 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelfCareSubTab('products');
+                                    setShowSelfCareProductForm(true);
+                                  }}
+                                  className="text-[10px] font-bold text-emerald-400 hover:underline"
+                                >
+                                  Cadastrar produtos
+                                </button>
+                              )}
+                            </div>
+
+                            {selfCareStepsListDraft.length > 0 && (
+                              <div className="space-y-1.5">
+                                {selfCareStepsListDraft.map((st, idx) => {
+                                  const linkedP = st.productId
+                                    ? allProducts.find((p) => p.id === st.productId)
+                                    : null;
+                                  const typeObj =
+                                    SELFCARE_PRODUCT_TYPES.find(
+                                      (t) => t.id === (linkedP?.iconType || 'other')
+                                    ) || SELFCARE_PRODUCT_TYPES[5];
+                                  return (
+                                    <div
+                                      key={'draft_st_' + st.id + '_' + idx}
+                                      className="p-2 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                                        <span className="text-[10px] font-extrabold text-zinc-500 tabular-nums w-3.5 shrink-0">
+                                          {idx + 1}.
+                                        </span>
+                                        {linkedP ? (
+                                          <span
+                                            className={
+                                              'w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ' +
+                                              typeObj.badge
+                                            }
+                                          >
+                                            {renderSelfCareProductIcon(linkedP.iconType, 'w-3.5 h-3.5')}
+                                          </span>
+                                        ) : (
+                                          <span className="w-6 h-6 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0">
+                                            <Check className="w-3 h-3" />
+                                          </span>
+                                        )}
+                                        <span className="text-xs font-semibold text-zinc-100 truncate">
+                                          {st.label}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        {linkedP && (
+                                          <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={st.consumeAmount ?? ''}
+                                            onChange={(e) => {
+                                              const val = e.target.value;
+                                              setSelfCareStepsListDraft((prev) =>
+                                                prev.map((x, i2) =>
+                                                  i2 === idx ? { ...x, consumeAmount: val } : x
+                                                )
+                                              );
+                                            }}
+                                            placeholder={linkedP.unit || 'ml'}
+                                            title="Consumo por uso (opcional)"
+                                            className="w-12 bg-zinc-900 border border-zinc-800 rounded-lg px-1.5 py-1 text-[10px] font-bold text-zinc-200 placeholder:text-zinc-500 text-center tabular-nums focus:outline-none focus:border-emerald-500"
+                                          />
+                                        )}
+                                        <button
+                                          type="button"
+                                          disabled={idx === 0}
+                                          onClick={() => {
+                                            if (idx === 0) return;
+                                            setSelfCareStepsListDraft((prev) => {
+                                              const copy = [...prev];
+                                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                              return copy;
+                                            });
+                                          }}
+                                          className="p-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 disabled:opacity-30"
+                                          title="Subir etapa"
+                                        >
+                                          <ChevronUp className="w-3 h-3" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={idx === selfCareStepsListDraft.length - 1}
+                                          onClick={() => {
+                                            if (idx === selfCareStepsListDraft.length - 1) return;
+                                            setSelfCareStepsListDraft((prev) => {
+                                              const copy = [...prev];
+                                              [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+                                              return copy;
+                                            });
+                                          }}
+                                          className="p-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 disabled:opacity-30"
+                                          title="Descer etapa"
+                                        >
+                                          <ChevronDown className="w-3 h-3" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSelfCareStepsListDraft((prev) =>
+                                              prev.filter((_, i2) => i2 !== idx)
+                                            )
+                                          }
+                                          className="p-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400"
+                                          title="Remover etapa"
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {allProducts.length > 0 && (
+                              <div className="space-y-1.5">
+                                <span className="text-[10px] text-zinc-400 block">
+                                  Toque para adicionar produtos do inventário:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {allProducts.map((prod) => {
+                                    const alreadyAdded = selfCareStepsListDraft.some(
+                                      (s) => s.productId === prod.id
+                                    );
+                                    const typeObj =
+                                      SELFCARE_PRODUCT_TYPES.find(
+                                        (t) => t.id === (prod.iconType || 'other')
+                                      ) || SELFCARE_PRODUCT_TYPES[5];
+                                    return (
+                                      <button
+                                        key={'pick_prod_' + prod.id}
+                                        type="button"
+                                        onClick={() => {
+                                          if (selfCareStepsListDraft.length >= 12) {
+                                            triggerToast('Limite de 12 etapas por rotina');
+                                            return;
+                                          }
+                                          setSelfCareStepsListDraft((prev) => [
+                                            ...prev,
+                                            {
+                                              id:
+                                                'st_' +
+                                                Date.now() +
+                                                '_' +
+                                                Math.random().toString(36).slice(2, 5),
+                                              label: prod.name,
+                                              productId: prod.id,
+                                              consumeAmount: ''
+                                            }
+                                          ]);
+                                        }}
+                                        className={
+                                          'px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 transition ' +
+                                          (alreadyAdded
+                                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                            : 'bg-zinc-950 border-zinc-800 text-zinc-200 hover:border-zinc-700')
+                                        }
+                                      >
+                                        <span className={typeObj.badge.split(' ')[0]}>
+                                          {renderSelfCareProductIcon(prod.iconType, 'w-3.5 h-3.5')}
+                                        </span>
+                                        <span className="truncate max-w-[130px]">{prod.name}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-1.5">
                               <input
-                                type="time"
-                                value={selfCareTimeDraft}
-                                onChange={(e) => setSelfCareTimeDraft(e.target.value)}
-                                style={{ colorScheme: 'dark' }}
-                                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500"
+                                type="text"
+                                maxLength={48}
+                                value={selfCareCustomStepDraft}
+                                onChange={(e) => setSelfCareCustomStepDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    const clean = String(selfCareCustomStepDraft || '').trim();
+                                    if (!clean) return;
+                                    if (selfCareStepsListDraft.length >= 12) {
+                                      triggerToast('Limite de 12 etapas por rotina');
+                                      return;
+                                    }
+                                    setSelfCareStepsListDraft((prev) => [
+                                      ...prev,
+                                      {
+                                        id: 'st_' + Date.now() + '_c',
+                                        label: clean,
+                                        productId: '',
+                                        consumeAmount: ''
+                                      }
+                                    ]);
+                                    setSelfCareCustomStepDraft('');
+                                  }
+                                }}
+                                placeholder="Ou adicione etapa livre (ex: Lavar rosto)"
+                                className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                               />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const clean = String(selfCareCustomStepDraft || '').trim();
+                                  if (!clean) return;
+                                  if (selfCareStepsListDraft.length >= 12) {
+                                    triggerToast('Limite de 12 etapas por rotina');
+                                    return;
+                                  }
+                                  setSelfCareStepsListDraft((prev) => [
+                                    ...prev,
+                                    {
+                                      id: 'st_' + Date.now() + '_c',
+                                      label: clean,
+                                      productId: '',
+                                      consumeAmount: ''
+                                    }
+                                  ]);
+                                  setSelfCareCustomStepDraft('');
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-100 shrink-0 transition"
+                              >
+                                Adicionar
+                              </button>
                             </div>
                           </div>
 
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                              Etapas da rotina (opcional, separadas por vírgula)
-                            </span>
-                            <input
-                              type="text"
-                              maxLength={180}
-                              value={selfCareStepsDraft}
-                              onChange={(e) => setSelfCareStepsDraft(e.target.value)}
-                              placeholder="Ex: Limpeza Facial, Hidratação, Protetor Solar"
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/60"
-                            />
-                          </div>
-
-                          <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
                               Frequência
                             </span>
                             <div className="grid grid-cols-3 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
@@ -14381,48 +14839,13 @@ export default function App() {
                             </div>
                           )}
 
-                          {allProducts.length > 0 && (
-                            <div className="grid grid-cols-2 gap-2">
-                              <div>
-                                <label className="text-[10px] text-zinc-400 block mb-1">
-                                  Produto associado
-                                </label>
-                                <select
-                                  value={selfCareProductIdDraft}
-                                  onChange={(e) => setSelfCareProductIdDraft(e.target.value)}
-                                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200"
-                                >
-                                  <option value="">Nenhum</option>
-                                  {allProducts.map((p) => (
-                                    <option key={'opt_p_' + p.id} value={p.id}>
-                                      {p.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="text-[10px] text-zinc-400 block mb-1">
-                                  Consumo por uso
-                                </label>
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  value={selfCareConsumeAmtDraft}
-                                  onChange={(e) => setSelfCareConsumeAmtDraft(e.target.value)}
-                                  placeholder="Ex: 2"
-                                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs font-bold text-zinc-100 tabular-nums"
-                                />
-                              </div>
-                            </div>
-                          )}
-
                           <input
                             type="text"
                             maxLength={80}
                             value={selfCareNoteDraft}
                             onChange={(e) => setSelfCareNoteDraft(e.target.value)}
                             placeholder="Observação rápida (opcional)"
-                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200"
+                            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-500"
                           />
 
                           <button
@@ -14478,28 +14901,31 @@ export default function App() {
                       )}
 
                       {filteredRoutines.length === 0 ? (
-                        <div className="p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/70 text-center space-y-1.5">
-                          <p className="text-xs font-semibold text-zinc-300">
-                            {allRoutines.length === 0
-                              ? 'Nenhuma rotina cadastrada'
-                              : 'Nenhuma rotina ativa hoje neste filtro'}
-                          </p>
-                          <p className="text-[11px] text-zinc-500">
-                            {allRoutines.length === 0
-                              ? 'Toque em "Nova rotina" para criar sua rotina matinal ou noturna.'
-                              : 'Altere o filtro acima ou adicione uma nova rotina.'}
-                          </p>
-                        </div>
+                        !showSelfCareManager && (
+                          <div className="p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/70 text-center space-y-1.5">
+                            <p className="text-xs font-semibold text-zinc-300">
+                              {allRoutines.length === 0
+                                ? 'Nenhuma rotina cadastrada'
+                                : 'Nenhuma rotina ativa hoje neste filtro'}
+                            </p>
+                            <p className="text-[11px] text-zinc-500">
+                              {allRoutines.length === 0
+                                ? 'Toque em "Nova rotina" para criar sua rotina diurna ou noturna.'
+                                : 'Altere o filtro acima ou adicione uma nova rotina.'}
+                            </p>
+                          </div>
+                        )
                       ) : (
                         <div className="space-y-3">
                           {filteredRoutines.map(({ item, evalInfo, isDone, isLate }) => {
                             const catObj =
                               SELFCARE_CATEGORIES.find((c) => c.id === item.category) ||
                               SELFCARE_CATEGORIES[0];
+                            const normPer = normalizeSelfCarePeriod(item.period);
                             const periodObj =
-                              SELFCARE_PERIODS.find((p) => p.id === item.period) ||
+                              SELFCARE_PERIODS.find((p) => p.id === normPer) ||
                               SELFCARE_PERIODS[0];
-                            const steps = Array.isArray(item.steps) ? item.steps : [];
+                            const steps = normalizeSelfCareSteps(item, allProducts);
                             const checkedSteps = Array.isArray(dayStepMap[item.id])
                               ? dayStepMap[item.id]
                               : [];
@@ -14612,33 +15038,51 @@ export default function App() {
                                 )}
 
                                 {steps.length > 0 && (
-                                  <div className="flex flex-wrap gap-2 pt-1 border-t border-zinc-800/70">
-                                    {steps.map((stLabel, sIdx) => {
+                                  <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-800/70">
+                                    {steps.map((stObj, sIdx) => {
                                       const stDone = isDone || checkedSteps.includes(sIdx);
+                                      const linkedProd = stObj.productId
+                                        ? allProducts.find((p) => p.id === stObj.productId)
+                                        : null;
+                                      const typeObj = linkedProd
+                                        ? SELFCARE_PRODUCT_TYPES.find(
+                                            (t) => t.id === (linkedProd.iconType || 'other')
+                                          ) || SELFCARE_PRODUCT_TYPES[5]
+                                        : null;
                                       return (
                                         <button
                                           key={'st_' + item.id + '_' + sIdx}
                                           type="button"
                                           onClick={() => handleToggleSelfCareStepToday(item, sIdx)}
-                                          className="flex items-center gap-1.5 text-left py-1 pr-2 rounded-full transition"
+                                          className={
+                                            'flex items-center gap-1.5 text-left py-1 px-2 rounded-full border transition ' +
+                                            (stDone
+                                              ? 'bg-emerald-500/10 border-emerald-500/35'
+                                              : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-700')
+                                          }
                                         >
                                           <span
                                             className={
-                                              'w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ' +
+                                              'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition ' +
                                               (stDone
-                                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                                                : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300'
+                                                : 'bg-zinc-950 border-zinc-700 text-transparent')
                                             }
                                           >
-                                            <Check className="w-3 h-3" />
+                                            <Check className="w-2.5 h-2.5" />
                                           </span>
+                                          {linkedProd && typeObj && (
+                                            <span className={typeObj.badge.split(' ')[0] + ' shrink-0'}>
+                                              {renderSelfCareProductIcon(linkedProd.iconType, 'w-3 h-3')}
+                                            </span>
+                                          )}
                                           <span
                                             className={
                                               'text-[11px] font-medium ' +
-                                              (stDone ? 'text-zinc-200' : 'text-zinc-400')
+                                              (stDone ? 'text-zinc-100' : 'text-zinc-400')
                                             }
                                           >
-                                            {stLabel}
+                                            {stObj.label}
                                           </span>
                                         </button>
                                       );
@@ -14696,7 +15140,8 @@ export default function App() {
                       const uPeriod =
                         SELFCARE_PERIODS.find((p) => p.id === uItem.period) ||
                         SELFCARE_PERIODS[0];
-                      const uSteps = Array.isArray(uItem.steps) && uItem.steps.length > 0 ? uItem.steps : [uItem.title];
+                      const uNorm = normalizeSelfCareSteps(uItem, allProducts);
+                      const uSteps = uNorm.length > 0 ? uNorm : [{ id: 'u0', label: uItem.title }];
                       const uChecked = Array.isArray(dayStepMap[uItem.id]) ? dayStepMap[uItem.id] : [];
 
                       return (
@@ -14846,8 +15291,17 @@ export default function App() {
                                 className="p-3 rounded-2xl bg-zinc-950/85 border border-zinc-800/80 hover:border-zinc-700 text-left space-y-2 transition"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 flex items-center justify-center shrink-0">
-                                    <Package className="w-4 h-4" />
+                                  <div
+                                    className={
+                                      'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ' +
+                                      (
+                                        SELFCARE_PRODUCT_TYPES.find(
+                                          (t) => t.id === (prod.iconType || 'other')
+                                        ) || SELFCARE_PRODUCT_TYPES[5]
+                                      ).badge
+                                    }
+                                  >
+                                    {renderSelfCareProductIcon(prod.iconType, 'w-4 h-4')}
                                   </div>
                                   <div className="min-w-0">
                                     <p className="text-xs font-bold text-zinc-100 truncate">
@@ -14956,6 +15410,33 @@ export default function App() {
                                 </option>
                               ))}
                             </select>
+                          </div>
+
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                              Símbolo do produto
+                            </span>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {SELFCARE_PRODUCT_TYPES.map((tp) => {
+                                const selected = scProdIconTypeDraft === tp.id;
+                                return (
+                                  <button
+                                    key={'ptype_' + tp.id}
+                                    type="button"
+                                    onClick={() => setScProdIconTypeDraft(tp.id)}
+                                    className={
+                                      'py-2 px-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition ' +
+                                      (selected
+                                        ? tp.badge
+                                        : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                    }
+                                  >
+                                    {renderSelfCareProductIcon(tp.id, 'w-3.5 h-3.5 shrink-0')}
+                                    <span className="truncate">{tp.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
 
                           <div className="grid grid-cols-3 gap-2">
@@ -15076,7 +15557,20 @@ export default function App() {
                                   className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800/80 space-y-1.5"
                                 >
                                   <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <div
+                                        className={
+                                          'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ' +
+                                          (
+                                            SELFCARE_PRODUCT_TYPES.find(
+                                              (t) => t.id === (prod.iconType || 'other')
+                                            ) || SELFCARE_PRODUCT_TYPES[5]
+                                          ).badge
+                                        }
+                                      >
+                                        {renderSelfCareProductIcon(prod.iconType, 'w-4 h-4')}
+                                      </div>
+                                      <div className="min-w-0">
                                       <p className="text-xs font-bold text-zinc-100 truncate">
                                         {prod.name}
                                         {prod.brand ? ` • ${prod.brand}` : ''}
@@ -15087,6 +15581,7 @@ export default function App() {
                                           ? ` • R$ ${Number(prod.price).toFixed(2)}`
                                           : ''}
                                       </p>
+                                      </div>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                       <button
