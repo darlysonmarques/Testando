@@ -4446,6 +4446,7 @@ export default function App() {
   });
   const [selfCareConsistencySelectedDay, setSelfCareConsistencySelectedDay] = useState(() => getTodayKey());
   const [showFastingPanel, setShowFastingPanel] = useState(false);
+  const fastingCardRef = useRef(null);
   const [fastingCustomHoursDraft, setFastingCustomHoursDraft] = useState(() =>
     String(state.intermittentFasting?.customFastHours || 16)
   );
@@ -17551,6 +17552,11 @@ export default function App() {
                       setNutritionSubTab('calories');
                       setShowFastingPanel(true);
                       setActiveTab('nutrition');
+                      setTimeout(() => {
+                        try {
+                          fastingCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        } catch {}
+                      }, 80);
                     }}
                     className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs whitespace-nowrap shrink-0 transition"
                   >
@@ -21495,7 +21501,10 @@ export default function App() {
               };
 
               return (
-                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                <section
+                  ref={fastingCardRef}
+                  className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
