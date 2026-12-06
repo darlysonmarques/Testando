@@ -1426,6 +1426,39 @@ const DEFAULT_STATE = {
   subscriptions: [],
   subscriptionsIncludeInMonth: true,
   calendarEvents: [],
+const WORKOUT_ROUTINE_CATEGORIES = [
+  {
+    id: 'gym',
+    label: 'Academia',
+    badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
+    activeBtnClass: 'bg-sky-400 text-zinc-950 border-sky-300'
+  },
+  {
+    id: 'calisthenics',
+    label: 'Calistenia',
+    badgeClass: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+    activeBtnClass: 'bg-emerald-400 text-zinc-950 border-emerald-300'
+  },
+  {
+    id: 'hybrid',
+    label: 'Híbrido',
+    badgeClass: 'bg-violet-500/15 border-violet-500/35 text-violet-300',
+    activeBtnClass: 'bg-violet-400 text-zinc-950 border-violet-300'
+  }
+];
+
+const normalizeWorkoutRoutineCategory = (val) => {
+  if (val === 'calisthenics' || val === 'hybrid' || val === 'gym') return val;
+  return 'gym';
+};
+
+const getWorkoutRoutineCategoryMeta = (val) => {
+  const norm = normalizeWorkoutRoutineCategory(val);
+  return (
+    WORKOUT_ROUTINE_CATEGORIES.find((c) => c.id === norm) || WORKOUT_ROUTINE_CATEGORIES[0]
+  );
+};
+
   selfCareItems: [],
   selfCareProducts: [],
   selfCareLogs: {},
@@ -5000,6 +5033,7 @@ export default function App() {
   const [editTplNewExReps, setEditTplNewExReps] = useState('10');
   const [newRoutineName, setNewRoutineName] = useState('');
   const [newRoutineFocus, setNewRoutineFocus] = useState('');
+  const [newRoutineCategory, setNewRoutineCategory] = useState('gym');
   const [selectedUserExerciseIds, setSelectedUserExerciseIds] = useState([]);
   const [newRoutineVisibleBankIds, setNewRoutineVisibleBankIds] = useState([]);
 
@@ -10074,6 +10108,7 @@ export default function App() {
       id: 'routine-' + Date.now(),
       name: newRoutineName.trim(),
       focus: newRoutineFocus.trim() || 'Treino Completo',
+      category: normalizeWorkoutRoutineCategory(newRoutineCategory),
       exercises: chosenExercises
     };
 
@@ -10084,6 +10119,7 @@ export default function App() {
     }));
     setNewRoutineName('');
     setNewRoutineFocus('');
+    setNewRoutineCategory('gym');
     setSelectedUserExerciseIds([]);
     setNewRoutineVisibleBankIds([]);
     setShowNewRoutineModal(false);
@@ -10859,6 +10895,7 @@ export default function App() {
       routineId: routine.id,
       routineName: routine.name,
       routineFocus: routine.focus || 'Treino Completo',
+      routineCategory: normalizeWorkoutRoutineCategory(routine.category),
       startedAt: Date.now(),
       elapsedSeconds: 0,
       minimized: false,
@@ -23237,6 +23274,32 @@ export default function App() {
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                   />
 
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                      Categoria do treino
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                      {WORKOUT_ROUTINE_CATEGORIES.map((cat) => {
+                        const isSel = normalizeWorkoutRoutineCategory(newRoutineCategory) === cat.id;
+                        return (
+                          <button
+                            key={'wk_cat_' + cat.id}
+                            type="button"
+                            onClick={() => setNewRoutineCategory(cat.id)}
+                            className={
+                              'py-1.5 px-2 rounded-lg text-[11px] font-bold whitespace-nowrap border transition ' +
+                              (isSel
+                                ? cat.activeBtnClass
+                                : 'bg-transparent border-transparent text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            {cat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-2.5 space-y-2 overflow-hidden">
                     <span className="text-[11px] text-zinc-400 block">Criar exercício:</span>
                     <div className="space-y-1.5">
@@ -25776,11 +25839,21 @@ export default function App() {
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h2 className="text-xl font-extrabold text-zinc-100 truncate">
-                      {activeSession.routineName}
-                    </h2>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h2 className="text-xl font-extrabold text-zinc-100 truncate">
+                        {activeSession.routineName}
+                      </h2>
+                      <span
+                        className={
+                          'px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ' +
+                          getWorkoutRoutineCategoryMeta(activeSession.routineCategory).badgeClass
+                        }
+                      >
+                        {getWorkoutRoutineCategoryMeta(activeSession.routineCategory).label}
+                      </span>
+                    </div>
                     {activeSession.routineFocus && (
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-zinc-400 mt-0.5 truncate">
                         {activeSession.routineFocus}
                       </p>
                     )}
