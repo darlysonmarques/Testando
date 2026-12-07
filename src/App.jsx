@@ -1484,6 +1484,12 @@ const DEFAULT_STATE = {
   },
   notificationsInbox: [],
   diaryEntries: [],
+  sleepTracker: {
+    targetHours: 8,
+    targetBedtime: '23:00',
+    targetWakeTime: '07:00',
+    logs: []
+  },
   profile: {
     name: 'Atleta',
     age: 21,
@@ -5046,6 +5052,18 @@ export default function App() {
   const [diaryPhotoDraft, setDiaryPhotoDraft] = useState('');
   const [editingDiaryId, setEditingDiaryId] = useState(null);
   const [diaryPhotoViewerSrc, setDiaryPhotoViewerSrc] = useState('');
+  const [showSleepPanel, setShowSleepPanel] = useState(false);
+  const [sleepSubTab, setSleepSubTab] = useState('overview'); // 'overview' | 'history' | 'stats' | 'goals'
+  const [sleepDateDraft, setSleepDateDraft] = useState(() => getTodayKey());
+  const [sleepBedTimeDraft, setSleepBedTimeDraft] = useState('23:00');
+  const [sleepWakeTimeDraft, setSleepWakeTimeDraft] = useState('07:00');
+  const [sleepQualityDraft, setSleepQualityDraft] = useState('boa'); // 'excelente' | 'boa' | 'regular' | 'ruim'
+  const [sleepNoteDraft, setSleepNoteDraft] = useState('');
+  const [sleepHygieneDraft, setSleepHygieneDraft] = useState({
+    idealBedtime: true,
+    wokeWithAlarm: true,
+    consistentSchedule: true
+  });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
   const [activeGame, setActiveGame] = useState(null);
@@ -9002,6 +9020,71 @@ export default function App() {
       setDiaryPhotoDraft('');
     }
     triggerToast('Registro removido do diário');
+  };
+
+  const computeSleepMinutes = (bedStr, wakeStr) => {
+    const mb = String(bedStr || '').match(/^(\d{1,2}):(\d{2})$/);
+    const mw = String(wakeStr || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!mb || !mw) return 480;
+    const bMin = Number(mb[1]) * 60 + Number(mb[2]);
+    const wMin = Number(mw[1]) * 60 + Number(mw[2]);
+    let diff = wMin - bMin;
+    if (diff <= 0) diff += 1440;
+    return Math.max(15, Math.min(1440, diff));
+  };
+
+  const formatSleepMinutes = (totalMin) => {
+    const m = Math.max(0, Math.round(Number(totalMin) || 0));
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return `${h}h${String(rem).padStart(2, '0')}m`;
+  };
+
+  const handleSaveSleepLog = () => {
+    const dk = sleepDateDraft || getTodayKey();
+    const bed = sleepBedTimeDraft || '23:00';
+    const wake = sleepWakeTimeDraft || '07:00';
+    const durMin = computeSleepMinutes(bed, wake);
+    const nowTs = Date.now();
+    setState((prev) => {
+      const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
+      const existingLogs = Array.isArray(curSleep.logs) ? curSleep.logs : [];
+      const filtered = existingLogs.filter((l) => l.dateKey !== dk);
+      const newLog = {
+        id: 'sleep_' + nowTs,
+        dateKey: dk,
+        bedTime: bed,
+        wakeTime: wake,
+        durationMinutes: durMin,
+        quality: sleepQualityDraft || 'boa',
+        note: sleepNoteDraft.trim(),
+        hygieneChecks: { ...sleepHygieneDraft },
+        updatedAt: nowTs
+      };
+      return {
+        ...prev,
+        sleepTracker: {
+          ...curSleep,
+          logs: [newLog, ...filtered].slice(0, 180)
+        }
+      };
+    });
+    setSleepNoteDraft('');
+    triggerToast(`Sono registrado (${formatSleepMinutes(durMin)})`);
+  };
+
+  const handleDeleteSleepLog = (id) => {
+    setState((prev) => {
+      const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
+      return {
+        ...prev,
+        sleepTracker: {
+          ...curSleep,
+          logs: (Array.isArray(curSleep.logs) ? curSleep.logs : []).filter((l) => l.id !== id)
+        }
+      };
+    });
+    triggerToast('Registro de sono removido');
   };
 
   const addXp = (amount, reason) => {
@@ -18941,6 +19024,483 @@ export default function App() {
                 <ChevronRight className="w-4 h-4 mr-0.5 shrink-0" />
               </button>
             </section>
+
+            {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
+            {(() => {
+              const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
+              const targetHours = clampRange(Number(sleepData.targetHours), 4, 12, 8);
+              const targetMinutes = targetHours * 60;
+              const targetBedtime = sleepData.targetBedtime || '23:00';
+              const targetWakeTime = sleepData.targetWakeTime || '07:00';
+              const allLogs = Array.isArray(sleepData.logs) ? sleepData.logs : [];
+              const sortedLogs = [...allLogs].sort((a, b) =>
+                String(b.dateKey || '').localeCompare(String(a.dateKey || ''))
+              );
+              const latestLog = sortedLogs[0] || null;
+              const latestPct = latestLog
+                ? Math.min(100, Math.round((Number(latestLog.durationMinutes || 0) / targetMinutes) * 100))
+                : 0;
+
+              const QUALITY_LABELS = {
+                excelente: 'Excelente',
+                boa: 'Boa',
+                regular: 'Regular',
+                ruim: 'Baixa'
+              };
+
+              const formatSleepDatePt = (dk) => {
+                const m = String(dk || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m) return dk || '';
+                return `${m[3]}/${m[2]}`;
+              };
+
+              // Build current week (Seg..Dom) bar chart data
+              const nowRef = new Date();
+              const jsDow = nowRef.getDay(); // 0=Dom..6=Sáb
+              const diffFromMon = jsDow === 0 ? 6 : jsDow - 1;
+              const mondayDate = new Date(
+                nowRef.getFullYear(),
+                nowRef.getMonth(),
+                nowRef.getDate() - diffFromMon
+              );
+              const WEEK_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+              const weekBars = WEEK_LABELS.map((lbl, idx) => {
+                const dObj = new Date(
+                  mondayDate.getFullYear(),
+                  mondayDate.getMonth(),
+                  mondayDate.getDate() + idx
+                );
+                const dk = getTodayKey(dObj);
+                const found = sortedLogs.find((l) => l.dateKey === dk);
+                const mins = found ? Number(found.durationMinutes || 0) : 0;
+                const fillPct = mins > 0 ? Math.min(100, Math.max(14, Math.round((mins / targetMinutes) * 100))) : 0;
+                return {
+                  label: lbl,
+                  dateKey: dk,
+                  minutes: mins,
+                  fillPct,
+                  isToday: dk === getTodayKey(nowRef)
+                };
+              });
+
+              // Statistics (last 7 and 30 entries)
+              const last7Logs = sortedLogs.slice(0, 7);
+              const avg7Min = last7Logs.length > 0
+                ? Math.round(last7Logs.reduce((acc, l) => acc + Number(l.durationMinutes || 0), 0) / last7Logs.length)
+                : 0;
+              const last30Logs = sortedLogs.slice(0, 30);
+              const avg30Min = last30Logs.length > 0
+                ? Math.round(last30Logs.reduce((acc, l) => acc + Number(l.durationMinutes || 0), 0) / last30Logs.length)
+                : 0;
+              const goalHitCount = last30Logs.filter((l) => Number(l.durationMinutes || 0) >= targetMinutes).length;
+              const goalHitPct = last30Logs.length > 0 ? Math.round((goalHitCount / last30Logs.length) * 100) : 0;
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
+                        <Moon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="font-semibold text-sm text-zinc-100">
+                            Sono
+                          </h3>
+                          {latestLog && (
+                            <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-[10px] font-bold text-violet-300 tabular-nums shrink-0">
+                              {formatSleepMinutes(latestLog.durationMinutes)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-400">
+                          {latestLog
+                            ? `${latestLog.bedTime} → ${latestLog.wakeTime} • Meta ${targetHours}h`
+                            : `Meta diária de ${targetHours}h • Cuide do seu descanso`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowSleepPanel((prev) => !prev)}
+                      className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
+                    >
+                      {showSleepPanel ? 'Ocultar' : 'Abrir'}
+                    </button>
+                  </div>
+
+                  {showSleepPanel && (
+                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
+                        {[
+                          { id: 'overview', label: 'Visão Geral' },
+                          { id: 'history', label: 'Histórico' },
+                          { id: 'stats', label: 'Estatísticas' },
+                          { id: 'goals', label: 'Metas' }
+                        ].map((st) => (
+                          <button
+                            key={'sleep_tab_' + st.id}
+                            type="button"
+                            onClick={() => setSleepSubTab(st.id)}
+                            className={
+                              'py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition whitespace-nowrap ' +
+                              (sleepSubTab === st.id
+                                ? 'bg-violet-400 text-zinc-950'
+                                : 'text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {sleepSubTab === 'overview' && (
+                        <div className="space-y-3">
+                          {/* Card principal de duração e horários */}
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
+                                {latestLog
+                                  ? `Qualidade: ${QUALITY_LABELS[latestLog.quality] || 'Boa'}`
+                                  : 'Nenhum sono registrado'}
+                              </span>
+                              <span className="text-[11px] font-bold text-zinc-400 tabular-nums">
+                                Meta: {targetHours}h
+                              </span>
+                            </div>
+
+                            <div className="flex items-baseline justify-between gap-2">
+                              <div>
+                                <strong className="text-xl font-extrabold text-zinc-100 tabular-nums">
+                                  {latestLog ? formatSleepMinutes(latestLog.durationMinutes) : '0h00m'}
+                                </strong>
+                                <span className="text-[11px] text-zinc-400 ml-1.5">de sono</span>
+                              </div>
+                              <span className="text-xs font-extrabold text-violet-300 tabular-nums">
+                                {latestPct}% da meta
+                              </span>
+                            </div>
+
+                            <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden">
+                              <div
+                                className="h-full bg-violet-400 rounded-full transition-all"
+                                style={{ width: `${latestPct}%` }}
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 text-center tabular-nums pt-0.5">
+                              <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                <span className="text-[10px] text-zinc-400 block">Dormiu</span>
+                                <strong className="text-xs font-extrabold text-zinc-100">
+                                  {latestLog ? latestLog.bedTime : targetBedtime}
+                                </strong>
+                              </div>
+                              <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                <span className="text-[10px] text-zinc-400 block">Acordou</span>
+                                <strong className="text-xs font-extrabold text-zinc-100">
+                                  {latestLog ? latestLog.wakeTime : targetWakeTime}
+                                </strong>
+                              </div>
+                              <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                <span className="text-[10px] text-zinc-400 block">Meta</span>
+                                <strong className="text-xs font-extrabold text-violet-300">
+                                  {targetHours}h
+                                </strong>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Sua semana (Seg a Dom) */}
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-zinc-100">Sua semana</span>
+                              <span className="text-[10px] text-zinc-400 tabular-nums">Seg a Dom</span>
+                            </div>
+                            <div className="grid grid-cols-7 gap-1.5 items-end pt-1">
+                              {weekBars.map((wb) => (
+                                <div key={'sw_' + wb.dateKey} className="flex flex-col items-center gap-1">
+                                  <span className="text-[9px] text-zinc-400 tabular-nums h-3">
+                                    {wb.minutes > 0 ? `${Math.floor(wb.minutes / 60)}h${String(wb.minutes % 60).padStart(2, '0')}` : '—'}
+                                  </span>
+                                  <div className="w-full h-14 rounded-lg bg-zinc-900 border border-zinc-800/80 flex items-end overflow-hidden">
+                                    <div
+                                      className={
+                                        'w-full rounded-t-md transition-all ' +
+                                        (wb.isToday ? 'bg-violet-400' : 'bg-violet-500/65')
+                                      }
+                                      style={{ height: `${wb.fillPct}%` }}
+                                    />
+                                  </div>
+                                  <span
+                                    className={
+                                      'text-[10px] font-bold ' +
+                                      (wb.isToday ? 'text-violet-300' : 'text-zinc-400')
+                                    }
+                                  >
+                                    {wb.label}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Registrar sono rápido */}
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <span className="text-xs font-bold text-zinc-100 block">Registrar sono</span>
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
+                                <input
+                                  type="date"
+                                  value={sleepDateDraft}
+                                  onChange={(e) => setSleepDateDraft(e.target.value || getTodayKey())}
+                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                />
+                              </label>
+                              <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                                <span className="text-[10px] font-bold text-zinc-400 block">Qualidade</span>
+                                <select
+                                  value={sleepQualityDraft}
+                                  onChange={(e) => setSleepQualityDraft(e.target.value)}
+                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
+                                >
+                                  <option value="excelente" className="bg-zinc-900 text-zinc-100">Excelente</option>
+                                  <option value="boa" className="bg-zinc-900 text-zinc-100">Boa</option>
+                                  <option value="regular" className="bg-zinc-900 text-zinc-100">Regular</option>
+                                  <option value="ruim" className="bg-zinc-900 text-zinc-100">Baixa</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                <span className="text-[10px] font-bold text-zinc-400 block">Dormiu às</span>
+                                <input
+                                  type="time"
+                                  value={sleepBedTimeDraft}
+                                  onChange={(e) => setSleepBedTimeDraft(e.target.value || '23:00')}
+                                  className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                />
+                              </label>
+                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                <span className="text-[10px] font-bold text-zinc-400 block">Acordou às</span>
+                                <input
+                                  type="time"
+                                  value={sleepWakeTimeDraft}
+                                  onChange={(e) => setSleepWakeTimeDraft(e.target.value || '07:00')}
+                                  className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                />
+                              </label>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Resumo da noite
+                              </span>
+                              {[
+                                { key: 'idealBedtime', label: 'Dormiu no horário ideal' },
+                                { key: 'wokeWithAlarm', label: 'Acordou no horário planejado' },
+                                { key: 'consistentSchedule', label: 'Manteve boa consistência' }
+                              ].map((chk) => {
+                                const checked = Boolean(sleepHygieneDraft[chk.key]);
+                                return (
+                                  <button
+                                    key={'sh_' + chk.key}
+                                    type="button"
+                                    onClick={() =>
+                                      setSleepHygieneDraft((prev) => ({
+                                        ...prev,
+                                        [chk.key]: !prev[chk.key]
+                                      }))
+                                    }
+                                    className="w-full py-1.5 px-2.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2 text-left"
+                                  >
+                                    <span className="text-[11px] text-zinc-200">{chk.label}</span>
+                                    <span
+                                      className={
+                                        'w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ' +
+                                        (checked
+                                          ? 'bg-violet-400 border-violet-300 text-zinc-950'
+                                          : 'bg-zinc-950 border-zinc-700 text-transparent')
+                                      }
+                                    >
+                                      <Check className="w-3 h-3" />
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={handleSaveSleepLog}
+                              className="w-full py-2.5 px-3 rounded-xl bg-violet-400 hover:bg-violet-300 text-zinc-950 font-extrabold text-xs transition"
+                            >
+                              Registrar sono ({formatSleepMinutes(computeSleepMinutes(sleepBedTimeDraft, sleepWakeTimeDraft))})
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {sleepSubTab === 'history' && (
+                        <div className="space-y-2">
+                          {sortedLogs.length === 0 ? (
+                            <p className="text-xs text-zinc-500 text-center py-4">
+                              Nenhuma noite registrada ainda. Use a aba Visão Geral para registrar seu sono.
+                            </p>
+                          ) : (
+                            sortedLogs.slice(0, 20).map((item) => (
+                              <div
+                                key={item.id}
+                                className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-extrabold text-zinc-100 tabular-nums">
+                                      {formatSleepDatePt(item.dateKey)}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-[10px] font-bold text-violet-300 tabular-nums">
+                                      {formatSleepMinutes(item.durationMinutes)}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-zinc-400">
+                                      • {QUALITY_LABELS[item.quality] || 'Boa'}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5">
+                                    Dormiu {item.bedTime} • Acordou {item.wakeTime}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSleepLog(item.id)}
+                                  title="Remover registro"
+                                  className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300 shrink-0"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+
+                      {sleepSubTab === 'stats' && (
+                        <div className="grid grid-cols-2 gap-2 tabular-nums">
+                          <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800">
+                            <span className="text-[10px] text-zinc-400 block">Média (7 noites)</span>
+                            <strong className="text-sm font-extrabold text-violet-300">
+                              {avg7Min > 0 ? formatSleepMinutes(avg7Min) : '—'}
+                            </strong>
+                          </div>
+                          <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800">
+                            <span className="text-[10px] text-zinc-400 block">Média (30 noites)</span>
+                            <strong className="text-sm font-extrabold text-zinc-100">
+                              {avg30Min > 0 ? formatSleepMinutes(avg30Min) : '—'}
+                            </strong>
+                          </div>
+                          <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800">
+                            <span className="text-[10px] text-zinc-400 block">Noites na meta</span>
+                            <strong className="text-sm font-extrabold text-emerald-300">
+                              {goalHitPct}% ({goalHitCount}/{last30Logs.length})
+                            </strong>
+                          </div>
+                          <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800">
+                            <span className="text-[10px] text-zinc-400 block">Total registrado</span>
+                            <strong className="text-sm font-extrabold text-zinc-100">
+                              {sortedLogs.length} noite(s)
+                            </strong>
+                          </div>
+                        </div>
+                      )}
+
+                      {sleepSubTab === 'goals' && (
+                        <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-bold text-zinc-100 block">Meta diária de sono</span>
+                              <span className="text-[10px] text-zinc-400">Recomendado: 7h a 9h</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    sleepTracker: {
+                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
+                                      targetHours: clampRange(targetHours - 1, 4, 12, 8)
+                                    }
+                                  }))
+                                }
+                                className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="w-10 text-center text-xs font-extrabold text-violet-300 tabular-nums">
+                                {targetHours}h
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    sleepTracker: {
+                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
+                                      targetHours: clampRange(targetHours + 1, 4, 12, 8)
+                                    }
+                                  }))
+                                }
+                                className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                              <span className="text-[10px] font-bold text-zinc-400 block">Dormir ideal</span>
+                              <input
+                                type="time"
+                                value={targetBedtime}
+                                onChange={(e) =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    sleepTracker: {
+                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
+                                      targetBedtime: e.target.value || '23:00'
+                                    }
+                                  }))
+                                }
+                                className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                              />
+                            </label>
+                            <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                              <span className="text-[10px] font-bold text-zinc-400 block">Acordar ideal</span>
+                              <input
+                                type="time"
+                                value={targetWakeTime}
+                                onChange={(e) =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    sleepTracker: {
+                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
+                                      targetWakeTime: e.target.value || '07:00'
+                                    }
+                                  }))
+                                }
+                                className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* Diário pessoal recolhível: Registros diários, acontecimentos importantes, fotos, retrospectivas e linha do tempo */}
             {(() => {
