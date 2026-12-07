@@ -25963,7 +25963,7 @@ export default function App() {
                           Outras permissões
                         </span>
                         <p className="text-[10px] text-zinc-400 leading-snug">
-                          Toque em Ajustes do app abaixo, entre em &quot;Outras permissões&quot; e ative tudo o que estiver lá.
+                          No HyperOS/MIUI, toque em Ajustes do app abaixo, entre em &quot;Outras permissões&quot; e ative tudo o que estiver lá.
                         </p>
                       </div>
 
