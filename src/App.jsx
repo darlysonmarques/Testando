@@ -20047,7 +20047,7 @@ export default function App() {
                                           title="Transformar em registro do diário"
                                           className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-300 whitespace-nowrap transition"
                                         >
-                                          No diário
+                                          Virar diário
                                         </button>
                                         <button
                                           type="button"
