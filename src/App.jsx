@@ -25848,10 +25848,9 @@ export default function App() {
                             permStatus.overlay,
                             permStatus.battery,
                             permStatus.fullScreen,
-                            permStatus.microphone,
-                            permStatus.lockscreenPerms
+                            permStatus.microphone
                           ].filter(Boolean).length}{' '}
-                          de 8 permissões ativadas
+                          de 7 permissões ativadas
                         </span>
                       </div>
                     </div>
@@ -25914,12 +25913,6 @@ export default function App() {
                           title: 'Microfone',
                           desc: 'Permite gravar notas de áudio na aba Tarefas mesmo em segundo plano.',
                           granted: permStatus.microphone
-                        },
-                        {
-                          key: 'lockscreenPerms',
-                          title: 'Outras permissões',
-                          desc: 'Ative todas as 4 opções da tela Outras permissões: "Atalhos na Tela inicial", "Mostrar na Tela de bloqueio", "Abrir novas janelas enquanto executa em segundo plano" e "Exibir janelas pop-up".',
-                          granted: permStatus.lockscreenPerms
                         }
                       ].map((item) => (
                         <div
@@ -25964,6 +25957,15 @@ export default function App() {
                           )}
                         </div>
                       ))}
+
+                      <div className="p-3 rounded-xl border bg-zinc-900/90 border-zinc-800 space-y-0.5">
+                        <span className="text-[11px] font-bold text-zinc-100 block">
+                          Outras permissões
+                        </span>
+                        <p className="text-[10px] text-zinc-400 leading-snug">
+                          Toque em Ajustes do app abaixo, entre em &quot;Outras permissões&quot; e ative tudo o que estiver lá.
+                        </p>
+                      </div>
 
 
                       <div className="flex items-center gap-2 pt-1">
