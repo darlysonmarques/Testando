@@ -8588,7 +8588,10 @@ export default function App() {
   const handleOpenPermissionTarget = async (type) => {
     if (isNativeAndroid()) {
       try {
-        await NativeAlarm.openPermissionSettings({ type });
+        const res = await NativeAlarm.openPermissionSettings({ type });
+        if (type === 'lockscreenPerms' && res && res.openedDirect === false) {
+          triggerToast('Toque em "Outras permissões" e ative as 4 opções');
+        }
       } catch {}
       setTimeout(() => {
         refreshPermissionsStatus(false);
@@ -25872,50 +25875,50 @@ export default function App() {
                       {[
                         {
                           key: 'notifications',
-                          title: 'Notificações e Player de Som',
+                          title: 'Notificações',
                           desc: 'Player de ruído/chuva na barra superior e lembretes de água.',
                           granted: permStatus.notifications
                         },
                         {
                           key: 'exactAlarm',
-                          title: 'Alarmes e Lembretes Exatos',
+                          title: 'Alarmes e lembretes',
                           desc: 'Despertador no horário exato mesmo com a tela bloqueada.',
                           granted: permStatus.exactAlarm
                         },
                         {
                           key: 'activity',
-                          title: 'Atividade Física (Passos)',
+                          title: 'Atividade física',
                           desc: 'Contagem automática de passos pelo sensor offline.',
                           granted: permStatus.activity
                         },
                         {
                           key: 'fullScreen',
-                          title: 'Alarme em Tela Cheia (Bloqueio)',
+                          title: 'Alarme em tela cheia',
                           desc: 'Abre a tela do despertador automaticamente com o celular bloqueado.',
                           granted: permStatus.fullScreen
                         },
                         {
                           key: 'overlay',
-                          title: 'Exibir Sobre Outros Apps',
+                          title: 'Exibir sobre outros apps',
                           desc: 'Permite abrir a janela do alarme por cima de outros apps (MIUI/Android).',
                           granted: permStatus.overlay
                         },
                         {
                           key: 'battery',
-                          title: 'Sem Restrição de Bateria',
+                          title: 'Sem restrição de bateria',
                           desc: 'Evita encerrar som ambiente ou alarmes em segundo plano.',
                           granted: permStatus.battery
                         },
                         {
                           key: 'microphone',
-                          title: 'Microfone (Gravador de Voz)',
+                          title: 'Microfone',
                           desc: 'Permite gravar notas de áudio na aba Tarefas mesmo em segundo plano.',
                           granted: permStatus.microphone
                         },
                         {
                           key: 'lockscreenPerms',
-                          title: 'Mostrar na tela de bloqueio',
-                          desc: 'Ative "Mostrar na Tela de bloqueio", "Abrir novas janelas enquanto executa em segundo plano" e "Exibir janelas pop-up".',
+                          title: 'Outras permissões',
+                          desc: 'Ative todas as 4 opções da tela Outras permissões: "Atalhos na Tela inicial", "Mostrar na Tela de bloqueio", "Abrir novas janelas enquanto executa em segundo plano" e "Exibir janelas pop-up".',
                           granted: permStatus.lockscreenPerms
                         }
                       ].map((item) => (
