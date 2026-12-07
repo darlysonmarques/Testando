@@ -5073,6 +5073,12 @@ export default function App() {
     wokeWithAlarm: true,
     consistentSchedule: true
   });
+  const [showSleepLegend, setShowSleepLegend] = useState(false);
+  const [sleepCalendarMonth, setSleepCalendarMonth] = useState(() => {
+    const d = new Date();
+    return { year: d.getFullYear(), month: d.getMonth() };
+  });
+  const [sleepSelectedDateKey, setSleepSelectedDateKey] = useState(() => getTodayKey());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
   const [activeGame, setActiveGame] = useState(null);
@@ -9275,6 +9281,50 @@ export default function App() {
     return `${h}h${String(rem).padStart(2, '0')}m`;
   };
 
+  const computeSleepScore = (log, targetMin = 480) => {
+    if (!log) return 0;
+    const safeTarget = Math.max(60, Number(targetMin) || 480);
+    const mins = Math.max(0, Number(log.durationMinutes || 0));
+    // 50% Duração vs. Meta
+    const durationPts = Math.min(50, Math.round((mins / safeTarget) * 50));
+    // 20% Qualidade registrada
+    const qualityMap = { excelente: 20, boa: 15, regular: 10, ruim: 4 };
+    const qualityPts = qualityMap[log.quality] ?? 15;
+    // 30% Resumo da noite (+10% cada item marcado)
+    const checks = log.hygieneChecks || {};
+    const hygienePts =
+      (checks.idealBedtime ? 10 : 0) +
+      (checks.wokeWithAlarm ? 10 : 0) +
+      (checks.consistentSchedule ? 10 : 0);
+    return Math.max(0, Math.min(100, durationPts + qualityPts + hygienePts));
+  };
+
+  const handleOpenSleepDayInCalendar = (dateKey) => {
+    const dk = dateKey || getTodayKey();
+    setSleepSelectedDateKey(dk);
+    const m = String(dk).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      setSleepCalendarMonth({ year: Number(m[1]), month: Number(m[2]) - 1 });
+    }
+    setSleepSubTab('history');
+  };
+
+  const handleEditSleepLog = (log) => {
+    if (!log) return;
+    setSleepDateDraft(log.dateKey || getTodayKey());
+    setSleepBedTimeDraft(log.bedTime || '23:00');
+    setSleepWakeTimeDraft(log.wakeTime || '07:00');
+    setSleepQualityDraft(log.quality || 'boa');
+    setSleepNoteDraft(log.note || '');
+    setSleepHygieneDraft({
+      idealBedtime: Boolean(log.hygieneChecks?.idealBedtime),
+      wokeWithAlarm: Boolean(log.hygieneChecks?.wokeWithAlarm),
+      consistentSchedule: Boolean(log.hygieneChecks?.consistentSchedule)
+    });
+    setSleepSubTab('overview');
+    triggerToast('Noite carregada para edição');
+  };
+
   const handleSaveSleepLog = () => {
     const dk = sleepDateDraft || getTodayKey();
     const bed = sleepBedTimeDraft || '23:00';
@@ -9305,6 +9355,11 @@ export default function App() {
       };
     });
     setSleepNoteDraft('');
+    setSleepSelectedDateKey(dk);
+    const dm = String(dk).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dm) {
+      setSleepCalendarMonth({ year: Number(dm[1]), month: Number(dm[2]) - 1 });
+    }
     triggerToast(`Sono registrado (${formatSleepMinutes(durMin)})`);
   };
 
@@ -19023,7 +19078,7 @@ export default function App() {
               );
               const latestLog = sortedLogs[0] || null;
               const latestPct = latestLog
-                ? Math.min(100, Math.round((Number(latestLog.durationMinutes || 0) / targetMinutes) * 100))
+                ? computeSleepScore(latestLog, targetMinutes)
                 : 0;
 
               const QUALITY_LABELS = {
@@ -19091,8 +19146,8 @@ export default function App() {
                 const found = sortedLogs.find((l) => l.dateKey === dk);
                 const hasLog = Boolean(found);
                 const mins = hasLog ? Number(found.durationMinutes || 0) : 0;
-                const goalPct = hasLog && targetMinutes > 0 ? Math.round((mins / targetMinutes) * 100) : 0;
-                const fillPct = hasLog && mins > 0 ? Math.min(100, Math.max(10, goalPct)) : 0;
+                const goalPct = hasLog ? computeSleepScore(found, targetMinutes) : 0;
+                const fillPct = hasLog ? Math.min(100, Math.max(10, goalPct)) : 0;
                 const qKey = hasLog ? found.quality || 'boa' : '';
                 const qStyle = qKey ? QUALITY_STYLES[qKey] || QUALITY_STYLES.boa : null;
                 return {
@@ -19203,7 +19258,7 @@ export default function App() {
                                 <span className="text-[11px] text-zinc-400 ml-1.5">de sono</span>
                               </div>
                               <span className={'text-xs font-extrabold tabular-nums ' + latestQualityStyle.text}>
-                                {latestPct}% da meta
+                                {latestPct}% de nota
                               </span>
                             </div>
 
@@ -19238,13 +19293,61 @@ export default function App() {
 
                           {/* Sua semana (Seg a Dom) */}
                           <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-zinc-100">Sua semana</span>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-zinc-100">Sua semana</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowSleepLegend((prev) => !prev)}
+                                  title="Entenda as cores e a nota do sono"
+                                  aria-label="Entenda as cores e a nota do sono"
+                                  className={
+                                    'w-5 h-5 rounded-full border flex items-center justify-center transition ' +
+                                    (showSleepLegend
+                                      ? 'bg-violet-500/20 border-violet-500/45 text-violet-300'
+                                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  <HelpCircle className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                               <span className="text-[10px] text-zinc-400 tabular-nums">Seg a Dom</span>
                             </div>
+
+                            {showSleepLegend && (
+                              <div className="p-2.5 rounded-xl bg-zinc-900/95 border border-zinc-800 space-y-2 text-[11px]">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                  <span className="flex items-center gap-1 text-zinc-300">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-violet-400 inline-block" />
+                                    Excelente
+                                  </span>
+                                  <span className="flex items-center gap-1 text-zinc-300">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
+                                    Boa
+                                  </span>
+                                  <span className="flex items-center gap-1 text-zinc-300">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
+                                    Regular
+                                  </span>
+                                  <span className="flex items-center gap-1 text-zinc-300">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block" />
+                                    Baixa
+                                  </span>
+                                </div>
+                                <p className="text-[10px] text-zinc-400 leading-relaxed">
+                                  <strong className="text-zinc-200">Nota do sono (%):</strong> 50% duração vs. meta + 20% qualidade + 30% resumo da noite (10% por item marcado). Toque em uma barra para ver os detalhes no calendário.
+                                </p>
+                              </div>
+                            )}
+
                             <div className="grid grid-cols-7 gap-1.5 items-end pt-1">
                               {weekBars.map((wb) => (
-                                <div key={'sw_' + wb.dateKey} className="flex flex-col items-center gap-1">
+                                <button
+                                  key={'sw_' + wb.dateKey}
+                                  type="button"
+                                  onClick={() => handleOpenSleepDayInCalendar(wb.dateKey)}
+                                  className="flex flex-col items-center gap-1 group focus:outline-none"
+                                >
                                   <span className="text-[9px] text-zinc-400 tabular-nums h-3">
                                     {wb.hasLog && wb.minutes > 0
                                       ? `${Math.floor(wb.minutes / 60)}h${String(wb.minutes % 60).padStart(2, '0')}`
@@ -19252,7 +19355,7 @@ export default function App() {
                                   </span>
                                   <div
                                     className={
-                                      'w-full h-16 rounded-lg bg-zinc-900 border flex items-end overflow-hidden ' +
+                                      'w-full h-16 rounded-lg bg-zinc-900 border flex items-end overflow-hidden transition group-hover:border-zinc-600 ' +
                                       (wb.isToday ? 'border-zinc-700' : 'border-zinc-800/80')
                                     }
                                   >
@@ -19279,7 +19382,7 @@ export default function App() {
                                   >
                                     {wb.label}
                                   </span>
-                                </div>
+                                </button>
                               ))}
                             </div>
                           </div>
@@ -19382,47 +19485,282 @@ export default function App() {
                         </div>
                       )}
 
-                      {sleepSubTab === 'history' && (
-                        <div className="space-y-2">
-                          {sortedLogs.length === 0 ? (
-                            <p className="text-xs text-zinc-500 text-center py-4">
-                              Nenhuma noite registrada ainda. Use a aba Visão Geral para registrar seu sono.
-                            </p>
-                          ) : (
-                            sortedLogs.slice(0, 20).map((item) => (
-                              <div
-                                key={item.id}
-                                className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-xs font-extrabold text-zinc-100 tabular-nums">
-                                      {formatSleepDatePt(item.dateKey)}
-                                    </span>
-                                    <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-[10px] font-bold text-violet-300 tabular-nums">
-                                      {formatSleepMinutes(item.durationMinutes)}
-                                    </span>
-                                    <span className="text-[10px] font-semibold text-zinc-400">
-                                      • {QUALITY_LABELS[item.quality] || 'Boa'}
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5">
-                                    Dormiu {item.bedTime} • Acordou {item.wakeTime}
-                                  </p>
-                                </div>
+                      {sleepSubTab === 'history' && (() => {
+                        const calYear = sleepCalendarMonth?.year ?? nowRef.getFullYear();
+                        const calMonth = sleepCalendarMonth?.month ?? nowRef.getMonth();
+                        const MONTH_NAMES = [
+                          'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+                          'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+                        ];
+                        const firstOfMonth = new Date(calYear, calMonth, 1);
+                        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+                        const firstDowJs = firstOfMonth.getDay(); // 0=Dom..6=Sáb
+                        const leadingBlanks = firstDowJs === 0 ? 6 : firstDowJs - 1; // Mon-first
+
+                        const logsByDate = {};
+                        sortedLogs.forEach((lg) => {
+                          if (lg && lg.dateKey && !logsByDate[lg.dateKey]) {
+                            logsByDate[lg.dateKey] = lg;
+                          }
+                        });
+
+                        const calCells = [];
+                        for (let b = 0; b < leadingBlanks; b++) {
+                          calCells.push({ empty: true, key: 'blank_' + b });
+                        }
+                        for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                          const dk = formatIsoDateKey(calYear, calMonth, dayNum);
+                          const lg = logsByDate[dk] || null;
+                          calCells.push({
+                            empty: false,
+                            key: dk,
+                            dayNum,
+                            dateKey: dk,
+                            log: lg,
+                            score: lg ? computeSleepScore(lg, targetMinutes) : 0,
+                            qStyle: lg ? QUALITY_STYLES[lg.quality] || QUALITY_STYLES.boa : null,
+                            isToday: dk === todayKeyRef,
+                            isSelected: dk === sleepSelectedDateKey
+                          });
+                        }
+
+                        const selectedLog = logsByDate[sleepSelectedDateKey] || null;
+                        const selectedScore = selectedLog ? computeSleepScore(selectedLog, targetMinutes) : 0;
+                        const selectedQStyle = selectedLog
+                          ? QUALITY_STYLES[selectedLog.quality] || QUALITY_STYLES.boa
+                          : null;
+
+                        const HYGIENE_ITEMS = [
+                          { key: 'idealBedtime', label: 'Dormiu no horário ideal' },
+                          { key: 'wokeWithAlarm', label: 'Acordou no horário planejado' },
+                          { key: 'consistentSchedule', label: 'Manteve boa consistência' }
+                        ];
+
+                        return (
+                          <div className="space-y-3">
+                            {/* Calendário mensal de sono */}
+                            <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteSleepLog(item.id)}
-                                  title="Remover registro"
-                                  className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300 shrink-0"
+                                  onClick={() =>
+                                    setSleepCalendarMonth((prev) => {
+                                      const y = prev?.year ?? calYear;
+                                      const m = prev?.month ?? calMonth;
+                                      return m === 0 ? { year: y - 1, month: 11 } : { year: y, month: m - 1 };
+                                    })
+                                  }
+                                  className="w-7 h-7 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center justify-center"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <ChevronLeft className="w-4 h-4" />
+                                </button>
+                                <span className="text-xs font-extrabold text-zinc-100">
+                                  {MONTH_NAMES[calMonth]} {calYear}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSleepCalendarMonth((prev) => {
+                                      const y = prev?.year ?? calYear;
+                                      const m = prev?.month ?? calMonth;
+                                      return m === 11 ? { year: y + 1, month: 0 } : { year: y, month: m + 1 };
+                                    })
+                                  }
+                                  className="w-7 h-7 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center justify-center"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
                                 </button>
                               </div>
-                            ))
-                          )}
-                        </div>
-                      )}
+
+                              <div className="grid grid-cols-7 gap-1 text-center">
+                                {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((wd) => (
+                                  <span key={'cal_wd_' + wd} className="text-[10px] font-bold text-zinc-500">
+                                    {wd}
+                                  </span>
+                                ))}
+                              </div>
+
+                              <div className="grid grid-cols-7 gap-1">
+                                {calCells.map((cell) => {
+                                  if (cell.empty) {
+                                    return <div key={cell.key} className="h-10" />;
+                                  }
+                                  return (
+                                    <button
+                                      key={cell.key}
+                                      type="button"
+                                      onClick={() => setSleepSelectedDateKey(cell.dateKey)}
+                                      className={
+                                        'h-10 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition tabular-nums ' +
+                                        (cell.log && cell.qStyle
+                                          ? cell.qStyle.badge
+                                          : 'bg-zinc-900/70 border-zinc-800/80 text-zinc-400 hover:text-zinc-200') +
+                                        (cell.isSelected ? ' ring-2 ring-zinc-100' : cell.isToday ? ' border-zinc-500' : '')
+                                      }
+                                    >
+                                      <span className="text-[11px] font-extrabold leading-none">{cell.dayNum}</span>
+                                      {cell.log && (
+                                        <span className="text-[8px] font-bold leading-none opacity-90">
+                                          {cell.score}%
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Detalhes do dia selecionado */}
+                            <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <Calendar className="w-3.5 h-3.5 text-violet-300" />
+                                  <span className="text-xs font-extrabold text-zinc-100 tabular-nums">
+                                    Dia {formatShortDatePt(sleepSelectedDateKey)}
+                                  </span>
+                                </div>
+                                {selectedLog && selectedQStyle && (
+                                  <span className={'px-2 py-0.5 rounded-full border text-[10px] font-bold ' + selectedQStyle.badge}>
+                                    {QUALITY_LABELS[selectedLog.quality] || 'Boa'} • {selectedScore}%
+                                  </span>
+                                )}
+                              </div>
+
+                              {selectedLog ? (
+                                <div className="space-y-2.5">
+                                  <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
+                                    <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                      <span className="text-[10px] text-zinc-400 block">Duração</span>
+                                      <strong className="text-xs font-extrabold text-zinc-100">
+                                        {formatSleepMinutes(selectedLog.durationMinutes)}
+                                      </strong>
+                                    </div>
+                                    <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                      <span className="text-[10px] text-zinc-400 block">Dormiu</span>
+                                      <strong className="text-xs font-extrabold text-zinc-100">
+                                        {selectedLog.bedTime}
+                                      </strong>
+                                    </div>
+                                    <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                      <span className="text-[10px] text-zinc-400 block">Acordou</span>
+                                      <strong className="text-xs font-extrabold text-zinc-100">
+                                        {selectedLog.wakeTime}
+                                      </strong>
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                      Resumo da noite
+                                    </span>
+                                    {HYGIENE_ITEMS.map((hi) => {
+                                      const checked = Boolean(selectedLog.hygieneChecks?.[hi.key]);
+                                      return (
+                                        <div
+                                          key={'det_hi_' + hi.key}
+                                          className="py-1.5 px-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800/80 flex items-center justify-between gap-2"
+                                        >
+                                          <span className={'text-[11px] ' + (checked ? 'text-zinc-100' : 'text-zinc-500')}>
+                                            {hi.label}
+                                          </span>
+                                          <span
+                                            className={
+                                              'w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ' +
+                                              (checked
+                                                ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                                : 'bg-zinc-950 border-zinc-800 text-zinc-600')
+                                            }
+                                          >
+                                            {checked ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />}
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  <div className="flex items-center gap-2 pt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditSleepLog(selectedLog)}
+                                      className="flex-1 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-100 transition"
+                                    >
+                                      Editar noite
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSleepLog(selectedLog.id)}
+                                      className="py-2 px-3 rounded-xl bg-zinc-900 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/35 text-xs font-bold text-zinc-400 hover:text-rose-300 transition"
+                                    >
+                                      Remover
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="py-2 text-center space-y-2">
+                                  <p className="text-xs text-zinc-500">
+                                    Nenhum sono registrado neste dia.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSleepDateDraft(sleepSelectedDateKey);
+                                      setSleepSubTab('overview');
+                                    }}
+                                    className="px-3.5 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-xs font-bold text-violet-300 transition"
+                                  >
+                                    Registrar neste dia
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Lista rápida de registros recentes */}
+                            {sortedLogs.length > 0 && (
+                              <div className="space-y-1.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-1 block">
+                                  Registros recentes
+                                </span>
+                                {sortedLogs.slice(0, 10).map((item) => {
+                                  const itemScore = computeSleepScore(item, targetMinutes);
+                                  const itemQStyle = QUALITY_STYLES[item.quality] || QUALITY_STYLES.boa;
+                                  const isSel = item.dateKey === sleepSelectedDateKey;
+                                  return (
+                                    <button
+                                      key={item.id}
+                                      type="button"
+                                      onClick={() => handleOpenSleepDayInCalendar(item.dateKey)}
+                                      className={
+                                        'w-full p-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition ' +
+                                        (isSel
+                                          ? 'bg-zinc-900 border-zinc-600'
+                                          : 'bg-zinc-950/90 border-zinc-800 hover:border-zinc-700')
+                                      }
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-xs font-extrabold text-zinc-100 tabular-nums">
+                                            {formatSleepDatePt(item.dateKey)}
+                                          </span>
+                                          <span className={'px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums ' + itemQStyle.badge}>
+                                            {formatSleepMinutes(item.durationMinutes)} • {itemScore}%
+                                          </span>
+                                          <span className="text-[10px] font-semibold text-zinc-400">
+                                            {QUALITY_LABELS[item.quality] || 'Boa'}
+                                          </span>
+                                        </div>
+                                        <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5">
+                                          Dormiu {item.bedTime} • Acordou {item.wakeTime}
+                                        </p>
+                                      </div>
+                                      <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {sleepSubTab === 'stats' && (
                         <div className="grid grid-cols-2 gap-2 tabular-nums">
