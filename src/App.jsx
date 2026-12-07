@@ -17856,7 +17856,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {[
                   { id: 'all', label: 'Todas' },
                   { id: 'unread', label: 'Não lidas' },
@@ -17870,7 +17870,7 @@ export default function App() {
                     type="button"
                     onClick={() => setNotificationsFilter(flt.id)}
                     className={
-                      'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition ' +
+                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border text-center whitespace-nowrap transition ' +
                       (notificationsFilter === flt.id
                         ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
                         : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
@@ -18367,15 +18367,6 @@ export default function App() {
                 </button>
               );
             })()}
-            <button
-              type="button"
-              onClick={() => { setActiveGame(null); setGamesOpen(true); }}
-              aria-label="Jogos Offline"
-              title="Jogos Offline"
-              className="w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
-            >
-              <GamepadIcon className="w-4 h-4" />
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -19051,9 +19042,9 @@ export default function App() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-zinc-400 truncate">
+                        <p className="text-xs text-zinc-400">
                           {sortedDiary.length === 0
-                            ? 'Registros, marcos, fotos e retrospectivas'
+                            ? 'Registros, marcos e fotos'
                             : `${milestonesOnly.length} marco(s) • ${photosCount} foto(s)`}
                         </p>
                       </div>
@@ -19070,19 +19061,19 @@ export default function App() {
 
                   {showDiaryPanel && (
                     <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
-                      <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
                         {[
                           { id: 'today', label: 'Registros' },
                           { id: 'milestones', label: 'Marcos' },
-                          { id: 'timeline', label: 'Linha do tempo' },
-                          { id: 'retrospective', label: 'Retrospectiva' }
+                          { id: 'timeline', label: 'Timeline' },
+                          { id: 'retrospective', label: 'Resumo' }
                         ].map((tabItem) => (
                           <button
                             key={'diary_tab_' + tabItem.id}
                             type="button"
                             onClick={() => setDiarySubTab(tabItem.id)}
                             className={
-                              'py-1.5 px-1.5 rounded-xl text-[10px] font-extrabold transition truncate ' +
+                              'py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition whitespace-nowrap ' +
                               (diarySubTab === tabItem.id
                                 ? 'bg-amber-400 text-zinc-950'
                                 : 'text-zinc-400 hover:text-zinc-200')
@@ -26606,6 +26597,16 @@ export default function App() {
                 ? 'bg-zinc-900/60 border-zinc-800'
                 : 'bg-[#181C26]/85 border-slate-700/70')
             }>
+              <button
+                type="button"
+                onClick={() => { setActiveGame(null); setGamesOpen(true); }}
+                title="Jogos Offline"
+                aria-label="Jogos Offline"
+                className="absolute top-4 left-4 p-2.5 rounded-2xl border bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/40 transition"
+              >
+                <GamepadIcon className="w-4 h-4" />
+              </button>
+
               <button
                 type="button"
                 onClick={() => setShowAppSettingsPanel(!showAppSettingsPanel)}
