@@ -8908,8 +8908,11 @@ export default function App() {
             handleSensorDelta(d);
           });
           stepCounterHandle = await NativeAlarm.addListener('stepCounterUpdate', (ev) => {
-            if (ev && typeof ev.counterTotal === 'number' && ev.counterTotal >= 0) {
-              reconcileHardwareCounter(ev.counterTotal);
+            if (ev) {
+              reconcileHardwareCounter(
+                typeof ev.counterTotal === 'number' ? ev.counterTotal : -1,
+                ev
+              );
             }
           });
         }
@@ -25949,6 +25952,25 @@ export default function App() {
                           )}
                         </div>
                       ))}
+
+                      <div className="p-3 rounded-xl border bg-zinc-900/90 border-zinc-800 flex items-center justify-between gap-2.5">
+                        <div className="space-y-0.5 min-w-0">
+                          <span className="text-[11px] font-bold text-zinc-100 block">
+                            Outras permissões (Tela de bloqueio)
+                          </span>
+                          <p className="text-[10px] text-zinc-400 leading-snug">
+                            Em Xiaomi/HyperOS, ative &quot;Mostrar na tela de bloqueio&quot; e &quot;Janelas pop-up em segundo plano&quot;.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPermissionTarget('lockscreenPerms')}
+                          className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-bold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 transition active:scale-95"
+                        >
+                          <span>Abrir</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </button>
+                      </div>
 
                       <div className="flex items-center gap-2 pt-1">
                         <button
