@@ -5053,6 +5053,7 @@ export default function App() {
   const [diaryMilestoneDraft, setDiaryMilestoneDraft] = useState(false);
   const [diaryPhotoDraft, setDiaryPhotoDraft] = useState('');
   const [diaryAudioDraft, setDiaryAudioDraft] = useState(null); // { title, durationSec, audioDataUrl, filePath, sourceRecId }
+  const [diaryAudioPickerOpen, setDiaryAudioPickerOpen] = useState(false);
   const [isRecordingDiaryVoice, setIsRecordingDiaryVoice] = useState(false);
   const [diaryRecordingSec, setDiaryRecordingSec] = useState(0);
   const diaryVoiceRecorderRef = useRef(null);
@@ -9011,13 +9012,32 @@ export default function App() {
         reader.onloadend = () => {
           const nowTs = Date.now();
           const dur = Math.max(1, diaryRecordingSec);
+          const autoTitle =
+            (diaryTitleDraft || '').trim() ||
+            `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          const recId = 'rec_' + nowTs + '_' + Math.random().toString(36).slice(2, 6);
+          setState((prev) => ({
+            ...prev,
+            recordings: [
+              {
+                id: recId,
+                title: autoTitle,
+                area: 'pessoal',
+                durationSec: dur,
+                audioDataUrl: dataUrl,
+                source: 'diary',
+                createdAt: nowTs
+              },
+              ...(Array.isArray(prev.recordings) ? prev.recordings : [])
+            ]
+          }));
           setDiaryAudioDraft({
-            title:
-              (diaryTitleDraft || '').trim() ||
-              `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+            title: autoTitle,
             durationSec: dur,
-            audioDataUrl: typeof reader.result === 'string' ? reader.result : '',
-            filePath: ''
+            audioDataUrl: dataUrl,
+            filePath: '',
+            sourceRecId: recId
           });
           setDiaryRecordingSec(0);
           triggerToast('Áudio gravado e anexado ao registro');
@@ -9050,13 +9070,33 @@ export default function App() {
       try {
         const res = await NativeAlarm.stopBackgroundRecording();
         const nowTs = Date.now();
+        const autoTitle =
+          (diaryTitleDraft || '').trim() ||
+          `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+        const dur = Math.max(1, Number(res?.durationSec || diaryRecordingSec || 1));
+        const fPath = res?.filePath || '';
+        const recId = 'rec_' + nowTs + '_' + Math.random().toString(36).slice(2, 6);
+        setState((prev) => ({
+          ...prev,
+          recordings: [
+            {
+              id: recId,
+              title: autoTitle,
+              area: 'pessoal',
+              durationSec: dur,
+              filePath: fPath,
+              source: 'diary',
+              createdAt: nowTs
+            },
+            ...(Array.isArray(prev.recordings) ? prev.recordings : [])
+          ]
+        }));
         setDiaryAudioDraft({
-          title:
-            (diaryTitleDraft || '').trim() ||
-            `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
-          durationSec: Math.max(1, Number(res?.durationSec || diaryRecordingSec || 1)),
+          title: autoTitle,
+          durationSec: dur,
           audioDataUrl: '',
-          filePath: res?.filePath || ''
+          filePath: fPath,
+          sourceRecId: recId
         });
         triggerToast('Áudio gravado e anexado ao registro');
       } catch {
@@ -9162,6 +9202,7 @@ export default function App() {
     setDiaryMilestoneDraft(false);
     setDiaryPhotoDraft('');
     setDiaryAudioDraft(null);
+    setDiaryAudioPickerOpen(false);
     setDiaryDateDraft(getTodayKey());
     triggerToast(diaryMilestoneDraft ? 'Acontecimento importante salvo no diário!' : 'Registro salvo no diário');
   };
@@ -20025,6 +20066,19 @@ export default function App() {
                                               {areaObj.label}
                                             </span>
                                           )}
+                                          {(rec.source === 'diary' ||
+                                            (Array.isArray(state.diaryEntries) &&
+                                              state.diaryEntries.some(
+                                                (de) =>
+                                                  de?.audioAttachment &&
+                                                  (de.audioAttachment.sourceRecId === rec.id ||
+                                                    (rec.filePath && de.audioAttachment.filePath === rec.filePath) ||
+                                                    (rec.audioDataUrl && de.audioAttachment.audioDataUrl === rec.audioDataUrl))
+                                              ))) && (
+                                            <span className="px-1.5 py-0.5 rounded border bg-amber-500/15 border-amber-500/35 text-amber-300 text-[10px] font-extrabold">
+                                              Diário
+                                            </span>
+                                          )}
                                           <span className="text-[10px] text-zinc-500 tabular-nums">{dateLabel}</span>
                                         </div>
                                       </div>
@@ -20593,6 +20647,22 @@ export default function App() {
                                 </button>
                               )}
 
+                              {Array.isArray(state.recordings) && state.recordings.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDiaryAudioPickerOpen((prev) => !prev)}
+                                  className={
+                                    'px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition ' +
+                                    (diaryAudioPickerOpen
+                                      ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                      : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-200')
+                                  }
+                                >
+                                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span>Escolher áudio</span>
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => setDiaryMilestoneDraft((prev) => !prev)}
@@ -20607,6 +20677,63 @@ export default function App() {
                                 <span>Acontecimento importante</span>
                               </button>
                             </div>
+
+                            {diaryAudioPickerOpen && Array.isArray(state.recordings) && state.recordings.length > 0 && (
+                              <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">
+                                    Áudios salvos ({state.recordings.length})
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDiaryAudioPickerOpen(false)}
+                                    className="text-[10px] font-bold text-zinc-400 hover:text-zinc-200"
+                                  >
+                                    Fechar
+                                  </button>
+                                </div>
+                                <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                                  {state.recordings.map((recItem) => {
+                                    const dtR = new Date(recItem.createdAt || Date.now());
+                                    const dtLabel =
+                                      String(dtR.getDate()).padStart(2, '0') +
+                                      '/' +
+                                      String(dtR.getMonth() + 1).padStart(2, '0');
+                                    const isSelectedRec = diaryAudioDraft?.sourceRecId === recItem.id;
+                                    return (
+                                      <button
+                                        key={'pick_rec_' + recItem.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setDiaryAudioDraft({
+                                            title: recItem.title || 'Gravação de voz',
+                                            durationSec: Math.max(1, Number(recItem.durationSec || 1)),
+                                            audioDataUrl: recItem.audioDataUrl || '',
+                                            filePath: recItem.filePath || '',
+                                            sourceRecId: recItem.id
+                                          });
+                                          setDiaryAudioPickerOpen(false);
+                                          triggerToast('Áudio selecionado para o diário');
+                                        }}
+                                        className={
+                                          'w-full p-2 rounded-lg border text-left flex items-center justify-between gap-2 transition ' +
+                                          (isSelectedRec
+                                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                            : 'bg-zinc-950/90 hover:bg-zinc-950 border-zinc-800 text-zinc-200')
+                                        }
+                                      >
+                                        <span className="text-[11px] font-bold truncate">
+                                          {recItem.title || 'Gravação de voz'}
+                                        </span>
+                                        <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
+                                          {formatDurationMMSS(recItem.durationSec)} • {dtLabel}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
 
                             <div className="flex items-center gap-2">
                               <button
