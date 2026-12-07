@@ -5052,7 +5052,7 @@ export default function App() {
   const [diaryMoodDraft, setDiaryMoodDraft] = useState('focado');
   const [diaryMilestoneDraft, setDiaryMilestoneDraft] = useState(false);
   const [diaryPhotoDraft, setDiaryPhotoDraft] = useState('');
-  const [diaryAudioDraft, setDiaryAudioDraft] = useState(null); // { title, durationSec, audioDataUrl, filePath, sourceRecId }
+  const [diaryAudioDrafts, setDiaryAudioDrafts] = useState([]); // [{ id, title, durationSec, audioDataUrl, filePath, sourceRecId }]
   const [diaryAudioPickerOpen, setDiaryAudioPickerOpen] = useState(false);
   const [isRecordingDiaryVoice, setIsRecordingDiaryVoice] = useState(false);
   const [diaryRecordingSec, setDiaryRecordingSec] = useState(0);
@@ -8948,6 +8948,17 @@ export default function App() {
     reader.readAsDataURL(file);
   };
 
+  const getEntryAudioList = (entry) => {
+    if (!entry) return [];
+    if (Array.isArray(entry.audioAttachments) && entry.audioAttachments.length > 0) {
+      return entry.audioAttachments;
+    }
+    if (entry.audioAttachment) {
+      return [entry.audioAttachment];
+    }
+    return [];
+  };
+
   const handlePlayDiaryAudio = (audioObj, playerKey) => {
     if (!audioObj) return;
     if (playingRecId === playerKey) {
@@ -9032,13 +9043,17 @@ export default function App() {
               ...(Array.isArray(prev.recordings) ? prev.recordings : [])
             ]
           }));
-          setDiaryAudioDraft({
-            title: autoTitle,
-            durationSec: dur,
-            audioDataUrl: dataUrl,
-            filePath: '',
-            sourceRecId: recId
-          });
+          setDiaryAudioDrafts((prev) => [
+            ...(Array.isArray(prev) ? prev : []),
+            {
+              id: 'da_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+              title: autoTitle,
+              durationSec: dur,
+              audioDataUrl: dataUrl,
+              filePath: '',
+              sourceRecId: recId
+            }
+          ]);
           setDiaryRecordingSec(0);
           triggerToast('Áudio gravado e anexado ao registro');
         };
@@ -9091,13 +9106,17 @@ export default function App() {
             ...(Array.isArray(prev.recordings) ? prev.recordings : [])
           ]
         }));
-        setDiaryAudioDraft({
-          title: autoTitle,
-          durationSec: dur,
-          audioDataUrl: '',
-          filePath: fPath,
-          sourceRecId: recId
-        });
+        setDiaryAudioDrafts((prev) => [
+          ...(Array.isArray(prev) ? prev : []),
+          {
+            id: 'da_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+            title: autoTitle,
+            durationSec: dur,
+            audioDataUrl: '',
+            filePath: fPath,
+            sourceRecId: recId
+          }
+        ]);
         triggerToast('Áudio gravado e anexado ao registro');
       } catch {
         triggerToast('Erro ao finalizar gravação');
@@ -9117,41 +9136,35 @@ export default function App() {
     const nowTs = Date.now();
     const recDateKey = rec.createdAt ? getTodayKey(new Date(rec.createdAt)) : getTodayKey();
     const audioPayload = {
+      id: 'da_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
       title: rec.title || 'Gravação de voz',
       durationSec: Math.max(1, Number(rec.durationSec || 1)),
       audioDataUrl: rec.audioDataUrl || '',
       filePath: rec.filePath || '',
       sourceRecId: rec.id
     };
-    setState((prev) => {
-      const list = Array.isArray(prev.diaryEntries) ? prev.diaryEntries : [];
-      const created = {
-        id: 'diary_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
-        dateKey: recDateKey,
-        title: rec.title || 'Registro em áudio',
-        text: '',
-        mood: 'focado',
-        isMilestone: false,
-        photoDataUrl: '',
-        audioAttachment: audioPayload,
-        createdAt: nowTs,
-        updatedAt: nowTs
-      };
-      return {
-        ...prev,
-        diaryEntries: [created, ...list].slice(0, 300)
-      };
-    });
+    setEditingDiaryId(null);
+    setDiaryDateDraft(recDateKey);
+    setDiaryTitleDraft(String(rec.title || 'Registro em áudio').slice(0, 60));
+    setDiaryTextDraft('');
+    setDiaryMoodDraft('focado');
+    setDiaryMilestoneDraft(false);
+    setDiaryPhotoDraft('');
+    setDiaryAudioDrafts([audioPayload]);
+    setDiaryAudioPickerOpen(false);
+    setActiveTab('today');
+    setTodaySubTab('tasks');
     setTasksSectionMode('notes');
     setDiarySubTab('today');
     setShowDiaryPanel(true);
-    triggerToast('Áudio transformado em registro do diário!');
+    triggerToast('Áudio carregado no formulário do diário');
   };
 
   const handleSaveDiaryEntry = () => {
-    const cleanText = diaryTextDraft.trim();
-    const cleanTitle = diaryTitleDraft.trim();
-    if (!cleanText && !cleanTitle && !diaryPhotoDraft && !diaryAudioDraft) {
+    const cleanText = diaryTextDraft.trim().slice(0, 2000);
+    const cleanTitle = diaryTitleDraft.trim().slice(0, 60);
+    const attachedAudios = Array.isArray(diaryAudioDrafts) ? diaryAudioDrafts : [];
+    if (!cleanText && !cleanTitle && !diaryPhotoDraft && attachedAudios.length === 0) {
       triggerToast('Escreva um registro, anexe uma foto ou grave um áudio');
       return;
     }
@@ -9172,7 +9185,8 @@ export default function App() {
                   mood: diaryMoodDraft || 'focado',
                   isMilestone: Boolean(diaryMilestoneDraft),
                   photoDataUrl: diaryPhotoDraft || '',
-                  audioAttachment: diaryAudioDraft || null,
+                  audioAttachments: attachedAudios,
+                  audioAttachment: attachedAudios[0] || null,
                   updatedAt: nowTs
                 }
               : it
@@ -9182,12 +9196,13 @@ export default function App() {
       const created = {
         id: 'diary_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
         dateKey: targetDate,
-        title: cleanTitle || (diaryAudioDraft ? diaryAudioDraft.title || 'Registro em áudio' : ''),
+        title: cleanTitle || (attachedAudios[0] ? String(attachedAudios[0].title || 'Registro em áudio').slice(0, 60) : ''),
         text: cleanText,
         mood: diaryMoodDraft || 'focado',
         isMilestone: Boolean(diaryMilestoneDraft),
         photoDataUrl: diaryPhotoDraft || '',
-        audioAttachment: diaryAudioDraft || null,
+        audioAttachments: attachedAudios,
+        audioAttachment: attachedAudios[0] || null,
         createdAt: nowTs,
         updatedAt: nowTs
       };
@@ -9201,22 +9216,23 @@ export default function App() {
     setDiaryTextDraft('');
     setDiaryMilestoneDraft(false);
     setDiaryPhotoDraft('');
-    setDiaryAudioDraft(null);
+    setDiaryAudioDrafts([]);
     setDiaryAudioPickerOpen(false);
     setDiaryDateDraft(getTodayKey());
-    triggerToast(diaryMilestoneDraft ? 'Acontecimento importante salvo no diário!' : 'Registro salvo no diário');
+    triggerToast(diaryMilestoneDraft ? 'Marco importante salvo no diário!' : 'Registro salvo no diário');
   };
 
   const handleEditDiaryEntry = (entry) => {
     if (!entry) return;
     setEditingDiaryId(entry.id);
     setDiaryDateDraft(entry.dateKey || getTodayKey());
-    setDiaryTitleDraft(entry.title || '');
-    setDiaryTextDraft(entry.text || '');
+    setDiaryTitleDraft(String(entry.title || '').slice(0, 60));
+    setDiaryTextDraft(String(entry.text || '').slice(0, 2000));
     setDiaryMoodDraft(entry.mood || 'focado');
     setDiaryMilestoneDraft(Boolean(entry.isMilestone));
     setDiaryPhotoDraft(entry.photoDataUrl || '');
-    setDiaryAudioDraft(entry.audioAttachment || null);
+    setDiaryAudioDrafts(getEntryAudioList(entry));
+    setDiaryAudioPickerOpen(false);
     setActiveTab('today');
     setTodaySubTab('tasks');
     setTasksSectionMode('notes');
@@ -9235,7 +9251,8 @@ export default function App() {
       setDiaryTextDraft('');
       setDiaryMilestoneDraft(false);
       setDiaryPhotoDraft('');
-      setDiaryAudioDraft(null);
+      setDiaryAudioDrafts([]);
+      setDiaryAudioPickerOpen(false);
     }
     triggerToast('Registro removido do diário');
   };
@@ -16332,7 +16349,8 @@ export default function App() {
                                           <input
                                             type="text"
                                             inputMode="decimal"
-                                            value={st.consumeAmount ?? ''}
+                                            maxLength={6}
+                                          value={st.consumeAmount ?? ''}
                                             onChange={(e) => {
                                               const val = e.target.value;
                                               setSelfCareStepsListDraft((prev) =>
@@ -17292,7 +17310,8 @@ export default function App() {
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                value={scProdQtyDraft}
+                                maxLength={6}
+                          value={scProdQtyDraft}
                                 onChange={(e) => setScProdQtyDraft(e.target.value)}
                                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-zinc-100 tabular-nums"
                               />
@@ -17312,7 +17331,8 @@ export default function App() {
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                value={scProdMinQtyDraft}
+                                maxLength={6}
+                          value={scProdMinQtyDraft}
                                 onChange={(e) => setScProdMinQtyDraft(e.target.value)}
                                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-zinc-100 tabular-nums"
                               />
@@ -17372,7 +17392,8 @@ export default function App() {
                             <input
                               type="text"
                               inputMode="decimal"
-                              value={scProdPriceDraft}
+                              maxLength={10}
+                        value={scProdPriceDraft}
                               onChange={(e) => setScProdPriceDraft(e.target.value)}
                               placeholder="Preço pago (R$)"
                               className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 tabular-nums"
@@ -17771,6 +17792,7 @@ export default function App() {
                       </div>
                       <input
                         type="text"
+                        maxLength={40}
                         value={selfCareNoteFilter}
                         onChange={(e) => setSelfCareNoteFilter(e.target.value)}
                         placeholder="Filtrar observações..."
@@ -20068,12 +20090,13 @@ export default function App() {
                                           )}
                                           {(rec.source === 'diary' ||
                                             (Array.isArray(state.diaryEntries) &&
-                                              state.diaryEntries.some(
-                                                (de) =>
-                                                  de?.audioAttachment &&
-                                                  (de.audioAttachment.sourceRecId === rec.id ||
-                                                    (rec.filePath && de.audioAttachment.filePath === rec.filePath) ||
-                                                    (rec.audioDataUrl && de.audioAttachment.audioDataUrl === rec.audioDataUrl))
+                                              state.diaryEntries.some((de) =>
+                                                getEntryAudioList(de).some(
+                                                  (att) =>
+                                                    att.sourceRecId === rec.id ||
+                                                    (rec.filePath && att.filePath === rec.filePath) ||
+                                                    (rec.audioDataUrl && att.audioDataUrl === rec.audioDataUrl)
+                                                )
                                               ))) && (
                                             <span className="px-1.5 py-0.5 rounded border bg-amber-500/15 border-amber-500/35 text-amber-300 text-[10px] font-extrabold">
                                               Diário
@@ -20413,7 +20436,7 @@ export default function App() {
                   text: d.text || '',
                   mood: d.mood || '',
                   photoDataUrl: d.photoDataUrl || '',
-                  audioAttachment: d.audioAttachment || null,
+                  audioAttachments: getEntryAudioList(d),
                   rawEntry: d
                 })),
                 ...workoutLogs.slice(0, 30).map((w, idx) => ({
@@ -20551,16 +20574,18 @@ export default function App() {
 
                             <input
                               type="text"
+                              maxLength={60}
                               value={diaryTitleDraft}
-                              onChange={(e) => setDiaryTitleDraft(e.target.value)}
+                              onChange={(e) => setDiaryTitleDraft(e.target.value.slice(0, 60))}
                               placeholder="Título ou acontecimento do dia (opcional)"
                               className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50"
                             />
 
                             <textarea
                               rows={3}
+                              maxLength={2000}
                               value={diaryTextDraft}
-                              onChange={(e) => setDiaryTextDraft(e.target.value)}
+                              onChange={(e) => setDiaryTextDraft(e.target.value.slice(0, 2000))}
                               placeholder="Escreva como foi seu dia, reflexões, conquistas ou lembranças..."
                               className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50 resize-none"
                             />
@@ -20582,32 +20607,46 @@ export default function App() {
                               </div>
                             )}
 
-                            {diaryAudioDraft && (
-                              <div className="p-2.5 rounded-xl bg-zinc-900 border border-emerald-500/35 flex items-center justify-between gap-2">
-                                <div className="min-w-0">
-                                  <span className="text-xs font-bold text-zinc-100 block truncate">
-                                    {diaryAudioDraft.title || 'Áudio anexado'}
-                                  </span>
-                                  <span className="text-[10px] text-emerald-300 tabular-nums">
-                                    Duração: {formatDurationMMSS(diaryAudioDraft.durationSec)}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => handlePlayDiaryAudio(diaryAudioDraft, 'diary_draft_audio')}
-                                    className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300"
-                                  >
-                                    {playingRecId === 'diary_draft_audio' ? 'Pausar' : 'Ouvir'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setDiaryAudioDraft(null)}
-                                    className="p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-rose-300"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                            {Array.isArray(diaryAudioDrafts) && diaryAudioDrafts.length > 0 && (
+                              <div className="space-y-1.5">
+                                {diaryAudioDrafts.map((audItem, aIdx) => {
+                                  const draftPlayKey = 'diary_draft_audio_' + (audItem.id || aIdx);
+                                  return (
+                                    <div
+                                      key={draftPlayKey}
+                                      className="p-2.5 rounded-xl bg-zinc-900 border border-emerald-500/35 flex items-center justify-between gap-2"
+                                    >
+                                      <div className="min-w-0">
+                                        <span className="text-xs font-bold text-zinc-100 block truncate">
+                                          {audItem.title || 'Áudio anexado'}
+                                        </span>
+                                        <span className="text-[10px] text-emerald-300 tabular-nums">
+                                          Duração: {formatDurationMMSS(audItem.durationSec)}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => handlePlayDiaryAudio(audItem, draftPlayKey)}
+                                          className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300"
+                                        >
+                                          {playingRecId === draftPlayKey ? 'Pausar' : 'Ouvir'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setDiaryAudioDrafts((prev) =>
+                                              (Array.isArray(prev) ? prev : []).filter((_, idx) => idx !== aIdx)
+                                            )
+                                          }
+                                          className="p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-rose-300"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
 
@@ -20634,7 +20673,7 @@ export default function App() {
                                   className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition"
                                 >
                                   <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                                  <span className="truncate">{diaryAudioDraft ? 'Regravar áudio' : 'Gravar áudio'}</span>
+                                  <span className="truncate">Gravar áudio</span>
                                 </button>
                               ) : (
                                 <button
@@ -20705,21 +20744,31 @@ export default function App() {
                                       String(dtR.getDate()).padStart(2, '0') +
                                       '/' +
                                       String(dtR.getMonth() + 1).padStart(2, '0');
-                                    const isSelectedRec = diaryAudioDraft?.sourceRecId === recItem.id;
+                                    const isSelectedRec = Array.isArray(diaryAudioDrafts) && diaryAudioDrafts.some((a) => a.sourceRecId === recItem.id);
                                     return (
                                       <button
                                         key={'pick_rec_' + recItem.id}
                                         type="button"
                                         onClick={() => {
-                                          setDiaryAudioDraft({
-                                            title: recItem.title || 'Gravação de voz',
-                                            durationSec: Math.max(1, Number(recItem.durationSec || 1)),
-                                            audioDataUrl: recItem.audioDataUrl || '',
-                                            filePath: recItem.filePath || '',
-                                            sourceRecId: recItem.id
-                                          });
-                                          setDiaryAudioPickerOpen(false);
-                                          triggerToast('Áudio selecionado para o diário');
+                                          if (isSelectedRec) {
+                                            setDiaryAudioDrafts((prev) =>
+                                              (Array.isArray(prev) ? prev : []).filter((a) => a.sourceRecId !== recItem.id)
+                                            );
+                                            triggerToast('Áudio removido do registro');
+                                          } else {
+                                            setDiaryAudioDrafts((prev) => [
+                                              ...(Array.isArray(prev) ? prev : []),
+                                              {
+                                                id: 'da_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                                                title: recItem.title || 'Gravação de voz',
+                                                durationSec: Math.max(1, Number(recItem.durationSec || 1)),
+                                                audioDataUrl: recItem.audioDataUrl || '',
+                                                filePath: recItem.filePath || '',
+                                                sourceRecId: recItem.id
+                                              }
+                                            ]);
+                                            triggerToast('Áudio adicionado ao registro');
+                                          }
                                         }}
                                         className={
                                           'w-full p-2 rounded-lg border text-left flex items-center justify-between gap-2 transition ' +
@@ -20812,9 +20861,9 @@ export default function App() {
                                         type="button"
                                         onClick={() => handleEditDiaryEntry(entry)}
                                         title="Editar registro"
-                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-amber-300"
+                                        className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] font-bold text-zinc-300 hover:text-amber-300 transition"
                                       >
-                                        <Pencil className="w-3 h-3" />
+                                        Editar
                                       </button>
                                       <button
                                         type="button"
@@ -20833,24 +20882,34 @@ export default function App() {
                                     </p>
                                   )}
 
-                                  {entry.audioAttachment && (
-                                    <div className="p-2.5 rounded-xl bg-zinc-900/95 border border-zinc-800 flex items-center justify-between gap-2">
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                                        <span className="text-[11px] font-bold text-zinc-200 truncate">
-                                          {entry.audioAttachment.title || 'Áudio do diário'}
-                                        </span>
-                                        <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
-                                          ({formatDurationMMSS(entry.audioAttachment.durationSec)})
-                                        </span>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => handlePlayDiaryAudio(entry.audioAttachment, 'diary_entry_' + entry.id)}
-                                        className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300 shrink-0"
-                                      >
-                                        {playingRecId === 'diary_entry_' + entry.id ? 'Pausar' : 'Ouvir'}
-                                      </button>
+                                  {getEntryAudioList(entry).length > 0 && (
+                                    <div className="space-y-1.5">
+                                      {getEntryAudioList(entry).map((att, aIdx) => {
+                                        const ePlayKey = 'diary_entry_' + entry.id + '_' + aIdx;
+                                        return (
+                                          <div
+                                            key={ePlayKey}
+                                            className="p-2.5 rounded-xl bg-zinc-900/95 border border-zinc-800 flex items-center justify-between gap-2"
+                                          >
+                                            <div className="flex items-center gap-2 min-w-0">
+                                              <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                                              <span className="text-[11px] font-bold text-zinc-200 truncate">
+                                                {att.title || 'Áudio do diário'}
+                                              </span>
+                                              <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
+                                                ({formatDurationMMSS(att.durationSec)})
+                                              </span>
+                                            </div>
+                                            <button
+                                              type="button"
+                                              onClick={() => handlePlayDiaryAudio(att, ePlayKey)}
+                                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300 shrink-0"
+                                            >
+                                              {playingRecId === ePlayKey ? 'Pausar' : 'Ouvir'}
+                                            </button>
+                                          </div>
+                                        );
+                                      })}
                                     </div>
                                   )}
 
@@ -20949,24 +21008,34 @@ export default function App() {
                                 {item.text && (
                                   <p className="text-[11px] text-zinc-400 line-clamp-2">{item.text}</p>
                                 )}
-                                {item.audioAttachment && (
-                                  <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2 mt-1">
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <Mic className="w-3 h-3 text-rose-400 shrink-0" />
-                                      <span className="text-[11px] font-bold text-zinc-200 truncate">
-                                        {item.audioAttachment.title || 'Áudio'}
-                                      </span>
-                                      <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
-                                        ({formatDurationMMSS(item.audioAttachment.durationSec)})
-                                      </span>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => handlePlayDiaryAudio(item.audioAttachment, 'diary_tl_' + item.id)}
-                                      className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 shrink-0"
-                                    >
-                                      {playingRecId === 'diary_tl_' + item.id ? 'Pausar' : 'Ouvir'}
-                                    </button>
+                                {Array.isArray(item.audioAttachments) && item.audioAttachments.length > 0 && (
+                                  <div className="space-y-1 mt-1">
+                                    {item.audioAttachments.map((att, aIdx) => {
+                                      const tlPlayKey = 'diary_tl_' + item.id + '_' + aIdx;
+                                      return (
+                                        <div
+                                          key={tlPlayKey}
+                                          className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2"
+                                        >
+                                          <div className="flex items-center gap-1.5 min-w-0">
+                                            <Mic className="w-3 h-3 text-rose-400 shrink-0" />
+                                            <span className="text-[11px] font-bold text-zinc-200 truncate">
+                                              {att.title || 'Áudio'}
+                                            </span>
+                                            <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
+                                              ({formatDurationMMSS(att.durationSec)})
+                                            </span>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => handlePlayDiaryAudio(att, tlPlayKey)}
+                                            className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 shrink-0"
+                                          >
+                                            {playingRecId === tlPlayKey ? 'Pausar' : 'Ouvir'}
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 )}
 
@@ -24940,7 +25009,8 @@ export default function App() {
                           <input
                             type="text"
                             inputMode="numeric"
-                            value={customIntervalDraft}
+                            maxLength={3}
+                          value={customIntervalDraft}
                             onChange={(e) => setCustomIntervalDraft(e.target.value)}
                             onBlur={(e) => saveCustomIntervalDraft(e.target.value)}
                             onKeyDown={(e) => {
@@ -26898,7 +26968,8 @@ export default function App() {
                       <input
                         type="text"
                         inputMode="numeric"
-                        value={cdCustomMin}
+                        maxLength={3}
+                          value={cdCustomMin}
                         onChange={(e) => setCdCustomMin(e.target.value)}
                         className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
@@ -26908,7 +26979,8 @@ export default function App() {
                       <input
                         type="text"
                         inputMode="numeric"
-                        value={cdCustomSec}
+                        maxLength={2}
+                          value={cdCustomSec}
                         onChange={(e) => setCdCustomSec(e.target.value)}
                         className="w-full min-w-0 bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                       />
@@ -29068,7 +29140,8 @@ export default function App() {
                                   type="text"
                                   inputMode="numeric"
                                   placeholder="0"
-                                  value={rirDisplay}
+                                  maxLength={2}
+                                        value={rirDisplay}
                                   onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
                                   onBlur={() => commitSessionRirDraft(ex.id, s.id, s.rir)}
                                   onKeyDown={(e) => {
