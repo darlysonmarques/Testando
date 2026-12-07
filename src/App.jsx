@@ -9003,6 +9003,9 @@ export default function App() {
     setDiaryMoodDraft(entry.mood || 'focado');
     setDiaryMilestoneDraft(Boolean(entry.isMilestone));
     setDiaryPhotoDraft(entry.photoDataUrl || '');
+    setActiveTab('today');
+    setTodaySubTab('tasks');
+    setTasksSectionMode('notes');
     setDiarySubTab('today');
     setShowDiaryPanel(true);
   };
@@ -19502,518 +19505,6 @@ export default function App() {
               );
             })()}
 
-            {/* Diário pessoal recolhível: Registros diários, acontecimentos importantes, fotos, retrospectivas e linha do tempo */}
-            {(() => {
-              const allDiary = Array.isArray(state.diaryEntries) ? state.diaryEntries : [];
-              const sortedDiary = [...allDiary].sort((a, b) => {
-                const cmpDate = String(b.dateKey || '').localeCompare(String(a.dateKey || ''));
-                if (cmpDate !== 0) return cmpDate;
-                return Number(b.createdAt || 0) - Number(a.createdAt || 0);
-              });
-              const milestonesOnly = sortedDiary.filter((e) => Boolean(e.isMilestone));
-              const photosCount = sortedDiary.filter((e) => Boolean(e.photoDataUrl)).length;
-
-              const MOODS = [
-                { id: 'focado', label: 'Focado' },
-                { id: 'energizado', label: 'Energizado' },
-                { id: 'tranquilo', label: 'Tranquilo' },
-                { id: 'cansado', label: 'Cansado' }
-              ];
-
-              const formatDatePt = (dk) => {
-                const m = String(dk || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                if (!m) return dk || '';
-                return `${m[3]}/${m[2]}/${m[1]}`;
-              };
-
-              // Build unified chronological timeline (diary entries + completed workouts + fasting completions)
-              const workoutLogs = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
-              const unifiedTimeline = [
-                ...sortedDiary.map((d) => ({
-                  id: 'tl_d_' + d.id,
-                  dateKey: d.dateKey || getTodayKey(),
-                  sortTs: Number(d.createdAt || 0),
-                  kind: d.isMilestone ? 'milestone' : 'diary',
-                  badge: d.isMilestone ? 'Acontecimento importante' : 'Diário',
-                  title: d.title || 'Registro do dia',
-                  text: d.text || '',
-                  mood: d.mood || '',
-                  photoDataUrl: d.photoDataUrl || '',
-                  rawEntry: d
-                })),
-                ...workoutLogs.slice(0, 30).map((w, idx) => ({
-                  id: 'tl_w_' + (w.id || idx),
-                  dateKey: String(w.dateKey || w.date || getTodayKey()).slice(0, 10),
-                  sortTs: Number(w.completedAt || w.timestamp || 0),
-                  kind: 'workout',
-                  badge: 'Treino concluído',
-                  title: w.routineName || 'Sessão de treino',
-                  text: w.totalSets ? `${w.totalSets} séries registradas` : '',
-                  mood: '',
-                  photoDataUrl: '',
-                  rawEntry: null
-                }))
-              ].sort((a, b) => {
-                const cmp = String(b.dateKey || '').localeCompare(String(a.dateKey || ''));
-                if (cmp !== 0) return cmp;
-                return Number(b.sortTs || 0) - Number(a.sortTs || 0);
-              });
-
-              // Retrospective stats
-              const nowObj = new Date();
-              const todayStr = getTodayKey(nowObj);
-              const monthPrefix = todayStr.slice(0, 7);
-              const cutoffDays = diaryRetroPeriod === '30d' ? 30 : 7;
-              const cutoffDate = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate() - (cutoffDays - 1));
-              const cutoffStr = getTodayKey(cutoffDate);
-
-              const inRetroWindow = (dk) => {
-                if (!dk) return false;
-                if (diaryRetroPeriod === 'month') return String(dk).startsWith(monthPrefix);
-                return String(dk) >= cutoffStr && String(dk) <= todayStr;
-              };
-
-              const retroEntries = sortedDiary.filter((e) => inRetroWindow(e.dateKey));
-              const retroMilestones = retroEntries.filter((e) => Boolean(e.isMilestone));
-              const retroPhotos = retroEntries.filter((e) => Boolean(e.photoDataUrl));
-              const retroWorkouts = workoutLogs.filter((w) =>
-                inRetroWindow(String(w.dateKey || w.date || '').slice(0, 10))
-              );
-              const fastingDates = Array.isArray(state.intermittentFasting?.completedDates)
-                ? state.intermittentFasting.completedDates
-                : [];
-              const retroFasts = fastingDates.filter((dk) => inRetroWindow(dk));
-
-              return (
-                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shrink-0">
-                        <BookOpen className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="font-semibold text-sm text-zinc-100 truncate">
-                            Diário pessoal
-                          </h3>
-                          {sortedDiary.length > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[10px] font-bold text-amber-300 tabular-nums shrink-0">
-                              {sortedDiary.length}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-zinc-400">
-                          {sortedDiary.length === 0
-                            ? 'Registros, marcos e fotos'
-                            : `${milestonesOnly.length} marco(s) • ${photosCount} foto(s)`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowDiaryPanel((prev) => !prev)}
-                      className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
-                    >
-                      {showDiaryPanel ? 'Ocultar' : 'Abrir'}
-                    </button>
-                  </div>
-
-                  {showDiaryPanel && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
-                        {[
-                          { id: 'today', label: 'Registros' },
-                          { id: 'milestones', label: 'Marcos' },
-                          { id: 'timeline', label: 'Timeline' },
-                          { id: 'retrospective', label: 'Resumo' }
-                        ].map((tabItem) => (
-                          <button
-                            key={'diary_tab_' + tabItem.id}
-                            type="button"
-                            onClick={() => setDiarySubTab(tabItem.id)}
-                            className={
-                              'py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition whitespace-nowrap ' +
-                              (diarySubTab === tabItem.id
-                                ? 'bg-amber-400 text-zinc-950'
-                                : 'text-zinc-400 hover:text-zinc-200')
-                            }
-                          >
-                            {tabItem.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      {diarySubTab === 'today' && (
-                        <div className="space-y-3">
-                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
-                            <div className="grid grid-cols-2 gap-2">
-                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
-                                <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
-                                <input
-                                  type="date"
-                                  value={diaryDateDraft}
-                                  onChange={(e) => setDiaryDateDraft(e.target.value || getTodayKey())}
-                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
-                                />
-                              </label>
-
-                              <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
-                                <span className="text-[10px] font-bold text-zinc-400 block">Estado</span>
-                                <select
-                                  value={diaryMoodDraft}
-                                  onChange={(e) => setDiaryMoodDraft(e.target.value)}
-                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
-                                >
-                                  {MOODS.map((m) => (
-                                    <option key={m.id} value={m.id} className="bg-zinc-900 text-zinc-100">
-                                      {m.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </div>
-
-                            <input
-                              type="text"
-                              value={diaryTitleDraft}
-                              onChange={(e) => setDiaryTitleDraft(e.target.value)}
-                              placeholder="Título ou acontecimento do dia (opcional)"
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50"
-                            />
-
-                            <textarea
-                              rows={3}
-                              value={diaryTextDraft}
-                              onChange={(e) => setDiaryTextDraft(e.target.value)}
-                              placeholder="Escreva como foi seu dia, reflexões, conquistas ou lembranças..."
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50 resize-none"
-                            />
-
-                            {diaryPhotoDraft && (
-                              <div className="relative rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-900">
-                                <img
-                                  src={diaryPhotoDraft}
-                                  alt="Prévia da foto"
-                                  className="w-full max-h-44 object-cover"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setDiaryPhotoDraft('')}
-                                  className="absolute top-2 right-2 p-1.5 rounded-xl bg-black/75 text-zinc-200 hover:text-rose-300 border border-zinc-700"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <label className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 cursor-pointer transition">
-                                <Camera className="w-3.5 h-3.5 text-amber-300" />
-                                <span>{diaryPhotoDraft ? 'Trocar foto' : 'Adicionar foto'}</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={(e) => {
-                                    const f = e.target.files && e.target.files[0];
-                                    if (f) handleDiaryPhotoSelect(f);
-                                    e.target.value = '';
-                                  }}
-                                  className="hidden"
-                                />
-                              </label>
-
-                              <button
-                                type="button"
-                                onClick={() => setDiaryMilestoneDraft((prev) => !prev)}
-                                className={
-                                  'px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition ' +
-                                  (diaryMilestoneDraft
-                                    ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
-                                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                                }
-                              >
-                                <Flag className="w-3.5 h-3.5" />
-                                <span>Acontecimento importante</span>
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={handleSaveDiaryEntry}
-                                className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs transition"
-                              >
-                                {editingDiaryId ? 'Atualizar registro' : 'Salvar no diário'}
-                              </button>
-                              {editingDiaryId && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingDiaryId(null);
-                                    setDiaryTitleDraft('');
-                                    setDiaryTextDraft('');
-                                    setDiaryMilestoneDraft(false);
-                                    setDiaryPhotoDraft('');
-                                  }}
-                                  className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-300"
-                                >
-                                  Cancelar
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="space-y-2">
-                            {sortedDiary.length === 0 ? (
-                              <p className="text-xs text-zinc-500 text-center py-2">
-                                Nenhum registro salvo ainda. Comece registrando seu dia acima.
-                              </p>
-                            ) : (
-                              sortedDiary.slice(0, 12).map((entry) => (
-                                <div
-                                  key={entry.id}
-                                  className={
-                                    'p-3 rounded-2xl border space-y-2 ' +
-                                    (entry.isMilestone
-                                      ? 'bg-amber-500/10 border-amber-500/35'
-                                      : 'bg-zinc-950/90 border-zinc-800')
-                                  }
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-[10px] font-bold text-zinc-400 tabular-nums">
-                                          {formatDatePt(entry.dateKey)}
-                                        </span>
-                                        {entry.isMilestone && (
-                                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[10px] font-extrabold text-amber-300">
-                                            Marco
-                                          </span>
-                                        )}
-                                        {entry.mood && (
-                                          <span className="px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-zinc-300 capitalize">
-                                            {entry.mood}
-                                          </span>
-                                        )}
-                                      </div>
-                                      {entry.title && (
-                                        <h4 className="text-xs font-extrabold text-zinc-100 mt-1">
-                                          {entry.title}
-                                        </h4>
-                                      )}
-                                    </div>
-
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleEditDiaryEntry(entry)}
-                                        title="Editar registro"
-                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-amber-300"
-                                      >
-                                        <Pencil className="w-3 h-3" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteDiaryEntry(entry.id)}
-                                        title="Excluir registro"
-                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300"
-                                      >
-                                        <Trash2 className="w-3 h-3" />
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {entry.text && (
-                                    <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
-                                      {entry.text}
-                                    </p>
-                                  )}
-
-                                  {entry.photoDataUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setDiaryPhotoViewerSrc(entry.photoDataUrl)}
-                                      className="block w-full rounded-xl overflow-hidden border border-zinc-800"
-                                    >
-                                      <img
-                                        src={entry.photoDataUrl}
-                                        alt={entry.title || 'Fotografia'}
-                                        className="w-full max-h-40 object-cover"
-                                      />
-                                    </button>
-                                  )}
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {diarySubTab === 'milestones' && (
-                        <div className="space-y-2">
-                          {milestonesOnly.length === 0 ? (
-                            <p className="text-xs text-zinc-500 text-center py-4">
-                              Nenhum acontecimento importante marcado ainda. Ative &quot;Acontecimento importante&quot; ao salvar um registro.
-                            </p>
-                          ) : (
-                            milestonesOnly.map((entry) => (
-                              <div
-                                key={'ms_' + entry.id}
-                                className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-1.5"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-extrabold text-amber-300 tabular-nums">
-                                    {formatDatePt(entry.dateKey)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleEditDiaryEntry(entry)}
-                                    className="text-[10px] font-bold text-zinc-300 hover:text-amber-300"
-                                  >
-                                    Editar
-                                  </button>
-                                </div>
-                                <h4 className="text-xs font-extrabold text-zinc-100">
-                                  {entry.title || 'Acontecimento importante'}
-                                </h4>
-                                {entry.text && (
-                                  <p className="text-xs text-zinc-300 leading-relaxed">
-                                    {entry.text}
-                                  </p>
-                                )}
-                                {entry.photoDataUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDiaryPhotoViewerSrc(entry.photoDataUrl)}
-                                    className="block w-full rounded-xl overflow-hidden border border-amber-500/30 mt-1"
-                                  >
-                                    <img
-                                      src={entry.photoDataUrl}
-                                      alt={entry.title || 'Marco'}
-                                      className="w-full max-h-36 object-cover"
-                                    />
-                                  </button>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
-
-                      {diarySubTab === 'timeline' && (
-                        <div className="space-y-2 pl-2 border-l-2 border-amber-500/35">
-                          {unifiedTimeline.length === 0 ? (
-                            <p className="text-xs text-zinc-500 py-3 pl-2">
-                              Sua linha do tempo aparecerá aqui conforme você registrar dias, fotos, marcos e treinos.
-                            </p>
-                          ) : (
-                            unifiedTimeline.slice(0, 25).map((item) => (
-                              <div
-                                key={item.id}
-                                className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-1"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                                    {item.badge}
-                                  </span>
-                                  <span className="text-[10px] text-zinc-400 tabular-nums">
-                                    {formatDatePt(item.dateKey)}
-                                  </span>
-                                </div>
-                                <p className="text-xs font-bold text-zinc-100">{item.title}</p>
-                                {item.text && (
-                                  <p className="text-[11px] text-zinc-400 line-clamp-2">{item.text}</p>
-                                )}
-                                {item.photoDataUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDiaryPhotoViewerSrc(item.photoDataUrl)}
-                                    className="block w-full rounded-xl overflow-hidden border border-zinc-800 mt-1"
-                                  >
-                                    <img
-                                      src={item.photoDataUrl}
-                                      alt={item.title}
-                                      className="w-full max-h-32 object-cover"
-                                    />
-                                  </button>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
-
-                      {diarySubTab === 'retrospective' && (
-                        <div className="space-y-2.5">
-                          <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
-                            {[
-                              { id: '7d', label: '7 dias' },
-                              { id: '30d', label: '30 dias' },
-                              { id: 'month', label: 'Este mês' }
-                            ].map((pItem) => (
-                              <button
-                                key={'retro_p_' + pItem.id}
-                                type="button"
-                                onClick={() => setDiaryRetroPeriod(pItem.id)}
-                                className={
-                                  'py-1.5 rounded-xl text-[11px] font-bold transition ' +
-                                  (diaryRetroPeriod === pItem.id
-                                    ? 'bg-amber-400 text-zinc-950'
-                                    : 'text-zinc-400 hover:text-zinc-200')
-                                }
-                              >
-                                {pItem.label}
-                              </button>
-                            ))}
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2 tabular-nums">
-                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
-                              <span className="text-[10px] text-zinc-400 block">Registros no diário</span>
-                              <strong className="text-sm font-extrabold text-zinc-100">
-                                {retroEntries.length}
-                              </strong>
-                            </div>
-                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
-                              <span className="text-[10px] text-zinc-400 block">Acontecimentos</span>
-                              <strong className="text-sm font-extrabold text-amber-300">
-                                {retroMilestones.length}
-                              </strong>
-                            </div>
-                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
-                              <span className="text-[10px] text-zinc-400 block">Fotografias</span>
-                              <strong className="text-sm font-extrabold text-sky-300">
-                                {retroPhotos.length}
-                              </strong>
-                            </div>
-                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
-                              <span className="text-[10px] text-zinc-400 block">Treinos &amp; Jejuns</span>
-                              <strong className="text-sm font-extrabold text-emerald-300">
-                                {retroWorkouts.length} • {retroFasts.length}
-                              </strong>
-                            </div>
-                          </div>
-
-                          {retroMilestones.length > 0 && (
-                            <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-1.5">
-                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 block">
-                                Destaques do período
-                              </span>
-                              {retroMilestones.slice(0, 4).map((m) => (
-                                <p key={'rm_' + m.id} className="text-xs text-zinc-200 truncate">
-                                  • {formatDatePt(m.dateKey)} — {m.title || m.text}
-                                </p>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </section>
-              );
-            })()}
               </>
             )}
 
@@ -20647,6 +20138,519 @@ export default function App() {
                           </p>
                         )}
                       </section>
+
+            {/* Diário pessoal recolhível: Registros diários, acontecimentos importantes, fotos, retrospectivas e linha do tempo */}
+            {(() => {
+              const allDiary = Array.isArray(state.diaryEntries) ? state.diaryEntries : [];
+              const sortedDiary = [...allDiary].sort((a, b) => {
+                const cmpDate = String(b.dateKey || '').localeCompare(String(a.dateKey || ''));
+                if (cmpDate !== 0) return cmpDate;
+                return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+              });
+              const milestonesOnly = sortedDiary.filter((e) => Boolean(e.isMilestone));
+              const photosCount = sortedDiary.filter((e) => Boolean(e.photoDataUrl)).length;
+
+              const MOODS = [
+                { id: 'focado', label: 'Focado' },
+                { id: 'energizado', label: 'Energizado' },
+                { id: 'tranquilo', label: 'Tranquilo' },
+                { id: 'cansado', label: 'Cansado' }
+              ];
+
+              const formatDatePt = (dk) => {
+                const m = String(dk || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m) return dk || '';
+                return `${m[3]}/${m[2]}/${m[1]}`;
+              };
+
+              // Build unified chronological timeline (diary entries + completed workouts + fasting completions)
+              const workoutLogs = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
+              const unifiedTimeline = [
+                ...sortedDiary.map((d) => ({
+                  id: 'tl_d_' + d.id,
+                  dateKey: d.dateKey || getTodayKey(),
+                  sortTs: Number(d.createdAt || 0),
+                  kind: d.isMilestone ? 'milestone' : 'diary',
+                  badge: d.isMilestone ? 'Acontecimento importante' : 'Diário',
+                  title: d.title || 'Registro do dia',
+                  text: d.text || '',
+                  mood: d.mood || '',
+                  photoDataUrl: d.photoDataUrl || '',
+                  rawEntry: d
+                })),
+                ...workoutLogs.slice(0, 30).map((w, idx) => ({
+                  id: 'tl_w_' + (w.id || idx),
+                  dateKey: String(w.dateKey || w.date || getTodayKey()).slice(0, 10),
+                  sortTs: Number(w.completedAt || w.timestamp || 0),
+                  kind: 'workout',
+                  badge: 'Treino concluído',
+                  title: w.routineName || 'Sessão de treino',
+                  text: w.totalSets ? `${w.totalSets} séries registradas` : '',
+                  mood: '',
+                  photoDataUrl: '',
+                  rawEntry: null
+                }))
+              ].sort((a, b) => {
+                const cmp = String(b.dateKey || '').localeCompare(String(a.dateKey || ''));
+                if (cmp !== 0) return cmp;
+                return Number(b.sortTs || 0) - Number(a.sortTs || 0);
+              });
+
+              // Retrospective stats
+              const nowObj = new Date();
+              const todayStr = getTodayKey(nowObj);
+              const monthPrefix = todayStr.slice(0, 7);
+              const cutoffDays = diaryRetroPeriod === '30d' ? 30 : 7;
+              const cutoffDate = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate() - (cutoffDays - 1));
+              const cutoffStr = getTodayKey(cutoffDate);
+
+              const inRetroWindow = (dk) => {
+                if (!dk) return false;
+                if (diaryRetroPeriod === 'month') return String(dk).startsWith(monthPrefix);
+                return String(dk) >= cutoffStr && String(dk) <= todayStr;
+              };
+
+              const retroEntries = sortedDiary.filter((e) => inRetroWindow(e.dateKey));
+              const retroMilestones = retroEntries.filter((e) => Boolean(e.isMilestone));
+              const retroPhotos = retroEntries.filter((e) => Boolean(e.photoDataUrl));
+              const retroWorkouts = workoutLogs.filter((w) =>
+                inRetroWindow(String(w.dateKey || w.date || '').slice(0, 10))
+              );
+              const fastingDates = Array.isArray(state.intermittentFasting?.completedDates)
+                ? state.intermittentFasting.completedDates
+                : [];
+              const retroFasts = fastingDates.filter((dk) => inRetroWindow(dk));
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shrink-0">
+                        <BookOpen className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="font-semibold text-sm text-zinc-100 truncate">
+                            Diário pessoal
+                          </h3>
+                          {sortedDiary.length > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[10px] font-bold text-amber-300 tabular-nums shrink-0">
+                              {sortedDiary.length}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-400">
+                          {sortedDiary.length === 0
+                            ? 'Registros, marcos e fotos'
+                            : `${milestonesOnly.length} marco(s) • ${photosCount} foto(s)`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowDiaryPanel((prev) => !prev)}
+                      className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
+                    >
+                      {showDiaryPanel ? 'Ocultar' : 'Abrir'}
+                    </button>
+                  </div>
+
+                  {showDiaryPanel && (
+                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
+                        {[
+                          { id: 'today', label: 'Registros' },
+                          { id: 'milestones', label: 'Marcos' },
+                          { id: 'timeline', label: 'Timeline' },
+                          { id: 'retrospective', label: 'Resumo' }
+                        ].map((tabItem) => (
+                          <button
+                            key={'diary_tab_' + tabItem.id}
+                            type="button"
+                            onClick={() => setDiarySubTab(tabItem.id)}
+                            className={
+                              'py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition whitespace-nowrap ' +
+                              (diarySubTab === tabItem.id
+                                ? 'bg-amber-400 text-zinc-950'
+                                : 'text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            {tabItem.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {diarySubTab === 'today' && (
+                        <div className="space-y-3">
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
+                                <input
+                                  type="date"
+                                  value={diaryDateDraft}
+                                  onChange={(e) => setDiaryDateDraft(e.target.value || getTodayKey())}
+                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                />
+                              </label>
+
+                              <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                                <span className="text-[10px] font-bold text-zinc-400 block">Estado</span>
+                                <select
+                                  value={diaryMoodDraft}
+                                  onChange={(e) => setDiaryMoodDraft(e.target.value)}
+                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
+                                >
+                                  {MOODS.map((m) => (
+                                    <option key={m.id} value={m.id} className="bg-zinc-900 text-zinc-100">
+                                      {m.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            <input
+                              type="text"
+                              value={diaryTitleDraft}
+                              onChange={(e) => setDiaryTitleDraft(e.target.value)}
+                              placeholder="Título ou acontecimento do dia (opcional)"
+                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50"
+                            />
+
+                            <textarea
+                              rows={3}
+                              value={diaryTextDraft}
+                              onChange={(e) => setDiaryTextDraft(e.target.value)}
+                              placeholder="Escreva como foi seu dia, reflexões, conquistas ou lembranças..."
+                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50 resize-none"
+                            />
+
+                            {diaryPhotoDraft && (
+                              <div className="relative rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-900">
+                                <img
+                                  src={diaryPhotoDraft}
+                                  alt="Prévia da foto"
+                                  className="w-full max-h-44 object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setDiaryPhotoDraft('')}
+                                  className="absolute top-2 right-2 p-1.5 rounded-xl bg-black/75 text-zinc-200 hover:text-rose-300 border border-zinc-700"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <label className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 cursor-pointer transition">
+                                <Camera className="w-3.5 h-3.5 text-amber-300" />
+                                <span>{diaryPhotoDraft ? 'Trocar foto' : 'Adicionar foto'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => {
+                                    const f = e.target.files && e.target.files[0];
+                                    if (f) handleDiaryPhotoSelect(f);
+                                    e.target.value = '';
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+
+                              <button
+                                type="button"
+                                onClick={() => setDiaryMilestoneDraft((prev) => !prev)}
+                                className={
+                                  'px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition ' +
+                                  (diaryMilestoneDraft
+                                    ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
+                                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                <Flag className="w-3.5 h-3.5" />
+                                <span>Acontecimento importante</span>
+                              </button>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handleSaveDiaryEntry}
+                                className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs transition"
+                              >
+                                {editingDiaryId ? 'Atualizar registro' : 'Salvar no diário'}
+                              </button>
+                              {editingDiaryId && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingDiaryId(null);
+                                    setDiaryTitleDraft('');
+                                    setDiaryTextDraft('');
+                                    setDiaryMilestoneDraft(false);
+                                    setDiaryPhotoDraft('');
+                                  }}
+                                  className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-300"
+                                >
+                                  Cancelar
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            {sortedDiary.length === 0 ? (
+                              <p className="text-xs text-zinc-500 text-center py-2">
+                                Nenhum registro salvo ainda. Comece registrando seu dia acima.
+                              </p>
+                            ) : (
+                              sortedDiary.slice(0, 12).map((entry) => (
+                                <div
+                                  key={entry.id}
+                                  className={
+                                    'p-3 rounded-2xl border space-y-2 ' +
+                                    (entry.isMilestone
+                                      ? 'bg-amber-500/10 border-amber-500/35'
+                                      : 'bg-zinc-950/90 border-zinc-800')
+                                  }
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-[10px] font-bold text-zinc-400 tabular-nums">
+                                          {formatDatePt(entry.dateKey)}
+                                        </span>
+                                        {entry.isMilestone && (
+                                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[10px] font-extrabold text-amber-300">
+                                            Marco
+                                          </span>
+                                        )}
+                                        {entry.mood && (
+                                          <span className="px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-zinc-300 capitalize">
+                                            {entry.mood}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {entry.title && (
+                                        <h4 className="text-xs font-extrabold text-zinc-100 mt-1">
+                                          {entry.title}
+                                        </h4>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleEditDiaryEntry(entry)}
+                                        title="Editar registro"
+                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-amber-300"
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteDiaryEntry(entry.id)}
+                                        title="Excluir registro"
+                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {entry.text && (
+                                    <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
+                                      {entry.text}
+                                    </p>
+                                  )}
+
+                                  {entry.photoDataUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setDiaryPhotoViewerSrc(entry.photoDataUrl)}
+                                      className="block w-full rounded-xl overflow-hidden border border-zinc-800"
+                                    >
+                                      <img
+                                        src={entry.photoDataUrl}
+                                        alt={entry.title || 'Fotografia'}
+                                        className="w-full max-h-40 object-cover"
+                                      />
+                                    </button>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {diarySubTab === 'milestones' && (
+                        <div className="space-y-2">
+                          {milestonesOnly.length === 0 ? (
+                            <p className="text-xs text-zinc-500 text-center py-4">
+                              Nenhum acontecimento importante marcado ainda. Ative &quot;Acontecimento importante&quot; ao salvar um registro.
+                            </p>
+                          ) : (
+                            milestonesOnly.map((entry) => (
+                              <div
+                                key={'ms_' + entry.id}
+                                className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-extrabold text-amber-300 tabular-nums">
+                                    {formatDatePt(entry.dateKey)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditDiaryEntry(entry)}
+                                    className="text-[10px] font-bold text-zinc-300 hover:text-amber-300"
+                                  >
+                                    Editar
+                                  </button>
+                                </div>
+                                <h4 className="text-xs font-extrabold text-zinc-100">
+                                  {entry.title || 'Acontecimento importante'}
+                                </h4>
+                                {entry.text && (
+                                  <p className="text-xs text-zinc-300 leading-relaxed">
+                                    {entry.text}
+                                  </p>
+                                )}
+                                {entry.photoDataUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDiaryPhotoViewerSrc(entry.photoDataUrl)}
+                                    className="block w-full rounded-xl overflow-hidden border border-amber-500/30 mt-1"
+                                  >
+                                    <img
+                                      src={entry.photoDataUrl}
+                                      alt={entry.title || 'Marco'}
+                                      className="w-full max-h-36 object-cover"
+                                    />
+                                  </button>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+
+                      {diarySubTab === 'timeline' && (
+                        <div className="space-y-2 pl-2 border-l-2 border-amber-500/35">
+                          {unifiedTimeline.length === 0 ? (
+                            <p className="text-xs text-zinc-500 py-3 pl-2">
+                              Sua linha do tempo aparecerá aqui conforme você registrar dias, fotos, marcos e treinos.
+                            </p>
+                          ) : (
+                            unifiedTimeline.slice(0, 25).map((item) => (
+                              <div
+                                key={item.id}
+                                className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                                    {item.badge}
+                                  </span>
+                                  <span className="text-[10px] text-zinc-400 tabular-nums">
+                                    {formatDatePt(item.dateKey)}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-bold text-zinc-100">{item.title}</p>
+                                {item.text && (
+                                  <p className="text-[11px] text-zinc-400 line-clamp-2">{item.text}</p>
+                                )}
+                                {item.photoDataUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDiaryPhotoViewerSrc(item.photoDataUrl)}
+                                    className="block w-full rounded-xl overflow-hidden border border-zinc-800 mt-1"
+                                  >
+                                    <img
+                                      src={item.photoDataUrl}
+                                      alt={item.title}
+                                      className="w-full max-h-32 object-cover"
+                                    />
+                                  </button>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+
+                      {diarySubTab === 'retrospective' && (
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                            {[
+                              { id: '7d', label: '7 dias' },
+                              { id: '30d', label: '30 dias' },
+                              { id: 'month', label: 'Este mês' }
+                            ].map((pItem) => (
+                              <button
+                                key={'retro_p_' + pItem.id}
+                                type="button"
+                                onClick={() => setDiaryRetroPeriod(pItem.id)}
+                                className={
+                                  'py-1.5 rounded-xl text-[11px] font-bold transition ' +
+                                  (diaryRetroPeriod === pItem.id
+                                    ? 'bg-amber-400 text-zinc-950'
+                                    : 'text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                {pItem.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 tabular-nums">
+                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
+                              <span className="text-[10px] text-zinc-400 block">Registros no diário</span>
+                              <strong className="text-sm font-extrabold text-zinc-100">
+                                {retroEntries.length}
+                              </strong>
+                            </div>
+                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
+                              <span className="text-[10px] text-zinc-400 block">Acontecimentos</span>
+                              <strong className="text-sm font-extrabold text-amber-300">
+                                {retroMilestones.length}
+                              </strong>
+                            </div>
+                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
+                              <span className="text-[10px] text-zinc-400 block">Fotografias</span>
+                              <strong className="text-sm font-extrabold text-sky-300">
+                                {retroPhotos.length}
+                              </strong>
+                            </div>
+                            <div className="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800">
+                              <span className="text-[10px] text-zinc-400 block">Treinos &amp; Jejuns</span>
+                              <strong className="text-sm font-extrabold text-emerald-300">
+                                {retroWorkouts.length} • {retroFasts.length}
+                              </strong>
+                            </div>
+                          </div>
+
+                          {retroMilestones.length > 0 && (
+                            <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-1.5">
+                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 block">
+                                Destaques do período
+                              </span>
+                              {retroMilestones.slice(0, 4).map((m) => (
+                                <p key={'rm_' + m.id} className="text-xs text-zinc-200 truncate">
+                                  • {formatDatePt(m.dateKey)} — {m.title || m.text}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
                     </div>
                   ) : (
                     <>
