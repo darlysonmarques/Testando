@@ -6038,7 +6038,7 @@ export default function App() {
             battery: Boolean(res.battery),
             fullScreen: res.fullScreen === undefined ? true : Boolean(res.fullScreen),
             microphone: Boolean(res.microphone),
-            lockscreenPerms: res.lockscreenPerms === undefined ? Boolean(res.overlay) : Boolean(res.lockscreenPerms)
+            lockscreenPerms: Boolean(res.lockscreenPerms)
           };
           setPermStatus(next);
           if (showFeedback) {
