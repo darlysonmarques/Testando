@@ -1279,9 +1279,9 @@ const formatIsoDateKey = (year, monthIndex, day) => {
   );
 };
 
-const getTodayKey = () => {
-  const now = new Date();
-  return formatIsoDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+const getTodayKey = (dateObj) => {
+  const ref = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+  return formatIsoDateKey(ref.getFullYear(), ref.getMonth(), ref.getDate());
 };
 
 const formatShortDatePt = (dateKey) => {
@@ -19033,14 +19033,46 @@ export default function App() {
                 ruim: 'Baixa'
               };
 
+              const QUALITY_STYLES = {
+                excelente: {
+                  badge: 'bg-violet-500/15 border-violet-500/35 text-violet-300',
+                  bar: 'bg-violet-400',
+                  text: 'text-violet-300'
+                },
+                boa: {
+                  badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+                  bar: 'bg-emerald-400',
+                  text: 'text-emerald-300'
+                },
+                regular: {
+                  badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+                  bar: 'bg-amber-400',
+                  text: 'text-amber-300'
+                },
+                ruim: {
+                  badge: 'bg-rose-500/15 border-rose-500/35 text-rose-300',
+                  bar: 'bg-rose-400',
+                  text: 'text-rose-300'
+                }
+              };
+
+              const latestQualityStyle = latestLog
+                ? QUALITY_STYLES[latestLog.quality] || QUALITY_STYLES.boa
+                : {
+                    badge: 'bg-zinc-900 border-zinc-800 text-zinc-400',
+                    bar: 'bg-violet-400',
+                    text: 'text-violet-300'
+                  };
+
               const formatSleepDatePt = (dk) => {
                 const m = String(dk || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
                 if (!m) return dk || '';
                 return `${m[3]}/${m[2]}`;
               };
 
-              // Build current week (Seg..Dom) bar chart data
+              // Build current week (Seg..Dom) bar chart data using real day keys
               const nowRef = new Date();
+              const todayKeyRef = formatIsoDateKey(nowRef.getFullYear(), nowRef.getMonth(), nowRef.getDate());
               const jsDow = nowRef.getDay(); // 0=Dom..6=Sáb
               const diffFromMon = jsDow === 0 ? 6 : jsDow - 1;
               const mondayDate = new Date(
@@ -19055,16 +19087,24 @@ export default function App() {
                   mondayDate.getMonth(),
                   mondayDate.getDate() + idx
                 );
-                const dk = getTodayKey(dObj);
+                const dk = formatIsoDateKey(dObj.getFullYear(), dObj.getMonth(), dObj.getDate());
                 const found = sortedLogs.find((l) => l.dateKey === dk);
-                const mins = found ? Number(found.durationMinutes || 0) : 0;
-                const fillPct = mins > 0 ? Math.min(100, Math.max(14, Math.round((mins / targetMinutes) * 100))) : 0;
+                const hasLog = Boolean(found);
+                const mins = hasLog ? Number(found.durationMinutes || 0) : 0;
+                const goalPct = hasLog && targetMinutes > 0 ? Math.round((mins / targetMinutes) * 100) : 0;
+                const fillPct = hasLog && mins > 0 ? Math.min(100, Math.max(10, goalPct)) : 0;
+                const qKey = hasLog ? found.quality || 'boa' : '';
+                const qStyle = qKey ? QUALITY_STYLES[qKey] || QUALITY_STYLES.boa : null;
                 return {
                   label: lbl,
                   dateKey: dk,
+                  hasLog,
                   minutes: mins,
+                  goalPct,
                   fillPct,
-                  isToday: dk === getTodayKey(nowRef)
+                  quality: qKey,
+                  qStyle,
+                  isToday: dk === todayKeyRef
                 };
               });
 
@@ -19145,7 +19185,7 @@ export default function App() {
                           {/* Card principal de duração e horários */}
                           <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
+                              <span className={'px-2.5 py-0.5 rounded-full border text-[11px] font-bold ' + latestQualityStyle.badge}>
                                 {latestLog
                                   ? `Qualidade: ${QUALITY_LABELS[latestLog.quality] || 'Boa'}`
                                   : 'Nenhum sono registrado'}
@@ -19162,14 +19202,14 @@ export default function App() {
                                 </strong>
                                 <span className="text-[11px] text-zinc-400 ml-1.5">de sono</span>
                               </div>
-                              <span className="text-xs font-extrabold text-violet-300 tabular-nums">
+                              <span className={'text-xs font-extrabold tabular-nums ' + latestQualityStyle.text}>
                                 {latestPct}% da meta
                               </span>
                             </div>
 
                             <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden">
                               <div
-                                className="h-full bg-violet-400 rounded-full transition-all"
+                                className={'h-full rounded-full transition-all ' + latestQualityStyle.bar}
                                 style={{ width: `${latestPct}%` }}
                               />
                             </div>
@@ -19206,21 +19246,35 @@ export default function App() {
                               {weekBars.map((wb) => (
                                 <div key={'sw_' + wb.dateKey} className="flex flex-col items-center gap-1">
                                   <span className="text-[9px] text-zinc-400 tabular-nums h-3">
-                                    {wb.minutes > 0 ? `${Math.floor(wb.minutes / 60)}h${String(wb.minutes % 60).padStart(2, '0')}` : '—'}
+                                    {wb.hasLog && wb.minutes > 0
+                                      ? `${Math.floor(wb.minutes / 60)}h${String(wb.minutes % 60).padStart(2, '0')}`
+                                      : '—'}
                                   </span>
-                                  <div className="w-full h-14 rounded-lg bg-zinc-900 border border-zinc-800/80 flex items-end overflow-hidden">
-                                    <div
-                                      className={
-                                        'w-full rounded-t-md transition-all ' +
-                                        (wb.isToday ? 'bg-violet-400' : 'bg-violet-500/65')
-                                      }
-                                      style={{ height: `${wb.fillPct}%` }}
-                                    />
+                                  <div
+                                    className={
+                                      'w-full h-16 rounded-lg bg-zinc-900 border flex items-end overflow-hidden ' +
+                                      (wb.isToday ? 'border-zinc-700' : 'border-zinc-800/80')
+                                    }
+                                  >
+                                    {wb.hasLog && wb.fillPct > 0 && (
+                                      <div
+                                        className={'w-full rounded-t-md transition-all ' + (wb.qStyle ? wb.qStyle.bar : 'bg-violet-400')}
+                                        style={{ height: `${wb.fillPct}%` }}
+                                      />
+                                    )}
                                   </div>
                                   <span
                                     className={
+                                      'text-[9px] font-bold tabular-nums h-3 ' +
+                                      (wb.hasLog && wb.qStyle ? wb.qStyle.text : 'text-zinc-600')
+                                    }
+                                  >
+                                    {wb.hasLog ? `${wb.goalPct}%` : '—'}
+                                  </span>
+                                  <span
+                                    className={
                                       'text-[10px] font-bold ' +
-                                      (wb.isToday ? 'text-violet-300' : 'text-zinc-400')
+                                      (wb.isToday ? 'text-zinc-100' : 'text-zinc-400')
                                     }
                                   >
                                     {wb.label}
