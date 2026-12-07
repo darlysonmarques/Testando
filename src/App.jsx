@@ -4740,7 +4740,8 @@ export default function App() {
     overlay: false,
     battery: false,
     fullScreen: true,
-    microphone: false
+    microphone: false,
+    lockscreenPerms: false
   });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
@@ -6036,7 +6037,8 @@ export default function App() {
             overlay: Boolean(res.overlay),
             battery: Boolean(res.battery),
             fullScreen: res.fullScreen === undefined ? true : Boolean(res.fullScreen),
-            microphone: Boolean(res.microphone)
+            microphone: Boolean(res.microphone),
+            lockscreenPerms: res.lockscreenPerms === undefined ? Boolean(res.overlay) : Boolean(res.lockscreenPerms)
           };
           setPermStatus(next);
           if (showFeedback) {
@@ -25843,9 +25845,10 @@ export default function App() {
                             permStatus.overlay,
                             permStatus.battery,
                             permStatus.fullScreen,
-                            permStatus.microphone
+                            permStatus.microphone,
+                            permStatus.lockscreenPerms
                           ].filter(Boolean).length}{' '}
-                          de 7 permissões ativadas
+                          de 8 permissões ativadas
                         </span>
                       </div>
                     </div>
@@ -25908,6 +25911,12 @@ export default function App() {
                           title: 'Microfone (Gravador de Voz)',
                           desc: 'Permite gravar notas de áudio na aba Tarefas mesmo em segundo plano.',
                           granted: permStatus.microphone
+                        },
+                        {
+                          key: 'lockscreenPerms',
+                          title: 'Mostrar na tela de bloqueio',
+                          desc: 'Ative "Mostrar na Tela de bloqueio", "Abrir novas janelas enquanto executa em segundo plano" e "Exibir janelas pop-up".',
+                          granted: permStatus.lockscreenPerms
                         }
                       ].map((item) => (
                         <div
@@ -25953,24 +25962,6 @@ export default function App() {
                         </div>
                       ))}
 
-                      <div className="p-3 rounded-xl border bg-zinc-900/90 border-zinc-800 flex items-center justify-between gap-2.5">
-                        <div className="space-y-0.5 min-w-0">
-                          <span className="text-[11px] font-bold text-zinc-100 block">
-                            Outras permissões (Tela de bloqueio)
-                          </span>
-                          <p className="text-[10px] text-zinc-400 leading-snug">
-                            Em Xiaomi/HyperOS, ative &quot;Mostrar na tela de bloqueio&quot; e &quot;Janelas pop-up em segundo plano&quot;.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPermissionTarget('lockscreenPerms')}
-                          className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-bold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 transition active:scale-95"
-                        >
-                          <span>Abrir</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </button>
-                      </div>
 
                       <div className="flex items-center gap-2 pt-1">
                         <button
