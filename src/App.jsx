@@ -1471,7 +1471,13 @@ const DEFAULT_STATE = {
     isFasting: false,
     startedAt: null,
     targetEndAt: null,
-    completedDates: []
+    completedDates: [],
+    autoEnabled: false,
+    autoStartTime: '20:00',
+    autoEndTime: '12:00',
+    autoDays: [1, 2, 3, 4, 5, 6, 0],
+    autoLastStartKey: '',
+    autoLastEndKey: ''
   },
   profile: {
     name: 'Atleta',
@@ -5352,13 +5358,121 @@ export default function App() {
   }, [state.selfCareItems, state.selfCareProducts, state.selfCareLogs]);
 
   useEffect(() => {
-    if (!state.intermittentFasting?.enabled) return;
-    setFastingNowMs(Date.now());
-    const id = setInterval(() => {
-      setFastingNowMs(Date.now());
-    }, 15000);
+    const jfState = state.intermittentFasting;
+    if (!jfState?.enabled && !jfState?.isFasting && !jfState?.autoEnabled) return;
+
+    const parseHm = (str, fallbackH, fallbackM) => {
+      const m = String(str || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return { h: fallbackH, m: fallbackM };
+      return {
+        h: Math.max(0, Math.min(23, Number(m[1]))),
+        m: Math.max(0, Math.min(59, Number(m[2])))
+      };
+    };
+
+    const evaluateFastingSchedule = () => {
+      const nowMs = Date.now();
+      setFastingNowMs(nowMs);
+
+      setState((prev) => {
+        const cur = prev.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+        if (!cur.autoEnabled) return prev;
+
+        const daysList = Array.isArray(cur.autoDays) ? cur.autoDays : [1, 2, 3, 4, 5, 6, 0];
+        const st = parseHm(cur.autoStartTime, 20, 0);
+        const en = parseHm(cur.autoEndTime, 12, 0);
+        const startMin = st.h * 60 + st.m;
+        const endMin = en.h * 60 + en.m;
+        if (startMin === endMin) return prev;
+
+        const nowDate = new Date(nowMs);
+        // Check yesterday (for overnight windows like 20:00 -> 12:00) and today
+        for (const dayOffset of [-1, 0]) {
+          const baseDay = new Date(
+            nowDate.getFullYear(),
+            nowDate.getMonth(),
+            nowDate.getDate() + dayOffset,
+            0,
+            0,
+            0,
+            0
+          );
+          if (!daysList.includes(baseDay.getDay())) continue;
+
+          const startTs = new Date(
+            baseDay.getFullYear(),
+            baseDay.getMonth(),
+            baseDay.getDate(),
+            st.h,
+            st.m,
+            0,
+            0
+          ).getTime();
+
+          const endDayOffset = endMin <= startMin ? 1 : 0;
+          const endTs = new Date(
+            baseDay.getFullYear(),
+            baseDay.getMonth(),
+            baseDay.getDate() + endDayOffset,
+            en.h,
+            en.m,
+            0,
+            0
+          ).getTime();
+
+          const windowKey = `${getTodayKey(baseDay)}_${String(st.h).padStart(2, '0')}:${String(st.m).padStart(2, '0')}`;
+
+          // 1. Inside scheduled window: auto-start if not yet started for this window
+          if (nowMs >= startTs && nowMs < endTs) {
+            if (!cur.isFasting && cur.autoLastStartKey !== windowKey) {
+              return {
+                ...prev,
+                intermittentFasting: {
+                  ...cur,
+                  isFasting: true,
+                  startedAt: startTs,
+                  targetEndAt: endTs,
+                  autoLastStartKey: windowKey
+                }
+              };
+            }
+          }
+
+          // 2. Window just ended: auto-complete if active for this scheduled window
+          if (nowMs >= endTs && nowMs - endTs <= 12 * 3600000) {
+            if (cur.isFasting && cur.autoLastStartKey === windowKey && cur.autoLastEndKey !== windowKey) {
+              const tk = getTodayKey(nowDate);
+              const existingDates = Array.isArray(cur.completedDates) ? cur.completedDates : [];
+              const nextDates = Array.from(new Set([tk, ...existingDates])).slice(0, 180);
+              return {
+                ...prev,
+                intermittentFasting: {
+                  ...cur,
+                  isFasting: false,
+                  startedAt: null,
+                  targetEndAt: null,
+                  completedDates: nextDates,
+                  autoLastEndKey: windowKey
+                }
+              };
+            }
+          }
+        }
+        return prev;
+      });
+    };
+
+    evaluateFastingSchedule();
+    const id = setInterval(evaluateFastingSchedule, 15000);
     return () => clearInterval(id);
-  }, [state.intermittentFasting?.enabled, state.intermittentFasting?.isFasting]);
+  }, [
+    state.intermittentFasting?.enabled,
+    state.intermittentFasting?.isFasting,
+    state.intermittentFasting?.autoEnabled,
+    state.intermittentFasting?.autoStartTime,
+    state.intermittentFasting?.autoEndTime,
+    state.intermittentFasting?.autoDays
+  ]);
 
   const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
@@ -22512,6 +22626,161 @@ export default function App() {
                                 </div>
                               </div>
                             )}
+                          </div>
+
+                          {/* Agendamento automático (Horário de início/fim + Seg a Dom) */}
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextAuto = !jf.autoEnabled;
+                                updateFastingState({
+                                  autoEnabled: nextAuto,
+                                  autoStartTime: jf.autoStartTime || '20:00',
+                                  autoEndTime: jf.autoEndTime || '12:00',
+                                  autoDays: Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0]
+                                });
+                              }}
+                              className="w-full flex items-center justify-between gap-2.5 text-left"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-zinc-100 block">
+                                  Agendamento automático
+                                </span>
+                                <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                                  Inicia e finaliza nos horários e dias escolhidos
+                                </span>
+                              </div>
+                              <span
+                                className={
+                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                  (jf.autoEnabled
+                                    ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                    : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                }
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            </button>
+
+                            {jf.autoEnabled && (() => {
+                              const autoStartVal = jf.autoStartTime || '20:00';
+                              const autoEndVal = jf.autoEndTime || '12:00';
+                              const activeAutoDays = Array.isArray(jf.autoDays)
+                                ? jf.autoDays
+                                : [1, 2, 3, 4, 5, 6, 0];
+
+                              const computeEndFromStart = (startStr, hrs) => {
+                                const m = String(startStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                                if (!m) return '12:00';
+                                const totalM = (Number(m[1]) * 60 + Number(m[2]) + hrs * 60) % 1440;
+                                const hh = String(Math.floor(totalM / 60)).padStart(2, '0');
+                                const mm = String(totalM % 60).padStart(2, '0');
+                                return `${hh}:${mm}`;
+                              };
+
+                              const computeHoursBetween = (startStr, endStr) => {
+                                const ms1 = String(startStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                                const ms2 = String(endStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                                if (!ms1 || !ms2) return fastHours;
+                                const m1 = Number(ms1[1]) * 60 + Number(ms1[2]);
+                                const m2 = Number(ms2[1]) * 60 + Number(ms2[2]);
+                                let diff = m2 - m1;
+                                if (diff <= 0) diff += 1440;
+                                return clampRange(Math.round(diff / 60), 1, 23, fastHours);
+                              };
+
+                              const WEEK_ROW = [
+                                { d: 1, label: 'Seg' },
+                                { d: 2, label: 'Ter' },
+                                { d: 3, label: 'Qua' },
+                                { d: 4, label: 'Qui' },
+                                { d: 5, label: 'Sex' },
+                                { d: 6, label: 'Sáb' },
+                                { d: 0, label: 'Dom' }
+                              ];
+
+                              return (
+                                <div className="pt-2 border-t border-zinc-800/80 space-y-2.5">
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                      <span className="text-[10px] font-bold text-zinc-400 block">
+                                        Iniciar às
+                                      </span>
+                                      <input
+                                        type="time"
+                                        value={autoStartVal}
+                                        onChange={(e) => {
+                                          const nextStart = e.target.value || '20:00';
+                                          const nextEnd = computeEndFromStart(nextStart, fastHours);
+                                          updateFastingState({
+                                            autoStartTime: nextStart,
+                                            autoEndTime: nextEnd,
+                                            autoLastStartKey: '',
+                                            autoLastEndKey: ''
+                                          });
+                                        }}
+                                        className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                      />
+                                    </label>
+
+                                    <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                      <span className="text-[10px] font-bold text-zinc-400 block">
+                                        Finalizar às
+                                      </span>
+                                      <input
+                                        type="time"
+                                        value={autoEndVal}
+                                        onChange={(e) => {
+                                          const nextEnd = e.target.value || '12:00';
+                                          const derivedH = computeHoursBetween(autoStartVal, nextEnd);
+                                          setFastingCustomHoursDraft(String(derivedH));
+                                          updateFastingState({
+                                            autoEndTime: nextEnd,
+                                            protocol: derivedH === 16 ? '16:8' : 'custom',
+                                            customFastHours: derivedH,
+                                            autoLastStartKey: '',
+                                            autoLastEndKey: ''
+                                          });
+                                        }}
+                                        className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                      />
+                                    </label>
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                      Dias da semana
+                                    </span>
+                                    <div className="grid grid-cols-7 gap-1">
+                                      {WEEK_ROW.map((wd) => {
+                                        const active = activeAutoDays.includes(wd.d);
+                                        return (
+                                          <button
+                                            key={'jf_wd_' + wd.d}
+                                            type="button"
+                                            onClick={() => {
+                                              const nextDays = active
+                                                ? activeAutoDays.filter((x) => x !== wd.d)
+                                                : [...activeAutoDays, wd.d];
+                                              updateFastingState({ autoDays: nextDays });
+                                            }}
+                                            className={
+                                              'py-1.5 rounded-lg text-[10px] font-extrabold border text-center transition ' +
+                                              (active
+                                                ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                                : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300')
+                                            }
+                                          >
+                                            {wd.label}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
