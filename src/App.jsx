@@ -3095,7 +3095,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   if (!activeGame) {
     return (
       <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
-        <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#000000]")}>
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
@@ -3237,7 +3237,7 @@ function GamesHubModal({ activeGame, onSelectGame, onClose }) {
 
     return (
       <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
-        <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
+        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#000000]")}>
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -13632,7 +13632,7 @@ export default function App() {
   });
 
   return (
-    <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
+    <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#000000]')}>
       {!state.onboardingCompleted && (
         <div className="fixed inset-0 z-50 bg-[#09090B] overflow-y-auto px-4 py-6">
           <div className="max-w-md mx-auto min-h-full flex flex-col justify-between gap-4">
@@ -14563,7 +14563,7 @@ export default function App() {
                   <Dumbbell className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-zinc-100">Banco de exercícios</h3>
+                  <h3 className={"transition-colors text-sm font-extrabold text-zinc-100 " + (nightMode ? "bg-[#09090B]" : "bg-[#000000]")}>Banco de exercícios</h3>
                   <p className="text-[11px] text-zinc-400">
                     Crie e gerencie seu banco pessoal ({state.userExercises.length})
                   </p>
@@ -15821,7 +15821,7 @@ export default function App() {
         const ringOffset = ringCirc * (1 - pctDisplay / 100);
 
         return (
-          <div id="overlay-steps" className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+          <div id="overlay-steps" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#000000]")}>
             <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
@@ -16457,7 +16457,7 @@ export default function App() {
         };
 
         return (
-          <div id="overlay-selfcare" className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+          <div id="overlay-selfcare" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#000000]")}>
             <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
@@ -18796,7 +18796,7 @@ export default function App() {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 pt-6 overflow-y-auto">
-            <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-4 space-y-3.5 max-h-[88vh] flex flex-col shadow-2xl">
+            <div className={"w-full max-w-md border border-zinc-800 rounded-3xl p-4 space-y-3.5 max-h-[88vh] flex flex-col shadow-2xl transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#000000]")}>
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-800">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
@@ -19261,7 +19261,7 @@ export default function App() {
         </div>
       )}
 
-      <header className={"sticky top-0 z-30 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4 transition-colors " + (nightMode ? "bg-[#09090B]/85" : "bg-[#12151C]/85")}>
+      <header className={"sticky top-0 z-30 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4 transition-colors " + (nightMode ? "bg-[#09090B]/85" : "bg-[#000000]/85")}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -29047,7 +29047,7 @@ export default function App() {
                           ? `Auto ativo (${autoResolvedMode === 'soft' ? 'Suave' : 'OLED'} • Suave ${autoSchedule.softStart}–${autoSchedule.softEnd} / OLED ${autoSchedule.oledStart}–${autoSchedule.oledEnd})`
                           : nightMode
                           ? 'OLED: escuro profundo (#09090B)'
-                          : 'Suave: grafite confortável (#12151C)'}
+                          : 'Black: preto intenso (#000000)'}
                       </span>
                     </div>
                   </div>
@@ -29055,7 +29055,7 @@ export default function App() {
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { id: 'oled', label: 'OLED' },
-                      { id: 'soft', label: 'Suave' },
+                      { id: 'soft', label: 'Black' },
                       { id: 'auto', label: 'Auto' }
                     ].map((opt) => {
                       const selected = themeMode === opt.id;
@@ -29932,7 +29932,7 @@ export default function App() {
         <div
           className={
             'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
-            (nightMode ? 'bg-[#09090B] text-zinc-100' : 'bg-[#12151C] text-zinc-100')
+            (nightMode ? 'bg-[#09090B] text-zinc-100' : 'bg-[#000000] text-zinc-100')
           }
         >
           <div className="max-w-md md:max-w-2xl lg:max-w-4xl mx-auto min-h-screen flex flex-col">
@@ -30533,7 +30533,7 @@ export default function App() {
         </div>
       )}
 
-      <nav className={"fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40 transition-colors " + (nightMode ? "bg-[#09090B]/95" : "bg-[#12151C]/95")}>
+      <nav className={"fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40 transition-colors " + (nightMode ? "bg-[#09090B]/95" : "bg-[#000000]/95")}>
         <div className="grid grid-cols-5 gap-1.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
