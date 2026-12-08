@@ -4516,7 +4516,7 @@ export default function App() {
   const [stepsSubTab, setStepsSubTab] = useState('overview'); // 'overview' | 'history' | 'goals'
   const [stepsGoalDraft, setStepsGoalDraft] = useState(() => String(state.stepsGoal || 8000));
   const [stepsManualAddDraft, setStepsManualAddDraft] = useState('500');
-  const [stepsManualMode, setStepsManualMode] = useState('steps');
+  const [stepsManualMode, setStepsManualMode] = useState('steps'); // 'steps' | 'km'
   const [stepsManualKmDraft, setStepsManualKmDraft] = useState('1.0');
   const [stepsPerKmAvgDraft, setStepsPerKmAvgDraft] = useState(() => {
     try {
@@ -16052,16 +16052,17 @@ export default function App() {
 
                     {/* Quick Manual Adjustment */}
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-extrabold text-zinc-100">
-                            Adicionar passos manualmente
-                          </h4>
-                          <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">
-                            Some caminhadas feitas sem o celular no bolso
-                          </p>
-                        </div>
-                        <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 shrink-0">
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-extrabold text-zinc-100">
+                          Adicionar passos manualmente
+                        </h4>
+                        <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">
+                          Some caminhadas feitas sem o celular no bolso
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5">
                           <button
                             type="button"
                             onClick={() => setStepsManualMode('steps')}
@@ -16085,6 +16086,28 @@ export default function App() {
                             km
                           </button>
                         </div>
+
+                        {stepsManualMode === 'km' && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                            <span>Média:</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={4}
+                              value={stepsPerKmAvgDraft}
+                              onChange={(e) => {
+                                const clean = e.target.value.replace(/\D/g, '').slice(0, 4);
+                                setStepsPerKmAvgDraft(clean);
+                                const num = Number(clean);
+                                if (num >= 500 && num <= 3000) {
+                                  try { localStorage.setItem('apexpulse_steps_per_km_v1', String(num)); } catch {}
+                                }
+                              }}
+                              className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-[11px] font-bold text-zinc-200 tabular-nums text-right focus:outline-none focus:border-emerald-500/50"
+                            />
+                            <span>p/km</span>
+                          </div>
+                        )}
                       </div>
 
                       {stepsManualMode === 'km' ? (
@@ -16096,12 +16119,12 @@ export default function App() {
                               maxLength={6}
                               value={stepsManualKmDraft}
                               onChange={(e) => {
-                                const clean = e.target.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
-                                const parts = clean.split('.');
-                                const formatted = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : clean;
+                                const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
+                                const parts = raw.split('.');
+                                const formatted = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('').slice(0, 2) : raw;
                                 setStepsManualKmDraft(formatted.slice(0, 6));
                               }}
-                              placeholder="Distância em km"
+                              placeholder="Distância em km (ex: 1.5)"
                               className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
                             />
                             <button
@@ -16120,32 +16143,9 @@ export default function App() {
                               Adicionar
                             </button>
                           </div>
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                            <span>
-                              Estimativa:{' '}
-                              <strong className="text-emerald-300 tabular-nums">
-                                {Math.round((parseFloat(stepsManualKmDraft) || 0) * Math.max(500, Math.min(3000, Number(stepsPerKmAvgDraft) || 1300))).toLocaleString('pt-BR')} passos
-                              </strong>
-                            </span>
-                            <label className="flex items-center gap-1.5">
-                              <span>Média/km:</span>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                maxLength={4}
-                                value={stepsPerKmAvgDraft}
-                                onChange={(e) => {
-                                  const raw = e.target.value.replace(/\D/g, '').slice(0, 4);
-                                  setStepsPerKmAvgDraft(raw);
-                                  const num = Number(raw);
-                                  if (num >= 500 && num <= 3000) {
-                                    try { localStorage.setItem('apexpulse_steps_per_km_v1', String(num)); } catch {}
-                                  }
-                                }}
-                                className="w-16 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-lg px-2 py-1 text-[11px] font-bold text-zinc-100 text-right tabular-nums focus:outline-none"
-                              />
-                            </label>
-                          </div>
+                          <p className="text-[11px] text-zinc-400 tabular-nums">
+                            Equivale a <strong className="text-emerald-300">{Math.round((parseFloat(stepsManualKmDraft) || 0) * Math.max(500, Math.min(3000, Number(stepsPerKmAvgDraft) || 1300))).toLocaleString('pt-BR')}</strong> passos
+                          </p>
                         </div>
                       ) : (
                         <div className="flex items-center gap-2">
@@ -28436,26 +28436,15 @@ export default function App() {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between gap-3 pt-1">
-                      <span className="text-xs text-zinc-300 leading-snug">
-                        Ativar modo rotativo
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={newAlarmRotative}
-                        onClick={() => setNewAlarmRotative((prev) => !prev)}
-                        className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
-                          newAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
-                        )}
-                      >
-                        <span
-                          className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
-                            newAlarmRotative ? 'translate-x-4' : 'translate-x-0'
-                          )}
-                        />
-                      </button>
-                    </div>
+                    <label className="flex items-center justify-between text-xs text-zinc-300">
+                      <span>Ativar modo rotativo (Semana A / Semana B)</span>
+                      <input
+                        type="checkbox"
+                        checked={newAlarmRotative}
+                        onChange={(e) => setNewAlarmRotative(e.target.checked)}
+                        className="accent-emerald-500 w-4 h-4"
+                      />
+                    </label>
 
                     <div>
                       <span className="text-[11px] text-zinc-400 block mb-1.5">
