@@ -235,17 +235,7 @@ public class AlarmActivity extends Activity {
             if (src.getStringExtra("alarm_priority") != null) alarmPriority = src.getStringExtra("alarm_priority");
             if (src.getStringExtra("alarm_title") != null) alarmTitle = src.getStringExtra("alarm_title");
             if (src.getStringExtra("alarm_time") != null) alarmTime = src.getStringExtra("alarm_time");
-            if (src.hasExtra("alarm_rotative")) {
-                alarmRotative = src.getBooleanExtra("alarm_rotative", false);
-            } else {
-                alarmRotative = AlarmForegroundService.activeRotative;
-            }
-        } else {
-            alarmRotative = AlarmForegroundService.activeRotative;
-        }
-        if (alarmId != null && !alarmId.isEmpty() && !"native".equals(alarmId)) {
-            alarmRotative = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
-                .getBoolean("rotative_alarm_" + alarmId, alarmRotative);
+            alarmRotative = src.getBooleanExtra("alarm_rotative", AlarmForegroundService.activeRotative);
         }
         isMuted = AlarmForegroundService.isMuted;
 
@@ -2278,8 +2268,6 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     intent.putExtra("alarm_title", title);
                     intent.putExtra("alarm_time", time);
                     intent.putExtra("alarm_rotative", rotative);
-                    ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
-                       .edit().putBoolean("rotative_alarm_" + alarmId, rotative).apply();
                     PendingIntent pi = PendingIntent.getBroadcast(ctx, reqCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
