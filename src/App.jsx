@@ -27892,16 +27892,706 @@ export default function App() {
                 </div>
               );
             })() : (
-              <div className="space-y-4">
-                <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-4 space-y-2">
-                  <p className="text-xs text-zinc-300 font-semibold">
-                    Ficha ativa: <span className="text-emerald-300">{activeRoutine ? activeRoutine.name : 'Nenhuma selecionada'}</span>
-                  </p>
-                  <p className="text-[11px] text-zinc-400">
-                    Use a aba Treino para iniciar sessões de força ou alternar para Cárdio e Histórico.
-                  </p>
+                                <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
+                    <History className="w-7 h-7 text-zinc-500 mx-auto" />
+                    <p className="text-sm font-bold text-zinc-200">Nenhum treino concluído ainda</p>
+                    <p className="text-xs text-zinc-400">
+                      Inicie um treino e toque em TERMINAR para registrar seu histórico, volume e PRs.
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+                    <Clock className="w-5 h-5 text-amber-400" />
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-zinc-400 block">Descanso</span>
+                    <span className="text-2xl font-bold tabular-nums text-zinc-100">
+                      {String(Math.floor(restSeconds / 60)).padStart(2, '0')}:
+                      {String(restSeconds % 60).padStart(2, '0')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowRestEditor(!showRestEditor)}
+                    className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0 transition hover:border-zinc-700"
+                  >
+                    {showRestEditor ? 'Fechar' : 'Editar'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (restSeconds === 0) {
+                        triggerHaptic(28);
+                        setRestSeconds(restDuration);
+                        setRestActive(true);
+                      } else {
+                        if (restActive) {
+                          triggerHaptic([18, 35, 18]);
+                        } else {
+                          triggerHaptic(28);
+                        }
+                        setRestActive((prev) => !prev);
+                      }
+                    }}
+                    className={'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition active:scale-95 ' + (
+                      restActive
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-emerald-500 text-zinc-950'
+                    )}
+                  >
+                    {restActive ? (
+                      <>
+                        <Pause className="w-4 h-4" />
+                        <span>Pausar</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4" />
+                        <span>Iniciar</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic([24, 40, 24]);
+                      setRestActive(false);
+                      setRestSeconds(restDuration);
+                    }}
+                    title="Resetar cronômetro"
+                    className="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition active:scale-95"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {state.restPresets.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => {
+                      setRestDuration(sec);
+                      setRestSeconds(sec);
+                      setRestActive(true);
+                      setState((prev) => ({ ...prev, restDefaultSeconds: sec }));
+                    }}
+                    className={'px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums border transition ' + (
+                      restDuration === sec
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                    )}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+
+              {showRestEditor && (
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-zinc-300">
+                      Ajustar tempo atual
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = clampRange(restSeconds - 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
+                          setRestSeconds(next);
+                          setRestDuration(next);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
+                      >
+                        -15s
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = clampRange(restSeconds + 15, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
+                          setRestSeconds(next);
+                          setRestDuration(next);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-200"
+                      >
+                        +15s
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3} value={customRestSecDraft}
+                      onChange={(e) => setCustomRestSecDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          saveCustomRestDraft(e.currentTarget.value);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="w-24 bg-zinc-900 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveCustomRestDraft(customRestSecDraft)}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
+                    >
+                      + Salvar tempo
+                    </button>
+                  </div>
+
+                  {state.restPresets.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {state.restPresets.map((sec) => (
+                        <span
+                          key={sec}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] tabular-nums text-zinc-300"
+                        >
+                          <span>{sec}s</span>
+                          <button
+                            type="button"
+                            onClick={() => removeRestPreset(sec)}
+                            className="text-zinc-500 hover:text-rose-400"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+            <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Layers className="w-4 h-4 text-violet-400 shrink-0" />
+                  <h2 className="font-bold text-sm text-zinc-100 whitespace-nowrap">Treinos</h2>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowExerciseManagerModal(true)}
+                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
+                  >
+                    <Dumbbell className="w-3.5 h-3.5 shrink-0" />
+                    <span>Banco de exercícios</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!showNewRoutineModal) {
+                        setSelectedUserExerciseIds([]);
+                        setNewRoutineVisibleBankIds([]);
+                      }
+                      setShowNewRoutineModal(!showNewRoutineModal);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
+                  >
+                    <span>Novo treino</span>
+                  </button>
+                </div>
+              </div>
+
+              {state.routines.length > 0 ? (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {state.routines.map((routine) => {
+                    const selected = routine.id === activeRoutine?.id;
+                    return (
+                      <button
+                        key={routine.id}
+                        onClick={() =>
+                          setState((prev) => ({ ...prev, selectedRoutineId: routine.id }))
+                        }
+                        className={'px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition ' + (
+                          selected
+                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                            : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700'
+                        )}
+                      >
+                        {routine.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-zinc-500">
+                  Nenhum treino criado ainda. Toque em "Novo treino" para montar o seu.
+                </p>
+              )}
+
+              {showNewRoutineModal && (
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+                  <input
+                    type="text"
+                    placeholder="Nome do treino completo"
+                    maxLength={30} value={newRoutineName}
+                    onChange={(e) => setNewRoutineName(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Observação (opcional)"
+                    maxLength={40} value={newRoutineFocus}
+                    onChange={(e) => setNewRoutineFocus(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                      Categoria do treino
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                      {WORKOUT_ROUTINE_CATEGORIES.map((cat) => {
+                        const isSel = normalizeWorkoutRoutineCategory(newRoutineCategory) === cat.id;
+                        return (
+                          <button
+                            key={'wk_cat_' + cat.id}
+                            type="button"
+                            onClick={() => setNewRoutineCategory(cat.id)}
+                            className={
+                              'py-1.5 px-2 rounded-lg text-[11px] font-bold whitespace-nowrap border transition ' +
+                              (isSel
+                                ? cat.activeBtnClass
+                                : 'bg-transparent border-transparent text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            {cat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-2.5 space-y-2 overflow-hidden">
+                    <span className="text-[11px] text-zinc-400 block">Criar exercício:</span>
+                    <div className="space-y-1.5">
+                      <input
+                        type="text"
+                        placeholder="Nome do exercício"
+                        maxLength={35} value={createExName}
+                        onChange={(e) => setCreateExName(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
+                      />
+                      <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100">
+                        <span className={'truncate pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                          {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        <select
+                          aria-label="Selecionar grupamento muscular"
+                          value={createExMuscleCustomMode ? '__custom__' : createExMuscle}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '__custom__') {
+                              setCreateExMuscleCustomMode(true);
+                              setCreateExMuscle('');
+                            } else {
+                              setCreateExMuscleCustomMode(false);
+                              setCreateExMuscle(val);
+                            }
+                          }}
+                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                        >
+                          <option value="" disabled hidden>Selecionar grupo muscular</option>
+                          {getAvailableMuscleGroups().map((grp) => (
+                            <option key={'nr_grp_' + grp} value={grp}>{grp}</option>
+                          ))}
+                          <option value="__custom__">Personalizar</option>
+                        </select>
+                      </div>
+                    </div>
+                    {createExMuscleCustomMode && (
+                      <input
+                        type="text"
+                        placeholder="Digite o grupo ou região específica"
+                        maxLength={25}
+                        value={createExMuscle}
+                        onChange={(e) => setCreateExMuscle(e.target.value)}
+                        className="w-full bg-zinc-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                      />
+                    )}
+                    <div className="flex gap-1.5 items-center">
+                      <input
+                        type="number"
+                        min="0" max="999.9" value={createExWeight}
+                        onChange={(e) => setCreateExWeight(e.target.value)}
+                        className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
+                      />
+                      <span className="text-[10px] text-zinc-500">kg</span>
+                      <input
+                        type="number"
+                        min="1" max="999" value={createExReps}
+                        onChange={(e) => setCreateExReps(e.target.value)}
+                        className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-center text-zinc-100"
+                      />
+                      <span className="text-[10px] text-zinc-500">reps</span>
+                      <button
+                        type="button"
+                        onClick={createSavedExercise}
+                        className="ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs"
+                      >
+                        + Criar
+                      </button>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const draftExercises = state.userExercises.filter(
+                      (item) =>
+                        selectedUserExerciseIds.includes(item.id) ||
+                        newRoutineVisibleBankIds.includes(item.id)
+                    );
+                    const availableBankExercises = state.userExercises.filter(
+                      (item) =>
+                        !selectedUserExerciseIds.includes(item.id) &&
+                        !newRoutineVisibleBankIds.includes(item.id)
+                    );
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div>
+                          <span className="text-[11px] text-zinc-400 block mb-1.5">
+                            Exercícios deste novo treino ({selectedUserExerciseIds.length} selecionado{selectedUserExerciseIds.length === 1 ? '' : 's'}):
+                          </span>
+                          {draftExercises.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                              {draftExercises.map((item) => {
+                                const checked = selectedUserExerciseIds.includes(item.id);
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className={'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ' + (
+                                      checked
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                        : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                                    )}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedUserExerciseIds((prev) =>
+                                          prev.includes(item.id)
+                                            ? prev.filter((x) => x !== item.id)
+                                            : [...prev, item.id]
+                                        )
+                                      }
+                                    >
+                                      {item.name}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title="Remover apenas deste treino"
+                                      onClick={() => {
+                                        setSelectedUserExerciseIds((prev) =>
+                                          prev.filter((x) => x !== item.id)
+                                        );
+                                        setNewRoutineVisibleBankIds((prev) =>
+                                          prev.filter((x) => x !== item.id)
+                                        );
+                                      }}
+                                      className="text-zinc-500 hover:text-rose-400 ml-0.5"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-zinc-500">
+                              Nenhum exercício adicionado a este treino ainda. Crie acima ou escolha do seu banco abaixo.
+                            </p>
+                          )}
+                        </div>
+
+                        {availableBankExercises.length > 0 && (
+                          <div className="pt-2 border-t border-zinc-800/80">
+                            <span className="text-[11px] text-zinc-400 block mb-1.5">
+                              Adicionar do banco de exercícios ({availableBankExercises.length}):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                              {availableBankExercises.map((item) => (
+                                <button
+                                  key={'nr_bank_' + item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setNewRoutineVisibleBankIds((prev) =>
+                                      prev.includes(item.id) ? prev : [...prev, item.id]
+                                    );
+                                    setSelectedUserExerciseIds((prev) =>
+                                      prev.includes(item.id) ? prev : [...prev, item.id]
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 text-[11px] text-zinc-300 font-medium transition"
+                                >
+                                  + {item.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  <button
+                    onClick={createCompleteWorkoutRoutine}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+                  >
+                    Salvar treino
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {activeRoutine && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => startActiveWorkoutSession(activeRoutine)}
+                  className="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/15 transition active:scale-[0.99]"
+                >
+                  <Play className="w-4 h-4 fill-zinc-950" />
+                  <span>
+                    {activeSession && activeSession.routineId === activeRoutine.id
+                      ? 'Voltar ao Treino Ativo (' + formatDurationCompact(activeSession.elapsedSeconds) + ')'
+                      : 'Iniciar Treino (' + activeRoutine.name + ')'}
+                  </span>
+                </button>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-base text-zinc-100">{activeRoutine.name}</h3>
+                    {activeRoutine.focus && (
+                      <p className="text-xs text-zinc-400">
+                        {activeRoutine.focus}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() => openEditRoutineTemplate(activeRoutine)}
+                      title="Editar template da ficha"
+                      className="px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold flex items-center gap-1 transition"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Editar</span>
+                    </button>
+                    <button
+                      onClick={() => setShowExercisePicker(!showExercisePicker)}
+                      className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-emerald-400 text-xs font-semibold flex items-center gap-1"
+                    >
+                      <span>Exercícios</span>
+                    </button>
+                    <button
+                      onClick={() => deleteRoutine(activeRoutine.id)}
+                      title="Excluir treino"
+                      className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {showExercisePicker && (
+                  <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-200">
+                        Seus exercícios criados:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowExerciseManagerModal(true)}
+                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
+                      >
+                        Gerenciar banco ({state.userExercises.length})
+                      </button>
+                    </div>
+                    {state.userExercises.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                        {state.userExercises.map((item) => (
+                          <div
+                            key={item.id}
+                            className="inline-flex items-center rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => addSavedExerciseToActiveRoutine(item)}
+                              className="px-2.5 py-1.5 hover:bg-emerald-500/15 text-[11px] text-zinc-200 font-medium transition"
+                            >
+                              + {item.name}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteSavedExercise(item.id)}
+                              title={`Apagar ${item.name}`}
+                              className="px-2 py-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 border-l border-zinc-800/80 transition"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-zinc-500">
+                        Nenhum exercício salvo ainda. Adicione um novo abaixo:
+                      </p>
+                    )}
+
+                    <div className="pt-2 border-t border-zinc-800/80 space-y-2">
+                      <span className="text-[11px] text-zinc-400 block">
+                        Novo exercício neste treino:
+                      </span>
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          placeholder="Nome do exercício"
+                          maxLength={35} value={customExName}
+                          onChange={(e) => setCustomExName(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                        />
+                        <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
+                          <span className={'truncate pr-2 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                            {customExMuscleCustomMode ? 'Personalizar' : (customExMuscle || 'Selecionar grupo muscular')}
+                          </span>
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          <select
+                            aria-label="Selecionar grupamento muscular"
+                            value={customExMuscleCustomMode ? '__custom__' : customExMuscle}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '__custom__') {
+                                setCustomExMuscleCustomMode(true);
+                                setCustomExMuscle('');
+                              } else {
+                                setCustomExMuscleCustomMode(false);
+                                setCustomExMuscle(val);
+                              }
+                            }}
+                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                          >
+                            <option value="" disabled hidden>Selecionar grupo muscular</option>
+                            {getAvailableMuscleGroups().map((grp) => (
+                              <option key={'cust_grp_' + grp} value={grp}>{grp}</option>
+                            ))}
+                            <option value="__custom__">Personalizar</option>
+                          </select>
+                        </div>
+                      </div>
+                      {customExMuscleCustomMode && (
+                        <input
+                          type="text"
+                          placeholder="Digite o grupo ou região específica"
+                          maxLength={25}
+                          value={customExMuscle}
+                          onChange={(e) => setCustomExMuscle(e.target.value)}
+                          className="w-full bg-zinc-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                        />
+                      )}
+                      <div className="flex gap-2 items-center">
+                        <input
+                          type="number"
+                          min="0" max="999.9" value={customExWeight}
+                          onChange={(e) => setCustomExWeight(e.target.value)}
+                          className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
+                        />
+                        <span className="text-[11px] text-zinc-400">kg</span>
+                        <input
+                          type="number"
+                          min="1" max="999" value={customExReps}
+                          onChange={(e) => setCustomExReps(e.target.value)}
+                          className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-center text-zinc-100"
+                        />
+                        <span className="text-[11px] text-zinc-400">reps</span>
+                        <button
+                          onClick={addCustomExerciseToActiveRoutine}
+                          className="ml-auto px-3.5 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+                        >
+                          Adicionar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      Exercícios da ficha ({(activeRoutine.exercises || []).length})
+                    </span>
+                    {(activeRoutine.exercises || []).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openEditRoutineTemplate(activeRoutine)}
+                        className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
+                      >
+                        Ajustar séries
+                      </button>
+                    )}
+                  </div>
+
+                  {(activeRoutine.exercises || []).length > 0 ? (
+                    <div className="divide-y divide-zinc-800/70">
+                      {activeRoutine.exercises.map((ex, idx) => {
+                        const setsArr = Array.isArray(ex.sets) ? ex.sets : [];
+                        const svCount = setsArr.filter((s) => s.type !== 'AQ').length;
+                        const aqCount = setsArr.length - svCount;
+                        const topSet = setsArr.reduce((best, s) => {
+                          const w = Number(s.weight) || 0;
+                          return w > (Number(best?.weight) || 0) ? s : best;
+                        }, setsArr[0]);
+                        return (
+                          <div
+                            key={ex.id}
+                            className="py-2.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2.5"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400 block">
+                                {idx + 1}. {ex.muscle || 'Geral'}
+                              </span>
+                              <p className="text-xs font-bold text-zinc-100 truncate">
+                                {ex.name}
+                              </p>
+                            </div>
+
+                            <div className="text-right shrink-0 tabular-nums">
+                              <span className="text-[11px] font-bold text-zinc-200 block">
+                                {svCount > 0 ? `${svCount} SV` : `${setsArr.length} séries`}
+                                {aqCount > 0 ? ` • ${aqCount} AQ` : ''}
+                              </span>
+                              {topSet && (
+                                <span className="text-[10px] text-zinc-400 block">
+                                  {Number(topSet.weight) || 0} kg × {Number(topSet.reps) || 0}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500 py-2">
+                      Nenhum exercício nesta ficha. Toque em Exercícios para adicionar.
+                    </p>
+                  )}
+                </div>
             )}
           </div>
         )}
