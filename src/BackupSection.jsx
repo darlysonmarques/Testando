@@ -176,7 +176,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         </button>
       </div>
 
-      <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFileChosen} />
+      <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
 
       {pasteOpen && (
         <div className="space-y-2">

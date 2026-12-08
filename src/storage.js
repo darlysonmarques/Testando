@@ -12,6 +12,9 @@ export const STORAGE_SOFT_LIMIT_BYTES = 5 * 1024 * 1024;
 let pending = null;
 let timer = null;
 let lastScheduled = null;
+// Depois de restaurar um backup o app recarrega a página. Até lá, o estado antigo que ainda está
+// na memória NÃO pode ser gravado por cima do backup (salvamento com debounce, pagehide, visibilitychange).
+let savesLocked = false;
 
 function isQuotaError(e) {
   if (!e) return false;
@@ -27,6 +30,10 @@ export function flushSave() {
   if (timer) {
     clearTimeout(timer);
     timer = null;
+  }
+  if (savesLocked) {
+    pending = null;
+    return null;
   }
   if (!pending) return null;
   const { getEntries, onResult } = pending;
@@ -53,6 +60,7 @@ export function flushSave() {
 
 // getEntries: () => ({ chave: stringJson, ... }) — só é executado no momento do flush.
 export function scheduleSave(getEntries, onResult, delayMs = 350) {
+  if (savesLocked) return;
   pending = { getEntries, onResult };
   lastScheduled = pending;
   if (timer) clearTimeout(timer);
@@ -339,6 +347,8 @@ async function externalizeAudio(node) {
 }
 
 export const BACKUP_SETTING_KEYS = [
+  'apexpulse_games_match_history',
+  'apexpulse_checkers_start_mode',
   'apexpulse_theme_v24',
   'apexpulse_auto_schedule_v24',
   'apexpulse_night_mode_v1',
@@ -382,23 +392,42 @@ export async function applyBackupPayload(payload) {
   if (!payload.state.profile || typeof payload.state.profile !== 'object') {
     throw new Error('Backup incompleto: perfil ausente.');
   }
-  let stateToStore = payload.state;
-  try {
-    stateToStore = await externalizeAudio(payload.state);
-  } catch (e) {
-    console.error('Áudios do backup mantidos inline:', e);
-  }
+  // Trava o salvamento automático: sem isso o estado antigo, ainda em memória, sobrescreve o backup
+  // restaurado (um save agendado, o pagehide do reload ou qualquer setState no intervalo de 600 ms).
+  savesLocked = true;
   cancelPendingSave();
-  // Cópia de segurança do estado atual antes de sobrescrever (best-effort)
   try {
-    const current = localStorage.getItem(STATE_KEY);
-    if (current) localStorage.setItem('apexpulse_pre_import_backup', current);
-  } catch (_) {
-    /* sem espaço: segue sem a cópia */
+    let stateToStore = payload.state;
+    try {
+      stateToStore = await externalizeAudio(payload.state);
+    } catch (e) {
+      console.error('Áudios do backup mantidos inline:', e);
+    }
+    // Cópia de segurança do estado atual antes de sobrescrever (best-effort)
+    try {
+      const current = localStorage.getItem(STATE_KEY);
+      if (current) localStorage.setItem('apexpulse_pre_import_backup', current);
+    } catch (_) {
+      /* sem espaço: segue sem a cópia */
+    }
+    const serialized = JSON.stringify(stateToStore);
+    try {
+      localStorage.setItem(STATE_KEY, serialized);
+    } catch (e) {
+      // Sem espaço: libera a cópia de segurança e tenta de novo antes de desistir
+      try {
+        localStorage.removeItem('apexpulse_pre_import_backup');
+        localStorage.setItem(STATE_KEY, serialized);
+      } catch (e2) {
+        throw new Error('Sem espaço para restaurar o backup neste aparelho.');
+      }
+    }
+    const settings = payload.settings && typeof payload.settings === 'object' ? payload.settings : {};
+    BACKUP_SETTING_KEYS.forEach((k) => {
+      if (typeof settings[k] === 'string') localStorage.setItem(k, settings[k]);
+    });
+  } catch (err) {
+    savesLocked = false; // nada foi restaurado: o app continua salvando normalmente
+    throw err;
   }
-  localStorage.setItem(STATE_KEY, JSON.stringify(stateToStore));
-  const settings = payload.settings && typeof payload.settings === 'object' ? payload.settings : {};
-  BACKUP_SETTING_KEYS.forEach((k) => {
-    if (typeof settings[k] === 'string') localStorage.setItem(k, settings[k]);
-  });
 }
