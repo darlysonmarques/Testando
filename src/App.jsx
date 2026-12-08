@@ -24824,30 +24824,36 @@ export default function App() {
           <div className="space-y-5">
             {/* Seletor rápido no topo para alternar entre Calorias e Água */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-3 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
-                  onClick={() => setNutritionSubTab('calories')}
-                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  onClick={() => {
+                    triggerHaptic(14);
+                    setNutritionSubTab('calories');
+                  }}
+                  className={'w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
                     nutritionSubTab === 'calories'
                       ? 'bg-orange-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Utensils className="w-4 h-4" />
+                  <Utensils className="w-4 h-4 shrink-0" />
                   <span>Calorias</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setNutritionSubTab('water')}
-                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  onClick={() => {
+                    triggerHaptic(14);
+                    setNutritionSubTab('water');
+                  }}
+                  className={'w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
                     nutritionSubTab === 'water'
                       ? 'bg-sky-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Droplets className="w-4 h-4" />
+                  <Droplets className="w-4 h-4 shrink-0" />
                   <span>Água</span>
                 </button>
               </div>
