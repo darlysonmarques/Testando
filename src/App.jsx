@@ -28444,7 +28444,10 @@ export default function App() {
                         type="button"
                         role="switch"
                         aria-checked={newAlarmRotative}
-                        onClick={() => setNewAlarmRotative((prev) => !prev)}
+                        onClick={() => {
+                          triggerHaptic(18);
+                          setNewAlarmRotative((prev) => !prev);
+                        }}
                         className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
                           newAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
                         )}
@@ -28656,7 +28659,26 @@ export default function App() {
                             }
                           />
                         ) : (
-
+                          <div className="flex items-center justify-between gap-3 pt-1">
+                            <span className="text-xs text-zinc-300 leading-snug">
+                              Semana rotativa
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={editAlarmRotative}
+                              onClick={() => setEditAlarmRotative((prev) => !prev)}
+                              className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
+                                editAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
+                              )}
+                            >
+                              <span
+                                className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
+                                  editAlarmRotative ? 'translate-x-4' : 'translate-x-0'
+                                )}
+                              />
+                            </button>
+                          </div>
                         )}
 
                         <div className="flex justify-end gap-2">
