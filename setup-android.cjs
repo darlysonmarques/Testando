@@ -235,7 +235,7 @@ public class AlarmActivity extends Activity {
             if (src.getStringExtra("alarm_priority") != null) alarmPriority = src.getStringExtra("alarm_priority");
             if (src.getStringExtra("alarm_title") != null) alarmTitle = src.getStringExtra("alarm_title");
             if (src.getStringExtra("alarm_time") != null) alarmTime = src.getStringExtra("alarm_time");
-            alarmRotative = src.getBooleanExtra("alarm_rotative", false) || AlarmForegroundService.activeRotative;
+            alarmRotative = src.getBooleanExtra("alarm_rotative", AlarmForegroundService.activeRotative);
         }
         isMuted = AlarmForegroundService.isMuted;
 
