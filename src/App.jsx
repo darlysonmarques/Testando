@@ -1448,6 +1448,7 @@ const DEFAULT_STATE = {
   exerciseHistory: {},
   workoutLogs: [],
   cardioLogs: [],
+  cardioTemplates: [],
   activeCardioSession: null,
   adjustCalorieWithActiveBurn: false,
   userExercises: [],
@@ -24819,7 +24820,7 @@ export default function App() {
           <div className="space-y-5">
             {/* Seletor rápido no topo para alternar entre Calorias e Água */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-3 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('calories')}
@@ -27041,9 +27042,9 @@ export default function App() {
 
         {activeTab === 'workout' && (
           <div className="space-y-5">
-            {/* Seletor rápido no topo para alternar entre Treino e Histórico */}
+            {/* Seletor rápido no topo para alternar entre Treino, Cárdio e Histórico */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
                   onClick={() => setWorkoutSubTab('workout')}
@@ -27211,10 +27212,26 @@ export default function App() {
                   kcal: finalKcalPreview,
                   ignoredSteps: 0
                 };
-                setState((prev) => ({
-                  ...prev,
-                  cardioLogs: [newEntry, ...(Array.isArray(prev.cardioLogs) ? prev.cardioLogs : [])]
-                }));
+                const tplSignature = `${selectedModalityObj.id}|${cardioIntensityDraft}|${durVal}|${
+                  selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0
+                }`;
+                const nextTemplate = {
+                  id: 'tpl_' + btoa(unescape(encodeURIComponent(tplSignature))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16),
+                  modality: selectedModalityObj.id,
+                  intensity: cardioIntensityDraft,
+                  durationMin: durVal,
+                  distanceKm: selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0,
+                  kcal: finalKcalPreview
+                };
+                setState((prev) => {
+                  const prevTpls = Array.isArray(prev.cardioTemplates) ? prev.cardioTemplates : [];
+                  const filteredTpls = prevTpls.filter((t) => t.id !== nextTemplate.id);
+                  return {
+                    ...prev,
+                    cardioLogs: [newEntry, ...(Array.isArray(prev.cardioLogs) ? prev.cardioLogs : [])],
+                    cardioTemplates: [nextTemplate, ...filteredTpls].slice(0, 12)
+                  };
+                });
                 setCardioCustomKcalDraft('');
                 addXp(35, 'Cárdio registrado');
                 triggerToast(`Cárdio salvo (~${finalKcalPreview} kcal)`);
@@ -27387,70 +27404,159 @@ export default function App() {
                     )}
                   </section>
 
-                  {/* Iniciar sessão ao vivo após os detalhes */}
-                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
-                    {liveSession ? (
-                      <div className="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-3.5 space-y-2.5">
+                  {/* Templates salvos com botão Iniciar direto no template */}
+                  {(() => {
+                    const savedTemplates = Array.isArray(state.cardioTemplates) ? state.cardioTemplates : [];
+                    const startTemplateSession = (tpl) => {
+                      if (!tpl) return;
+                      triggerHaptic(28);
+                      const nowTs = Date.now();
+                      setCardioLiveNowTs(nowTs);
+                      setState((prev) => ({
+                        ...prev,
+                        activeCardioSession: {
+                          active: true,
+                          modality: tpl.modality,
+                          intensity: tpl.intensity,
+                          distanceKm: Number(tpl.distanceKm) || 0,
+                          targetMinutes: Number(tpl.durationMin) || 0,
+                          startedAt: nowTs,
+                          ignoredStepsDuringSession: 0
+                        }
+                      }));
+                      triggerToast(`${tpl.modality} iniciado • Passos pausados`);
+                    };
+
+                    const applyTemplateToForm = (tpl) => {
+                      if (!tpl) return;
+                      triggerHaptic(14);
+                      setCardioTypeDraft(tpl.modality || 'Corrida');
+                      setCardioIntensityDraft(tpl.intensity || 'Moderado');
+                      setCardioDurationMinDraft(String(tpl.durationMin || 30));
+                      setCardioDistanceKmDraft(String(tpl.distanceKm || 0));
+                      setCardioCustomKcalDraft('');
+                      setShowCardioFormCard(true);
+                      triggerToast('Template carregado');
+                    };
+
+                    return (
+                      <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 block">
-                              Em andamento • Passos pausados
-                            </span>
-                            <strong className="text-sm font-bold text-zinc-100">
-                              {liveSession.modality} ({liveSession.intensity})
-                            </strong>
+                            <h4 className="text-xs font-extrabold text-zinc-100">
+                              Templates ({savedTemplates.length})
+                            </h4>
+                            <p className="text-[11px] text-zinc-400">
+                              Salvos automaticamente ao registrar cárdio
+                            </p>
                           </div>
-                          <span className="text-xl font-extrabold tabular-nums text-amber-300">
-                            {String(Math.floor(liveElapsedSec / 60)).padStart(2, '0')}:
-                            {String(liveElapsedSec % 60).padStart(2, '0')}
-                          </span>
                         </div>
-                        <p className="text-[11px] text-zinc-300 leading-snug">
-                          Contagem automática de passos suspensa para evitar dupla contagem.
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={finishLiveCardioSession}
-                            className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
-                          >
-                            Concluir e salvar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              triggerHaptic([18, 35, 18]);
-                              setState((prev) => ({ ...prev, activeCardioSession: null }));
-                              triggerToast('Sessão cancelada • Passos reativados');
-                            }}
-                            className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 font-bold text-xs"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-xs font-extrabold text-zinc-100 block">
-                            Iniciar cárdio ao vivo
-                          </span>
-                          <span className="text-[11px] text-zinc-400 block leading-snug">
-                            Usa {selectedModalityObj.label} ({cardioIntensityDraft}) e pausa passos automáticos
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={startLiveCardioSession}
-                          className="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs whitespace-nowrap shrink-0 transition active:scale-95"
-                        >
-                          Iniciar cárdio
-                        </button>
-                      </div>
-                    )}
-                  </section>
 
-                  {/* Card recolhível: Sessões recentes de cárdio */}
+                        {liveSession && (
+                          <div className="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-3.5 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 block">
+                                  Em andamento • Passos pausados
+                                </span>
+                                <strong className="text-sm font-bold text-zinc-100">
+                                  {liveSession.modality} ({liveSession.intensity})
+                                </strong>
+                              </div>
+                              <span className="text-xl font-extrabold tabular-nums text-amber-300">
+                                {String(Math.floor(liveElapsedSec / 60)).padStart(2, '0')}:
+                                {String(liveElapsedSec % 60).padStart(2, '0')}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={finishLiveCardioSession}
+                                className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                              >
+                                Concluir e salvar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic([18, 35, 18]);
+                                  setState((prev) => ({ ...prev, activeCardioSession: null }));
+                                  triggerToast('Sessão cancelada');
+                                }}
+                                className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 font-bold text-xs"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {savedTemplates.length === 0 ? (
+                          <p className="text-xs text-zinc-500 py-1">
+                            Toque em Salvar cárdio acima para criar um template reutilizável.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {savedTemplates.map((tpl) => (
+                              <div
+                                key={tpl.id}
+                                className="bg-zinc-950 border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => applyTemplateToForm(tpl)}
+                                  className="min-w-0 flex-1 text-left"
+                                >
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <strong className="text-xs font-bold text-zinc-100 truncate">
+                                      {tpl.modality}
+                                    </strong>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
+                                      {tpl.intensity}
+                                    </span>
+                                  </div>
+                                  <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5">
+                                    {tpl.durationMin} min
+                                    {Number(tpl.distanceKm) > 0 ? ` • ${Number(tpl.distanceKm).toFixed(1)} km` : ''}
+                                    {Number(tpl.kcal) > 0 ? ` • ~${tpl.kcal} kcal` : ''}
+                                  </span>
+                                </button>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => startTemplateSession(tpl)}
+                                    className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                                  >
+                                    Iniciar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      triggerHaptic(18);
+                                      setState((prev) => ({
+                                        ...prev,
+                                        cardioTemplates: (Array.isArray(prev.cardioTemplates) ? prev.cardioTemplates : []).filter(
+                                          (t) => t.id !== tpl.id
+                                        )
+                                      }));
+                                      triggerToast('Template removido');
+                                    }}
+                                    className="p-2 rounded-xl text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 transition"
+                                    title="Remover template"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })()}
+
+                                    {/* Card recolhível: Sessões recentes de cárdio */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <button
                       type="button"
