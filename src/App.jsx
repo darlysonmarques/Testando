@@ -18005,7 +18005,7 @@ export default function App() {
                                     ? scProdFinanceRecurringDraft
                                       ? 'Despesa mensal recorrente'
                                       : 'Despesa avulsa na data de hoje'
-                                    : 'Opcional • Escolha avulsa ou mensal ao ativar'}
+                                    : 'Opcional: escolha avulsa ou mensal ao ativar'}
                                 </span>
                               </div>
                               <span
@@ -19261,7 +19261,7 @@ export default function App() {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4">
+      <header className={"sticky top-0 z-30 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4 transition-colors " + (nightMode ? "bg-[#09090B]/85" : "bg-[#12151C]/85")}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -30533,7 +30533,7 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-[#09090B]/95 backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40">
+      <nav className={"fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40 transition-colors " + (nightMode ? "bg-[#09090B]/95" : "bg-[#12151C]/95")}
         <div className="grid grid-cols-5 gap-1.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
