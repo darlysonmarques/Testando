@@ -64,6 +64,7 @@ if (fs.existsSync(manifestPath)) {
     "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.USE_FULL_SCREEN_INTENT",
     "android.permission.ACTIVITY_RECOGNITION",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
   ];
 
@@ -90,11 +91,13 @@ public class AlarmReceiver extends BroadcastReceiver {
         String priority = intent.getStringExtra("alarm_priority");
         String title = intent.getStringExtra("alarm_title");
         String time = intent.getStringExtra("alarm_time");
+        boolean rotative = intent.getBooleanExtra("alarm_rotative", false);
         Intent serviceIntent = new Intent(context, AlarmForegroundService.class);
         serviceIntent.putExtra("alarm_id", alarmId != null ? alarmId : "native");
         serviceIntent.putExtra("alarm_priority", priority != null ? priority : "medium");
         serviceIntent.putExtra("alarm_title", title != null ? title : "");
         serviceIntent.putExtra("alarm_time", time != null ? time : "");
+        serviceIntent.putExtra("alarm_rotative", rotative);
         ContextCompat.startForegroundService(context, serviceIntent);
     }
 }
@@ -194,27 +197,37 @@ public class AlarmActivity extends Activity {
     private String alarmPriority = "medium";
     private String alarmTitle = "";
     private String alarmTime = "";
+    private boolean alarmRotative = false;
     private boolean isMuted = false;
+
+    private void applyLockscreenFlags() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            }
+            getWindow().addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
+                WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
+            );
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyLockscreenFlags();
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
-            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null) {
-                km.requestDismissKeyguard(this, null);
-            }
-        }
-
-        getWindow().addFlags(
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
-            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-        );
+        applyLockscreenFlags();
 
         Intent src = getIntent();
         if (src != null) {
@@ -222,6 +235,17 @@ public class AlarmActivity extends Activity {
             if (src.getStringExtra("alarm_priority") != null) alarmPriority = src.getStringExtra("alarm_priority");
             if (src.getStringExtra("alarm_title") != null) alarmTitle = src.getStringExtra("alarm_title");
             if (src.getStringExtra("alarm_time") != null) alarmTime = src.getStringExtra("alarm_time");
+            if (src.hasExtra("alarm_rotative")) {
+                alarmRotative = src.getBooleanExtra("alarm_rotative", false);
+            } else {
+                alarmRotative = AlarmForegroundService.activeRotative;
+            }
+        } else {
+            alarmRotative = AlarmForegroundService.activeRotative;
+        }
+        if (alarmId != null && !alarmId.isEmpty() && !"native".equals(alarmId)) {
+            alarmRotative = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                .getBoolean("rotative_alarm_" + alarmId, alarmRotative);
         }
         isMuted = AlarmForegroundService.isMuted;
 
@@ -279,17 +303,19 @@ public class AlarmActivity extends Activity {
             finBadge.setPadding(dp(16), dp(6), dp(16), dp(6));
             root.addView(finBadge);
         } else if (!isTaskAlarm) {
-            String weekTag = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
-                .getString("week_label", "SEMANA A");
+            if (alarmRotative) {
+                String weekTag = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                    .getString("week_label", "SEMANA A");
 
-            TextView badge = new TextView(this);
-            badge.setText(weekTag);
-            badge.setTextColor(Color.parseColor("#34D399"));
-            badge.setTextSize(13f);
-            badge.setTypeface(Typeface.DEFAULT_BOLD);
-            badge.setGravity(Gravity.CENTER);
-            badge.setLetterSpacing(0.12f);
-            root.addView(badge);
+                TextView badge = new TextView(this);
+                badge.setText(weekTag);
+                badge.setTextColor(Color.parseColor("#34D399"));
+                badge.setTextSize(13f);
+                badge.setTypeface(Typeface.DEFAULT_BOLD);
+                badge.setGravity(Gravity.CENTER);
+                badge.setLetterSpacing(0.12f);
+                root.addView(badge);
+            }
         } else {
             String prioTitle = "PRIORIDADE MÉDIA";
             int mainColor = Color.parseColor("#F59E0B");
@@ -669,6 +695,12 @@ public class AlarmActivity extends Activity {
                         .edit()
                         .putString("completed_todo_id", todoId)
                         .apply();
+                } else {
+                    getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString("dismissed_alarm_sig", (alarmId != null ? alarmId : "native") + "|" + (alarmTime != null ? alarmTime : "") + "|" + (alarmTitle != null ? alarmTitle : ""))
+                        .putInt("dismissed_alarm_xp", 50)
+                        .apply();
                 }
                 stopAlarmService();
                 finish();
@@ -719,6 +751,7 @@ public class AlarmActivity extends Activity {
         AlarmForegroundService.activeAlarmId = "";
         AlarmForegroundService.activeTitle = "";
         AlarmForegroundService.activeTime = "";
+        AlarmForegroundService.activeRotative = false;
         try {
             stopService(new Intent(this, AlarmForegroundService.class));
         } catch (Exception ignored) {}
@@ -780,13 +813,15 @@ import android.os.Vibrator;
 import androidx.core.app.NotificationCompat;
 
 public class AlarmForegroundService extends Service {
-    public static final String CHANNEL_ID = "apexpulse_alarm_fullscreen_v2";
+    public static final String CHANNEL_ID = "apexpulse_alarm_fullscreen_v4";
+    private android.os.PowerManager.WakeLock activeWakeLock;
     public static boolean isRinging = false;
     public static boolean isMuted = false;
     public static String activeAlarmId = "";
     public static String activePriority = "medium";
     public static String activeTitle = "";
     public static String activeTime = "";
+    public static boolean activeRotative = false;
     private static AlarmForegroundService instance;
 
     private MediaPlayer mediaPlayer;
@@ -817,25 +852,30 @@ public class AlarmForegroundService extends Service {
         String priority = intent != null && intent.getStringExtra("alarm_priority") != null ? intent.getStringExtra("alarm_priority") : "medium";
         String title = intent != null && intent.getStringExtra("alarm_title") != null ? intent.getStringExtra("alarm_title") : "";
         String time = intent != null && intent.getStringExtra("alarm_time") != null ? intent.getStringExtra("alarm_time") : "";
+        boolean rotative = intent != null && intent.getBooleanExtra("alarm_rotative", false);
         isRinging = true;
         isMuted = false;
         activeAlarmId = alarmId;
         activePriority = priority;
         activeTitle = title;
         activeTime = time;
+        activeRotative = rotative;
         createChannel();
 
         try {
+            releaseWakeLock();
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(android.content.Context.POWER_SERVICE);
             if (pm != null) {
                 @SuppressWarnings("deprecation")
                 android.os.PowerManager.WakeLock wl = pm.newWakeLock(
-                    android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK |
+                    android.os.PowerManager.FULL_WAKE_LOCK |
                     android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP |
                     android.os.PowerManager.ON_AFTER_RELEASE,
                     "ApexPulse:AlarmWakeLock"
                 );
-                wl.acquire(10000L);
+                wl.setReferenceCounted(false);
+                wl.acquire(120000L);
+                activeWakeLock = wl;
             }
         } catch (Exception ignored) {}
 
@@ -844,6 +884,7 @@ public class AlarmForegroundService extends Service {
         fullScreenIntent.putExtra("alarm_priority", priority);
         fullScreenIntent.putExtra("alarm_title", title);
         fullScreenIntent.putExtra("alarm_time", time);
+        fullScreenIntent.putExtra("alarm_rotative", rotative);
         fullScreenIntent.addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK |
             Intent.FLAG_ACTIVITY_CLEAR_TOP |
@@ -870,7 +911,21 @@ public class AlarmForegroundService extends Service {
                 .setOngoing(true)
                 .build();
 
-        startForeground(777, notification);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                777,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            );
+        } else {
+            startForeground(777, notification);
+        }
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.notify(777, notification);
+            }
+        } catch (Exception ignored) {}
         startRingtone();
         startVibration();
         try { startActivity(fullScreenIntent); } catch (Exception ignored) {}
@@ -956,10 +1011,20 @@ public class AlarmForegroundService extends Service {
                 NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Despertador Tela Cheia", NotificationManager.IMPORTANCE_HIGH);
                 ch.setDescription("Exibe o despertador em tela cheia mesmo com o aparelho bloqueado");
                 ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                ch.setBypassDnd(true);
                 ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }
         }
+    }
+
+    private void releaseWakeLock() {
+        try {
+            if (activeWakeLock != null && activeWakeLock.isHeld()) {
+                activeWakeLock.release();
+            }
+        } catch (Exception ignored) {}
+        activeWakeLock = null;
     }
 
     @Override
@@ -967,6 +1032,7 @@ public class AlarmForegroundService extends Service {
         isRinging = false;
         isMuted = false;
         instance = null;
+        releaseWakeLock();
         releaseRingtone();
         stopVibration();
         super.onDestroy();
@@ -1837,6 +1903,291 @@ public class ClockTimerForegroundService extends Service {
 `;
 fs.writeFileSync(path.join(javaDir, "ClockTimerForegroundService.java"), clockTimerServiceCode, "utf8");
 
+  const stepServiceCode = `package com.apexpulse.app;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Build;
+import android.os.IBinder;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+public class StepCounterForegroundService extends Service implements SensorEventListener {
+    public static final String CHANNEL_ID = "apexpulse_steps_bg_v1";
+    public static final int NOTIF_ID = 9501;
+    public static final String PREFS_NAME = "apexpulse_steps_native";
+
+    public static volatile boolean isRunning = false;
+    public static volatile float latestCounterValue = -1f;
+
+    private SensorManager sensorManager;
+    private Sensor stepCounterSensor;
+    private boolean listenerRegistered = false;
+
+    public static String getTodayDateKey() {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+    }
+
+    public static synchronized void recordHardwareCounter(Context ctx, float rawCounter) {
+        if (ctx == null || rawCounter < 0f) return;
+        latestCounterValue = rawCounter;
+        long counterTotal = Math.round((double) rawCounter);
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String today = getTodayDateKey();
+        String savedDate = sp.getString("date_key", "");
+        long savedSteps = sp.getLong("today_steps", 0L);
+        long lastHw = sp.getLong("last_hw_counter", -1L);
+
+        if (!today.equals(savedDate)) {
+            if (!savedDate.isEmpty() && savedSteps > 0L) {
+                sp.edit().putLong("hist_" + savedDate, savedSteps).apply();
+            }
+            savedDate = today;
+            savedSteps = 0L;
+        }
+
+        long delta = 0L;
+        if (lastHw >= 0L) {
+            if (counterTotal >= lastHw) {
+                delta = counterTotal - lastHw;
+            } else {
+                // Device rebooted: hardware counter restarted from 0
+                delta = counterTotal;
+            }
+        }
+
+        long nextSteps = savedSteps + delta;
+        SharedPreferences.Editor ed = sp.edit();
+        ed.putString("date_key", today);
+        ed.putLong("today_steps", nextSteps);
+        ed.putLong("last_hw_counter", counterTotal);
+        if (nextSteps > 0L) {
+            ed.putLong("hist_" + today, nextSteps);
+        }
+        ed.apply();
+    }
+
+    public static synchronized void seedFromAppIfNeeded(Context ctx, String appDateKey, long appTodaySteps) {
+        if (ctx == null) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String today = getTodayDateKey();
+        String savedDate = sp.getString("date_key", "");
+        long savedSteps = today.equals(savedDate) ? sp.getLong("today_steps", 0L) : 0L;
+        if (today.equals(appDateKey) && appTodaySteps > savedSteps) {
+            SharedPreferences.Editor ed = sp.edit();
+            ed.putString("date_key", today);
+            ed.putLong("today_steps", appTodaySteps);
+            ed.putLong("hist_" + today, appTodaySteps);
+            ed.apply();
+        }
+    }
+
+    public static void ensureStarted(Context ctx) {
+        if (ctx == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACTIVITY_RECOGNITION)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+        }
+        try {
+            Intent it = new Intent(ctx, StepCounterForegroundService.class);
+            ContextCompat.startForegroundService(ctx, it);
+        } catch (Exception ignored) {}
+    }
+
+    private void ensureChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel ch = new NotificationChannel(
+            CHANNEL_ID,
+            "Contador de Passos em Segundo Plano",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        ch.setDescription("Mantém a contagem de passos ativa mesmo com o app fechado");
+        ch.setShowBadge(false);
+        ch.enableLights(false);
+        ch.enableVibration(false);
+        ch.setSound(null, null);
+        nm.createNotificationChannel(ch);
+    }
+
+    private Notification buildNotification() {
+        ensureChannel();
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK |
+            Intent.FLAG_ACTIVITY_CLEAR_TOP |
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        );
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getActivity(this, 9502, openIntent, flags);
+
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_directions)
+            .setContentTitle("ApexPulse • Passos")
+            .setContentText("Contagem de passos em segundo plano ativa")
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build();
+    }
+
+    private void startAsForeground() {
+        try {
+            Notification notif = buildNotification();
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(
+                    NOTIF_ID,
+                    notif,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                );
+            } else {
+                startForeground(NOTIF_ID, notif);
+            }
+            isRunning = true;
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        startAsForeground();
+        registerStepSensor();
+    }
+
+    private void registerStepSensor() {
+        try {
+            if (sensorManager == null) {
+                sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            }
+            if (sensorManager != null) {
+                if (stepCounterSensor == null) {
+                    stepCounterSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+                }
+                if (stepCounterSensor != null && !listenerRegistered) {
+                    listenerRegistered = sensorManager.registerListener(
+                        this,
+                        stepCounterSensor,
+                        SensorManager.SENSOR_DELAY_NORMAL,
+                        0
+                    );
+                }
+                if (listenerRegistered) {
+                    try {
+                        sensorManager.flush(this);
+                    } catch (Exception ignored) {}
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        startAsForeground();
+        registerStepSensor();
+        return START_STICKY;
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event == null || event.sensor == null) return;
+        if (event.sensor.getType() == Sensor.TYPE_STEP_COUNTER) {
+            if (event.values != null && event.values.length > 0) {
+                recordHardwareCounter(this, event.values[0]);
+            }
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Re-schedule a restart intent if Android strips the task
+        try {
+            Intent restartIntent = new Intent(getApplicationContext(), StepCounterForegroundService.class);
+            PendingIntent restartPi = PendingIntent.getService(
+                getApplicationContext(),
+                9503,
+                restartIntent,
+                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE
+            );
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am != null) {
+                am.set(
+                    android.app.AlarmManager.ELAPSED_REALTIME,
+                    android.os.SystemClock.elapsedRealtime() + 1500L,
+                    restartPi
+                );
+            }
+        } catch (Exception ignored) {}
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
+    public void onDestroy() {
+        isRunning = false;
+        if (sensorManager != null && listenerRegistered) {
+            try {
+                sensorManager.unregisterListener(this);
+            } catch (Exception ignored) {}
+            listenerRegistered = false;
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
+`;
+
+  const stepBootReceiverCode = `package com.apexpulse.app;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+public class StepBootReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (context == null || intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) ||
+            Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            StepCounterForegroundService.ensureStarted(context);
+        }
+    }
+}
+`;
+
+  fs.writeFileSync(path.join(javaDir, "StepCounterForegroundService.java"), stepServiceCode, "utf8");
+  fs.writeFileSync(path.join(javaDir, "StepBootReceiver.java"), stepBootReceiverCode, "utf8");
+
 const pluginCode = `package com.apexpulse.app;
 
 import android.Manifest;
@@ -1917,6 +2268,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     String priority = obj.optString("priority", "medium");
                     String title = obj.optString("title", "");
                     String time = obj.optString("time", "");
+                    boolean rotative = obj.optBoolean("rotative", false);
                     long triggerAt = obj.optLong("triggerAtMillis", 0);
                     if (triggerAt <= System.currentTimeMillis()) continue;
 
@@ -1925,6 +2277,9 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     intent.putExtra("alarm_priority", priority);
                     intent.putExtra("alarm_title", title);
                     intent.putExtra("alarm_time", time);
+                    intent.putExtra("alarm_rotative", rotative);
+                    ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                       .edit().putBoolean("rotative_alarm_" + alarmId, rotative).apply();
                     PendingIntent pi = PendingIntent.getBroadcast(ctx, reqCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -2083,6 +2438,14 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 .remove("checked_subtasks_texts")
                 .apply();
         }
+        String dismissedAlarmSig = prefs.getString("dismissed_alarm_sig", "");
+        int dismissedAlarmXp = prefs.getInt("dismissed_alarm_xp", 0);
+        if (!dismissedAlarmSig.isEmpty()) {
+            prefs.edit()
+                .remove("dismissed_alarm_sig")
+                .remove("dismissed_alarm_xp")
+                .apply();
+        }
         JSObject ret = new JSObject();
         ret.put("ringing", AlarmForegroundService.isRinging);
         ret.put("muted", AlarmForegroundService.isMuted);
@@ -2090,6 +2453,9 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         ret.put("priority", AlarmForegroundService.activePriority);
         ret.put("title", AlarmForegroundService.activeTitle);
         ret.put("time", AlarmForegroundService.activeTime);
+        ret.put("rotative", AlarmForegroundService.activeRotative);
+        ret.put("dismissedAlarmSig", dismissedAlarmSig);
+        ret.put("dismissedAlarmXp", dismissedAlarmXp);
         ret.put("completedTodoId", completedTodoId);
         ret.put("paidFinanceId", paidFinanceId);
         ret.put("checkedSubtasksTodoId", checkedSubtasksTodoId);
@@ -2161,17 +2527,54 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         call.resolve(ret);
     }
 
+    private JSObject buildNativeStepSnapshot(Context ctx) {
+        JSObject ret = new JSObject();
+        float bestCounter = Math.max(latestStepCounter, StepCounterForegroundService.latestCounterValue);
+        SharedPreferences sp = ctx.getSharedPreferences(StepCounterForegroundService.PREFS_NAME, Context.MODE_PRIVATE);
+        long effectiveCounter = bestCounter >= 0f ? Math.round((double) bestCounter) : -1L;
+        String today = StepCounterForegroundService.getTodayDateKey();
+        String savedDate = sp.getString("date_key", "");
+        long nativeTodaySteps = today.equals(savedDate) ? sp.getLong("today_steps", 0L) : 0L;
+
+        JSObject histObj = new JSObject();
+        java.util.Map<String, ?> all = sp.getAll();
+        if (all != null) {
+            for (java.util.Map.Entry<String, ?> entry : all.entrySet()) {
+                String k = entry.getKey();
+                if (k != null && k.startsWith("hist_") && entry.getValue() instanceof Number) {
+                    histObj.put(k.substring(5), ((Number) entry.getValue()).longValue());
+                }
+            }
+        }
+
+        ret.put("counterTotal", effectiveCounter);
+        ret.put("nativeTodaySteps", nativeTodaySteps);
+        ret.put("nativeDateKey", today);
+        ret.put("nativeHistory", histObj);
+        ret.put("bgServiceRunning", StepCounterForegroundService.isRunning);
+        return ret;
+    }
+
     @PluginMethod
     public void startStepSensor(PluginCall call) {
         try {
             Context ctx = getContext();
             Activity act = getActivity();
+            String appDateKey = call.getString("dateKey", "");
+            long appSteps = call.getLong("currentSteps", 0L).longValue();
+            if (appDateKey != null && !appDateKey.isEmpty() && appSteps > 0L) {
+                StepCounterForegroundService.seedFromAppIfNeeded(ctx, appDateKey, appSteps);
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && act != null) {
                 if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACTIVITY_RECOGNITION)
                         != PackageManager.PERMISSION_GRANTED) {
                     ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, 701);
                 }
             }
+
+            StepCounterForegroundService.ensureStarted(ctx);
+
             if (sensorManager == null) {
                 sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
             }
@@ -2204,13 +2607,12 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     } catch (Exception ignored) {}
                 }
             }
-            boolean hasCounter = stepCounterSensor != null && stepListenerRegistered;
+            boolean hasCounter = stepCounterSensor != null && (stepListenerRegistered || StepCounterForegroundService.isRunning);
             boolean hasDetector = stepDetectorSensor != null && stepDetectorRegistered;
-            JSObject ret = new JSObject();
+            JSObject ret = buildNativeStepSnapshot(ctx);
             ret.put("available", hasCounter || hasDetector);
             ret.put("hasCounter", hasCounter);
             ret.put("hasDetector", hasDetector);
-            ret.put("counterTotal", latestStepCounter >= 0 ? Math.round(latestStepCounter) : -1);
             call.resolve(ret);
         } catch (Exception e) {
             JSObject ret = new JSObject();
@@ -2218,20 +2620,21 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             ret.put("hasCounter", false);
             ret.put("hasDetector", false);
             ret.put("counterTotal", -1);
+            ret.put("nativeTodaySteps", 0);
             call.resolve(ret);
         }
     }
 
     @PluginMethod
     public void getSensorSteps(PluginCall call) {
+        Context ctx = getContext();
+        StepCounterForegroundService.ensureStarted(ctx);
         if (sensorManager != null && (stepListenerRegistered || stepDetectorRegistered)) {
             try {
                 sensorManager.flush(this);
             } catch (Exception ignored) {}
         }
-        JSObject ret = new JSObject();
-        ret.put("counterTotal", latestStepCounter >= 0 ? Math.round(latestStepCounter) : -1);
-        call.resolve(ret);
+        call.resolve(buildNativeStepSnapshot(ctx));
     }
 
     @Override
@@ -2248,8 +2651,12 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         } else if (type == Sensor.TYPE_STEP_COUNTER) {
             if (event.values != null && event.values.length > 0) {
                 latestStepCounter = event.values[0];
-                JSObject payload = new JSObject();
-                payload.put("counterTotal", Math.round(latestStepCounter));
+                Context ctx = getContext();
+                try {
+                    StepCounterForegroundService.recordHardwareCounter(ctx, latestStepCounter);
+                } catch (Exception ignored) {}
+                JSObject payload = buildNativeStepSnapshot(ctx);
+                payload.put("counterTotal", Math.round((double) latestStepCounter));
                 notifyListeners("stepCounterUpdate", payload);
             }
         }
@@ -2365,6 +2772,59 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 ) == PackageManager.PERMISSION_GRANTED;
             }
 
+            boolean isMiuiOrHyper = false;
+            try {
+                String mfg = Build.MANUFACTURER != null ? Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT) : "";
+                String brd = Build.BRAND != null ? Build.BRAND.toLowerCase(java.util.Locale.ROOT) : "";
+                if (mfg.contains("xiaomi") || brd.contains("xiaomi") || brd.contains("redmi") || brd.contains("poco")) {
+                    isMiuiOrHyper = true;
+                }
+                Class<?> spClass = Class.forName("android.os.SystemProperties");
+                java.lang.reflect.Method getProp = spClass.getMethod("get", String.class, String.class);
+                String miuiVer = (String) getProp.invoke(null, "ro.miui.ui.version.name", "");
+                String hyperVer = (String) getProp.invoke(null, "ro.mi.os.version.name", "");
+                if ((miuiVer != null && !miuiVer.isEmpty()) || (hyperVer != null && !hyperVer.isEmpty())) {
+                    isMiuiOrHyper = true;
+                }
+            } catch (Exception ignored) {}
+
+            boolean lockscreenPermsGranted = overlayGranted;
+            if (isMiuiOrHyper) {
+                boolean visitedLockscreenMenu = ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                    .getBoolean("lockscreen_perms_visited", false);
+                lockscreenPermsGranted = false;
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                        android.app.AppOpsManager aom = (android.app.AppOpsManager) ctx.getSystemService(Context.APP_OPS_SERVICE);
+                        if (aom != null) {
+                            java.lang.reflect.Method checkOpNoThrow = aom.getClass().getMethod(
+                                "checkOpNoThrow",
+                                int.class,
+                                int.class,
+                                String.class
+                            );
+                            int uid = android.os.Process.myUid();
+                            String pkg = ctx.getPackageName();
+                            Object r17 = checkOpNoThrow.invoke(aom, 10017, uid, pkg);
+                            Object r20 = checkOpNoThrow.invoke(aom, 10020, uid, pkg);
+                            Object r21 = checkOpNoThrow.invoke(aom, 10021, uid, pkg);
+                            int opShortcut = r17 instanceof Integer ? (Integer) r17 : android.app.AppOpsManager.MODE_IGNORED;
+                            int opShowOnLock = r20 instanceof Integer ? (Integer) r20 : android.app.AppOpsManager.MODE_IGNORED;
+                            int opBgStart = r21 instanceof Integer ? (Integer) r21 : android.app.AppOpsManager.MODE_IGNORED;
+                            lockscreenPermsGranted =
+                                (opShortcut == android.app.AppOpsManager.MODE_ALLOWED) &&
+                                (opShowOnLock == android.app.AppOpsManager.MODE_ALLOWED) &&
+                                (opBgStart == android.app.AppOpsManager.MODE_ALLOWED) &&
+                                overlayGranted;
+                        }
+                    }
+                } catch (Exception blockedByOs) {
+                    // Android 14+ blocks hidden AppOpsManager reflection: if user already opened
+                    // settings and overlay is active, mark granted cleanly.
+                    lockscreenPermsGranted = visitedLockscreenMenu && overlayGranted;
+                }
+            }
+
             JSObject ret = new JSObject();
             ret.put("notifications", notificationsGranted);
             ret.put("activity", activityGranted);
@@ -2373,6 +2833,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             ret.put("battery", batteryIgnored);
             ret.put("fullScreen", fullScreenGranted);
             ret.put("microphone", microphoneGranted);
+            ret.put("lockscreenPerms", lockscreenPermsGranted);
             call.resolve(ret);
         } catch (Exception e) {
             JSObject ret = new JSObject();
@@ -2381,6 +2842,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             ret.put("overlay", false);
             ret.put("exactAlarm", false);
             ret.put("battery", false);
+            ret.put("lockscreenPerms", false);
             call.resolve(ret);
         }
     }
@@ -2517,6 +2979,57 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                 intent.setData(Uri.parse("package:" + ctx.getPackageName()));
                 launchSettingsIntent(intent);
+            } else if ("lockscreenPerms".equals(permType)) {
+                boolean openedMiui = false;
+                String pkgName = ctx.getPackageName();
+                ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                   .edit().putBoolean("lockscreen_perms_visited", true).apply();
+
+                android.content.pm.PackageManager pmObj = ctx.getPackageManager();
+                Intent[] candidates = new Intent[] {
+                    new Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setPackage("com.miui.securitycenter")
+                        .putExtra("extra_pkgname", pkgName),
+                    new Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setClassName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                        )
+                        .putExtra("extra_pkgname", pkgName),
+                    new Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setClassName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.permissions.AppPermissionsEditorActivity"
+                        )
+                        .putExtra("extra_pkgname", pkgName),
+                    new Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .putExtra("extra_pkgname", pkgName)
+                };
+                for (Intent candidate : candidates) {
+                    if (openedMiui) break;
+                    try {
+                        android.content.pm.ResolveInfo ri = pmObj != null
+                            ? pmObj.resolveActivity(candidate, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                            : null;
+                        if (ri == null) continue;
+                        if (act != null && !act.isFinishing()) {
+                            act.startActivity(candidate);
+                        } else {
+                            candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            ctx.startActivity(candidate);
+                        }
+                        openedMiui = true;
+                    } catch (Exception ignored) {}
+                }
+                if (!openedMiui) {
+                    Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    fallback.setData(Uri.parse("package:" + pkgName));
+                    launchSettingsIntent(fallback);
+                }
+                JSObject resObj = new JSObject();
+                resObj.put("openedDirect", openedMiui);
+                call.resolve(resObj);
+                return;
             }
             call.resolve();
         } catch (Exception e) {
@@ -2967,6 +3480,7 @@ public class MainActivity extends BridgeActivity {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
         requestFirstLaunchPermissionsIfNeeded();
+        StepCounterForegroundService.ensureStarted(this);
 
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             private long lastBackPressMs = 0L;
@@ -3284,7 +3798,9 @@ public class VoiceRecorderService extends Service {
     '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
     '    <service android:name=".VoiceRecorderService" android:exported="false" android:foregroundServiceType="microphone" />',
     '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
-    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>',
+    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>
+    <service android:name=".StepCounterForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="step_counter_background_tracking" /></service>
+    <receiver android:name=".StepBootReceiver" android:exported="true" android:enabled="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>',
     '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apexpulse_file_paths" /></provider>'
   ].join("\n");
 
