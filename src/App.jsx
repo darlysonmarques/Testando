@@ -1431,7 +1431,9 @@ const DEFAULT_STATE = {
   ambientSound: {
     enabled: false,
     soundId: 'white',
-    volumeLevel: 2
+    volumeLevel: 2,
+    stopTime: '',
+    stopAtMillis: 0
   },
   restPresets: DEFAULT_REST_PRESETS,
   restDefaultSeconds: 90,
@@ -4549,6 +4551,7 @@ export default function App() {
   const [scProdUnitDraft, setScProdUnitDraft] = useState('ml');
   const [scProdMinQtyDraft, setScProdMinQtyDraft] = useState('20');
   const [scProdPriceDraft, setScProdPriceDraft] = useState('');
+  const [scProdAddToFinanceDraft, setScProdAddToFinanceDraft] = useState(false);
   const [scProdOpenedDraft, setScProdOpenedDraft] = useState('');
   const [scProdExpiryDraft, setScProdExpiryDraft] = useState('');
   const [scProdPaoDraft, setScProdPaoDraft] = useState('');
@@ -9463,6 +9466,184 @@ export default function App() {
     return Math.max(0, Math.min(100, durationPts + qualityPts + hygienePts));
   };
 
+  const computeNextStopAtMillis = (hhmm) => {
+    const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
+    if (!m) return 0;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return 0;
+    const now = new Date();
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, min, 0, 0);
+    if (target.getTime() <= now.getTime() + 15000) {
+      target.setDate(target.getDate() + 1);
+    }
+    return target.getTime();
+  };
+
+  useEffect(() => {
+    const amb = state.ambientSound || {};
+    if (!amb.enabled || !amb.stopAtMillis) return;
+    const checkStop = () => {
+      if (Date.now() >= Number(amb.stopAtMillis)) {
+        ambientNotifWasShownRef.current = false;
+        setState((prev) => ({
+          ...prev,
+          ambientSound: {
+            ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
+            enabled: false,
+            stopAtMillis: 0
+          }
+        }));
+        triggerToast('Som ambiente desligado no horário programado');
+      }
+    };
+    checkStop();
+    const iv = setInterval(checkStop, 10000);
+    return () => clearInterval(iv);
+  }, [state.ambientSound?.enabled, state.ambientSound?.stopAtMillis]);
+
+  const handleSetAmbientStopTime = (hhmm) => {
+    const clean = String(hhmm || '').trim();
+    if (!clean) {
+      setState((prev) => ({
+        ...prev,
+        ambientSound: {
+          ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
+          stopTime: '',
+          stopAtMillis: 0
+        }
+      }));
+      return;
+    }
+    const stopMs = computeNextStopAtMillis(clean);
+    setState((prev) => ({
+      ...prev,
+      ambientSound: {
+        ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
+        stopTime: clean,
+        stopAtMillis: prev.ambientSound?.enabled ? stopMs : 0
+      }
+    }));
+  };
+
+  const handleToggleAmbientWithTimer = (forceEnable = null) => {
+    const cur = state.ambientSound || DEFAULT_STATE.ambientSound;
+    const nextEnabled = forceEnable !== null ? Boolean(forceEnable) : !cur.enabled;
+    if (!nextEnabled) {
+      ambientNotifWasShownRef.current = false;
+    } else {
+      ambientNotifWasShownRef.current = true;
+    }
+    const nextStopMs = nextEnabled && cur.stopTime ? computeNextStopAtMillis(cur.stopTime) : 0;
+    setState((prev) => ({
+      ...prev,
+      ambientSound: {
+        ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
+        enabled: nextEnabled,
+        stopAtMillis: nextStopMs
+      }
+    }));
+  };
+
+  const subtractMinutesHHMM = (hhmm, minusMin) => {
+    const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
+    if (!m) return '22:30';
+    const total = ((Number(m[1]) * 60 + Number(m[2]) - minusMin) % 1440 + 1440) % 1440;
+    return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+  };
+
+  const handleSyncSleepWithAlarms = () => {
+    const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
+    const wakeTime = sleepData.targetWakeTime || '07:00';
+    const bedPrepTime = subtractMinutesHHMM(sleepData.targetBedtime || '23:00', 30);
+    setState((prev) => {
+      const existing = Array.isArray(prev.alarms) ? [...prev.alarms] : [];
+      const maxNotiId = existing.reduce((mx, a) => Math.max(mx, Number(a?.notiId) || 1000), 1000);
+      let nextNoti = maxNotiId + 1;
+
+      const upsertSleepAlarm = (role, label, timeStr) => {
+        const idx = existing.findIndex((a) => a && a.sleepSyncRole === role);
+        if (idx >= 0) {
+          existing[idx] = {
+            ...existing[idx],
+            label,
+            time: timeStr,
+            enabled: true
+          };
+        } else {
+          existing.push({
+            id: 'al_sleep_' + role,
+            notiId: nextNoti++,
+            label,
+            time: timeStr,
+            enabled: true,
+            scheduleMode: 'weekly',
+            rotative: false,
+            weekADays: [0, 1, 2, 3, 4, 5, 6],
+            weekBDays: [0, 1, 2, 3, 4, 5, 6],
+            specificDates: [],
+            xpReward: 50,
+            sleepSyncRole: role
+          });
+        }
+      };
+
+      upsertSleepAlarm('wake', 'Acordar (Sono)', wakeTime);
+      upsertSleepAlarm('bedtime', 'Preparar para dormir', bedPrepTime);
+      return {
+        ...prev,
+        alarms: existing
+      };
+    });
+    triggerToast(`Alarmes sincronizados: dormir ${bedPrepTime} e acordar ${wakeTime}`);
+  };
+
+  const handleFillWakeTimeFromAlarm = () => {
+    const list = Array.isArray(state.alarms) ? state.alarms : [];
+    const wakeAl =
+      list.find((a) => a && a.sleepSyncRole === 'wake' && a.enabled && a.time) ||
+      list.find((a) => a && a.enabled && !a.linkedTodoId && !a.linkedFinanceId && a.sleepSyncRole !== 'bedtime' && a.time) ||
+      list.find((a) => a && !a.linkedTodoId && !a.linkedFinanceId && a.time);
+    if (!wakeAl || !wakeAl.time) {
+      triggerToast('Nenhum alarme configurado ainda');
+      return;
+    }
+    setSleepWakeTimeDraft(wakeAl.time);
+    triggerToast(`Horário preenchido pelo alarme (${wakeAl.time})`);
+  };
+
+  const handleSendWorkoutToDiary = (celebration) => {
+    if (!celebration) return;
+    const todayK = getTodayKey();
+    const title = String(celebration.routineName || 'Treino concluído').slice(0, 60);
+    const durTxt = formatDurationSummary(celebration.elapsedSeconds || 0);
+    const volTxt = `${celebration.totalVolumeKg || 0} kg`;
+    const prTxt = celebration.prsCount > 0 ? ` • ${celebration.prsCount} PR(s)` : '';
+    const exLines = (Array.isArray(celebration.exerciseSummaries) ? celebration.exerciseSummaries : [])
+      .slice(0, 8)
+      .map((ex) => `- ${ex.setsCount}x ${ex.name} (${ex.bestSetLabel}${ex.isPR ? ' • PR' : ''})`)
+      .join('\n');
+    const summaryText = `Treino #${celebration.workoutNumber || 1} • ${durTxt} • Volume: ${volTxt}${prTxt}${exLines ? '\n\n' + exLines : ''}`.slice(0, 2000);
+
+    setEditingDiaryId(null);
+    setDiaryDateDraft(todayK);
+    setDiaryTitleDraft(title);
+    setDiaryTextDraft(summaryText);
+    setDiaryMoodDraft('focado');
+    setDiaryMilestoneDraft(Boolean(celebration.prsCount > 0));
+    setDiaryPhotoDraft('');
+    setDiaryAudioDrafts([]);
+    setDiaryAudioPickerOpen(false);
+    setWorkoutCelebration(null);
+    setActiveTab('today');
+    setTodaySubTab('tasks');
+    setTasksSectionMode('notes');
+    setDiarySubTab('today');
+    setShowDiaryPanel(true);
+    setPendingScrollTarget({ target: 'section-diary', ts: Date.now() });
+    triggerToast('Resumo do treino carregado no diário');
+  };
+
   const handleOpenSleepDayInCalendar = (dateKey) => {
     const dk = dateKey || getTodayKey();
     setSleepSelectedDateKey(dk);
@@ -11456,7 +11637,9 @@ export default function App() {
         subtitle: meta ? `Gravação de áudio • ${meta}` : 'Gravação de áudio',
         searchBlob: normalizeSearchText(`${title} ${rec.area || ''} ${dur}s gravacao audio voz`),
         targetTab: 'today',
-        targetTodaySubTab: 'notes'
+        targetTodaySubTab: 'tasks',
+        targetTasksSectionMode: 'audio',
+        scrollTarget: 'TOP'
       });
     });
 
@@ -11476,7 +11659,55 @@ export default function App() {
         title,
         subtitle,
         searchBlob: normalizeSearchText(`${label} ${timeTxt} ${statusTxt} ${rotativeTxt} alarme despertar hora`),
-        targetTab: 'alarms'
+        targetTab: 'alarms',
+        scrollTarget: 'TOP'
+      });
+    });
+
+    // 8. Diário pessoal
+    const diaryList = Array.isArray(state.diaryEntries) ? state.diaryEntries : [];
+    diaryList.forEach((de, idx) => {
+      if (!de) return;
+      const title = String(de.title || 'Registro do diário').trim();
+      const dateLbl = formatShortDatePt(de.dateKey || '');
+      const excerpt = String(de.text || '').trim().slice(0, 55);
+      const subtitle = [dateLbl, de.isMilestone ? 'Importante' : '', excerpt].filter(Boolean).join(' • ');
+      pushUnique({
+        id: 'gs-diary-' + (de.id || idx),
+        category: 'diary',
+        categoryLabel: 'Diário',
+        title,
+        subtitle: subtitle || 'Registro no diário pessoal',
+        searchBlob: normalizeSearchText(`${title} ${de.text || ''} ${dateLbl} ${de.mood || ''} diario marco importante`),
+        targetTab: 'today',
+        targetTodaySubTab: 'tasks',
+        targetTasksSectionMode: 'notes',
+        openDiary: true,
+        scrollTarget: 'section-diary'
+      });
+    });
+
+    // 9. Sono
+    const sleepLogsList = Array.isArray(state.sleepTracker?.logs) ? state.sleepTracker.logs : [];
+    const sleepQMap = { excelente: 'Excelente', boa: 'Boa', regular: 'Regular', ruim: 'Baixa' };
+    sleepLogsList.forEach((sl, idx) => {
+      if (!sl) return;
+      const dateLbl = formatShortDatePt(sl.dateKey || '');
+      const durLbl = formatSleepMinutes(sl.durationMinutes || 0);
+      const qLbl = sleepQMap[sl.quality] || 'Boa';
+      const title = `Sono ${dateLbl} • ${durLbl}`;
+      const subtitle = `${sl.bedTime || '23:00'} → ${sl.wakeTime || '07:00'} • Qualidade: ${qLbl}`;
+      pushUnique({
+        id: 'gs-sleep-' + (sl.id || sl.dateKey || idx),
+        category: 'sleep',
+        categoryLabel: 'Sono',
+        title,
+        subtitle,
+        searchBlob: normalizeSearchText(`${dateLbl} ${durLbl} ${qLbl} ${sl.bedTime || ''} ${sl.wakeTime || ''} sono dormir noite`),
+        targetTab: 'today',
+        targetTodaySubTab: 'overview',
+        openSleepDateKey: sl.dateKey || '',
+        scrollTarget: 'section-sleep'
       });
     });
 
@@ -11488,7 +11719,9 @@ export default function App() {
     state.todos,
     state.calorieLogs,
     state.recordings,
-    state.alarms
+    state.alarms,
+    state.diaryEntries,
+    state.sleepTracker
   ]);
 
   const filteredGlobalSearch = React.useMemo(() => {
@@ -11548,6 +11781,16 @@ export default function App() {
         // ignore
       }
     }
+    if (item.targetTasksSectionMode) {
+      setTasksSectionMode(item.targetTasksSectionMode);
+    }
+    if (item.openDiary) {
+      setShowDiaryPanel(true);
+    }
+    if (item.openSleepDateKey) {
+      setShowSleepPanel(true);
+      handleOpenSleepDayInCalendar(item.openSleepDateKey);
+    }
     if (item.editTodoObj && typeof startEditingTodo === 'function') {
       try {
         startEditingTodo(item.editTodoObj);
@@ -11555,7 +11798,12 @@ export default function App() {
         // ignore
       }
     }
+    setSelfCareModuleOpen(false);
+    setStepsModuleOpen(false);
     setGlobalSearchOpen(false);
+    if (item.scrollTarget) {
+      setPendingScrollTarget({ target: item.scrollTarget, ts: Date.now() });
+    }
   };
 
   const handleStartRoutineFromSearch = (e, routine) => {
@@ -12781,6 +13029,7 @@ export default function App() {
     setScProdUnitDraft('ml');
     setScProdMinQtyDraft('20');
     setScProdPriceDraft('');
+    setScProdAddToFinanceDraft(false);
     setScProdOpenedDraft('');
     setScProdExpiryDraft('');
     setScProdPaoDraft('');
@@ -13007,7 +13256,46 @@ export default function App() {
               : p
         )
       }));
-      triggerToast('Produto atualizado');
+      if (scProdAddToFinanceDraft && cleanPrice > 0) {
+        const nowFin = new Date();
+        const todayFin = getTodayKey(nowFin);
+        const hhmmFin = String(nowFin.getHours()).padStart(2, '0') + ':' + String(nowFin.getMinutes()).padStart(2, '0');
+        const finAmount = Number(cleanPrice.toFixed(2));
+        const scFinEntry = {
+          id: 'fin_sc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          kind: 'expense',
+          amount: finAmount,
+          title: cleanName.slice(0, 40),
+          expenseType: 'saude',
+          priority: 'medium',
+          recurring: false,
+          dueDate: '',
+          alarmEnabled: false,
+          alarmTime: '09:00',
+          alarmAdvance: 'same_day',
+          alarmLastFiredKey: '',
+          paid: true,
+          date: todayFin,
+          time: hhmmFin,
+          createdAt: Date.now(),
+          monthKey: todayFin.slice(0, 7)
+        };
+        setState((prev) => {
+          const curFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
+          const nextTotal = Number(((Number(curFin.totalBalance) || 0) - finAmount).toFixed(2));
+          return {
+            ...prev,
+            finances: {
+              ...curFin,
+              totalBalance: nextTotal,
+              entries: [scFinEntry, ...(Array.isArray(curFin.entries) ? curFin.entries : [])]
+            }
+          };
+        });
+        triggerToast('Produto atualizado e gasto lançado em Finanças');
+      } else {
+        triggerToast('Produto atualizado');
+      }
     } else {
       const newProd = {
         id: 'scp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -13025,14 +13313,51 @@ export default function App() {
         paoMonths: cleanPao,
         note: cleanNote
       };
-      setState((prev) => ({
-        ...prev,
-        selfCareProducts: [
+      const shouldAddFin = Boolean(scProdAddToFinanceDraft && cleanPrice > 0);
+      setState((prev) => {
+        const nextProducts = [
           newProd,
           ...(Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [])
-        ]
-      }));
-      triggerToast('Produto adicionado ao inventário');
+        ];
+        if (!shouldAddFin) {
+          return { ...prev, selfCareProducts: nextProducts };
+        }
+        const nowFin = new Date();
+        const todayFin = getTodayKey(nowFin);
+        const hhmmFin = String(nowFin.getHours()).padStart(2, '0') + ':' + String(nowFin.getMinutes()).padStart(2, '0');
+        const finAmount = Number(cleanPrice.toFixed(2));
+        const scFinEntry = {
+          id: 'fin_sc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          kind: 'expense',
+          amount: finAmount,
+          title: cleanName.slice(0, 40),
+          expenseType: 'saude',
+          priority: 'medium',
+          recurring: false,
+          dueDate: '',
+          alarmEnabled: false,
+          alarmTime: '09:00',
+          alarmAdvance: 'same_day',
+          alarmLastFiredKey: '',
+          paid: true,
+          date: todayFin,
+          time: hhmmFin,
+          createdAt: Date.now(),
+          monthKey: todayFin.slice(0, 7)
+        };
+        const curFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
+        const nextTotal = Number(((Number(curFin.totalBalance) || 0) - finAmount).toFixed(2));
+        return {
+          ...prev,
+          selfCareProducts: nextProducts,
+          finances: {
+            ...curFin,
+            totalBalance: nextTotal,
+            entries: [scFinEntry, ...(Array.isArray(curFin.entries) ? curFin.entries : [])]
+          }
+        };
+      });
+      triggerToast(shouldAddFin ? 'Produto salvo e gasto lançado em Finanças' : 'Produto adicionado ao inventário');
     }
     resetSelfCareProductForm();
     setShowSelfCareProductForm(false);
@@ -17628,6 +17953,34 @@ export default function App() {
                           </div>
 
                           <button
+                            type="button"
+                            onClick={() => setScProdAddToFinanceDraft((prev) => !prev)}
+                            className={
+                              'w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ' +
+                              (scProdAddToFinanceDraft
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-bold block">Lançar gasto em Finanças</span>
+                              <span className="text-[10px] text-zinc-500 block">
+                                Despesa avulsa na data de hoje (não mensal)
+                              </span>
+                            </div>
+                            <span
+                              className={
+                                'w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ' +
+                                (scProdAddToFinanceDraft
+                                  ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                                  : 'bg-zinc-900 border-zinc-700 text-transparent')
+                              }
+                            >
+                              <Check className="w-3 h-3" />
+                            </span>
+                          </button>
+
+                          <button
                             type="submit"
                             className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition"
                           >
@@ -18514,7 +18867,7 @@ export default function App() {
                 <div>
                   <h3 className="text-sm font-extrabold text-zinc-100">Busca</h3>
                   <p className="text-[11px] text-zinc-400">
-                    Exercícios, notas, despesas, tarefas, alimentos, gravações e alarmes
+                    Exercícios, diário, sono, notas, despesas, tarefas, áudios e alarmes
                   </p>
                 </div>
               </div>
@@ -18558,6 +18911,8 @@ export default function App() {
                 { id: 'expenses', label: 'Despesas' },
                 { id: 'tasks', label: 'Tarefas' },
                 { id: 'foods', label: 'Alimentos' },
+                { id: 'diary', label: 'Diário' },
+                { id: 'sleep', label: 'Sono' },
                 { id: 'recordings', label: 'Gravações' },
                 { id: 'alarms', label: 'Alarmes' }
               ].map((cat) => {
@@ -19543,6 +19898,62 @@ export default function App() {
                             </div>
                           </div>
 
+                          {/* Atalho Som para dormir (com seletor de horário para desligar) */}
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Volume2 className={'w-4 h-4 shrink-0 ' + (state.ambientSound?.enabled ? 'text-emerald-400' : 'text-violet-300')} />
+                                <div className="min-w-0">
+                                  <span className="text-xs font-bold text-zinc-100 block truncate">
+                                    Som para dormir
+                                  </span>
+                                  <span className="text-[10px] text-zinc-400 block truncate">
+                                    {activeAmbientObj.name}
+                                    {state.ambientSound?.enabled && state.ambientSound?.stopTime
+                                      ? ` • Desliga às ${state.ambientSound.stopTime}`
+                                      : ''}
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleAmbientWithTimer()}
+                                className={
+                                  'px-3 py-1.5 rounded-xl text-[11px] font-extrabold border shrink-0 transition ' +
+                                  (state.ambientSound?.enabled
+                                    ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                                    : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700')
+                                }
+                              >
+                                {state.ambientSound?.enabled ? 'Ligado' : 'Ligar som'}
+                              </button>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <label className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-bold text-zinc-400 whitespace-nowrap">
+                                  Desligar às
+                                </span>
+                                <input
+                                  type="time"
+                                  value={state.ambientSound?.stopTime || ''}
+                                  onChange={(e) => handleSetAmbientStopTime(e.target.value)}
+                                  className="bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none"
+                                />
+                              </label>
+                              {state.ambientSound?.stopTime && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetAmbientStopTime('')}
+                                  title="Remover horário de desligamento"
+                                  className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300 shrink-0"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
                           {/* Registrar sono rápido */}
                           <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
                             <span className="text-xs font-bold text-zinc-100 block">Registrar sono</span>
@@ -19581,15 +19992,24 @@ export default function App() {
                                   className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
                                 />
                               </label>
-                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
-                                <span className="text-[10px] font-bold text-zinc-400 block">Acordou às</span>
+                              <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-[10px] font-bold text-zinc-400">Acordou às</span>
+                                  <button
+                                    type="button"
+                                    onClick={handleFillWakeTimeFromAlarm}
+                                    className="text-[9px] font-extrabold text-violet-300 hover:text-violet-200 whitespace-nowrap"
+                                  >
+                                    Usar alarme
+                                  </button>
+                                </div>
                                 <input
                                   type="time"
                                   value={sleepWakeTimeDraft}
                                   onChange={(e) => setSleepWakeTimeDraft(e.target.value || '07:00')}
                                   className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
                                 />
-                              </label>
+                              </div>
                             </div>
 
                             <div className="space-y-1.5">
@@ -20027,6 +20447,20 @@ export default function App() {
                               />
                             </label>
                           </div>
+
+                          <div className="pt-1 border-t border-zinc-800/80 space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={handleSyncSleepWithAlarms}
+                              className="w-full py-2.5 px-3 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-xs font-extrabold text-violet-200 flex items-center justify-center gap-1.5 transition"
+                            >
+                              <AlarmClock className="w-3.5 h-3.5" />
+                              <span>Sincronizar com Alarmes</span>
+                            </button>
+                            <p className="text-[10px] text-zinc-500 text-center">
+                              Cria/atualiza o alarme de acordar ({targetWakeTime}) e o aviso 30 min antes de dormir ({subtractMinutesHHMM(targetBedtime, 30)}).
+                            </p>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -20051,6 +20485,9 @@ export default function App() {
                     <h2 className="font-semibold text-sm text-zinc-100">Som Ambiente</h2>
                     <p className="text-xs text-zinc-400 truncate">
                       {activeAmbientObj.name}
+                      {state.ambientSound?.enabled && state.ambientSound?.stopTime
+                        ? ` • Desliga às ${state.ambientSound.stopTime}`
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -20058,19 +20495,7 @@ export default function App() {
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      const nextEnabled = !state.ambientSound.enabled;
-                      if (!nextEnabled) {
-                        ambientNotifWasShownRef.current = false;
-                      }
-                      setState((prev) => ({
-                        ...prev,
-                        ambientSound: {
-                          ...prev.ambientSound,
-                          enabled: nextEnabled
-                        }
-                      }));
-                    }}
+                    onClick={() => handleToggleAmbientWithTimer()}
                     className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
                       state.ambientSound.enabled
                         ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
@@ -20180,6 +20605,37 @@ export default function App() {
                           {lvl}
                         </button>
                       ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-zinc-200 block">
+                        Desligar automaticamente às
+                      </span>
+                      <span className="text-[10px] text-zinc-500 block">
+                        {state.ambientSound?.stopTime
+                          ? `Programado para ${state.ambientSound.stopTime}`
+                          : 'Opcional • Escolha um horário'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="time"
+                        value={state.ambientSound?.stopTime || ''}
+                        onChange={(e) => handleSetAmbientStopTime(e.target.value)}
+                        className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none"
+                      />
+                      {state.ambientSound?.stopTime && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetAmbientStopTime('')}
+                          title="Limpar horário"
+                          className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -29940,13 +30396,23 @@ export default function App() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setWorkoutCelebration(null)}
-              className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm transition active:scale-95"
-            >
-              Concluir e Voltar
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setWorkoutCelebration(null)}
+                className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm transition active:scale-95"
+              >
+                Concluir e Voltar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSendWorkoutToDiary(workoutCelebration)}
+                className="w-full py-2.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Salvar no diário</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
