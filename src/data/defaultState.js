@@ -1,0 +1,144 @@
+import { computeCalculatedPhaseTargets } from '../utils/nutrition.js';
+import { getTodayKey } from '../utils/dates.js';
+import { DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS } from './constants.js';
+
+export const DEFAULT_ALARMS = [
+  {
+    id: 'al-1',
+    notiId: 1001,
+    label: 'Despertar',
+    time: '06:30',
+    enabled: true,
+    scheduleMode: 'weekly',
+    rotative: true,
+    weekADays: [1],
+    weekBDays: [0],
+    specificDates: [],
+    xpReward: 50
+  }
+];
+
+export const INITIAL_PHASE_TARGETS = computeCalculatedPhaseTargets({
+  weightKg: 68.0,
+  heightCm: 171,
+  age: 21,
+  workoutFreq: 'high',
+  cardioFreq: 'light',
+  metabolismRate: 'normal'
+});
+
+export const DEFAULT_STATE = {
+  xp: 420,
+  streak: 5,
+  waterGoal: 2380,
+  waterDate: getTodayKey(),
+  waterLogs: [],
+  drinkPresets: DEFAULT_DRINK_PRESETS,
+  ringColorMode: 'segments',
+  calorieGoal: INITIAL_PHASE_TARGETS.maintenance,
+  caloriePhase: 'maintenance',
+  workoutFreq: 'high',
+  cardioFreq: 'light',
+  metabolismRate: 'normal',
+  phaseCalorieTargets: INITIAL_PHASE_TARGETS,
+  customPhaseOverrides: {
+    cutting: false,
+    maintenance: false,
+    bulking: false
+  },
+  calorieDate: getTodayKey(),
+  calorieLogs: [],
+  mealPresets: DEFAULT_MEAL_PRESETS,
+  customFoods100g: [],
+  calorieRingColorMode: 'segments',
+  hydrationReminder: {
+    enabled: true,
+    mode: 'interval',
+    startTime: '07:00',
+    endTime: '21:50',
+    intervalMinutes: 60,
+    customTimes: ['08:00', '11:00', '14:30', '18:00', '21:00'],
+    snoozeUntilMillis: 0
+  },
+  ambientSound: {
+    enabled: false,
+    soundId: 'white',
+    volumeLevel: 2,
+    stopTime: '',
+    stopAtMillis: 0
+  },
+  restPresets: DEFAULT_REST_PRESETS,
+  restDefaultSeconds: 90,
+  steps: 0,
+  stepsGoal: 8000,
+  lastStepDate: getTodayKey(),
+  lastSensorStepTotal: null,
+  sensorActive: false,
+  stepsHistory: {},
+  workoutCompletedToday: false,
+  workoutCount: 0,
+  exerciseHistory: {},
+  workoutLogs: [],
+  cardioLogs: [],
+  cardioTemplates: [],
+  activeCardioSession: null,
+  adjustCalorieWithActiveBurn: false,
+  userExercises: [],
+  routines: [],
+  selectedRoutineId: null,
+  currentRotationWeek: 'A',
+  alarms: DEFAULT_ALARMS,
+  onboardingCompleted: false,
+  todos: [],
+  notes: [],
+  recordings: [],
+  securityLock: {
+    enabled: false,
+    timeoutSeconds: 60
+  },
+  finances: {
+    totalBalance: 0,
+    entries: []
+  },
+  subscriptions: [],
+  subscriptionsIncludeInMonth: true,
+  calendarEvents: [],
+  selfCareItems: [],
+  selfCareProducts: [],
+  selfCareLogs: {},
+  selfCareStepLogs: {},
+  intermittentFasting: {
+    enabled: false,
+    protocol: '16:8',
+    customFastHours: 16,
+    isFasting: false,
+    startedAt: null,
+    targetEndAt: null,
+    completedDates: [],
+    autoEnabled: false,
+    autoStartTime: '20:00',
+    autoEndTime: '12:00',
+    autoDays: [1, 2, 3, 4, 5, 6, 0],
+    autoLastStartKey: '',
+    autoLastEndKey: ''
+  },
+  notificationsInbox: [],
+  diaryEntries: [],
+  sleepTracker: {
+    targetHours: 8,
+    targetBedtime: '23:00',
+    targetWakeTime: '07:00',
+    logs: []
+  },
+  profile: {
+    name: 'Atleta',
+    age: 21,
+    birthDate: '',
+    birthDateUserSet: false,
+    gender: 'male',
+    height: 171,
+    weight: 68.0,
+    avatarUrl: '',
+    avatarGradient: 'from-emerald-500 to-teal-700'
+  }
+};
