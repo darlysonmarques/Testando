@@ -1,0 +1,404 @@
+// Camada de persistência segura do ApexPulse.
+// - Salva com debounce (evita JSON.stringify do estado inteiro a cada alteração)
+// - Descarrega (flush) quando o app vai para segundo plano ou fecha
+// - Detecta falha/cota cheia e devolve o resultado para a UI avisar o usuário
+// - Preserva dados corrompidos em vez de sobrescrevê-los silenciosamente
+
+export const STATE_KEY = 'apexpulse_v69_state';
+export const APP_KEYS_PREFIX = 'apexpulse_';
+// Limite típico do localStorage em WebViews (~5 MB). Em UTF-16 ≈ 2,5 M caracteres.
+export const STORAGE_SOFT_LIMIT_BYTES = 5 * 1024 * 1024;
+
+let pending = null;
+let timer = null;
+let lastScheduled = null;
+
+function isQuotaError(e) {
+  if (!e) return false;
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014
+  );
+}
+
+export function flushSave() {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  if (!pending) return null;
+  const { getEntries, onResult } = pending;
+  pending = null;
+  let result = { ok: true };
+  try {
+    const entries = getEntries();
+    Object.keys(entries).forEach((k) => {
+      localStorage.setItem(k, entries[k]);
+    });
+  } catch (e) {
+    result = { ok: false, quota: isQuotaError(e), error: e };
+    console.error('Erro ao salvar dados:', e);
+  }
+  if (typeof onResult === 'function') {
+    try {
+      onResult(result);
+    } catch (_) {
+      /* callback da UI não pode quebrar a persistência */
+    }
+  }
+  return result;
+}
+
+// getEntries: () => ({ chave: stringJson, ... }) — só é executado no momento do flush.
+export function scheduleSave(getEntries, onResult, delayMs = 350) {
+  pending = { getEntries, onResult };
+  lastScheduled = pending;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(flushSave, delayMs);
+}
+
+export function cancelPendingSave() {
+  pending = null;
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSave();
+  });
+  window.addEventListener('pagehide', () => {
+    flushSave();
+  });
+}
+
+// Chamado quando o estado salvo não pôde ser lido (JSON inválido etc.).
+// Copia o texto bruto para uma chave de quarentena para que o próximo save não o apague.
+export function quarantineCorruptState(key = STATE_KEY) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return false;
+    localStorage.setItem(`apexpulse_corrupt_${Date.now()}`, raw);
+    // Mantém apenas as 2 quarentenas mais recentes
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('apexpulse_corrupt_')) keys.push(k);
+    }
+    keys.sort().slice(0, Math.max(0, keys.length - 2)).forEach((k) => localStorage.removeItem(k));
+    return true;
+  } catch (e) {
+    console.error('Falha ao preservar dados corrompidos:', e);
+    return false;
+  }
+}
+
+// Estimativa do espaço usado pelo app (UTF-16 → 2 bytes por caractere).
+export function getStorageUsageBytes() {
+  let chars = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(APP_KEYS_PREFIX)) continue;
+      chars += k.length + (localStorage.getItem(k) || '').length;
+    }
+  } catch (_) {
+    /* ignora */
+  }
+  return chars * 2;
+}
+
+// Redimensiona e comprime uma imagem (recorte quadrado) para data URL JPEG.
+// Mantém o avatar em dezenas de KB em vez de vários MB dentro do localStorage.
+export function compressImageToDataUrl(file, size = 320, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error || new Error('Falha ao ler imagem'));
+    reader.onload = () => {
+      const original = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => resolve(original); // formato que o canvas não decodifica: mantém o original
+      img.onload = () => {
+        try {
+          const side = Math.min(img.width, img.height);
+          const sx = Math.floor((img.width - side) / 2);
+          const sy = Math.floor((img.height - side) / 2);
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          const out = canvas.toDataURL('image/jpeg', quality);
+          resolve(out && out.length < original.length ? out : original);
+        } catch (_) {
+          resolve(original);
+        }
+      };
+      img.src = original;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Áudios fora do localStorage
+// Gravações antigas/web guardam o áudio inteiro em base64 no campo `audioDataUrl`.
+// Ao salvar, esses textos grandes vão para o IndexedDB (indexado por hash do conteúdo)
+// e o localStorage guarda só uma referência "idb:<hash>". Na memória o app continua
+// vendo o data URL completo, então reprodução/compartilhamento não mudam.
+// ---------------------------------------------------------------------------
+const IDB_NAME = 'apexpulse_media';
+const IDB_STORE = 'audio';
+const AUDIO_MIN_CHARS = 2000;
+const REF_RE = /idb:[0-9a-f]+/g;
+
+const idbConfirmed = new Set(); // refs com cópia confirmada no IndexedDB
+const idbInflight = new Set();
+const idbFailed = new Set();
+const refCache = new Map();
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB indisponível'));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbRun(mode, fn) {
+  const db = await openDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, mode);
+      const store = tx.objectStore(IDB_STORE);
+      const req = fn(store);
+      tx.oncomplete = () => resolve(req ? req.result : undefined);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('Transação abortada'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+const idbPut = (key, value) => idbRun('readwrite', (st) => st.put(value, key));
+const idbGet = (key) => idbRun('readonly', (st) => st.get(key));
+const idbKeys = () => idbRun('readonly', (st) => st.getAllKeys());
+const idbDelete = (key) => idbRun('readwrite', (st) => st.delete(key));
+
+function fnv(str, seed) {
+  let h = seed >>> 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function refFor(data) {
+  let ref = refCache.get(data);
+  if (!ref) {
+    ref = `idb:${fnv(data, 2166136261)}${fnv(data, 3339675911)}${data.length.toString(16)}`;
+    if (refCache.size > 64) refCache.clear();
+    refCache.set(data, ref);
+  }
+  return ref;
+}
+
+function isInlineAudio(k, v) {
+  return k === 'audioDataUrl' && typeof v === 'string' && v.length > AUDIO_MIN_CHARS && v.startsWith('data:');
+}
+
+function queueAudioPut(ref, data) {
+  if (idbInflight.has(ref) || idbFailed.has(ref)) return;
+  idbInflight.add(ref);
+  idbPut(ref, data)
+    .then(() => {
+      idbConfirmed.add(ref);
+      idbInflight.delete(ref);
+      // Regrava o estado já com a referência no lugar do texto grande
+      if (lastScheduled) scheduleSave(lastScheduled.getEntries, lastScheduled.onResult, 50);
+    })
+    .catch((e) => {
+      idbInflight.delete(ref);
+      idbFailed.add(ref); // não tenta de novo nesta sessão; o dado continua inline
+      console.error('Falha ao mover áudio para o IndexedDB:', e);
+    });
+}
+
+// Substitui JSON.stringify(state) no salvamento principal.
+// Só troca o áudio pela referência depois que a cópia no IndexedDB foi confirmada.
+export function serializeState(state) {
+  return JSON.stringify(state, (k, v) => {
+    if (isInlineAudio(k, v)) {
+      const ref = refFor(v);
+      if (idbConfirmed.has(ref)) return ref;
+      queueAudioPut(ref, v);
+    }
+    return v;
+  });
+}
+
+function findRefs(text) {
+  return new Set(String(text || '').match(REF_RE) || []);
+}
+
+// Lê do IndexedDB os áudios referenciados em `root`. Também remove áudios órfãos
+// (que nenhum estado salvo referencia mais), mas só se todas as leituras deram certo.
+export async function loadAudioMap(root) {
+  const refs = findRefs(JSON.stringify(root));
+  const map = {};
+  let allOk = true;
+  await Promise.all(
+    Array.from(refs).map(async (r) => {
+      try {
+        const d = await idbGet(r);
+        if (typeof d === 'string' && d) {
+          map[r] = d;
+          idbConfirmed.add(r);
+        } else {
+          allOk = false;
+        }
+      } catch (_) {
+        allOk = false;
+      }
+    })
+  );
+  if (allOk) {
+    try {
+      const keep = new Set(refs);
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(APP_KEYS_PREFIX) && k !== STATE_KEY) {
+          findRefs(localStorage.getItem(k)).forEach((r) => keep.add(r));
+        }
+      }
+      const all = await idbKeys();
+      await Promise.all(all.filter((k) => !keep.has(k)).map((k) => idbDelete(k)));
+    } catch (_) {
+      /* limpeza é best-effort */
+    }
+  }
+  return map;
+}
+
+// Devolve `node` com as referências "idb:..." trocadas pelo data URL (preserva a referência se não achou).
+export function applyAudioMap(node, map) {
+  if (Array.isArray(node)) {
+    let changed = false;
+    const out = node.map((x) => {
+      const y = applyAudioMap(x, map);
+      if (y !== x) changed = true;
+      return y;
+    });
+    return changed ? out : node;
+  }
+  if (node && typeof node === 'object') {
+    let out = null;
+    Object.keys(node).forEach((k) => {
+      const v = node[k];
+      const nv = k === 'audioDataUrl' && typeof v === 'string' && v.startsWith('idb:') && map[v] ? map[v] : applyAudioMap(v, map);
+      if (nv !== v) {
+        if (!out) out = { ...node };
+        out[k] = nv;
+      }
+    });
+    return out || node;
+  }
+  return node;
+}
+
+// Usado ao importar backup: move áudios inline para o IndexedDB e devolve o estado com referências.
+async function externalizeAudio(node) {
+  if (Array.isArray(node)) return Promise.all(node.map(externalizeAudio));
+  if (node && typeof node === 'object') {
+    const out = {};
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (isInlineAudio(k, v)) {
+        const ref = refFor(v);
+        await idbPut(ref, v);
+        idbConfirmed.add(ref);
+        out[k] = ref;
+      } else {
+        out[k] = await externalizeAudio(v);
+      }
+    }
+    return out;
+  }
+  return node;
+}
+
+export const BACKUP_SETTING_KEYS = [
+  'apexpulse_theme_v24',
+  'apexpulse_auto_schedule_v24',
+  'apexpulse_night_mode_v1',
+  'apexpulse_steps_per_km_v1',
+  'apexpulse_cd_duration_sec',
+  'apexpulse_cd_sound_enabled'
+];
+
+export async function buildBackupPayload() {
+  flushSave(); // garante que o backup contém o estado mais recente
+  const settings = {};
+  BACKUP_SETTING_KEYS.forEach((k) => {
+    const v = localStorage.getItem(k);
+    if (v !== null) settings[k] = v;
+  });
+  let stateObj = null;
+  try {
+    stateObj = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+  } catch (_) {
+    stateObj = null;
+  }
+  if (stateObj) {
+    // Reinsere os áudios guardados no IndexedDB para o backup ser autossuficiente
+    stateObj = applyAudioMap(stateObj, await loadAudioMap(stateObj));
+  }
+  return {
+    app: 'apexpulse',
+    backupVersion: 2,
+    exportedAt: new Date().toISOString(),
+    state: stateObj,
+    settings
+  };
+}
+
+// Valida um backup e, se válido, grava no localStorage. O chamador deve recarregar a página
+// em seguida para que o saneamento de inicialização do App rode sobre os dados importados.
+export async function applyBackupPayload(payload) {
+  if (!payload || payload.app !== 'apexpulse' || !payload.state || typeof payload.state !== 'object' || Array.isArray(payload.state)) {
+    throw new Error('Arquivo não é um backup válido do ApexPulse.');
+  }
+  if (!payload.state.profile || typeof payload.state.profile !== 'object') {
+    throw new Error('Backup incompleto: perfil ausente.');
+  }
+  let stateToStore = payload.state;
+  try {
+    stateToStore = await externalizeAudio(payload.state);
+  } catch (e) {
+    console.error('Áudios do backup mantidos inline:', e);
+  }
+  cancelPendingSave();
+  // Cópia de segurança do estado atual antes de sobrescrever (best-effort)
+  try {
+    const current = localStorage.getItem(STATE_KEY);
+    if (current) localStorage.setItem('apexpulse_pre_import_backup', current);
+  } catch (_) {
+    /* sem espaço: segue sem a cópia */
+  }
+  localStorage.setItem(STATE_KEY, JSON.stringify(stateToStore));
+  const settings = payload.settings && typeof payload.settings === 'object' ? payload.settings : {};
+  BACKUP_SETTING_KEYS.forEach((k) => {
+    if (typeof settings[k] === 'string') localStorage.setItem(k, settings[k]);
+  });
+}
