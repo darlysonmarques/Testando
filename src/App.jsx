@@ -6290,6 +6290,14 @@ export default function App() {
             triggerAtMillis: trigMs
           });
         }
+        // IDs repetidos viram o mesmo PendingIntent no AlarmManager e um alarme sobrescreve o outro.
+        const usedNativeIds = new Set();
+        scheduledList.forEach((item) => {
+          let candidate = Number(item.id) || 0;
+          while (usedNativeIds.has(candidate)) candidate += 1;
+          usedNativeIds.add(candidate);
+          item.id = candidate;
+        });
         await NativeAlarm.syncAlarms({
           weekLabel: 'SEMANA ' + state.currentRotationWeek,
           alarms: scheduledList
