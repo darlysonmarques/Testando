@@ -27625,7 +27625,6 @@ export default function App() {
 
               return (
                 <div className="space-y-4">
-                  {/* Calendário unificado de Treino e Cárdio */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <button
@@ -27707,7 +27706,6 @@ export default function App() {
                       })}
                     </div>
 
-                    {/* Detalhes do dia selecionado */}
                     <div className="pt-2 border-t border-zinc-800/80 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-extrabold text-zinc-200 tabular-nums">
@@ -27766,7 +27764,6 @@ export default function App() {
                     </div>
                   </section>
 
-                  {/* Histórico geral combinado (Treino + Cárdio) */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-xs font-extrabold text-zinc-100">
@@ -27816,7 +27813,6 @@ export default function App() {
                 </div>
               );
             })() : null
-
 
           </div>
         )}
