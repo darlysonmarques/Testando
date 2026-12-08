@@ -28436,18 +28436,13 @@ export default function App() {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between gap-3 pt-1">
-                      <span className="text-xs text-zinc-300 leading-snug">
-                        Ativar modo rotativo
-                      </span>
+                    <div className="flex items-center justify-between gap-3 text-xs text-zinc-300">
+                      <span>Ativar modo rotativo</span>
                       <button
                         type="button"
                         role="switch"
                         aria-checked={newAlarmRotative}
-                        onClick={() => {
-                          triggerHaptic(18);
-                          setNewAlarmRotative((prev) => !prev);
-                        }}
+                        onClick={() => setNewAlarmRotative((prev) => !prev)}
                         className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
                           newAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
                         )}
