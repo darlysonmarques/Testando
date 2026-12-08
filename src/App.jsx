@@ -27048,44 +27048,53 @@ export default function App() {
           <div className="space-y-5">
             {/* Seletor rápido no topo para alternar entre Treino e Histórico */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
-                  onClick={() => setWorkoutSubTab('workout')}
-                  className={'py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ' + (
+                  onClick={() => {
+                    triggerHaptic(14);
+                    setWorkoutSubTab('workout');
+                  }}
+                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 min-w-0 transition ' + (
                     workoutSubTab === 'workout'
                       ? 'bg-emerald-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Dumbbell className="w-4 h-4 shrink-0" />
-                  <span>Treino</span>
+                  <Dumbbell className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Treino</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setWorkoutSubTab('cardio')}
-                  className={'py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ' + (
+                  onClick={() => {
+                    triggerHaptic(14);
+                    setWorkoutSubTab('cardio');
+                  }}
+                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 min-w-0 transition ' + (
                     workoutSubTab === 'cardio'
                       ? 'bg-amber-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Flame className="w-4 h-4 shrink-0" />
-                  <span>Cárdio</span>
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Cárdio</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setWorkoutSubTab('history')}
-                  className={'py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ' + (
+                  onClick={() => {
+                    triggerHaptic(14);
+                    setWorkoutSubTab('history');
+                  }}
+                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 min-w-0 transition ' + (
                     workoutSubTab === 'history'
                       ? 'bg-violet-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <History className="w-4 h-4 shrink-0" />
-                  <span>Histórico</span>
+                  <History className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Histórico</span>
                 </button>
               </div>
 
