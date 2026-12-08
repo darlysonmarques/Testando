@@ -27550,11 +27550,23 @@ export default function App() {
               const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
               const cLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
 
+              const isIsoDateKey = (val) => {
+                if (typeof val !== 'string' || val.length !== 10) return false;
+                const parts = val.split('-');
+                if (parts.length !== 3) return false;
+                if (parts[0].length !== 4 || parts[1].length !== 2 || parts[2].length !== 2) return false;
+                const y = Number(parts[0]);
+                const m = Number(parts[1]);
+                const d = Number(parts[2]);
+                return Number.isInteger(y) && Number.isInteger(m) && Number.isInteger(d)
+                  && y >= 1970 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+              };
+
               const extractDateKey = (entry, fallbackTs) => {
-                if (entry && typeof entry.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.dateKey)) {
+                if (entry && isIsoDateKey(entry.dateKey)) {
                   return entry.dateKey;
                 }
-                if (entry && typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
+                if (entry && isIsoDateKey(entry.date)) {
                   return entry.date;
                 }
                 const ts = Number(entry?.createdAt || entry?.completedAt || entry?.timestamp || fallbackTs || Date.now());
@@ -27579,7 +27591,7 @@ export default function App() {
                 cardioByDay[dk].push({ ...c, _dateKey: dk });
               });
 
-              const activeSelKey = /^\d{4}-\d{2}-\d{2}$/.test(historySelectedDateKey)
+              const activeSelKey = isIsoDateKey(historySelectedDateKey)
                 ? historySelectedDateKey
                 : getTodayKey();
               const [selYearStr, selMonthStr] = activeSelKey.split('-');
