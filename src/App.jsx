@@ -4441,7 +4441,10 @@ export default function App() {
   const [showCardioFormCard, setShowCardioFormCard] = useState(true);
   const [showCardioHistoryCard, setShowCardioHistoryCard] = useState(true);
   const [showCardioTemplatesCard, setShowCardioTemplatesCard] = useState(true);
+  const [cardioTemplateNameDraft, setCardioTemplateNameDraft] = useState('');
   const [cardioLiveNowTs, setCardioLiveNowTs] = useState(() => Date.now());
+  const [cardioLiveKmDraft, setCardioLiveKmDraft] = useState('');
+  const [selectedHistoryDateKey, setSelectedHistoryDateKey] = useState(() => getTodayKey());
   const [activeSession, setActiveSession] = useState(null);
   const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
   const [showSessionSetLegend, setShowSessionSetLegend] = useState(false);
@@ -10697,19 +10700,24 @@ export default function App() {
     { id: 'Futebol', label: 'Futebol', hasDistance: false, met: { Leve: 6.5, Moderado: 8.8, Intenso: 10.8 } }
   ];
 
-  const estimateCardioCalories = ({ modalityId, intensity, durationMin, distanceKm, weightKg }) => {
+  const estimateCardioCalories = ({ modalityId, intensity, durationMin, distanceKm = 0, weightKg }) => {
     const mod = CARDIO_MODALITIES.find((m) => m.id === modalityId) || CARDIO_MODALITIES[0];
     const metVal = (mod.met && mod.met[intensity]) || 8.0;
     const w = Math.max(35, Math.min(220, parseFloat(weightKg) || 70));
     const mins = Math.max(0, Number(durationMin) || 0);
-    const timeKcal = metVal * w * (mins / 60);
     const dist = mod.hasDistance ? Math.max(0, Number(distanceKm) || 0) : 0;
-    if (dist > 0) {
-      const distFactor = modalityId === 'Ciclismo' || modalityId === 'Bicicleta ergométrica' ? 0.35 : 0.92;
-      const distKcal = dist * w * distFactor;
-      return Math.max(1, Math.round(timeKcal * 0.65 + distKcal * 0.35));
+    let speedFactor = 1.0;
+    if (mod.hasDistance && mins > 0 && dist > 0) {
+      const speedKmh = dist / (mins / 60);
+      const refKmh =
+        mod.id === 'Ciclismo' || mod.id === 'Bicicleta ergométrica'
+          ? 20
+          : mod.id === 'Natação'
+            ? 2.2
+            : 8.5;
+      speedFactor = Math.max(0.8, Math.min(1.45, 0.85 + 0.15 * (speedKmh / refKmh)));
     }
-    return Math.max(1, Math.round(timeKcal));
+    return Math.round(metVal * speedFactor * w * (mins / 60));
   };
 
   useEffect(() => {
@@ -10722,7 +10730,6 @@ export default function App() {
 
   const todayKeyForCardio = getTodayKey();
   const safeCardioLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
-  const safeCardioTemplates = Array.isArray(state.cardioTemplates) ? state.cardioTemplates : [];
   const todayCardioLogs = safeCardioLogs.filter((c) => c && c.dateKey === todayKeyForCardio);
   const todayCardioMinutes = todayCardioLogs.reduce((acc, c) => acc + (Number(c.durationMin) || 0), 0);
   const todayCardioDistanceKm = todayCardioLogs.reduce((acc, c) => acc + (Number(c.distanceKm) || 0), 0);
@@ -15969,7 +15976,7 @@ export default function App() {
                       Passos
                     </h3>
                     <p className="text-[11px] text-zinc-400 truncate">
-                      Movimento e metas
+                      Movimento, metas e histórico
                     </p>
                   </div>
                 </div>
@@ -15982,7 +15989,7 @@ export default function App() {
                       : 'bg-zinc-900 border-zinc-800 text-zinc-400')
                   }
                 >
-                  {state.sensorActive ? 'Sensor' : 'Manual'}
+                  {state.sensorActive ? 'Sensor ativo' : 'Contagem manual'}
                 </span>
               </div>
 
@@ -24827,36 +24834,30 @@ export default function App() {
           <div className="space-y-5">
             {/* Seletor rápido no topo para alternar entre Calorias e Água */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-3 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerHaptic(14);
-                    setNutritionSubTab('calories');
-                  }}
-                  className={'w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  onClick={() => setNutritionSubTab('calories')}
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
                     nutritionSubTab === 'calories'
                       ? 'bg-orange-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Utensils className="w-4 h-4 shrink-0" />
+                  <Utensils className="w-4 h-4" />
                   <span>Calorias</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerHaptic(14);
-                    setNutritionSubTab('water');
-                  }}
-                  className={'w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  onClick={() => setNutritionSubTab('water')}
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
                     nutritionSubTab === 'water'
                       ? 'bg-sky-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Droplets className="w-4 h-4 shrink-0" />
+                  <Droplets className="w-4 h-4" />
                   <span>Água</span>
                 </button>
               </div>
@@ -24865,7 +24866,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('calories')}
-                  className={'px-3 py-2 rounded-xl border text-left transition ' + (
+                  className={'w-full px-3 py-2 rounded-xl border text-left transition ' + (
                     nutritionSubTab === 'calories'
                       ? 'bg-orange-500/10 border-orange-500/35 text-orange-200'
                       : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
@@ -24880,7 +24881,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('water')}
-                  className={'px-3 py-2 rounded-xl border text-left transition ' + (
+                  className={'w-full px-3 py-2 rounded-xl border text-left transition ' + (
                     nutritionSubTab === 'water'
                       ? 'bg-sky-500/10 border-sky-500/35 text-sky-200'
                       : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
@@ -27060,50 +27061,41 @@ export default function App() {
               <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerHaptic(14);
-                    setWorkoutSubTab('workout');
-                  }}
-                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 min-w-0 transition ' + (
+                  onClick={() => setWorkoutSubTab('workout')}
+                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition ' + (
                     workoutSubTab === 'workout'
                       ? 'bg-emerald-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
                   <Dumbbell className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Treino</span>
+                  <span>Treino</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerHaptic(14);
-                    setWorkoutSubTab('cardio');
-                  }}
-                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 min-w-0 transition ' + (
+                  onClick={() => setWorkoutSubTab('cardio')}
+                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition ' + (
                     workoutSubTab === 'cardio'
                       ? 'bg-amber-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
                   <Flame className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Cárdio</span>
+                  <span>Cárdio</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerHaptic(14);
-                    setWorkoutSubTab('history');
-                  }}
-                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 min-w-0 transition ' + (
+                  onClick={() => setWorkoutSubTab('history')}
+                  className={'py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition ' + (
                     workoutSubTab === 'history'
                       ? 'bg-violet-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
                   <History className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Histórico</span>
+                  <span>Histórico</span>
                 </button>
               </div>
 
@@ -27139,6 +27131,7 @@ export default function App() {
                 </button>
               </div>
             </section>
+
             {workoutSubTab === 'cardio' ? (() => {
               const selectedModalityObj =
                 CARDIO_MODALITIES.find((m) => m.id === cardioTypeDraft) || CARDIO_MODALITIES[0];
@@ -27163,23 +27156,26 @@ export default function App() {
               const liveElapsedSec = liveSession
                 ? Math.max(0, Math.floor((cardioLiveNowTs - Number(liveSession.startedAt || cardioLiveNowTs)) / 1000))
                 : 0;
+              const safeTemplates = Array.isArray(state.cardioTemplates) ? state.cardioTemplates : [];
 
-              const startLiveCardioSession = () => {
+              const startLiveCardioSession = (overrideMod = null, overrideInt = null, overrideKm = '') => {
                 triggerHaptic(28);
                 const nowTs = Date.now();
+                const modId = overrideMod || selectedModalityObj.id;
+                const intLvl = overrideInt || cardioIntensityDraft;
                 setCardioLiveNowTs(nowTs);
+                setCardioLiveKmDraft(overrideKm);
                 setState((prev) => ({
                   ...prev,
                   activeCardioSession: {
                     active: true,
-                    modality: selectedModalityObj.id,
-                    intensity: cardioIntensityDraft,
-                    distanceKm: selectedModalityObj.hasDistance ? distVal : 0,
+                    modality: modId,
+                    intensity: intLvl,
                     startedAt: nowTs,
                     ignoredStepsDuringSession: 0
                   }
                 }));
-                triggerToast('Cárdio iniciado • Passos automáticos pausados');
+                triggerToast('Sessão iniciada • Passos automáticos pausados');
               };
 
               const finishLiveCardioSession = () => {
@@ -27188,16 +27184,16 @@ export default function App() {
                 const elapsedMins = Math.max(1, Math.round(liveElapsedSec / 60));
                 const modForSession = liveSession.modality || selectedModalityObj.id;
                 const modObjSession =
-                  CARDIO_MODALITIES.find((m) => m.id === modForSession) || selectedModalityObj;
+                  CARDIO_MODALITIES.find((m) => m.id === modForSession) || CARDIO_MODALITIES[0];
                 const intForSession = liveSession.intensity || cardioIntensityDraft;
-                const sessionDist = modObjSession.hasDistance
-                  ? Math.max(0, Number(liveSession.distanceKm ?? distVal) || 0)
+                const kmForSession = modObjSession.hasDistance
+                  ? Math.max(0, Math.min(300, parseFloat(cardioLiveKmDraft) || 0))
                   : 0;
                 const estKcal = estimateCardioCalories({
                   modalityId: modForSession,
                   intensity: intForSession,
                   durationMin: elapsedMins,
-                  distanceKm: sessionDist,
+                  distanceKm: kmForSession,
                   weightKg: state.profile?.weight
                 });
                 const newEntry = {
@@ -27207,7 +27203,7 @@ export default function App() {
                   modality: modForSession,
                   intensity: intForSession,
                   durationMin: elapsedMins,
-                  distanceKm: sessionDist,
+                  distanceKm: Math.round(kmForSession * 100) / 100,
                   kcal: estKcal,
                   ignoredSteps: Number(liveSession.ignoredStepsDuringSession) || 0
                 };
@@ -27216,6 +27212,7 @@ export default function App() {
                   cardioLogs: [newEntry, ...(Array.isArray(prev.cardioLogs) ? prev.cardioLogs : [])],
                   activeCardioSession: null
                 }));
+                setCardioLiveKmDraft('');
                 addXp(35, 'Sessão de cárdio concluída');
                 triggerToast(`Cárdio salvo (${elapsedMins} min • ~${estKcal} kcal)`);
               };
@@ -27246,35 +27243,67 @@ export default function App() {
                 triggerToast(`Cárdio salvo (~${finalKcalPreview} kcal)`);
               };
 
+              const saveCardioTemplate = () => {
+                const label =
+                  cardioTemplateNameDraft.trim() ||
+                  `${selectedModalityObj.label} • ${cardioIntensityDraft} (${durVal} min)`;
+                triggerHaptic(20);
+                const tpl = {
+                  id: 'ctpl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                  name: label,
+                  modality: selectedModalityObj.id,
+                  intensity: cardioIntensityDraft,
+                  durationMin: durVal,
+                  distanceKm: selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0
+                };
+                setState((prev) => ({
+                  ...prev,
+                  cardioTemplates: [tpl, ...(Array.isArray(prev.cardioTemplates) ? prev.cardioTemplates : [])]
+                }));
+                setCardioTemplateNameDraft('');
+                triggerToast('Modelo de cárdio salvo');
+              };
+
+              const applyCardioTemplate = (tpl) => {
+                triggerHaptic(16);
+                setCardioTypeDraft(tpl.modality || 'Corrida');
+                setCardioIntensityDraft(tpl.intensity || 'Moderado');
+                setCardioDurationMinDraft(String(tpl.durationMin || 30));
+                setCardioDistanceKmDraft(tpl.distanceKm ? String(tpl.distanceKm) : '0');
+                setCardioCustomKcalDraft('');
+                setShowCardioFormCard(true);
+                triggerToast('Modelo carregado');
+              };
+
               return (
                 <div className="space-y-4">
-                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold block">
-                          Resumo de hoje
-                        </span>
-                        <h3 className="text-sm font-extrabold text-zinc-100 tabular-nums">
-                          {todayCardioMinutes} min • ~{todayCardioBurnKcal} kcal
-                        </h3>
-                      </div>
-                      <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 tabular-nums">
-                        {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
-                        {todayCardioDistanceKm > 0 ? ` • ${todayCardioDistanceKm.toFixed(1)} km` : ''}
+                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold block">
+                        Resumo de hoje
                       </span>
+                      <h3 className="text-sm font-extrabold text-zinc-100 tabular-nums">
+                        {todayCardioMinutes} min • ~{todayCardioBurnKcal} kcal
+                      </h3>
                     </div>
+                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 tabular-nums">
+                      {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
+                      {todayCardioDistanceKm > 0 ? ` • ${todayCardioDistanceKm.toFixed(1)} km` : ''}
+                    </span>
+                  </section>
 
+                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <button
                       type="button"
                       onClick={() => setShowCardioFormCard((prev) => !prev)}
-                      className="w-full flex items-center justify-between gap-2 text-left pt-2 border-t border-zinc-800/70"
+                      className="w-full flex items-center justify-between gap-2 text-left"
                     >
                       <div>
                         <h4 className="text-xs font-extrabold text-zinc-100">
-                          Detalhes do cárdio
+                          Detalhes da sessão de cárdio
                         </h4>
                         <p className="text-[11px] text-zinc-400">
-                          Modalidade, intensidade, tempo e gasto estimado
+                          Modalidade, intensidade, tempo, distância e calorias
                         </p>
                       </div>
                       <ChevronDown
@@ -27381,7 +27410,7 @@ export default function App() {
                         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-2">
                           <div>
                             <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
-                              Calorias gastas (estimativa)
+                              Gasto estimado (ou manual)
                             </span>
                             <strong className="text-sm font-extrabold text-amber-300 tabular-nums">
                               ~{finalKcalPreview} kcal
@@ -27408,7 +27437,7 @@ export default function App() {
                                   Sessão ativa • Passos pausados
                                 </span>
                                 <strong className="text-sm font-bold text-zinc-100">
-                                  {liveSession.modality} ({liveSession.intensity})
+                                  {liveSession.modality} • {liveSession.intensity}
                                 </strong>
                               </div>
                               <span className="text-xl font-extrabold tabular-nums text-amber-300">
@@ -27416,6 +27445,34 @@ export default function App() {
                                 {String(liveElapsedSec % 60).padStart(2, '0')}
                               </span>
                             </div>
+
+                            {(() => {
+                              const lMod =
+                                CARDIO_MODALITIES.find((m) => m.id === liveSession.modality) || CARDIO_MODALITIES[0];
+                              if (!lMod.hasDistance) return null;
+                              return (
+                                <div>
+                                  <label className="text-[11px] font-semibold text-zinc-300 block mb-1">
+                                    Distância percorrida (km)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    maxLength={6}
+                                    value={cardioLiveKmDraft}
+                                    onChange={(e) => {
+                                      const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
+                                      const parts = raw.split('.');
+                                      const clean = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : raw;
+                                      setCardioLiveKmDraft(clean.slice(0, 6));
+                                    }}
+                                    placeholder="Ex: 5.0"
+                                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-amber-400/50"
+                                  />
+                                </div>
+                              );
+                            })()}
+
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -27428,6 +27485,7 @@ export default function App() {
                                 type="button"
                                 onClick={() => {
                                   triggerHaptic([18, 35, 18]);
+                                  setCardioLiveKmDraft('');
                                   setState((prev) => ({ ...prev, activeCardioSession: null }));
                                   triggerToast('Sessão cancelada');
                                 }}
@@ -27438,68 +27496,41 @@ export default function App() {
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-2 pt-0.5">
-                            <div className="grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={startLiveCardioSession}
-                                className="py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs transition active:scale-95"
-                              >
-                                Iniciar sessão
-                              </button>
-                              <button
-                                type="button"
-                                onClick={saveManualCardioEntry}
-                                className="py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
-                              >
-                                Salvar sessão
-                              </button>
-                            </div>
+                          <div className="grid grid-cols-2 gap-2">
                             <button
                               type="button"
-                              onClick={() => {
-                                if (durVal <= 0) {
-                                  triggerToast('Informe a duração em minutos');
-                                  return;
-                                }
-                                triggerHaptic(20);
-                                const cleanDist = selectedModalityObj.hasDistance
-                                  ? Math.round(distVal * 100) / 100
-                                  : 0;
-                                const templateObj = {
-                                  id: 'ctpl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                                  modality: selectedModalityObj.id,
-                                  intensity: cardioIntensityDraft,
-                                  durationMin: durVal,
-                                  distanceKm: cleanDist,
-                                  kcal: finalKcalPreview
-                                };
-                                setState((prev) => {
-                                  const existing = Array.isArray(prev.cardioTemplates)
-                                    ? prev.cardioTemplates
-                                    : [];
-                                  const filtered = existing.filter(
-                                    (t) =>
-                                      !(
-                                        t.modality === templateObj.modality &&
-                                        t.intensity === templateObj.intensity &&
-                                        Number(t.durationMin) === templateObj.durationMin &&
-                                        Number(t.distanceKm || 0) === cleanDist
-                                      )
-                                  );
-                                  return {
-                                    ...prev,
-                                    cardioTemplates: [templateObj, ...filtered].slice(0, 20)
-                                  };
-                                });
-                                triggerToast('Modelo de cárdio salvo');
-                              }}
-                              className="w-full py-2.5 rounded-2xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 font-bold text-xs transition active:scale-95"
+                              onClick={() => startLiveCardioSession()}
+                              className="py-3 px-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs transition active:scale-95"
                             >
-                              Salvar modelo
+                              Iniciar sessão
+                            </button>
+                            <button
+                              type="button"
+                              onClick={saveManualCardioEntry}
+                              className="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                            >
+                              Salvar sessão
                             </button>
                           </div>
                         )}
+
+                        <div className="pt-2 border-t border-zinc-800/80 flex items-center gap-2">
+                          <input
+                            type="text"
+                            maxLength={28}
+                            value={cardioTemplateNameDraft}
+                            onChange={(e) => setCardioTemplateNameDraft(e.target.value)}
+                            placeholder="Nome do modelo (opcional)"
+                            className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-amber-400/50"
+                          />
+                          <button
+                            type="button"
+                            onClick={saveCardioTemplate}
+                            className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs whitespace-nowrap shrink-0 transition"
+                          >
+                            Salvar modelo
+                          </button>
+                        </div>
                       </div>
                     )}
                   </section>
@@ -27512,10 +27543,10 @@ export default function App() {
                     >
                       <div>
                         <h4 className="text-xs font-extrabold text-zinc-100">
-                          Modelos salvos ({safeCardioTemplates.length})
+                          Modelos salvos ({safeTemplates.length})
                         </h4>
                         <p className="text-[11px] text-zinc-400">
-                          Toque para preencher ou iniciar rápido
+                          Preencha os campos ou inicie uma sessão direto
                         </p>
                       </div>
                       <ChevronDown
@@ -27526,98 +27557,62 @@ export default function App() {
                     </button>
 
                     {showCardioTemplatesCard && (
-                      safeCardioTemplates.length === 0 ? (
-                        <p className="text-xs text-zinc-500 py-2">
-                          Nenhum modelo salvo ainda. Configure acima e toque em Salvar modelo.
+                      safeTemplates.length === 0 ? (
+                        <p className="text-xs text-zinc-500 py-1">
+                          Nenhum modelo salvo ainda.
                         </p>
                       ) : (
                         <div className="space-y-2 pt-1">
-                          {safeCardioTemplates.map((tpl) => (
+                          {safeTemplates.map((tpl) => (
                             <div
                               key={tpl.id}
                               className="bg-zinc-950 border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2"
                             >
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  triggerHaptic(16);
-                                  setCardioTypeDraft(tpl.modality || 'Corrida');
-                                  setCardioIntensityDraft(tpl.intensity || 'Moderado');
-                                  setCardioDurationMinDraft(String(tpl.durationMin || 30));
-                                  setCardioDistanceKmDraft(
-                                    Number(tpl.distanceKm) > 0 ? String(tpl.distanceKm) : '0'
-                                  );
-                                  setCardioCustomKcalDraft(
-                                    Number(tpl.kcal) > 0 ? String(tpl.kcal) : ''
-                                  );
-                                  setShowCardioFormCard(true);
-                                  triggerToast(`Modelo ${tpl.modality} carregado`);
-                                }}
-                                className="flex-1 min-w-0 text-left"
-                              >
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <strong className="text-xs font-bold text-zinc-100">
-                                    {tpl.modality}
-                                  </strong>
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
-                                    {tpl.intensity}
-                                  </span>
-                                </div>
-                                <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5">
-                                  {tpl.durationMin} min
+                              <div className="min-w-0">
+                                <strong className="text-xs font-bold text-zinc-100 block truncate">
+                                  {tpl.name}
+                                </strong>
+                                <span className="text-[11px] text-zinc-400 tabular-nums block">
+                                  {tpl.modality} • {tpl.intensity} • {tpl.durationMin} min
                                   {Number(tpl.distanceKm) > 0 ? ` • ${Number(tpl.distanceKm).toFixed(1)} km` : ''}
-                                  {Number(tpl.kcal) > 0 ? ` • ~${tpl.kcal} kcal` : ''}
                                 </span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  triggerHaptic(26);
-                                  const nowTs = Date.now();
-                                  setCardioLiveNowTs(nowTs);
-                                  setCardioTypeDraft(tpl.modality || 'Corrida');
-                                  setCardioIntensityDraft(tpl.intensity || 'Moderado');
-                                  setCardioDurationMinDraft(String(tpl.durationMin || 30));
-                                  setCardioDistanceKmDraft(
-                                    Number(tpl.distanceKm) > 0 ? String(tpl.distanceKm) : '0'
-                                  );
-                                  setState((prev) => ({
-                                    ...prev,
-                                    activeCardioSession: {
-                                      active: true,
-                                      modality: tpl.modality || 'Corrida',
-                                      intensity: tpl.intensity || 'Moderado',
-                                      distanceKm: Number(tpl.distanceKm) || 0,
-                                      startedAt: nowTs,
-                                      ignoredStepsDuringSession: 0
-                                    }
-                                  }));
-                                  triggerToast(`Sessão ${tpl.modality} iniciada`);
-                                }}
-                                className="px-2.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-bold text-[11px] shrink-0"
-                              >
-                                Iniciar
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  triggerHaptic(18);
-                                  setState((prev) => ({
-                                    ...prev,
-                                    cardioTemplates: (Array.isArray(prev.cardioTemplates)
-                                      ? prev.cardioTemplates
-                                      : []
-                                    ).filter((t) => t.id !== tpl.id)
-                                  }));
-                                  triggerToast('Modelo removido');
-                                }}
-                                className="p-2 rounded-xl text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 transition shrink-0"
-                                title="Remover modelo"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => applyCardioTemplate(tpl)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-200 hover:border-zinc-700"
+                                >
+                                  Usar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => startLiveCardioSession(
+                                    tpl.modality,
+                                    tpl.intensity,
+                                    tpl.distanceKm ? String(tpl.distanceKm) : ''
+                                  )}
+                                  className="px-2.5 py-1.5 rounded-xl bg-amber-400 text-zinc-950 text-[11px] font-extrabold"
+                                >
+                                  Iniciar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHaptic(16);
+                                    setState((prev) => ({
+                                      ...prev,
+                                      cardioTemplates: (Array.isArray(prev.cardioTemplates) ? prev.cardioTemplates : []).filter(
+                                        (x) => x.id !== tpl.id
+                                      )
+                                    }));
+                                  }}
+                                  className="p-1.5 rounded-xl text-zinc-400 hover:text-rose-400"
+                                  title="Excluir modelo"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -27633,10 +27628,10 @@ export default function App() {
                     >
                       <div>
                         <h4 className="text-xs font-extrabold text-zinc-100">
-                          Cárdios registrados ({safeCardioLogs.length})
+                          Sessões registradas ({safeCardioLogs.length})
                         </h4>
                         <p className="text-[11px] text-zinc-400">
-                          Sessões recentes
+                          Registros de cárdio salvos
                         </p>
                       </div>
                       <ChevronDown
@@ -27653,7 +27648,7 @@ export default function App() {
                         </p>
                       ) : (
                         <div className="space-y-2 pt-1">
-                          {safeCardioLogs.slice(0, 15).map((item) => (
+                          {safeCardioLogs.slice(0, 20).map((item) => (
                             <div
                               key={item.id}
                               className="bg-zinc-950 border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2"
@@ -27668,7 +27663,7 @@ export default function App() {
                                   </span>
                                 </div>
                                 <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5">
-                                  {item.dateKey} • {item.durationMin} min
+                                  {item.durationMin} min
                                   {Number(item.distanceKm) > 0 ? ` • ${Number(item.distanceKm).toFixed(1)} km` : ''}
                                   {' • '}~{item.kcal} kcal
                                 </span>
@@ -27683,10 +27678,10 @@ export default function App() {
                                       (c) => c.id !== item.id
                                     )
                                   }));
-                                  triggerToast('Sessão removida');
+                                  triggerToast('Registro de cárdio removido');
                                 }}
                                 className="p-2 rounded-xl text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 transition"
-                                title="Remover"
+                                title="Remover registro"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -27701,85 +27696,76 @@ export default function App() {
             })() : workoutSubTab === 'history' ? (() => {
               const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
               const cLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
-              const nowObj = new Date();
-              const yearNum = nowObj.getFullYear();
-              const monthIdx = nowObj.getMonth();
-              const firstDayWeekday = new Date(yearNum, monthIdx, 1).getDay();
-              const daysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
-              const todayDk = getTodayKey();
 
-              const getLogDateKey = (entry) => {
-                if (entry && entry.dateKey) return entry.dateKey;
-                if (entry && entry.createdAt) {
-                  const d = new Date(Number(entry.createdAt));
-                  if (!isNaN(d.getTime())) {
-                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                  }
+              const toDateKeySafe = (rawDate, fallbackTs) => {
+                if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+                  return rawDate;
                 }
-                return todayDk;
+                const d = new Date(fallbackTs || Date.now());
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
               };
 
-              const dayMap = {};
-              wLogs.forEach((l) => {
-                const dk = getLogDateKey(l);
-                if (!dayMap[dk]) dayMap[dk] = { workouts: [], cardios: [] };
-                dayMap[dk].workouts.push(l);
-              });
-              cLogs.forEach((c) => {
-                const dk = getLogDateKey(c);
-                if (!dayMap[dk]) dayMap[dk] = { workouts: [], cardios: [] };
-                dayMap[dk].cardios.push(c);
+              const workoutByDay = {};
+              wLogs.forEach((wl) => {
+                const dk = toDateKeySafe(wl.dateKey || wl.date, wl.completedAt || wl.id);
+                if (!workoutByDay[dk]) workoutByDay[dk] = [];
+                workoutByDay[dk].push({ ...wl, _dk: dk });
               });
 
-              const selectedDk = dayMap[todayDk] ? todayDk : Object.keys(dayMap).sort().reverse()[0] || todayDk;
-              const selectedDayData = dayMap[selectedDk] || { workouts: [], cardios: [] };
+              const cardioByDay = {};
+              cLogs.forEach((cl) => {
+                const dk = toDateKeySafe(cl.dateKey, cl.createdAt);
+                if (!cardioByDay[dk]) cardioByDay[dk] = [];
+                cardioByDay[dk].push({ ...cl, _dk: dk });
+              });
+
+              const activeCalKey = /^\d{4}-\d{2}-\d{2}$/.test(selectedHistoryDateKey)
+                ? selectedHistoryDateKey
+                : getTodayKey();
+              const [calYStr, calMStr] = activeCalKey.split('-');
+              const calYear = Number(calYStr) || new Date().getFullYear();
+              const calMonthIdx = (Number(calMStr) || (new Date().getMonth() + 1)) - 1;
+              const firstWeekday = new Date(calYear, calMonthIdx, 1).getDay();
+              const daysInMonth = new Date(calYear, calMonthIdx + 1, 0).getDate();
+              const monthName = new Date(calYear, calMonthIdx, 1).toLocaleDateString('pt-BR', {
+                month: 'long',
+                year: 'numeric'
+              });
+
+              const selectedDayWorkouts = workoutByDay[activeCalKey] || [];
+              const selectedDayCardios = cardioByDay[activeCalKey] || [];
 
               const combinedFeed = [
-                ...wLogs.map((l) => ({
-                  id: 'w_' + l.id,
+                ...wLogs.map((wl) => ({
                   kind: 'workout',
-                  dateKey: getLogDateKey(l),
-                  ts: Number(l.createdAt || l.finishedAt || 0),
-                  title: l.routineName || 'Treino',
-                  subtitle: `${l.durationMinutes || 0} min • ${Math.round(Number(l.totalVolumeKg) || 0)} kg`
+                  sortTs: Number(wl.completedAt) || 0,
+                  dateKey: toDateKeySafe(wl.dateKey || wl.date, wl.completedAt),
+                  item: wl
                 })),
-                ...cLogs.map((c) => ({
-                  id: 'c_' + c.id,
+                ...cLogs.map((cl) => ({
                   kind: 'cardio',
-                  dateKey: getLogDateKey(c),
-                  ts: Number(c.createdAt || 0),
-                  title: `${c.modality} (${c.intensity})`,
-                  subtitle: `${c.durationMin} min${Number(c.distanceKm) > 0 ? ` • ${Number(c.distanceKm).toFixed(1)} km` : ''} • ~${c.kcal} kcal`
+                  sortTs: Number(cl.createdAt) || 0,
+                  dateKey: toDateKeySafe(cl.dateKey, cl.createdAt),
+                  item: cl
                 }))
-              ].sort((a, b) => b.ts - a.ts);
-
-              const calendarCells = [];
-              for (let pad = 0; pad < firstDayWeekday; pad++) {
-                calendarCells.push({ key: 'pad_' + pad, dayNum: null, dk: null });
-              }
-              for (let d = 1; d <= daysInMonth; d++) {
-                const dk = `${yearNum}-${String(monthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                calendarCells.push({ key: dk, dayNum: d, dk });
-              }
+              ].sort((a, b) => b.sortTs - a.sortTs);
 
               return (
                 <div className="space-y-4">
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider text-violet-300 font-bold block">
-                          Calendário de atividades
-                        </span>
-                        <h3 className="text-sm font-extrabold text-zinc-100">
-                          Treino e Cárdio
-                        </h3>
-                      </div>
-                      <div className="flex items-center gap-2 text-[10px] font-bold">
-                        <span className="inline-flex items-center gap-1 text-emerald-300">
+                      <span className="text-xs font-extrabold capitalize text-zinc-100">
+                        {monthName}
+                      </span>
+                      <div className="flex items-center gap-2.5 text-[10px] font-semibold text-zinc-400">
+                        <span className="inline-flex items-center gap-1">
                           <span className="w-2 h-2 rounded-full bg-emerald-400" />
                           Treino
                         </span>
-                        <span className="inline-flex items-center gap-1 text-amber-300">
+                        <span className="inline-flex items-center gap-1">
                           <span className="w-2 h-2 rounded-full bg-amber-400" />
                           Cárdio
                         </span>
@@ -27793,56 +27779,73 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-7 gap-1">
-                      {calendarCells.map((cell) => {
-                        if (!cell.dayNum) {
-                          return <div key={cell.key} className="h-9" />;
-                        }
-                        const info = dayMap[cell.dk];
-                        const hasW = Boolean(info && info.workouts.length > 0);
-                        const hasC = Boolean(info && info.cardios.length > 0);
-                        const isToday = cell.dk === todayDk;
+                      {Array.from({ length: firstWeekday }).map((_, idx) => (
+                        <div key={`empty_${idx}`} className="h-9" />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const dayNum = idx + 1;
+                        const dk = `${calYear}-${String(calMonthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                        const hasW = Boolean(workoutByDay[dk]?.length);
+                        const hasC = Boolean(cardioByDay[dk]?.length);
+                        const isSelected = dk === activeCalKey;
                         return (
-                          <div
-                            key={cell.key}
-                            className={'h-9 rounded-xl border flex flex-col items-center justify-center text-[11px] font-bold tabular-nums ' + (
-                              isToday
-                                ? 'bg-zinc-800 border-emerald-400/50 text-zinc-100'
-                                : 'bg-zinc-950/80 border-zinc-800/70 text-zinc-300'
+                          <button
+                            key={dk}
+                            type="button"
+                            onClick={() => {
+                              triggerHaptic(14);
+                              setSelectedHistoryDateKey(dk);
+                            }}
+                            className={'h-9 rounded-xl border flex flex-col items-center justify-center text-xs font-bold tabular-nums transition ' + (
+                              isSelected
+                                ? 'bg-violet-500/20 border-violet-400 text-zinc-100'
+                                : 'bg-zinc-950/80 border-zinc-800/70 text-zinc-300 hover:border-zinc-700'
                             )}
                           >
-                            <span>{cell.dayNum}</span>
-                            <div className="flex items-center gap-1 mt-0.5 h-1.5">
+                            <span>{dayNum}</span>
+                            <span className="flex items-center gap-0.5 mt-0.5 h-1.5">
                               {hasW && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
                               {hasC && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                            </div>
-                          </div>
+                            </span>
+                          </button>
                         );
                       })}
                     </div>
 
-                    <div className="bg-zinc-950 border border-zinc-800/80 rounded-2xl p-3 space-y-2">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-zinc-200">Resumo de hoje ({todayDk})</span>
-                        <span className="text-zinc-400 tabular-nums">
-                          {(dayMap[todayDk]?.workouts.length || 0)} treino • {(dayMap[todayDk]?.cardios.length || 0)} cárdio
+                    <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-violet-300 tabular-nums">
+                          Dia {activeCalKey}
+                        </span>
+                        <span className="text-[10px] text-zinc-400 tabular-nums">
+                          {selectedDayWorkouts.length} treino(s) • {selectedDayCardios.length} cárdio(s)
                         </span>
                       </div>
-                      {(dayMap[todayDk]?.workouts.length || 0) === 0 && (dayMap[todayDk]?.cardios.length || 0) === 0 ? (
-                        <p className="text-[11px] text-zinc-500">
-                          Nenhuma atividade registrada hoje.
+
+                      {selectedDayWorkouts.length === 0 && selectedDayCardios.length === 0 ? (
+                        <p className="text-xs text-zinc-500">
+                          Sem registros de treino ou cárdio neste dia.
                         </p>
                       ) : (
                         <div className="space-y-1.5">
-                          {(dayMap[todayDk]?.workouts || []).map((w, idx) => (
-                            <div key={w.id || idx} className="text-[11px] text-emerald-300 flex items-center justify-between">
-                              <span className="font-semibold truncate">{w.routineName || 'Treino'}</span>
-                              <span className="tabular-nums shrink-0">{Math.round(Number(w.totalVolumeKg) || 0)} kg</span>
+                          {selectedDayWorkouts.map((wl) => (
+                            <div key={wl.id} className="text-xs text-zinc-200 flex items-center justify-between gap-2">
+                              <span className="truncate font-semibold text-emerald-300">
+                                Treino: {wl.routineName || 'Ficha'}
+                              </span>
+                              <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                                {Math.round(Number(wl.totalVolumeKg) || 0)} kg
+                              </span>
                             </div>
                           ))}
-                          {(dayMap[todayDk]?.cardios || []).map((c, idx) => (
-                            <div key={c.id || idx} className="text-[11px] text-amber-300 flex items-center justify-between">
-                              <span className="font-semibold truncate">{c.modality} ({c.intensity})</span>
-                              <span className="tabular-nums shrink-0">{c.durationMin} min • ~{c.kcal} kcal</span>
+                          {selectedDayCardios.map((cl) => (
+                            <div key={cl.id} className="text-xs text-zinc-200 flex items-center justify-between gap-2">
+                              <span className="truncate font-semibold text-amber-300">
+                                Cárdio: {cl.modality} ({cl.intensity})
+                              </span>
+                              <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                                {cl.durationMin} min • ~{cl.kcal} kcal
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -27850,48 +27853,81 @@ export default function App() {
                     </div>
                   </section>
 
-                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
-                    <h4 className="text-xs font-extrabold text-zinc-100">
-                      Registros recentes ({combinedFeed.length})
+                  <section className="space-y-2.5">
+                    <h4 className="text-xs font-extrabold text-zinc-200 px-1">
+                      Histórico combinado ({combinedFeed.length})
                     </h4>
+
                     {combinedFeed.length === 0 ? (
-                      <p className="text-xs text-zinc-500 py-2">
-                        Nenhum treino ou cárdio registrado ainda.
-                      </p>
+                      <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
+                        <History className="w-7 h-7 text-zinc-500 mx-auto" />
+                        <p className="text-sm font-bold text-zinc-200">Nenhum registro ainda</p>
+                        <p className="text-xs text-zinc-400">
+                          Conclua um treino ou registre uma sessão de cárdio para aparecer aqui.
+                        </p>
+                      </div>
                     ) : (
-                      <div className="space-y-2">
-                        {combinedFeed.slice(0, 20).map((ev) => (
+                      combinedFeed.slice(0, 30).map((entry, idx) =>
+                        entry.kind === 'workout' ? (
                           <div
-                            key={ev.id}
-                            className="bg-zinc-950 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
+                            key={`w_${entry.item.id || idx}`}
+                            className="bg-zinc-900/75 border border-emerald-500/20 rounded-2xl p-3.5 space-y-1.5"
                           >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className={'text-[10px] font-extrabold px-2 py-0.5 rounded-full ' + (
-                                    ev.kind === 'workout'
-                                      ? 'bg-emerald-500/15 text-emerald-300'
-                                      : 'bg-amber-500/15 text-amber-300'
-                                  )}
-                                >
-                                  {ev.kind === 'workout' ? 'Treino' : 'Cárdio'}
-                                </span>
-                                <strong className="text-xs font-bold text-zinc-100 truncate">
-                                  {ev.title}
-                                </strong>
-                              </div>
-                              <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5">
-                                {ev.dateKey} • {ev.subtitle}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
+                                Treino • {entry.dateKey}
+                              </span>
+                              <span className="text-[11px] font-bold text-zinc-300 tabular-nums">
+                                {Math.round(Number(entry.item.totalVolumeKg) || 0)} kg
                               </span>
                             </div>
+                            <div className="text-xs font-bold text-zinc-100">
+                              {entry.item.routineName || 'Treino concluído'}
+                            </div>
+                            <div className="text-[11px] text-zinc-400 tabular-nums">
+                              {entry.item.durationLabel || `${entry.item.durationMinutes || 0} min`} • {Number(entry.item.prsCount) || 0} PR(s)
+                            </div>
                           </div>
-                        ))}
-                      </div>
+                        ) : (
+                          <div
+                            key={`c_${entry.item.id || idx}`}
+                            className="bg-zinc-900/75 border border-amber-500/20 rounded-2xl p-3.5 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">
+                                Cárdio • {entry.dateKey}
+                              </span>
+                              <span className="text-[11px] font-bold text-amber-300 tabular-nums">
+                                ~{Number(entry.item.kcal) || 0} kcal
+                              </span>
+                            </div>
+                            <div className="text-xs font-bold text-zinc-100">
+                              {entry.item.modality} • {entry.item.intensity}
+                            </div>
+                            <div className="text-[11px] text-zinc-400 tabular-nums">
+                              {entry.item.durationMin} min
+                              {Number(entry.item.distanceKm) > 0 ? ` • ${Number(entry.item.distanceKm).toFixed(1)} km` : ''}
+                            </div>
+                          </div>
+                        )
+                      )
                     )}
                   </section>
                 </div>
               );
             })() : (
+
+                  <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
+                    <History className="w-7 h-7 text-zinc-500 mx-auto" />
+                    <p className="text-sm font-bold text-zinc-200">Nenhum treino concluído ainda</p>
+                    <p className="text-xs text-zinc-400">
+                      Inicie um treino e toque em TERMINAR para registrar seu histórico, volume e PRs.
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -27939,6 +27975,7 @@ export default function App() {
                     )}
                   >
                     {restActive ? (
+                      <>
                         <Pause className="w-4 h-4" />
                         <span>Pausar</span>
                       </>
@@ -28580,9 +28617,15 @@ export default function App() {
                     </p>
                   )}
                 </div>
+
+              </>
+            )}
+              </>
             )}
           </div>
-        ))}activeTab === 'alarms' && (
+        )}
+
+        {activeTab === 'alarms' && (
           <>
             <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-900/90 border border-zinc-800 rounded-2xl">
               {[
