@@ -30547,7 +30547,18 @@ export default function App() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === 'today') {
+                    setActiveTab('today');
+                    setTodaySubTab('overview');
+                    setSelfCareModuleOpen(false);
+                    setStepsModuleOpen(false);
+                    setPendingScrollTarget({ target: 'TOP', ts: Date.now() });
+                  } else {
+                    setActiveTab(tab.id);
+                    setPendingScrollTarget({ target: 'TOP', ts: Date.now() });
+                  }
+                }}
                 className={'flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl transition ' + (
                   active
                     ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/35'
