@@ -235,7 +235,11 @@ public class AlarmActivity extends Activity {
             if (src.getStringExtra("alarm_priority") != null) alarmPriority = src.getStringExtra("alarm_priority");
             if (src.getStringExtra("alarm_title") != null) alarmTitle = src.getStringExtra("alarm_title");
             if (src.getStringExtra("alarm_time") != null) alarmTime = src.getStringExtra("alarm_time");
-            alarmRotative = src.getBooleanExtra("alarm_rotative", AlarmForegroundService.activeRotative);
+            boolean prefRotative = getSharedPreferences("apexpulse_alarm_ids", Context.MODE_PRIVATE)
+                .getBoolean("rotative_" + alarmId, false);
+            alarmRotative = src.hasExtra("alarm_rotative")
+                ? src.getBooleanExtra("alarm_rotative", prefRotative)
+                : prefRotative;
         }
         isMuted = AlarmForegroundService.isMuted;
 
@@ -2261,6 +2265,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     boolean rotative = obj.optBoolean("rotative", false);
                     long triggerAt = obj.optLong("triggerAtMillis", 0);
                     if (triggerAt <= System.currentTimeMillis()) continue;
+                    prefs.edit().putBoolean("rotative_" + alarmId, rotative).apply();
 
                     Intent intent = new Intent(ctx, AlarmReceiver.class);
                     intent.putExtra("alarm_id", alarmId);
