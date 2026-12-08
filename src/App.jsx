@@ -4516,7 +4516,7 @@ export default function App() {
   const [stepsSubTab, setStepsSubTab] = useState('overview'); // 'overview' | 'history' | 'goals'
   const [stepsGoalDraft, setStepsGoalDraft] = useState(() => String(state.stepsGoal || 8000));
   const [stepsManualAddDraft, setStepsManualAddDraft] = useState('500');
-  const [stepsManualMode, setStepsManualMode] = useState('steps'); // 'steps' | 'km'
+  const [stepsManualMode, setStepsManualMode] = useState('steps');
   const [stepsManualKmDraft, setStepsManualKmDraft] = useState('1.0');
   const [stepsPerKmAvgDraft, setStepsPerKmAvgDraft] = useState(() => {
     try {
@@ -12698,15 +12698,15 @@ export default function App() {
   const testNativeRing = async (al) => {
     setSoundMuted(false);
     if (isNativeAndroid()) {
+      setRingingAlarm(null);
       try {
         await NativeAlarm.testRingNow({
           alarmId: al.id,
           title: al.label,
-          time: al.time,
-          rotative: Boolean(al.rotative)
+          time: al.time
         });
-        return;
       } catch (e) {}
+      return;
     }
     setRingingAlarm(al);
   };
@@ -16062,11 +16062,11 @@ export default function App() {
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5">
+                        <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 w-36 shrink-0">
                           <button
                             type="button"
                             onClick={() => setStepsManualMode('steps')}
-                            className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
+                            className={'py-1 rounded-lg text-[11px] font-bold transition ' + (
                               stepsManualMode === 'steps'
                                 ? 'bg-emerald-500 text-zinc-950'
                                 : 'text-zinc-400 hover:text-zinc-200'
@@ -16077,7 +16077,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setStepsManualMode('km')}
-                            className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
+                            className={'py-1 rounded-lg text-[11px] font-bold transition ' + (
                               stepsManualMode === 'km'
                                 ? 'bg-emerald-500 text-zinc-950'
                                 : 'text-zinc-400 hover:text-zinc-200'
@@ -16089,7 +16089,7 @@ export default function App() {
 
                         {stepsManualMode === 'km' && (
                           <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-                            <span>Média:</span>
+                            <span className="whitespace-nowrap">Média:</span>
                             <input
                               type="text"
                               inputMode="numeric"
@@ -16103,9 +16103,9 @@ export default function App() {
                                   try { localStorage.setItem('apexpulse_steps_per_km_v1', String(num)); } catch {}
                                 }
                               }}
-                              className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-[11px] font-bold text-zinc-200 tabular-nums text-right focus:outline-none focus:border-emerald-500/50"
+                              className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-center text-[11px] font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
                             />
-                            <span>p/km</span>
+                            <span className="whitespace-nowrap">p/km</span>
                           </div>
                         )}
                       </div>
@@ -16121,7 +16121,7 @@ export default function App() {
                               onChange={(e) => {
                                 const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
                                 const parts = raw.split('.');
-                                const formatted = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('').slice(0, 2) : raw;
+                                const formatted = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : raw;
                                 setStepsManualKmDraft(formatted.slice(0, 6));
                               }}
                               placeholder="Distância em km (ex: 1.5)"
@@ -16131,11 +16131,11 @@ export default function App() {
                               type="button"
                               onClick={() => {
                                 const kmVal = parseFloat(stepsManualKmDraft) || 0;
-                                const avgVal = Math.max(500, Math.min(3000, Number(stepsPerKmAvgDraft) || 1300));
-                                const computedSteps = Math.round(kmVal * avgVal);
-                                if (computedSteps > 0) {
+                                const avgVal = clampRange(Number(stepsPerKmAvgDraft) || 1300, 500, 3000, 1300);
+                                const calcSteps = Math.round(kmVal * avgVal);
+                                if (calcSteps > 0) {
                                   triggerHaptic(22);
-                                  handleAdjustManualSteps(computedSteps);
+                                  handleAdjustManualSteps(calcSteps);
                                 }
                               }}
                               className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap shrink-0 transition"
@@ -16144,7 +16144,11 @@ export default function App() {
                             </button>
                           </div>
                           <p className="text-[11px] text-zinc-400 tabular-nums">
-                            Equivale a <strong className="text-emerald-300">{Math.round((parseFloat(stepsManualKmDraft) || 0) * Math.max(500, Math.min(3000, Number(stepsPerKmAvgDraft) || 1300))).toLocaleString('pt-BR')}</strong> passos
+                            Equivale a{' '}
+                            <span className="font-bold text-emerald-400">
+                              {Math.max(0, Math.round((parseFloat(stepsManualKmDraft) || 0) * clampRange(Number(stepsPerKmAvgDraft) || 1300, 500, 3000, 1300))).toLocaleString('pt-BR')}
+                            </span>{' '}
+                            passos estimados
                           </p>
                         </div>
                       ) : (
@@ -28436,15 +28440,26 @@ export default function App() {
                   />
                 ) : (
                   <>
-                    <label className="flex items-center justify-between text-xs text-zinc-300">
-                      <span>Ativar modo rotativo (Semana A / Semana B)</span>
-                      <input
-                        type="checkbox"
-                        checked={newAlarmRotative}
-                        onChange={(e) => setNewAlarmRotative(e.target.checked)}
-                        className="accent-emerald-500 w-4 h-4"
-                      />
-                    </label>
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <span className="text-xs text-zinc-300 leading-snug">
+                        Ativar modo rotativo
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={newAlarmRotative}
+                        onClick={() => setNewAlarmRotative((prev) => !prev)}
+                        className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
+                          newAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
+                        )}
+                      >
+                        <span
+                          className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
+                            newAlarmRotative ? 'translate-x-4' : 'translate-x-0'
+                          )}
+                        />
+                      </button>
+                    </div>
 
                     <div>
                       <span className="text-[11px] text-zinc-400 block mb-1.5">
@@ -28645,26 +28660,7 @@ export default function App() {
                             }
                           />
                         ) : (
-                          <div className="flex items-center justify-between gap-3 pt-1">
-                            <span className="text-xs text-zinc-300 leading-snug">
-                              Semana rotativa
-                            </span>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={editAlarmRotative}
-                              onClick={() => setEditAlarmRotative((prev) => !prev)}
-                              className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
-                                editAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
-                              )}
-                            >
-                              <span
-                                className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
-                                  editAlarmRotative ? 'translate-x-4' : 'translate-x-0'
-                                )}
-                              />
-                            </button>
-                          </div>
+
                         )}
 
                         <div className="flex justify-end gap-2">
