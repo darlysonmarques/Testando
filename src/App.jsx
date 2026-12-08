@@ -4552,6 +4552,7 @@ export default function App() {
   const [scProdMinQtyDraft, setScProdMinQtyDraft] = useState('20');
   const [scProdPriceDraft, setScProdPriceDraft] = useState('');
   const [scProdAddToFinanceDraft, setScProdAddToFinanceDraft] = useState(false);
+  const [scProdFinanceRecurringDraft, setScProdFinanceRecurringDraft] = useState(false);
   const [scProdOpenedDraft, setScProdOpenedDraft] = useState('');
   const [scProdExpiryDraft, setScProdExpiryDraft] = useState('');
   const [scProdPaoDraft, setScProdPaoDraft] = useState('');
@@ -5050,30 +5051,44 @@ export default function App() {
   useEffect(() => {
     if (!pendingScrollTarget) return;
     const target = pendingScrollTarget.target;
+    const fallback = pendingScrollTarget.fallback || '';
     const runScroll = () => {
       try {
         if (target === 'TOP') {
           window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else if (typeof target === 'string') {
-          const el = document.getElementById(target);
+          return true;
+        }
+        if (typeof target === 'string') {
+          const el = document.getElementById(target) || (fallback ? document.getElementById(fallback) : null);
           if (el) {
             if (target.startsWith('overlay-')) {
               el.scrollTop = 0;
             } else {
-              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              el.scrollIntoView({
+                behavior: 'smooth',
+                block: target.startsWith('item-') ? 'center' : 'start'
+              });
             }
+            return true;
           }
         }
       } catch {}
+      return false;
     };
+    let retryId = null;
     const rafId = requestAnimationFrame(() => {
-      setTimeout(runScroll, 90);
+      setTimeout(() => {
+        if (!runScroll()) {
+          retryId = setTimeout(runScroll, 180);
+        }
+      }, 90);
     });
     const clearId = setTimeout(() => {
       setPendingScrollTarget(null);
-    }, 320);
+    }, 450);
     return () => {
       cancelAnimationFrame(rafId);
+      if (retryId) clearTimeout(retryId);
       clearTimeout(clearId);
     };
   }, [pendingScrollTarget]);
@@ -5109,6 +5124,7 @@ export default function App() {
     consistentSchedule: true
   });
   const [showSleepLegend, setShowSleepLegend] = useState(false);
+  const [sleepAlarmPickerOpen, setSleepAlarmPickerOpen] = useState(false);
   const [sleepCalendarMonth, setSleepCalendarMonth] = useState(() => {
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() };
@@ -9599,17 +9615,20 @@ export default function App() {
   };
 
   const handleFillWakeTimeFromAlarm = () => {
-    const list = Array.isArray(state.alarms) ? state.alarms : [];
-    const wakeAl =
-      list.find((a) => a && a.sleepSyncRole === 'wake' && a.enabled && a.time) ||
-      list.find((a) => a && a.enabled && !a.linkedTodoId && !a.linkedFinanceId && a.sleepSyncRole !== 'bedtime' && a.time) ||
-      list.find((a) => a && !a.linkedTodoId && !a.linkedFinanceId && a.time);
-    if (!wakeAl || !wakeAl.time) {
+    const list = (Array.isArray(state.alarms) ? state.alarms : []).filter(
+      (a) => a && !a.linkedTodoId && !a.linkedFinanceId && a.time
+    );
+    if (list.length === 0) {
       triggerToast('Nenhum alarme configurado ainda');
       return;
     }
-    setSleepWakeTimeDraft(wakeAl.time);
-    triggerToast(`Horário preenchido pelo alarme (${wakeAl.time})`);
+    if (list.length === 1) {
+      setSleepWakeTimeDraft(list[0].time);
+      setSleepAlarmPickerOpen(false);
+      triggerToast(`Horário preenchido pelo alarme (${list[0].time})`);
+      return;
+    }
+    setSleepAlarmPickerOpen((prev) => !prev);
   };
 
   const handleSendWorkoutToDiary = (celebration) => {
@@ -11538,7 +11557,9 @@ export default function App() {
         subtitle: content ? `${area ? `[${area}] ` : ''}${content}` : (area ? `Área: ${area}` : 'Nota salva'),
         searchBlob: normalizeSearchText(`${title} ${content} ${area} nota`),
         targetTab: 'today',
-        targetTodaySubTab: 'notes',
+        targetTodaySubTab: 'tasks',
+        targetTasksSectionMode: 'notes',
+        scrollTarget: n.id ? 'item-note-' + n.id : 'TOP',
         editNoteObj: n
       });
     });
@@ -11564,7 +11585,9 @@ export default function App() {
         subtitle: extraMeta ? `${kindLabel} • ${extraMeta}` : `${kindLabel} financeira`,
         searchBlob: normalizeSearchText(`${title} ${amt} ${amtFmt} ${kindLabel} ${fe.expenseType || ''} ${fe.dueDate || ''} ${fe.dateKey || ''} despesa financa`),
         targetTab: 'today',
-        targetTodaySubTab: 'finances'
+        targetTodaySubTab: 'finance',
+        financeMonthKey: fe.monthKey || (fe.date ? String(fe.date).slice(0, 7) : ''),
+        scrollTarget: fe.id ? 'item-fin-' + fe.id : 'TOP'
       });
     });
 
@@ -11599,6 +11622,8 @@ export default function App() {
         searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${prioLabel} ${rawPrio} ${td.dueDate || ''} ${reminderTime} tarefa lembrete`),
         targetTab: 'today',
         targetTodaySubTab: 'tasks',
+        targetTasksSectionMode: 'tasks',
+        scrollTarget: td.id ? 'item-todo-' + td.id : 'TOP',
         editTodoObj: td
       });
     });
@@ -11639,7 +11664,7 @@ export default function App() {
         targetTab: 'today',
         targetTodaySubTab: 'tasks',
         targetTasksSectionMode: 'audio',
-        scrollTarget: 'TOP'
+        scrollTarget: rec.id ? 'item-rec-' + rec.id : 'TOP'
       });
     });
 
@@ -11660,7 +11685,7 @@ export default function App() {
         subtitle,
         searchBlob: normalizeSearchText(`${label} ${timeTxt} ${statusTxt} ${rotativeTxt} alarme despertar hora`),
         targetTab: 'alarms',
-        scrollTarget: 'TOP'
+        scrollTarget: al.id ? 'item-alarm-' + al.id : 'TOP'
       });
     });
 
@@ -11683,7 +11708,8 @@ export default function App() {
         targetTodaySubTab: 'tasks',
         targetTasksSectionMode: 'notes',
         openDiary: true,
-        scrollTarget: 'section-diary'
+        scrollTarget: de.id ? 'item-diary-' + de.id : 'section-diary',
+        scrollFallback: 'section-diary'
       });
     });
 
@@ -11784,7 +11810,11 @@ export default function App() {
     if (item.targetTasksSectionMode) {
       setTasksSectionMode(item.targetTasksSectionMode);
     }
+    if (item.financeMonthKey) {
+      setFinanceMonthFilter(item.financeMonthKey);
+    }
     if (item.openDiary) {
+      setDiarySubTab('today');
       setShowDiaryPanel(true);
     }
     if (item.openSleepDateKey) {
@@ -11800,10 +11830,13 @@ export default function App() {
     }
     setSelfCareModuleOpen(false);
     setStepsModuleOpen(false);
+    setGlobalSearchQuery('');
     setGlobalSearchOpen(false);
-    if (item.scrollTarget) {
-      setPendingScrollTarget({ target: item.scrollTarget, ts: Date.now() });
-    }
+    setPendingScrollTarget({
+      target: item.scrollTarget || 'TOP',
+      fallback: item.scrollFallback || '',
+      ts: Date.now()
+    });
   };
 
   const handleStartRoutineFromSearch = (e, routine) => {
@@ -11814,6 +11847,7 @@ export default function App() {
     setActiveTab('workout');
     setWorkoutSubTab('workout');
     setState((prev) => ({ ...prev, selectedRoutineId: routine.id }));
+    setGlobalSearchQuery('');
     setGlobalSearchOpen(false);
     if (typeof startActiveWorkoutSession === 'function') {
       startActiveWorkoutSession(routine);
@@ -13030,6 +13064,7 @@ export default function App() {
     setScProdMinQtyDraft('20');
     setScProdPriceDraft('');
     setScProdAddToFinanceDraft(false);
+    setScProdFinanceRecurringDraft(false);
     setScProdOpenedDraft('');
     setScProdExpiryDraft('');
     setScProdPaoDraft('');
@@ -13268,7 +13303,7 @@ export default function App() {
           title: cleanName.slice(0, 40),
           expenseType: 'saude',
           priority: 'medium',
-          recurring: false,
+          recurring: Boolean(scProdFinanceRecurringDraft),
           dueDate: '',
           alarmEnabled: false,
           alarmTime: '09:00',
@@ -13333,7 +13368,7 @@ export default function App() {
           title: cleanName.slice(0, 40),
           expenseType: 'saude',
           priority: 'medium',
-          recurring: false,
+          recurring: Boolean(scProdFinanceRecurringDraft),
           dueDate: '',
           alarmEnabled: false,
           alarmTime: '09:00',
@@ -17952,33 +17987,68 @@ export default function App() {
                             />
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => setScProdAddToFinanceDraft((prev) => !prev)}
-                            className={
-                              'w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ' +
-                              (scProdAddToFinanceDraft
-                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
-                                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                            }
-                          >
-                            <div className="min-w-0">
-                              <span className="text-[11px] font-bold block">Lançar gasto em Finanças</span>
-                              <span className="text-[10px] text-zinc-500 block">
-                                Despesa avulsa na data de hoje (não mensal)
-                              </span>
-                            </div>
-                            <span
+                          <div className="space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setScProdAddToFinanceDraft((prev) => !prev)}
                               className={
-                                'w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ' +
+                                'w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ' +
                                 (scProdAddToFinanceDraft
-                                  ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
-                                  : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                  : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
                               }
                             >
-                              <Check className="w-3 h-3" />
-                            </span>
-                          </button>
+                              <div className="min-w-0">
+                                <span className="text-[11px] font-bold block">Lançar gasto em Finanças</span>
+                                <span className="text-[10px] text-zinc-500 block">
+                                  {scProdAddToFinanceDraft
+                                    ? scProdFinanceRecurringDraft
+                                      ? 'Despesa mensal recorrente'
+                                      : 'Despesa avulsa na data de hoje'
+                                    : 'Opcional • Escolha avulsa ou mensal ao ativar'}
+                                </span>
+                              </div>
+                              <span
+                                className={
+                                  'w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ' +
+                                  (scProdAddToFinanceDraft
+                                    ? 'bg-emerald-400 border-emerald-300 text-zinc-950'
+                                    : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                }
+                              >
+                                <Check className="w-3 h-3" />
+                              </span>
+                            </button>
+
+                            {scProdAddToFinanceDraft && (
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setScProdFinanceRecurringDraft(false)}
+                                  className={
+                                    'py-1.5 px-2.5 rounded-xl border text-[11px] font-bold transition ' +
+                                    (!scProdFinanceRecurringDraft
+                                      ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                      : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  Avulsa (hoje)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setScProdFinanceRecurringDraft(true)}
+                                  className={
+                                    'py-1.5 px-2.5 rounded-xl border text-[11px] font-bold transition ' +
+                                    (scProdFinanceRecurringDraft
+                                      ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                      : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  Mensal
+                                </button>
+                              </div>
+                            )}
+                          </div>
 
                           <button
                             type="submit"
@@ -18873,7 +18943,10 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => setGlobalSearchOpen(false)}
+                onClick={() => {
+                  setGlobalSearchQuery('');
+                  setGlobalSearchOpen(false);
+                }}
                 className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
               >
                 <X className="w-4 h-4" />
@@ -19909,9 +19982,6 @@ export default function App() {
                                   </span>
                                   <span className="text-[10px] text-zinc-400 block truncate">
                                     {activeAmbientObj.name}
-                                    {state.ambientSound?.enabled && state.ambientSound?.stopTime
-                                      ? ` • Desliga às ${state.ambientSound.stopTime}`
-                                      : ''}
                                   </span>
                                 </div>
                               </div>
@@ -19929,8 +19999,8 @@ export default function App() {
                               </button>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <label className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <label className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
                                 <span className="text-[10px] font-bold text-zinc-400 whitespace-nowrap">
                                   Desligar às
                                 </span>
@@ -19938,7 +20008,7 @@ export default function App() {
                                   type="time"
                                   value={state.ambientSound?.stopTime || ''}
                                   onChange={(e) => handleSetAmbientStopTime(e.target.value)}
-                                  className="bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none"
+                                  className="bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none w-auto"
                                 />
                               </label>
                               {state.ambientSound?.stopTime && (
@@ -19946,7 +20016,7 @@ export default function App() {
                                   type="button"
                                   onClick={() => handleSetAmbientStopTime('')}
                                   title="Remover horário de desligamento"
-                                  className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300 shrink-0"
+                                  className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300 shrink-0"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -20011,6 +20081,50 @@ export default function App() {
                                 />
                               </div>
                             </div>
+
+                            {sleepAlarmPickerOpen && (() => {
+                              const availAlarms = (Array.isArray(state.alarms) ? state.alarms : []).filter(
+                                (a) => a && !a.linkedTodoId && !a.linkedFinanceId && a.time
+                              );
+                              if (availAlarms.length === 0) return null;
+                              return (
+                                <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">
+                                      Escolher alarme
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSleepAlarmPickerOpen(false)}
+                                      className="text-[10px] font-bold text-zinc-400 hover:text-zinc-200"
+                                    >
+                                      Fechar
+                                    </button>
+                                  </div>
+                                  <div className="space-y-1 max-h-36 overflow-y-auto">
+                                    {availAlarms.map((al) => (
+                                      <button
+                                        key={'pick_al_' + al.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setSleepWakeTimeDraft(al.time);
+                                          setSleepAlarmPickerOpen(false);
+                                          triggerToast(`Horário preenchido (${al.label || 'Alarme'} • ${al.time})`);
+                                        }}
+                                        className="w-full px-2.5 py-2 rounded-lg bg-zinc-950/90 hover:bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
+                                      >
+                                        <span className="text-[11px] font-bold text-zinc-200 truncate">
+                                          {al.label || 'Alarme'}
+                                        </span>
+                                        <span className="text-[11px] font-extrabold text-violet-300 tabular-nums shrink-0">
+                                          {al.time}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
                             <div className="space-y-1.5">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
@@ -20485,9 +20599,6 @@ export default function App() {
                     <h2 className="font-semibold text-sm text-zinc-100">Som Ambiente</h2>
                     <p className="text-xs text-zinc-400 truncate">
                       {activeAmbientObj.name}
-                      {state.ambientSound?.enabled && state.ambientSound?.stopTime
-                        ? ` • Desliga às ${state.ambientSound.stopTime}`
-                        : ''}
                     </p>
                   </div>
                 </div>
@@ -21029,7 +21140,8 @@ export default function App() {
                                 return (
                                   <div
                                     key={rec.id}
-                                    className="rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2.5 overflow-hidden"
+                                    id={'item-rec-' + rec.id}
+                                    className="scroll-mt-24 rounded-2xl p-3 bg-zinc-950/75 border border-zinc-800/80 space-y-2.5 overflow-hidden"
                                   >
                                     <div className="flex items-start justify-between gap-2">
                                       <div className="min-w-0 flex-1">
@@ -21321,6 +21433,7 @@ export default function App() {
                               return (
                                 <div
                                   key={n.id}
+                                  id={'item-note-' + n.id}
                                   onClick={() => {
                                     setActiveNoteId(n.id);
                                     setEditingNoteId(null);
@@ -21829,8 +21942,9 @@ export default function App() {
                               sortedDiary.slice(0, 12).map((entry) => (
                                 <div
                                   key={entry.id}
+                                  id={'item-diary-' + entry.id}
                                   className={
-                                    'p-3 rounded-2xl border space-y-2 ' +
+                                    'scroll-mt-24 p-3 rounded-2xl border space-y-2 ' +
                                     (entry.isMilestone
                                       ? 'bg-amber-500/10 border-amber-500/35'
                                       : 'bg-zinc-950/90 border-zinc-800')
@@ -22537,7 +22651,8 @@ export default function App() {
                           return (
                             <div
                               key={item.id}
-                              className={'rounded-2xl p-3 space-y-2 border overflow-hidden transition ' + (
+                              id={'item-todo-' + item.id}
+                              className={'scroll-mt-24 rounded-2xl p-3 space-y-2 border overflow-hidden transition ' + (
                                 overdue
                                   ? 'bg-rose-950/30 border-rose-500/50'
                                   : 'bg-zinc-950/75 border-zinc-800/80'
@@ -24177,7 +24292,7 @@ export default function App() {
                           const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
                           const isInc = item.kind === 'income';
                           return (
-                            <div key={item.id} className="space-y-1.5">
+                            <div key={item.id} id={'item-fin-' + item.id} className="scroll-mt-24 space-y-1.5">
                               <div className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2 overflow-hidden">
                                 <div className="flex items-start justify-between gap-2 min-w-0">
                                   <span className={'text-xs font-bold leading-snug min-w-0 max-w-full [overflow-wrap:anywhere] break-words flex-1 ' + (item.paid ? 'text-zinc-100' : 'text-zinc-200')}>
@@ -28273,7 +28388,8 @@ export default function App() {
                 return (
                   <div
                     key={al.id}
-                    className={'bg-zinc-900/60 border rounded-3xl p-5 space-y-4 transition ' + (
+                    id={'item-alarm-' + al.id}
+                    className={'scroll-mt-24 bg-zinc-900/60 border rounded-3xl p-5 space-y-4 transition ' + (
                       al.enabled ? 'border-zinc-800' : 'border-zinc-900 opacity-60'
                     )}
                   >
