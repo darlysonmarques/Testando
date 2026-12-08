@@ -4441,6 +4441,8 @@ export default function App() {
   const [showCardioFormCard, setShowCardioFormCard] = useState(true);
   const [showCardioHistoryCard, setShowCardioHistoryCard] = useState(true);
   const [cardioLiveNowTs, setCardioLiveNowTs] = useState(() => Date.now());
+  const [editingCardioTemplateId, setEditingCardioTemplateId] = useState(null);
+  const [cardioTemplateLabelDraft, setCardioTemplateLabelDraft] = useState('');
   const [historySelectedDateKey, setHistorySelectedDateKey] = useState(() => getTodayKey());
   const [historyFilterType, setHistoryFilterType] = useState('all'); // 'all' | 'workout' | 'cardio'
   const [activeSession, setActiveSession] = useState(null);
@@ -27195,46 +27197,50 @@ export default function App() {
                 triggerToast(`Cárdio salvo (${elapsedMins} min • ~${estKcal} kcal) • Passos reativados`);
               };
 
-              const saveManualCardioEntry = () => {
+              const buildStableTemplateId = (rawStr) => {
+                let h = 2166136261;
+                for (let i = 0; i < rawStr.length; i += 1) {
+                  h ^= rawStr.charCodeAt(i);
+                  h = Math.imul(h, 16777619);
+                }
+                return 'tpl_' + (h >>> 0).toString(36);
+              };
+
+              const saveCardioTemplateOnly = () => {
                 if (durVal <= 0) {
                   triggerToast('Informe a duração em minutos');
                   return;
                 }
                 triggerHaptic(24);
-                const newEntry = {
-                  id: 'cardio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                  dateKey: getTodayKey(),
-                  createdAt: Date.now(),
-                  modality: selectedModalityObj.id,
-                  intensity: cardioIntensityDraft,
-                  durationMin: durVal,
-                  distanceKm: selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0,
-                  kcal: finalKcalPreview,
-                  ignoredSteps: 0
-                };
-                const tplSignature = `${selectedModalityObj.id}|${cardioIntensityDraft}|${durVal}|${
-                  selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0
-                }`;
+                const cleanDist = selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0;
+                const cleanLabel = String(cardioTemplateLabelDraft || '').trim().slice(0, 32);
+                const tplId =
+                  editingCardioTemplateId ||
+                  buildStableTemplateId(`${selectedModalityObj.id}|${cardioIntensityDraft}|${durVal}|${cleanDist}|${cleanLabel}`);
+
                 const nextTemplate = {
-                  id: 'tpl_' + btoa(unescape(encodeURIComponent(tplSignature))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16),
+                  id: tplId,
+                  label: cleanLabel,
                   modality: selectedModalityObj.id,
                   intensity: cardioIntensityDraft,
                   durationMin: durVal,
-                  distanceKm: selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0,
+                  distanceKm: cleanDist,
                   kcal: finalKcalPreview
                 };
+
                 setState((prev) => {
                   const prevTpls = Array.isArray(prev.cardioTemplates) ? prev.cardioTemplates : [];
-                  const filteredTpls = prevTpls.filter((t) => t.id !== nextTemplate.id);
+                  const remaining = prevTpls.filter((t) => t.id !== tplId);
                   return {
                     ...prev,
-                    cardioLogs: [newEntry, ...(Array.isArray(prev.cardioLogs) ? prev.cardioLogs : [])],
-                    cardioTemplates: [nextTemplate, ...filteredTpls].slice(0, 12)
+                    cardioTemplates: [nextTemplate, ...remaining].slice(0, 16)
                   };
                 });
+
+                setEditingCardioTemplateId(null);
+                setCardioTemplateLabelDraft('');
                 setCardioCustomKcalDraft('');
-                addXp(35, 'Cárdio registrado');
-                triggerToast(`Cárdio salvo (~${finalKcalPreview} kcal)`);
+                triggerToast(editingCardioTemplateId ? 'Template atualizado' : 'Template salvo');
               };
 
               return (
@@ -27255,7 +27261,7 @@ export default function App() {
                     </span>
                   </section>
 
-                  {/* Card recolhível: Detalhes da sessão */}
+                  {/* Card recolhível: Detalhes do template de cárdio */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <button
                       type="button"
@@ -27264,10 +27270,10 @@ export default function App() {
                     >
                       <div>
                         <h4 className="text-xs font-extrabold text-zinc-100">
-                          Detalhes da sessão
+                          {editingCardioTemplateId ? 'Editar template de cárdio' : 'Configurar template de cárdio'}
                         </h4>
                         <p className="text-[11px] text-zinc-400">
-                          Modalidade, intensidade, tempo, distância e gasto estimado
+                          Salva apenas o template para iniciar quando quiser
                         </p>
                       </div>
                       <ChevronDown
@@ -27279,6 +27285,19 @@ export default function App() {
 
                     {showCardioFormCard && (
                       <div className="space-y-3 pt-1">
+                        <div>
+                          <label className="text-[11px] font-semibold text-zinc-400 block mb-1">
+                            Nome do template (opcional)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={32}
+                            value={cardioTemplateLabelDraft}
+                            onChange={(e) => setCardioTemplateLabelDraft(e.target.value)}
+                            placeholder="Ex: Treino de tiros ou esteira ritmo médio"
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/50"
+                          />
+                        </div>
                         <div>
                           <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">
                             Modalidade
@@ -27393,13 +27412,29 @@ export default function App() {
                           />
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={saveManualCardioEntry}
-                          className="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
-                        >
-                          Salvar cárdio
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={saveCardioTemplateOnly}
+                            className="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                          >
+                            {editingCardioTemplateId ? 'Salvar alterações do template' : 'Salvar template'}
+                          </button>
+                          {editingCardioTemplateId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic(14);
+                                setEditingCardioTemplateId(null);
+                                setCardioTemplateLabelDraft('');
+                                setCardioCustomKcalDraft('');
+                              }}
+                              className="px-3.5 py-3 rounded-2xl bg-zinc-950 border border-zinc-800 text-zinc-300 font-bold text-xs"
+                            >
+                              Cancelar
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </section>
@@ -27447,7 +27482,7 @@ export default function App() {
                               Templates ({savedTemplates.length})
                             </h4>
                             <p className="text-[11px] text-zinc-400">
-                              Salvos automaticamente ao registrar cárdio
+                              Inicie direto ou edite para reutilizar
                             </p>
                           </div>
                         </div>
@@ -27509,10 +27544,10 @@ export default function App() {
                                 >
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <strong className="text-xs font-bold text-zinc-100 truncate">
-                                      {tpl.modality}
+                                      {tpl.label ? tpl.label : tpl.modality}
                                     </strong>
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
-                                      {tpl.intensity}
+                                      {tpl.label ? `${tpl.modality} • ${tpl.intensity}` : tpl.intensity}
                                     </span>
                                   </div>
                                   <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5">
@@ -27529,6 +27564,24 @@ export default function App() {
                                     className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs transition active:scale-95"
                                   >
                                     Iniciar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      triggerHaptic(14);
+                                      setEditingCardioTemplateId(tpl.id);
+                                      setCardioTemplateLabelDraft(tpl.label || '');
+                                      setCardioTypeDraft(tpl.modality || 'Corrida');
+                                      setCardioIntensityDraft(tpl.intensity || 'Moderado');
+                                      setCardioDurationMinDraft(String(tpl.durationMin || 30));
+                                      setCardioDistanceKmDraft(String(tpl.distanceKm || 0));
+                                      setCardioCustomKcalDraft(tpl.kcal ? String(tpl.kcal) : '');
+                                      setShowCardioFormCard(true);
+                                      triggerToast('Editando template');
+                                    }}
+                                    className="px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-200 font-bold text-xs transition"
+                                  >
+                                    Editar
                                   </button>
                                   <button
                                     type="button"
