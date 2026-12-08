@@ -27892,7 +27892,7 @@ export default function App() {
                 </div>
               );
             })() : (
-                                <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
+                  <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
                     <History className="w-7 h-7 text-zinc-500 mx-auto" />
                     <p className="text-sm font-bold text-zinc-200">Nenhum treino concluído ainda</p>
                     <p className="text-xs text-zinc-400">
