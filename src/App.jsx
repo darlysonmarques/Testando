@@ -4516,6 +4516,15 @@ export default function App() {
   const [stepsSubTab, setStepsSubTab] = useState('overview'); // 'overview' | 'history' | 'goals'
   const [stepsGoalDraft, setStepsGoalDraft] = useState(() => String(state.stepsGoal || 8000));
   const [stepsManualAddDraft, setStepsManualAddDraft] = useState('500');
+  const [stepsManualMode, setStepsManualMode] = useState('steps');
+  const [stepsManualKmDraft, setStepsManualKmDraft] = useState('1.0');
+  const [stepsPerKmAvgDraft, setStepsPerKmAvgDraft] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('apexpulse_steps_per_km_v1'));
+      if (saved >= 500 && saved <= 3000) return String(Math.round(saved));
+    } catch {}
+    return '1300';
+  });
   const [stepsHistoryMonth, setStepsHistoryMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -9094,6 +9103,14 @@ export default function App() {
     });
   };
 
+  const triggerHaptic = (pattern = 22) => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (e) {}
+  };
+
   const triggerToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2800);
@@ -10071,6 +10088,16 @@ export default function App() {
             })
           }));
         }
+        if (res && res.dismissedAlarmSig) {
+          const dSig = String(res.dismissedAlarmSig);
+          const dXp = Number(res.dismissedAlarmXp) || 50;
+          setDismissedAlarmKey(dSig);
+          setRingingAlarm(null);
+          if (dXp > 0) {
+            addXp(dXp, 'Despertar pontual');
+          }
+          return;
+        }
         if (res && res.paidFinanceId) {
           const paidFinId = String(res.paidFinanceId);
           setState((prev) => {
@@ -10161,6 +10188,7 @@ export default function App() {
           return;
         }
         if (res && res.ringing) {
+          if (isNativeAndroid()) return;
           const aid = res.alarmId || 'native';
           const signature = `${aid}|${res.time || ''}|${res.title || ''}`;
           if (signature === dismissedAlarmKey) return;
@@ -10390,6 +10418,7 @@ export default function App() {
               priority: resolvedPriority,
               title: nativeTitlePayload,
               time: al.time,
+              rotative: Boolean(al.rotative),
               triggerAtMillis: nextDate.getTime()
             });
           }
@@ -10440,6 +10469,7 @@ export default function App() {
     if (restSeconds <= 0) {
       setRestActive(false);
       playWorkoutSoundFx('rest_end');
+      triggerHaptic([220, 120, 260]);
       triggerToast('Descanso concluído! Próxima série.');
       return;
     }
@@ -11100,6 +11130,7 @@ export default function App() {
   };
 
   const toggleSetDone = (exId, setId) => {
+    triggerHaptic(22);
     updateActiveRoutineExercises((exercises) =>
       exercises.map((ex) => {
         if (ex.id !== exId) return ex;
@@ -12666,16 +12697,18 @@ export default function App() {
 
   const testNativeRing = async (al) => {
     setSoundMuted(false);
-    setRingingAlarm(al);
     if (isNativeAndroid()) {
       try {
         await NativeAlarm.testRingNow({
           alarmId: al.id,
           title: al.label,
-          time: al.time
+          time: al.time,
+          rotative: Boolean(al.rotative)
         });
+        return;
       } catch (e) {}
     }
+    setRingingAlarm(al);
   };
 
   const testFloatingHydrationNotification = async () => {
@@ -14043,9 +14076,11 @@ export default function App() {
                 <div className="w-24 h-24 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mb-6 animate-bounce">
                   <BellRing className="w-12 h-12 text-emerald-400" />
                 </div>
-                <span className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2">
-                  SEMANA {state.currentRotationWeek}
-                </span>
+                {ringingAlarm.rotative && (
+                  <span className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2">
+                    SEMANA {state.currentRotationWeek}
+                  </span>
+                )}
               </>
             )}
 
@@ -16017,38 +16052,129 @@ export default function App() {
 
                     {/* Quick Manual Adjustment */}
                     <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-extrabold text-zinc-100">
-                          Adicionar passos manualmente
-                        </h4>
-                        <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">
-                          Some caminhadas feitas sem o celular no bolso
-                        </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-extrabold text-zinc-100">
+                            Adicionar passos manualmente
+                          </h4>
+                          <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">
+                            Some caminhadas feitas sem o celular no bolso
+                          </p>
+                        </div>
+                        <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setStepsManualMode('steps')}
+                            className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
+                              stepsManualMode === 'steps'
+                                ? 'bg-emerald-500 text-zinc-950'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            )}
+                          >
+                            Passos
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStepsManualMode('km')}
+                            className={'px-2.5 py-1 rounded-lg text-[11px] font-bold transition ' + (
+                              stepsManualMode === 'km'
+                                ? 'bg-emerald-500 text-zinc-950'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            )}
+                          >
+                            km
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={stepsManualAddDraft}
-                          onChange={(e) =>
-                            setStepsManualAddDraft(e.target.value.replace(/\D/g, '').slice(0, 6))
-                          }
-                          placeholder="Quantidade de passos"
-                          className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const v = Number(stepsManualAddDraft) || 0;
-                            if (v > 0) handleAdjustManualSteps(v);
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap shrink-0 transition"
-                        >
-                          Adicionar
-                        </button>
-                      </div>
+                      {stepsManualMode === 'km' ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              maxLength={6}
+                              value={stepsManualKmDraft}
+                              onChange={(e) => {
+                                const clean = e.target.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+                                const parts = clean.split('.');
+                                const formatted = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : clean;
+                                setStepsManualKmDraft(formatted.slice(0, 6));
+                              }}
+                              placeholder="Distância em km"
+                              className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const kmVal = parseFloat(stepsManualKmDraft) || 0;
+                                const avgVal = Math.max(500, Math.min(3000, Number(stepsPerKmAvgDraft) || 1300));
+                                const computedSteps = Math.round(kmVal * avgVal);
+                                if (computedSteps > 0) {
+                                  triggerHaptic(22);
+                                  handleAdjustManualSteps(computedSteps);
+                                }
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap shrink-0 transition"
+                            >
+                              Adicionar
+                            </button>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                            <span>
+                              Estimativa:{' '}
+                              <strong className="text-emerald-300 tabular-nums">
+                                {Math.round((parseFloat(stepsManualKmDraft) || 0) * Math.max(500, Math.min(3000, Number(stepsPerKmAvgDraft) || 1300))).toLocaleString('pt-BR')} passos
+                              </strong>
+                            </span>
+                            <label className="flex items-center gap-1.5">
+                              <span>Média/km:</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={4}
+                                value={stepsPerKmAvgDraft}
+                                onChange={(e) => {
+                                  const raw = e.target.value.replace(/\D/g, '').slice(0, 4);
+                                  setStepsPerKmAvgDraft(raw);
+                                  const num = Number(raw);
+                                  if (num >= 500 && num <= 3000) {
+                                    try { localStorage.setItem('apexpulse_steps_per_km_v1', String(num)); } catch {}
+                                  }
+                                }}
+                                className="w-16 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-lg px-2 py-1 text-[11px] font-bold text-zinc-100 text-right tabular-nums focus:outline-none"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={stepsManualAddDraft}
+                            onChange={(e) =>
+                              setStepsManualAddDraft(e.target.value.replace(/\D/g, '').slice(0, 6))
+                            }
+                            placeholder="Quantidade de passos"
+                            className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = Number(stepsManualAddDraft) || 0;
+                              if (v > 0) {
+                                triggerHaptic(22);
+                                handleAdjustManualSteps(v);
+                              }
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap shrink-0 transition"
+                          >
+                            Adicionar
+                          </button>
+                        </div>
+                      )}
                     </section>
                   </>
                 )}
@@ -27193,9 +27319,15 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       if (restSeconds === 0) {
+                        triggerHaptic(28);
                         setRestSeconds(restDuration);
                         setRestActive(true);
                       } else {
+                        if (restActive) {
+                          triggerHaptic([18, 35, 18]);
+                        } else {
+                          triggerHaptic(28);
+                        }
                         setRestActive((prev) => !prev);
                       }
                     }}
@@ -27221,6 +27353,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      triggerHaptic([24, 40, 24]);
                       setRestActive(false);
                       setRestSeconds(restDuration);
                     }}
@@ -27258,7 +27391,7 @@ export default function App() {
                 <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-zinc-300">
-                      Ajustar tempo atual (s)
+                      Ajustar tempo atual
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -27913,12 +28046,14 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         if (swRunning) {
+                          triggerHaptic([18, 35, 18]);
                           const curElapsed = Date.now() - swStartedAt;
                           setSwElapsedMs(curElapsed);
                           setSwRunning(false);
                           setSwStartedAt(null);
                           syncStopwatchSystemNotification(false, curElapsed);
                         } else {
+                          triggerHaptic(28);
                           setSwStartedAt(Date.now() - swElapsedMs);
                           setSwRunning(true);
                           syncStopwatchSystemNotification(true, swElapsedMs);
@@ -27938,6 +28073,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         if (swRunning) {
+                          triggerHaptic(18);
                           const prevTotal = swLaps.length > 0 ? swLaps[0].totalMs : 0;
                           setSwLaps((prev) => [
                             {
@@ -27949,6 +28085,7 @@ export default function App() {
                             ...prev
                           ]);
                         } else {
+                          triggerHaptic([24, 40, 24]);
                           setSwRunning(false);
                           setSwStartedAt(null);
                           setSwElapsedMs(0);
@@ -28125,12 +28262,14 @@ export default function App() {
                       type="button"
                       onClick={() => {
                                 if (cdRunning) {
+                          triggerHaptic([18, 35, 18]);
                           const pausedRem = Math.max(0, cdEndsAt - Date.now());
                           setCdRemainingMs(pausedRem);
                           setCdRunning(false);
                           setCdEndsAt(null);
                           syncCountdownSystemNotifications(false, null, pausedRem, cdDurationSec);
                         } else {
+                          triggerHaptic(28);
                           getOrUnlockFxAudioCtx();
                           const startFrom = cdRemainingMs > 0 ? cdRemainingMs : cdDurationSec * 1000;
                           const targetEnd = Date.now() + startFrom;
@@ -28153,6 +28292,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
+                        triggerHaptic([24, 40, 24]);
                         setCdRunning(false);
                         setCdEndsAt(null);
                         setCdRemainingMs(cdDurationSec * 1000);
@@ -28507,7 +28647,7 @@ export default function App() {
                         ) : (
                           <div className="flex items-center justify-between gap-3 pt-1">
                             <span className="text-xs text-zinc-300 leading-snug">
-                              Modo rotativo (Semana A / Semana B)
+                              Semana rotativa
                             </span>
                             <button
                               type="button"
