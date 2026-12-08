@@ -27892,17 +27892,6 @@ export default function App() {
                 </div>
               );
             })() : (
-                  <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 text-center space-y-2">
-                    <History className="w-7 h-7 text-zinc-500 mx-auto" />
-                    <p className="text-sm font-bold text-zinc-200">Nenhum treino concluído ainda</p>
-                    <p className="text-xs text-zinc-400">
-                      Inicie um treino e toque em TERMINAR para registrar seu histórico, volume e PRs.
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -27950,7 +27939,6 @@ export default function App() {
                     )}
                   >
                     {restActive ? (
-                      <>
                         <Pause className="w-4 h-4" />
                         <span>Pausar</span>
                       </>
@@ -28594,9 +28582,7 @@ export default function App() {
                 </div>
             )}
           </div>
-        )}
-
-        {activeTab === 'alarms' && (
+        ))}activeTab === 'alarms' && (
           <>
             <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-900/90 border border-zinc-800 rounded-2xl">
               {[
