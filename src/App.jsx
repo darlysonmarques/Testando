@@ -1447,6 +1447,9 @@ const DEFAULT_STATE = {
   workoutCount: 0,
   exerciseHistory: {},
   workoutLogs: [],
+  cardioLogs: [],
+  activeCardioSession: null,
+  adjustCalorieWithActiveBurn: false,
   userExercises: [],
   routines: [],
   selectedRoutineId: null,
@@ -4428,7 +4431,15 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('today');
-  const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'history'
+  const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'cardio' | 'history'
+  const [cardioTypeDraft, setCardioTypeDraft] = useState('Corrida');
+  const [cardioIntensityDraft, setCardioIntensityDraft] = useState('Moderado');
+  const [cardioDurationMinDraft, setCardioDurationMinDraft] = useState('30');
+  const [cardioDistanceKmDraft, setCardioDistanceKmDraft] = useState('4.5');
+  const [cardioCustomKcalDraft, setCardioCustomKcalDraft] = useState('');
+  const [showCardioFormCard, setShowCardioFormCard] = useState(true);
+  const [showCardioHistoryCard, setShowCardioHistoryCard] = useState(true);
+  const [cardioLiveNowTs, setCardioLiveNowTs] = useState(() => Date.now());
   const [activeSession, setActiveSession] = useState(null);
   const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
   const [showSessionSetLegend, setShowSessionSetLegend] = useState(false);
@@ -9802,6 +9813,19 @@ export default function App() {
 
     const handleSensorDelta = (delta) => {
       if (!delta || delta <= 0) return;
+      if (state.activeCardioSession && state.activeCardioSession.active) {
+        setState((prev) => {
+          if (!prev.activeCardioSession || !prev.activeCardioSession.active) return prev;
+          return {
+            ...prev,
+            activeCardioSession: {
+              ...prev.activeCardioSession,
+              ignoredStepsDuringSession: (Number(prev.activeCardioSession.ignoredStepsDuringSession) || 0) + delta
+            }
+          };
+        });
+        return;
+      }
       const todayKey = getTodayKey();
       setState((prev) => {
         const isSameDay = prev.lastStepDate === todayKey;
@@ -9864,7 +9888,15 @@ export default function App() {
         const uncountedDelta = Math.max(0, rawDelta - alreadyCountedLive);
         liveDetectorSinceSync = Math.max(0, liveDetectorSinceSync - alreadyCountedLive);
 
-        const nextSteps = Math.max(currentDaySteps + uncountedDelta, nativeToday);
+        const isCardioPausedNow = Boolean(prev.activeCardioSession && prev.activeCardioSession.active);
+        const effectiveDelta = isCardioPausedNow ? 0 : uncountedDelta;
+        const nextIgnoredSteps = isCardioPausedNow
+          ? (Number(prev.activeCardioSession.ignoredStepsDuringSession) || 0) + uncountedDelta
+          : (Number(prev.activeCardioSession?.ignoredStepsDuringSession) || 0);
+
+        const nextSteps = isCardioPausedNow
+          ? currentDaySteps
+          : Math.max(currentDaySteps + effectiveDelta, nativeToday);
         if (nextSteps > currentDaySteps && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
           setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
         }
@@ -9902,6 +9934,7 @@ export default function App() {
         }
 
         if (
+          !isCardioPausedNow &&
           !histChanged &&
           prev.steps === nextSteps &&
           prev.lastStepDate === todayKey &&
@@ -9917,7 +9950,10 @@ export default function App() {
           lastStepDate: todayKey,
           lastSensorStepTotal: nextHwTotal,
           sensorActive: true,
-          stepsHistory: nextHist
+          stepsHistory: nextHist,
+          activeCardioSession: isCardioPausedNow
+            ? { ...prev.activeCardioSession, ignoredStepsDuringSession: nextIgnoredSteps }
+            : prev.activeCardioSession
         };
       });
     };
@@ -10647,13 +10683,56 @@ export default function App() {
     }));
   };
 
+  // Cárdio (8 modalidades)
+  const CARDIO_MODALITIES = [
+    { id: 'Corrida', label: 'Corrida', hasDistance: true, met: { Leve: 7.0, Moderado: 9.8, Intenso: 11.8 } },
+    { id: 'Ciclismo', label: 'Ciclismo', hasDistance: true, met: { Leve: 5.8, Moderado: 8.0, Intenso: 10.5 } },
+    { id: 'Bicicleta ergométrica', label: 'Bicicleta ergométrica', hasDistance: true, met: { Leve: 5.0, Moderado: 7.2, Intenso: 9.5 } },
+    { id: 'Esteira', label: 'Esteira', hasDistance: true, met: { Leve: 6.5, Moderado: 9.0, Intenso: 11.2 } },
+    { id: 'Pular corda', label: 'Pular corda', hasDistance: false, met: { Leve: 8.0, Moderado: 10.5, Intenso: 12.5 } },
+    { id: 'HIIT', label: 'HIIT', hasDistance: false, met: { Leve: 7.5, Moderado: 10.0, Intenso: 12.8 } },
+    { id: 'Natação', label: 'Natação', hasDistance: true, met: { Leve: 6.0, Moderado: 8.3, Intenso: 10.2 } },
+    { id: 'Futebol', label: 'Futebol', hasDistance: false, met: { Leve: 6.5, Moderado: 8.8, Intenso: 10.8 } }
+  ];
+
+  const estimateCardioCalories = ({ modalityId, intensity, durationMin, weightKg }) => {
+    const mod = CARDIO_MODALITIES.find((m) => m.id === modalityId) || CARDIO_MODALITIES[0];
+    const metVal = (mod.met && mod.met[intensity]) || 8.0;
+    const w = Math.max(35, Math.min(220, parseFloat(weightKg) || 70));
+    const mins = Math.max(0, Number(durationMin) || 0);
+    return Math.round(metVal * w * (mins / 60));
+  };
+
+  useEffect(() => {
+    if (!state.activeCardioSession || !state.activeCardioSession.active) return;
+    const iv = setInterval(() => {
+      setCardioLiveNowTs(Date.now());
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [state.activeCardioSession?.active]);
+
+  const todayKeyForCardio = getTodayKey();
+  const safeCardioLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
+  const todayCardioLogs = safeCardioLogs.filter((c) => c && c.dateKey === todayKeyForCardio);
+  const todayCardioMinutes = todayCardioLogs.reduce((acc, c) => acc + (Number(c.durationMin) || 0), 0);
+  const todayCardioDistanceKm = todayCardioLogs.reduce((acc, c) => acc + (Number(c.distanceKm) || 0), 0);
+  const todayCardioBurnKcal = todayCardioLogs.reduce((acc, c) => acc + (Number(c.kcal) || 0), 0);
+
+  const BASELINE_DAILY_STEPS = 5000;
+  const extraStepsToday = Math.max(0, (Number(state.steps) || 0) - BASELINE_DAILY_STEPS);
+  const todayStepsBonusKcal = Math.round(extraStepsToday * 0.038);
+  const activeBurnBonusKcal = state.adjustCalorieWithActiveBurn
+    ? todayCardioBurnKcal + todayStepsBonusKcal
+    : 0;
+
   // Calorias
   const todayCalorieLogs = state.calorieDate === getTodayKey() ? state.calorieLogs : [];
   const totalCaloriesToday = todayCalorieLogs.reduce(
     (acc, item) => acc + (Number(item.kcal) || 0),
     0
   );
-  const calorieGoalSafe = Math.max(1, Number(state.calorieGoal) || 2200);
+  const baseCalorieGoalSafe = Math.max(1, Number(state.calorieGoal) || 2200);
+  const calorieGoalSafe = baseCalorieGoalSafe + activeBurnBonusKcal;
   const caloriePercent = Math.min(100, Math.round((totalCaloriesToday / calorieGoalSafe) * 100));
   const remainingCalories = Math.max(0, calorieGoalSafe - totalCaloriesToday);
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
@@ -19623,7 +19702,7 @@ export default function App() {
                 <div>
                   <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
                   <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
-                    {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(state.calorieGoal)}
+                    {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(calorieGoalSafe)}
                   </p>
                 </div>
 
@@ -24738,7 +24817,7 @@ export default function App() {
           <div className="space-y-5">
             {/* Seletor rápido no topo para alternar entre Calorias e Água */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-3 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('calories')}
@@ -24778,7 +24857,7 @@ export default function App() {
                 >
                   <span className="block text-[10px] text-zinc-400">Calorias hoje</span>
                   <strong className="font-bold text-zinc-100">
-                    {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(state.calorieGoal)}
+                    {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(calorieGoalSafe)}
                   </strong>
                 </button>
 
@@ -24820,6 +24899,54 @@ export default function App() {
               </div>
 
               {renderPhaseTargetsAndActivityBlock()}
+
+              <div className="pt-2 border-t border-zinc-800/80 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-zinc-200 block">
+                      Ajustar meta com cárdio e passos extras
+                    </span>
+                    <span className="text-[10px] text-zinc-400 block leading-snug">
+                      Meta base ({formatKcalLabel(baseCalorieGoalSafe)}) + bônus ativo sem dupla contagem
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(state.adjustCalorieWithActiveBurn)}
+                    onClick={() => {
+                      triggerHaptic(20);
+                      setState((prev) => ({
+                        ...prev,
+                        adjustCalorieWithActiveBurn: !prev.adjustCalorieWithActiveBurn
+                      }));
+                    }}
+                    className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
+                      state.adjustCalorieWithActiveBurn ? 'bg-emerald-500' : 'bg-zinc-800'
+                    )}
+                  >
+                    <span
+                      className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
+                        state.adjustCalorieWithActiveBurn ? 'translate-x-4' : 'translate-x-0'
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {state.adjustCalorieWithActiveBurn && (
+                  <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                    <span className="text-zinc-400">
+                      Base: <strong className="text-zinc-200">{baseCalorieGoalSafe} kcal</strong>
+                    </span>
+                    <span className="text-emerald-400">
+                      Cárdio: <strong>+{todayCardioBurnKcal} kcal</strong>
+                    </span>
+                    <span className="text-sky-400">
+                      Passos extras: <strong>+{todayStepsBonusKcal} kcal</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
             </section>
 
             {(() => {
@@ -24954,7 +25081,7 @@ export default function App() {
                           kcal
                         </span>
                         <span className="text-[10px] text-zinc-400 mt-1 tabular-nums leading-none">
-                          de {formatKcalLabel(state.calorieGoal)}
+                          de {formatKcalLabel(calorieGoalSafe)}
                         </span>
                       </div>
                     </div>
@@ -26918,26 +27045,39 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setWorkoutSubTab('workout')}
-                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  className={'py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ' + (
                     workoutSubTab === 'workout'
                       ? 'bg-emerald-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Dumbbell className="w-4 h-4" />
+                  <Dumbbell className="w-4 h-4 shrink-0" />
                   <span>Treino</span>
                 </button>
 
                 <button
                   type="button"
+                  onClick={() => setWorkoutSubTab('cardio')}
+                  className={'py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ' + (
+                    workoutSubTab === 'cardio'
+                      ? 'bg-amber-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Flame className="w-4 h-4 shrink-0" />
+                  <span>Cárdio</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setWorkoutSubTab('history')}
-                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
+                  className={'py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ' + (
                     workoutSubTab === 'history'
                       ? 'bg-violet-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <History className="w-4 h-4" />
+                  <History className="w-4 h-4 shrink-0" />
                   <span>Histórico</span>
                 </button>
               </div>
@@ -26975,7 +27115,409 @@ export default function App() {
               </div>
             </section>
 
-            {workoutSubTab === 'history' ? (
+            {workoutSubTab === 'cardio' ? (() => {
+              const selectedModalityObj =
+                CARDIO_MODALITIES.find((m) => m.id === cardioTypeDraft) || CARDIO_MODALITIES[0];
+              const durVal = Math.max(1, Math.min(600, parseInt(cardioDurationMinDraft, 10) || 0));
+              const distVal = selectedModalityObj.hasDistance
+                ? Math.max(0, Math.min(300, parseFloat(cardioDistanceKmDraft) || 0))
+                : 0;
+              const autoEstKcal = estimateCardioCalories({
+                modalityId: selectedModalityObj.id,
+                intensity: cardioIntensityDraft,
+                durationMin: durVal,
+                weightKg: state.profile?.weight
+              });
+              const finalKcalPreview =
+                cardioCustomKcalDraft.trim() !== ''
+                  ? Math.max(0, Math.round(Number(cardioCustomKcalDraft) || 0))
+                  : autoEstKcal;
+              const liveSession = state.activeCardioSession && state.activeCardioSession.active
+                ? state.activeCardioSession
+                : null;
+              const liveElapsedSec = liveSession
+                ? Math.max(0, Math.floor((cardioLiveNowTs - Number(liveSession.startedAt || cardioLiveNowTs)) / 1000))
+                : 0;
+
+              const startLiveCardioSession = () => {
+                triggerHaptic(28);
+                const nowTs = Date.now();
+                setCardioLiveNowTs(nowTs);
+                setState((prev) => ({
+                  ...prev,
+                  activeCardioSession: {
+                    active: true,
+                    modality: selectedModalityObj.id,
+                    intensity: cardioIntensityDraft,
+                    startedAt: nowTs,
+                    ignoredStepsDuringSession: 0
+                  }
+                }));
+                triggerToast('Cárdio iniciado • Contagem automática de passos pausada');
+              };
+
+              const finishLiveCardioSession = () => {
+                if (!liveSession) return;
+                triggerHaptic([24, 40, 24]);
+                const elapsedMins = Math.max(1, Math.round(liveElapsedSec / 60));
+                const modForSession = liveSession.modality || selectedModalityObj.id;
+                const intForSession = liveSession.intensity || cardioIntensityDraft;
+                const estKcal = estimateCardioCalories({
+                  modalityId: modForSession,
+                  intensity: intForSession,
+                  durationMin: elapsedMins,
+                  weightKg: state.profile?.weight
+                });
+                const newEntry = {
+                  id: 'cardio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                  dateKey: getTodayKey(),
+                  createdAt: Date.now(),
+                  modality: modForSession,
+                  intensity: intForSession,
+                  durationMin: elapsedMins,
+                  distanceKm: 0,
+                  kcal: estKcal,
+                  ignoredSteps: Number(liveSession.ignoredStepsDuringSession) || 0
+                };
+                setState((prev) => ({
+                  ...prev,
+                  cardioLogs: [newEntry, ...(Array.isArray(prev.cardioLogs) ? prev.cardioLogs : [])],
+                  activeCardioSession: null
+                }));
+                addXp(35, 'Sessão de cárdio concluída');
+                triggerToast(`Cárdio salvo (${elapsedMins} min • ~${estKcal} kcal) • Passos reativados`);
+              };
+
+              const saveManualCardioEntry = () => {
+                if (durVal <= 0) {
+                  triggerToast('Informe a duração em minutos');
+                  return;
+                }
+                triggerHaptic(24);
+                const newEntry = {
+                  id: 'cardio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                  dateKey: getTodayKey(),
+                  createdAt: Date.now(),
+                  modality: selectedModalityObj.id,
+                  intensity: cardioIntensityDraft,
+                  durationMin: durVal,
+                  distanceKm: selectedModalityObj.hasDistance ? Math.round(distVal * 100) / 100 : 0,
+                  kcal: finalKcalPreview,
+                  ignoredSteps: 0
+                };
+                setState((prev) => ({
+                  ...prev,
+                  cardioLogs: [newEntry, ...(Array.isArray(prev.cardioLogs) ? prev.cardioLogs : [])]
+                }));
+                setCardioCustomKcalDraft('');
+                addXp(35, 'Cárdio registrado');
+                triggerToast(`Cárdio salvo (~${finalKcalPreview} kcal)`);
+              };
+
+              return (
+                <div className="space-y-4">
+                  {/* Resumo do dia */}
+                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold block">
+                          Condicionamento • Hoje
+                        </span>
+                        <h3 className="text-sm font-extrabold text-zinc-100">
+                          {todayCardioMinutes} min • ~{todayCardioBurnKcal} kcal
+                        </h3>
+                      </div>
+                      <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 tabular-nums">
+                        {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
+                        {todayCardioDistanceKm > 0 ? ` • ${todayCardioDistanceKm.toFixed(1)} km` : ''}
+                      </span>
+                    </div>
+
+                    {liveSession ? (
+                      <div className="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 block">
+                              Em andamento • Passos automáticos pausados
+                            </span>
+                            <strong className="text-sm font-bold text-zinc-100">
+                              {liveSession.modality} ({liveSession.intensity})
+                            </strong>
+                          </div>
+                          <span className="text-xl font-extrabold tabular-nums text-amber-300">
+                            {String(Math.floor(liveElapsedSec / 60)).padStart(2, '0')}:
+                            {String(liveElapsedSec % 60).padStart(2, '0')}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-300 leading-snug">
+                          A soma automática da aba Passos está suspensa durante este cárdio para evitar dupla contagem de calorias.
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={finishLiveCardioSession}
+                            className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                          >
+                            Concluir e salvar cárdio
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              triggerHaptic([18, 35, 18]);
+                              setState((prev) => ({ ...prev, activeCardioSession: null }));
+                              triggerToast('Sessão cancelada • Passos reativados');
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 font-bold text-xs"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3">
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-zinc-200 block">
+                            Iniciar sessão ao vivo
+                          </span>
+                          <span className="text-[11px] text-zinc-400 block leading-snug">
+                            Pausa o contador de passos automaticamente enquanto você treina
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={startLiveCardioSession}
+                          className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs whitespace-nowrap shrink-0 transition active:scale-95"
+                        >
+                          Iniciar agora
+                        </button>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Card recolhível: Registrar cárdio */}
+                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowCardioFormCard((prev) => !prev)}
+                      className="w-full flex items-center justify-between gap-2 text-left"
+                    >
+                      <div>
+                        <h4 className="text-xs font-extrabold text-zinc-100">
+                          Registrar sessão de cárdio
+                        </h4>
+                        <p className="text-[11px] text-zinc-400">
+                          Escolha modalidade, intensidade, tempo e calorias estimadas
+                        </p>
+                      </div>
+                      <ChevronDown
+                        className={'w-4 h-4 text-zinc-400 transition-transform ' + (
+                          showCardioFormCard ? 'rotate-180' : ''
+                        )}
+                      />
+                    </button>
+
+                    {showCardioFormCard && (
+                      <div className="space-y-3 pt-1">
+                        <div>
+                          <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">
+                            Modalidade
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {CARDIO_MODALITIES.map((mod) => {
+                              const active = cardioTypeDraft === mod.id;
+                              return (
+                                <button
+                                  key={mod.id}
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHaptic(14);
+                                    setCardioTypeDraft(mod.id);
+                                  }}
+                                  className={'px-3 py-2 rounded-xl border text-left text-xs font-bold transition ' + (
+                                    active
+                                      ? 'bg-amber-400/15 border-amber-400/50 text-amber-200'
+                                      : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                  )}
+                                >
+                                  {mod.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">
+                            Nível de intensidade
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                            {['Leve', 'Moderado', 'Intenso'].map((lvl) => (
+                              <button
+                                key={lvl}
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic(14);
+                                  setCardioIntensityDraft(lvl);
+                                }}
+                                className={'py-1.5 rounded-lg text-xs font-bold transition ' + (
+                                  cardioIntensityDraft === lvl
+                                    ? 'bg-emerald-500 text-zinc-950'
+                                    : 'text-zinc-400 hover:text-zinc-200'
+                                )}
+                              >
+                                {lvl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className={'grid gap-2 ' + (selectedModalityObj.hasDistance ? 'grid-cols-2' : 'grid-cols-1')}>
+                          <div>
+                            <label className="text-[11px] font-semibold text-zinc-400 block mb-1">
+                              Duração (min)
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={3}
+                              value={cardioDurationMinDraft}
+                              onChange={(e) =>
+                                setCardioDurationMinDraft(e.target.value.replace(/\D/g, '').slice(0, 3))
+                              }
+                              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-amber-400/50"
+                            />
+                          </div>
+
+                          {selectedModalityObj.hasDistance && (
+                            <div>
+                              <label className="text-[11px] font-semibold text-zinc-400 block mb-1">
+                                Distância (km)
+                              </label>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                maxLength={6}
+                                value={cardioDistanceKmDraft}
+                                onChange={(e) => {
+                                  const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
+                                  const parts = raw.split('.');
+                                  const clean = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : raw;
+                                  setCardioDistanceKmDraft(clean.slice(0, 6));
+                                }}
+                                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-amber-400/50"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
+                              Calorias gastas (estimativa)
+                            </span>
+                            <strong className="text-sm font-extrabold text-amber-300 tabular-nums">
+                              ~{finalKcalPreview} kcal
+                            </strong>
+                          </div>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={4}
+                            value={cardioCustomKcalDraft}
+                            onChange={(e) =>
+                              setCardioCustomKcalDraft(e.target.value.replace(/\D/g, '').slice(0, 4))
+                            }
+                            placeholder={`Auto (${autoEstKcal})`}
+                            className="w-28 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-zinc-100 tabular-nums text-right focus:outline-none focus:border-amber-400/50"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={saveManualCardioEntry}
+                          className="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                        >
+                          Salvar sessão de cárdio
+                        </button>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Card recolhível: Histórico de cárdio */}
+                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowCardioHistoryCard((prev) => !prev)}
+                      className="w-full flex items-center justify-between gap-2 text-left"
+                    >
+                      <div>
+                        <h4 className="text-xs font-extrabold text-zinc-100">
+                          Sessões registradas ({safeCardioLogs.length})
+                        </h4>
+                        <p className="text-[11px] text-zinc-400">
+                          Histórico recente de cárdio
+                        </p>
+                      </div>
+                      <ChevronDown
+                        className={'w-4 h-4 text-zinc-400 transition-transform ' + (
+                          showCardioHistoryCard ? 'rotate-180' : ''
+                        )}
+                      />
+                    </button>
+
+                    {showCardioHistoryCard && (
+                      safeCardioLogs.length === 0 ? (
+                        <p className="text-xs text-zinc-500 py-2">
+                          Nenhuma sessão de cárdio registrada ainda.
+                        </p>
+                      ) : (
+                        <div className="space-y-2 pt-1">
+                          {safeCardioLogs.slice(0, 20).map((item) => (
+                            <div
+                              key={item.id}
+                              className="bg-zinc-950 border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <strong className="text-xs font-bold text-zinc-100">
+                                    {item.modality}
+                                  </strong>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
+                                    {item.intensity}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5">
+                                  {item.durationMin} min
+                                  {Number(item.distanceKm) > 0 ? ` • ${Number(item.distanceKm).toFixed(1)} km` : ''}
+                                  {' • '}~{item.kcal} kcal
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic(18);
+                                  setState((prev) => ({
+                                    ...prev,
+                                    cardioLogs: (Array.isArray(prev.cardioLogs) ? prev.cardioLogs : []).filter(
+                                      (c) => c.id !== item.id
+                                    )
+                                  }));
+                                  triggerToast('Registro de cárdio removido');
+                                }}
+                                className="p-2 rounded-xl text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 transition"
+                                title="Remover registro"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    )}
+                  </section>
+                </div>
+              );
+            })() : workoutSubTab === 'history' ? (
               <div className="space-y-4">
                 {(state.workoutLogs || []).length >= 2 && (() => {
                   const logs = state.workoutLogs || [];
@@ -29555,7 +30097,7 @@ export default function App() {
                   <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
                   {!showBiometricsSection && (
                     <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">
-                      {state.profile.age} anos • {state.profile.weight} kg • IMC {bmi} • {formatKcalLabel(state.calorieGoal)}
+                      {state.profile.age} anos • {state.profile.weight} kg • IMC {bmi} • {formatKcalLabel(calorieGoalSafe)}
                     </p>
                   )}
                 </div>
@@ -30027,7 +30569,7 @@ export default function App() {
                   </div>
                 </div>
                 <p className="text-[10px] text-zinc-500 leading-relaxed pt-0.5">
-                  Meta atual ({formatKcalLabel(state.calorieGoal)}) na faixa de{' '}
+                  Meta atual ({formatKcalLabel(calorieGoalSafe)}) na faixa de{' '}
                   <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para {state.profile.weight} kg.
                 </p>
               </div>
