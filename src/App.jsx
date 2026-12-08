@@ -8866,21 +8866,141 @@ export default function App() {
   const inferNotificationMeta = (msgText) => {
     const low = String(msgText || '').toLowerCase();
     if (low.includes('alarme') || low.includes('despertador') || low.includes('soneca')) {
-      return { category: 'alarm', label: 'Alarmes', targetTab: 'alarms' };
+      return { category: 'alarm', label: 'Alarmes', targetTab: 'alarms', targetRoute: 'alarms' };
     }
     if (low.includes('jejum')) {
-      return { category: 'fasting', label: 'Jejum', targetTab: 'nutrition' };
+      return { category: 'fasting', label: 'Jejum', targetTab: 'nutrition', targetRoute: 'fasting' };
     }
-    if (low.includes('água') || low.includes('hidrat') || low.includes('refeição') || low.includes('alimento') || low.includes('kcal')) {
-      return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition' };
+    if (low.includes('água') || low.includes('hidrat') || low.includes('bebida')) {
+      return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition', targetRoute: 'water' };
     }
-    if (low.includes('treino') || low.includes('descanso') || low.includes('série') || low.includes('exercício')) {
-      return { category: 'workout', label: 'Treino', targetTab: 'workout' };
+    if (low.includes('refeição') || low.includes('alimento') || low.includes('kcal') || low.includes('caloria') || low.includes('macro') || low.includes('dieta')) {
+      return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition', targetRoute: 'calories' };
     }
-    if (low.includes('autocuidado') || low.includes('rotina') || low.includes('tarefa') || low.includes('finanç')) {
-      return { category: 'today', label: 'Hoje', targetTab: 'today' };
+    if (low.includes('treino') || low.includes('descanso') || low.includes('série') || low.includes('exercício') || low.includes('carga') || low.includes('rir')) {
+      return { category: 'workout', label: 'Treino', targetTab: 'workout', targetRoute: 'workout' };
     }
-    return { category: 'system', label: 'Sistema', targetTab: 'today' };
+    if (low.includes('sono') || low.includes('noite') || low.includes('dormi') || low.includes('acord')) {
+      return { category: 'today', label: 'Sono', targetTab: 'today', targetRoute: 'sleep' };
+    }
+    if (low.includes('diário') || low.includes('marco importante')) {
+      return { category: 'today', label: 'Diário', targetTab: 'today', targetRoute: 'diary' };
+    }
+    if (low.includes('áudio') || low.includes('gravação') || low.includes('microfone')) {
+      return { category: 'today', label: 'Áudio', targetTab: 'today', targetRoute: 'audio' };
+    }
+    if (low.includes('nota')) {
+      return { category: 'today', label: 'Notas', targetTab: 'today', targetRoute: 'notes' };
+    }
+    if (low.includes('tarefa')) {
+      return { category: 'today', label: 'Tarefas', targetTab: 'today', targetRoute: 'tasks' };
+    }
+    if (low.includes('finanç') || low.includes('despesa') || low.includes('receita') || low.includes('assinatura') || low.includes('gasto') || low.includes('transação')) {
+      return { category: 'today', label: 'Finanças', targetTab: 'today', targetRoute: 'finance' };
+    }
+    if (low.includes('autocuidado') || low.includes('skincare') || low.includes('capilar') || low.includes('rotina') || low.includes('produto')) {
+      return { category: 'today', label: 'Autocuidado', targetTab: 'today', targetRoute: 'selfcare' };
+    }
+    if (low.includes('passo')) {
+      return { category: 'today', label: 'Passos', targetTab: 'today', targetRoute: 'steps' };
+    }
+    if (low.includes('som ambiente') || low.includes('ruído')) {
+      return { category: 'today', label: 'Som Ambiente', targetTab: 'today', targetRoute: 'ambient' };
+    }
+    if (low.includes('perfil') || low.includes('backup') || low.includes('permiss') || low.includes('avatar') || low.includes('peso') || low.includes('altura')) {
+      return { category: 'system', label: 'Perfil', targetTab: 'profile', targetRoute: 'profile' };
+    }
+    return { category: 'system', label: 'Sistema', targetTab: 'today', targetRoute: 'today' };
+  };
+
+  const handleOpenNotificationItem = (item) => {
+    if (!item) return;
+    setState((prev) => ({
+      ...prev,
+      notificationsInbox: (Array.isArray(prev.notificationsInbox) ? prev.notificationsInbox : []).map((n) =>
+        n.id === item.id ? { ...n, read: true } : n
+      )
+    }));
+    const inferred = inferNotificationMeta((item.title || '') + ' ' + (item.message || ''));
+    const route = item.targetRoute || inferred.targetRoute || item.targetTab || 'today';
+
+    switch (route) {
+      case 'alarms':
+        setActiveTab('alarms');
+        break;
+      case 'workout':
+        setActiveTab('workout');
+        break;
+      case 'fasting':
+        setActiveTab('nutrition');
+        setNutritionSubTab('calories');
+        setShowFastingPanel(true);
+        break;
+      case 'water':
+        setActiveTab('nutrition');
+        setNutritionSubTab('water');
+        break;
+      case 'calories':
+      case 'nutrition':
+        setActiveTab('nutrition');
+        setNutritionSubTab('calories');
+        break;
+      case 'sleep':
+        setActiveTab('today');
+        setTodaySubTab('overview');
+        setShowSleepPanel(true);
+        break;
+      case 'diary':
+        setActiveTab('today');
+        setTodaySubTab('tasks');
+        setTasksSectionMode('notes');
+        setShowDiaryPanel(true);
+        break;
+      case 'audio':
+        setActiveTab('today');
+        setTodaySubTab('tasks');
+        setTasksSectionMode('audio');
+        break;
+      case 'notes':
+        setActiveTab('today');
+        setTodaySubTab('tasks');
+        setTasksSectionMode('notes');
+        break;
+      case 'tasks':
+        setActiveTab('today');
+        setTodaySubTab('tasks');
+        setTasksSectionMode('tasks');
+        break;
+      case 'finance':
+        setActiveTab('today');
+        setTodaySubTab('finance');
+        break;
+      case 'selfcare':
+        setActiveTab('today');
+        setTodaySubTab('overview');
+        setSelfCareModuleOpen(true);
+        break;
+      case 'steps':
+        setActiveTab('today');
+        setTodaySubTab('overview');
+        setStepsModuleOpen(true);
+        break;
+      case 'ambient':
+        setActiveTab('today');
+        setTodaySubTab('overview');
+        setShowAmbientPanel(true);
+        break;
+      case 'profile':
+        setActiveTab('profile');
+        break;
+      default:
+        setActiveTab(item.targetTab || 'today');
+        if ((item.targetTab || 'today') === 'today') {
+          setTodaySubTab('overview');
+        }
+        break;
+    }
+    setNotificationsCenterOpen(false);
   };
 
   const recordAppNotification = (title, message = '', explicitMeta = null) => {
@@ -8901,6 +9021,7 @@ export default function App() {
         category: meta.category || 'system',
         categoryLabel: meta.label || 'Sistema',
         targetTab: meta.targetTab || 'today',
+        targetRoute: meta.targetRoute || meta.targetTab || 'today',
         createdAt: nowTs,
         read: false
       };
@@ -18297,18 +18418,7 @@ export default function App() {
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => {
-                          setState((prev) => ({
-                            ...prev,
-                            notificationsInbox: (Array.isArray(prev.notificationsInbox) ? prev.notificationsInbox : []).map((n) =>
-                              n.id === item.id ? { ...n, read: true } : n
-                            )
-                          }));
-                          if (item.targetTab) {
-                            setActiveTab(item.targetTab);
-                          }
-                          setNotificationsCenterOpen(false);
-                        }}
+                        onClick={() => handleOpenNotificationItem(item)}
                         className={
                           'w-full text-left p-3 rounded-2xl border transition flex items-start justify-between gap-2.5 ' +
                           (!item.read
@@ -18334,9 +18444,12 @@ export default function App() {
                             </p>
                           )}
                         </div>
-                        <span className="text-[10px] text-zinc-500 tabular-nums whitespace-nowrap shrink-0">
-                          {ddmm} • {hhmm}
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                          <span className="text-[10px] text-zinc-500 tabular-nums whitespace-nowrap">
+                            {ddmm} • {hhmm}
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
+                        </div>
                       </button>
                     );
                   })
