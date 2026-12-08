@@ -235,11 +235,7 @@ public class AlarmActivity extends Activity {
             if (src.getStringExtra("alarm_priority") != null) alarmPriority = src.getStringExtra("alarm_priority");
             if (src.getStringExtra("alarm_title") != null) alarmTitle = src.getStringExtra("alarm_title");
             if (src.getStringExtra("alarm_time") != null) alarmTime = src.getStringExtra("alarm_time");
-            boolean prefRotative = getSharedPreferences("apexpulse_alarm_ids", Context.MODE_PRIVATE)
-                .getBoolean("rotative_" + alarmId, false);
-            alarmRotative = src.hasExtra("alarm_rotative")
-                ? src.getBooleanExtra("alarm_rotative", prefRotative)
-                : prefRotative;
+            alarmRotative = src.getBooleanExtra("alarm_rotative", false) || AlarmForegroundService.activeRotative;
         }
         isMuted = AlarmForegroundService.isMuted;
 
@@ -2265,7 +2261,6 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     boolean rotative = obj.optBoolean("rotative", false);
                     long triggerAt = obj.optLong("triggerAtMillis", 0);
                     if (triggerAt <= System.currentTimeMillis()) continue;
-                    prefs.edit().putBoolean("rotative_" + alarmId, rotative).apply();
 
                     Intent intent = new Intent(ctx, AlarmReceiver.class);
                     intent.putExtra("alarm_id", alarmId);
@@ -3791,7 +3786,7 @@ public class VoiceRecorderService extends Service {
     '    <service android:name=".AlarmForegroundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
     '    <service android:name=".VoiceRecorderService" android:exported="false" android:foregroundServiceType="microphone" />',
     '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
-    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>',
+    '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>
     <service android:name=".StepCounterForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="step_counter_background_tracking" /></service>
     <receiver android:name=".StepBootReceiver" android:exported="true" android:enabled="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>',
     '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apexpulse_file_paths" /></provider>'
