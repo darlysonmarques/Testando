@@ -5042,6 +5042,38 @@ export default function App() {
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [globalSearchCategory, setGlobalSearchCategory] = useState('all');
   const [notificationsCenterOpen, setNotificationsCenterOpen] = useState(false);
+  const [pendingScrollTarget, setPendingScrollTarget] = useState(null);
+
+  useEffect(() => {
+    if (!pendingScrollTarget) return;
+    const target = pendingScrollTarget.target;
+    const runScroll = () => {
+      try {
+        if (target === 'TOP') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (typeof target === 'string') {
+          const el = document.getElementById(target);
+          if (el) {
+            if (target.startsWith('overlay-')) {
+              el.scrollTop = 0;
+            } else {
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+        }
+      } catch {}
+    };
+    const rafId = requestAnimationFrame(() => {
+      setTimeout(runScroll, 90);
+    });
+    const clearId = setTimeout(() => {
+      setPendingScrollTarget(null);
+    }, 320);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(clearId);
+    };
+  }, [pendingScrollTarget]);
   const [notificationsFilter, setNotificationsFilter] = useState('all');
   const [showDiaryPanel, setShowDiaryPanel] = useState(false);
   const [diarySubTab, setDiarySubTab] = useState('today'); // 'today' | 'milestones' | 'timeline' | 'retrospective'
@@ -8924,6 +8956,10 @@ export default function App() {
     const inferred = inferNotificationMeta((item.title || '') + ' ' + (item.message || ''));
     const route = item.targetRoute || inferred.targetRoute || item.targetTab || 'today';
 
+    setSelfCareModuleOpen(false);
+    setStepsModuleOpen(false);
+    let scrollTarget = 'TOP';
+
     switch (route) {
       case 'alarms':
         setActiveTab('alarms');
@@ -8935,6 +8971,7 @@ export default function App() {
         setActiveTab('nutrition');
         setNutritionSubTab('calories');
         setShowFastingPanel(true);
+        scrollTarget = 'section-fasting';
         break;
       case 'water':
         setActiveTab('nutrition');
@@ -8949,12 +8986,14 @@ export default function App() {
         setActiveTab('today');
         setTodaySubTab('overview');
         setShowSleepPanel(true);
+        scrollTarget = 'section-sleep';
         break;
       case 'diary':
         setActiveTab('today');
         setTodaySubTab('tasks');
         setTasksSectionMode('notes');
         setShowDiaryPanel(true);
+        scrollTarget = 'section-diary';
         break;
       case 'audio':
         setActiveTab('today');
@@ -8979,16 +9018,19 @@ export default function App() {
         setActiveTab('today');
         setTodaySubTab('overview');
         setSelfCareModuleOpen(true);
+        scrollTarget = 'overlay-selfcare';
         break;
       case 'steps':
         setActiveTab('today');
         setTodaySubTab('overview');
         setStepsModuleOpen(true);
+        scrollTarget = 'overlay-steps';
         break;
       case 'ambient':
         setActiveTab('today');
         setTodaySubTab('overview');
         setShowAmbientPanel(true);
+        scrollTarget = 'section-ambient';
         break;
       case 'profile':
         setActiveTab('profile');
@@ -9001,6 +9043,7 @@ export default function App() {
         break;
     }
     setNotificationsCenterOpen(false);
+    setPendingScrollTarget({ target: scrollTarget, ts: Date.now() });
   };
 
   const recordAppNotification = (title, message = '', explicitMeta = null) => {
@@ -15418,7 +15461,7 @@ export default function App() {
         const ringOffset = ringCirc * (1 - pctDisplay / 100);
 
         return (
-          <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+          <div id="overlay-steps" className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
             <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
@@ -16054,7 +16097,7 @@ export default function App() {
         };
 
         return (
-          <div className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
+          <div id="overlay-selfcare" className="fixed inset-0 z-50 bg-[#09090B] flex flex-col">
             <div className="w-full max-w-md mx-auto h-full flex flex-col bg-[#09090B] sm:border-x sm:border-zinc-900 overflow-hidden">
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
@@ -19289,7 +19332,7 @@ export default function App() {
               const goalHitPct = last30Logs.length > 0 ? Math.round((goalHitCount / last30Logs.length) * 100) : 0;
 
               return (
-                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                <section id="section-sleep" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-10 h-10 rounded-2xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
@@ -19993,7 +20036,7 @@ export default function App() {
             })()}
 
 
-            <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 space-y-4">
+            <section id="section-ambient" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={
@@ -20988,7 +21031,7 @@ export default function App() {
               const retroFasts = fastingDates.filter((dk) => inRetroWindow(dk));
 
               return (
-                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                <section id="section-diary" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shrink-0">
@@ -24908,8 +24951,9 @@ export default function App() {
 
               return (
                 <section
+                  id="section-fasting"
                   ref={fastingCardRef}
-                  className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3"
+                  className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
