@@ -1,5 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Download, Upload, Copy, HardDrive } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import {
   STORAGE_SOFT_LIMIT_BYTES,
   getStorageUsageBytes,
@@ -38,6 +41,31 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       const text = JSON.stringify(payload);
       const stamp = new Date().toISOString().slice(0, 10);
       const fileName = `apexpulse-backup-${stamp}.json`;
+
+      // 0) App Android: grava um arquivo .json real e abre a folha de compartilhar
+      //    (Salvar no Drive, Arquivos, WhatsApp, e-mail...). O WebView não baixa blobs nem compartilha File.
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const written = await Filesystem.writeFile({
+            path: fileName,
+            data: text,
+            directory: Directory.Cache,
+            encoding: Encoding.UTF8
+          });
+          await Share.share({
+            title: 'Backup ApexPulse',
+            text: 'Backup do ApexPulse (' + stamp + ')',
+            url: written.uri,
+            dialogTitle: 'Salvar backup'
+          });
+          triggerToast('Backup exportado');
+          return;
+        } catch (e) {
+          const msg = String((e && e.message) || e || '');
+          if (/cancel/i.test(msg)) return; // usuário fechou a folha de compartilhar
+          console.error('Falha no export nativo, tentando alternativas:', e);
+        }
+      }
 
       // 1) Compartilhar como arquivo (se o WebView suportar)
       try {
