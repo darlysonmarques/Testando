@@ -1,5 +1,5 @@
 import { GamepadIcon } from '../components/icons.jsx';
-import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink, Eye, HelpCircle, Minus, Moon, Plus, RotateCcw, Ruler, Scale, Settings, ShieldCheck, Utensils, X } from 'lucide-react';
+import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink, HelpCircle, Minus, Moon, Plus, RotateCcw, Ruler, Scale, Settings, ShieldCheck, Utensils, X } from 'lucide-react';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
@@ -151,17 +151,6 @@ export default function ProfileTab({ ctx }) {
                     className="hidden"
                   />
                 </div>
-
-                {state.profile.avatarUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAvatarViewer(true)}
-                    className="mt-2.5 px-3 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 hover:text-emerald-300 flex items-center gap-1.5 transition"
-                  >
-                    <Eye className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Ver foto</span>
-                  </button>
-                )}
               </div>
 
               {showAvatarViewer && state.profile.avatarUrl && (
@@ -260,7 +249,7 @@ export default function ProfileTab({ ctx }) {
                   }
                   className="mt-2 text-[11px] text-zinc-400 hover:text-rose-300 transition"
                 >
-                  Remover foto da galeria
+                  Remover foto de perfil
                 </button>
               )}
             </section>

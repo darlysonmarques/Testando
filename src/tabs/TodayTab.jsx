@@ -3706,7 +3706,9 @@ export default function TodayTab({ ctx }) {
               const todayKeyNow = getTodayKey();
               const filteredEntries = monthEntries.filter((it) => {
                 if (financeTypeFilter !== 'all' && it.kind !== financeTypeFilter) return false;
-                if (financePriorityFilter !== 'all' && it.priority !== financePriorityFilter) return false;
+                // Prioridade e status (pago/pendente/vencido) só existem para despesas.
+                if (financePriorityFilter !== 'all' && (it.kind === 'income' || it.priority !== financePriorityFilter)) return false;
+                if (financeStatusFilter !== 'all' && it.kind === 'income') return false;
                 if (financeStatusFilter === 'paid' && !it.paid) return false;
                 if (financeStatusFilter === 'pending' && it.paid) return false;
                 if (financeStatusFilter === 'overdue') {
@@ -3959,7 +3961,7 @@ export default function TodayTab({ ctx }) {
                                     <span className="text-[10px] text-zinc-400 block truncate">
                                       {isExpenseView && tObj ? `${tObj.label} • ` : ''}
                                       {item.dueDate ? `Venc. ${item.dueDate}` : item.date || 'Sem data'}
-                                      {item.paid ? ' • Pago' : ' • Pendente'}
+                                      {isExpenseView ? (item.paid ? ' • Pago' : ' • Pendente') : ''}
                                     </span>
                                   </div>
                                   <span className={'text-xs font-extrabold tabular-nums shrink-0 ' + (isExpenseView ? 'text-rose-300' : 'text-emerald-300')}>
@@ -5009,17 +5011,19 @@ export default function TodayTab({ ctx }) {
                                     <strong className={'text-xs font-extrabold tabular-nums ' + (isInc ? 'text-emerald-300' : 'text-rose-300')}>
                                       {isInc ? '+' : '-'} {formatBRL(item.amount)}
                                     </strong>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleFinancePaid(item.id)}
-                                      className={'px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (
-                                        item.paid
-                                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                          : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                                      )}
-                                    >
-                                      {item.paid ? 'Pago' : 'Pendente'}
-                                    </button>
+                                    {!isInc && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleFinancePaid(item.id)}
+                                        className={'px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ' + (
+                                          item.paid
+                                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                            : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                        )}
+                                      >
+                                        {item.paid ? 'Pago' : 'Pendente'}
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
