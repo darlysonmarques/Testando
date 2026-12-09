@@ -12,7 +12,7 @@ import { computeCalculatedPhaseTargets, estimateDrinkMetrics, estimateMacrosForE
 import { NativeAlarm } from './native.js';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate, getProductAlertInfo, getSelfCareRoutineNotifIds, normalizeSelfCarePeriod, normalizeSelfCareSteps, playSelfCareCompleteSound, playSelfCareStepSound } from './utils/selfcare.js';
 import { buildHydrationTriggerTimestamps, getNextAlarmOccurrence } from './utils/alarms.js';
-import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCategoryMeta, normalizeWorkoutRoutineCategory } from './utils/workout.js';
+import { backfillWorkoutLogDates, buildDefaultSetsFromConfig, createExerciseItem, getCardioLogsForDate, getPlannedRoutinesForDate, getEffectiveWaterGoal, getTrainingDayAdjust, getTrainingDayBonuses, getWorkoutLogsForDate, getWorkoutRoutineCategoryMeta, isRoutineDoneInLogs, isTrainingDay, normalizeRoutineWeekDays, normalizeWorkoutRoutineCategory } from './utils/workout.js';
 import { FinanceCategoryIcon, PriorityEmblemIcon, renderSelfCareProductIcon } from './components/icons.jsx';
 import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
 import ProfileTab from './tabs/ProfileTab.jsx';
@@ -31,7 +31,9 @@ export default function App() {
         const isNewStepDay = parsed.lastStepDate && parsed.lastStepDate !== todayKey;
         const isNewWaterDay = parsed.waterDate && parsed.waterDate !== todayKey;
         const isNewCalorieDay = parsed.calorieDate && parsed.calorieDate !== todayKey;
-        const routines = Array.isArray(parsed.routines) ? parsed.routines : [];
+        const routines = (Array.isArray(parsed.routines) ? parsed.routines : []).map((r) =>
+          r && typeof r === 'object' ? { ...r, weekDays: normalizeRoutineWeekDays(r) } : r
+        );
         const selectedRoutineId = routines.some((r) => r.id === parsed.selectedRoutineId)
           ? parsed.selectedRoutineId
           : routines[0]?.id || null;
@@ -40,7 +42,8 @@ export default function App() {
           parsed.exerciseHistory && typeof parsed.exerciseHistory === 'object'
             ? parsed.exerciseHistory
             : {};
-        const workoutLogs = Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [];
+        // Registros antigos não tinham a data gravada: ela é recuperada uma vez do id e gravada de forma explícita.
+        const workoutLogs = backfillWorkoutLogDates(parsed.workoutLogs);
 
         const restPresets =
           Array.isArray(parsed.restPresets) && parsed.restPresets.length > 0
@@ -120,6 +123,14 @@ export default function App() {
             parsed.selfCareStepLogs && typeof parsed.selfCareStepLogs === 'object'
               ? parsed.selfCareStepLogs
               : {},
+          dayHistory:
+            parsed.dayHistory && typeof parsed.dayHistory === 'object' && !Array.isArray(parsed.dayHistory)
+              ? parsed.dayHistory
+              : {},
+          trainingDayAdjust: {
+            ...DEFAULT_STATE.trainingDayAdjust,
+            ...(parsed.trainingDayAdjust && typeof parsed.trainingDayAdjust === 'object' ? parsed.trainingDayAdjust : {})
+          },
           subscriptionsIncludeInMonth: parsed.subscriptionsIncludeInMonth === undefined ? true : Boolean(parsed.subscriptionsIncludeInMonth),
           waterGoal: clampWaterGoal(parsed.waterGoal ?? DEFAULT_STATE.waterGoal),
           waterDate: todayKey,
@@ -994,6 +1005,7 @@ export default function App() {
   }, [calendarMonthYearPickerOpen]);
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
   const [calendarFilter, setCalendarFilter] = useState('all');
+  const [calendarSummaryOpen, setCalendarSummaryOpen] = useState(true);
   const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
   const [calendarEventTitle, setCalendarEventTitle] = useState('');
   const [calendarEventTime, setCalendarEventTime] = useState('09:00');
@@ -1360,8 +1372,16 @@ export default function App() {
 
           const windowKey = `${getTodayKey(baseDay)}_${String(st.h).padStart(2, '0')}:${String(st.m).padStart(2, '0')}`;
 
+          // Em dia de treino (rotina planejada no dia em que o jejum termina) o jejum é limitado
+          // a fastCapHours, para dar tempo de comer antes do treino.
+          const trainAdj = getTrainingDayAdjust(prev);
+          const capMs = trainAdj.fastCapHours * 3600000;
+          const endsOnTrainingDay =
+            trainAdj.enabled && isTrainingDay(prev, getTodayKey(new Date(endTs)), false);
+          const effEndTs = endsOnTrainingDay && endTs - startTs > capMs ? startTs + capMs : endTs;
+
           // 1. Inside scheduled window: auto-start if not yet started for this window
-          if (nowMs >= startTs && nowMs < endTs) {
+          if (nowMs >= startTs && nowMs < effEndTs) {
             if (!cur.isFasting && cur.autoLastStartKey !== windowKey) {
               return {
                 ...prev,
@@ -1369,7 +1389,7 @@ export default function App() {
                   ...cur,
                   isFasting: true,
                   startedAt: startTs,
-                  targetEndAt: endTs,
+                  targetEndAt: effEndTs,
                   autoLastStartKey: windowKey
                 }
               };
@@ -1377,7 +1397,7 @@ export default function App() {
           }
 
           // 2. Window just ended: auto-complete if active for this scheduled window
-          if (nowMs >= endTs && nowMs - endTs <= 12 * 3600000) {
+          if (nowMs >= effEndTs && nowMs - effEndTs <= 12 * 3600000) {
             if (cur.isFasting && cur.autoLastStartKey === windowKey && cur.autoLastEndKey !== windowKey) {
               const tk = getTodayKey(nowDate);
               const existingDates = Array.isArray(cur.completedDates) ? cur.completedDates : [];
@@ -2679,6 +2699,23 @@ export default function App() {
       candidate.setDate(candidate.getDate() + 1);
     }
     return candidate.getTime();
+  };
+
+  // Aviso na véspera da cobrança de uma assinatura (09:00 do dia anterior ao dia de cobrança).
+  const getSubscriptionNextReminderMillis = (sub, nowMillis = Date.now()) => {
+    if (!sub || sub.active === false || !sub.remindDayBefore) return null;
+    const day = Math.round(Number(sub.billingDay));
+    if (!(day >= 1 && day <= 31)) return null;
+    const now = new Date(nowMillis);
+    for (let off = 0; off < 3; off += 1) {
+      const y = now.getFullYear();
+      const mo = now.getMonth() + off;
+      const dim = new Date(y, mo + 1, 0).getDate();
+      const due = new Date(y, mo, Math.min(day, dim));
+      const trig = new Date(due.getFullYear(), due.getMonth(), due.getDate() - 1, 9, 0, 0, 0);
+      if (trig.getTime() > nowMillis) return trig.getTime();
+    }
+    return null;
   };
 
   const formatFinanceMonthLabel = (ym) => {
@@ -6298,6 +6335,22 @@ export default function App() {
             triggerAtMillis: trigMs
           });
         }
+        const subsForSync = Array.isArray(state.subscriptions) ? state.subscriptions : [];
+        for (const sb of subsForSync) {
+          const trigMs = getSubscriptionNextReminderMillis(sb);
+          if (!trigMs) continue;
+          const numId = 90000 + Math.abs(
+            String(sb.id).split('').reduce((acc, ch) => ((acc * 31) + ch.charCodeAt(0)) % 9000, 0)
+          );
+          scheduledList.push({
+            id: numId,
+            alarmId: 'al_sub_' + sb.id,
+            priority: 'essencial',
+            title: `${String(sb.name || 'Assinatura').trim() || 'Assinatura'} (${formatBRL(sb.amount)}) vence amanhã`,
+            time: '09:00',
+            triggerAtMillis: trigMs
+          });
+        }
         // IDs repetidos viram o mesmo PendingIntent no AlarmManager e um alarme sobrescreve o outro.
         const usedNativeIds = new Set();
         scheduledList.forEach((item) => {
@@ -6316,7 +6369,7 @@ export default function App() {
     };
 
     syncNativeAlarms();
-  }, [state.alarms, state.todos, state.finances?.entries, state.currentRotationWeek]);
+  }, [state.alarms, state.todos, state.finances?.entries, state.subscriptions, state.currentRotationWeek]);
 
   const lastSaveWarnAtRef = useRef(0);
   // Áudios grandes ficam no IndexedDB: recoloca na memória os que estão como referência "idb:..."
@@ -6406,7 +6459,9 @@ export default function App() {
   // Hidratação
   const todayLogs = state.waterDate === getTodayKey() ? state.waterLogs : [];
   const totalWaterMl = todayLogs.reduce((acc, item) => acc + (Number(item.amountMl) || 0), 0);
-  const waterPercent = Math.min(100, Math.round((totalWaterMl / Math.max(1, state.waterGoal)) * 100));
+  const trainingDayToday = getTrainingDayBonuses(state, getTodayKey());
+  const waterGoalEffective = getEffectiveWaterGoal(state, getTodayKey());
+  const waterPercent = Math.min(100, Math.round((totalWaterMl / Math.max(1, waterGoalEffective)) * 100));
   const lastDrinkColor = todayLogs.length > 0 ? todayLogs[0].color : '#38BDF8';
 
   const consumeDrink = ({ name, amountMl, icon, color, sugarG, liquidKcal, caffeineMg }) => {
@@ -6432,7 +6487,8 @@ export default function App() {
       const prevLogs = prev.waterDate === getTodayKey() ? prev.waterLogs : [];
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.amountMl) || 0), 0);
       const nextSum = prevSum + ml;
-      if (prevSum < prev.waterGoal && nextSum >= prev.waterGoal) {
+      const effWaterGoal = getEffectiveWaterGoal(prev, getTodayKey());
+      if (prevSum < effWaterGoal && nextSum >= effWaterGoal) {
         setTimeout(() => addXp(100, 'Meta de hidratação atingida!'), 150);
       }
       return {
@@ -6598,10 +6654,41 @@ export default function App() {
     0
   );
   const baseCalorieGoalSafe = Math.max(1, Number(state.calorieGoal) || 2200);
-  const calorieGoalSafe = baseCalorieGoalSafe + activeBurnBonusKcal;
+  const calorieGoalSafe = baseCalorieGoalSafe + activeBurnBonusKcal + trainingDayToday.kcalBonus;
   const caloriePercent = Math.min(100, Math.round((totalCaloriesToday / calorieGoalSafe) * 100));
   const remainingCalories = Math.max(0, calorieGoalSafe - totalCaloriesToday);
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
+
+  // Água e calorias do dia são zeradas à meia-noite; este resumo preserva cada dia para o calendário.
+  useEffect(() => {
+    const dk = getTodayKey();
+    const snap = {
+      waterMl: Math.round(totalWaterMl),
+      waterGoal: Math.round(waterGoalEffective),
+      kcal: Math.round(totalCaloriesToday),
+      kcalGoal: Math.round(calorieGoalSafe),
+      trainingDay: Boolean(trainingDayToday.active)
+    };
+    setState((prev) => {
+      const cur = prev.dayHistory && typeof prev.dayHistory === 'object' ? prev.dayHistory : {};
+      const old = cur[dk];
+      if (!old && snap.waterMl === 0 && snap.kcal === 0) return prev;
+      if (
+        old &&
+        old.waterMl === snap.waterMl &&
+        old.waterGoal === snap.waterGoal &&
+        old.kcal === snap.kcal &&
+        old.kcalGoal === snap.kcalGoal &&
+        old.trainingDay === snap.trainingDay
+      ) {
+        return prev;
+      }
+      const next = { ...cur, [dk]: snap };
+      const keys = Object.keys(next).sort();
+      if (keys.length > 400) keys.slice(0, keys.length - 400).forEach((k) => delete next[k]);
+      return { ...prev, dayHistory: next };
+    });
+  }, [totalWaterMl, waterGoalEffective, totalCaloriesToday, calorieGoalSafe, trainingDayToday.active]);
 
   const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
     const amount = Math.round(Number(kcal) || 0);
@@ -6629,7 +6716,8 @@ export default function App() {
       const prevLogs = prev.calorieDate === getTodayKey() ? prev.calorieLogs : [];
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
       const nextSum = prevSum + amount;
-      if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
+      const effKcalGoal = (Number(prev.calorieGoal) || 0) + getTrainingDayBonuses(prev, getTodayKey()).kcalBonus;
+      if (prevSum < effKcalGoal && nextSum >= effKcalGoal) {
         setTimeout(() => addXp(100, 'Meta diária de calorias atingida!'), 150);
       }
       return {
@@ -7253,6 +7341,7 @@ export default function App() {
       name: newRoutineName.trim(),
       focus: newRoutineFocus.trim() || 'Treino Completo',
       category: normalizeWorkoutRoutineCategory(newRoutineCategory),
+      weekDays: [],
       exercises: chosenExercises
     };
 
@@ -8384,7 +8473,11 @@ export default function App() {
     }) + ' às ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 
     const logEntry = {
-      id: 'wlog-' + Date.now(),
+      id: 'wlog-' + now.getTime() + '-' + randSuffix(4),
+      // Data gravada de forma explícita: não depende mais do formato do id.
+      dateKey: getTodayKey(now),
+      createdAt: now.getTime(),
+      routineId: activeSession.routineId || null,
       workoutNumber: nextWorkoutNumber,
       routineName: activeSession.routineName,
       routineFocus: activeSession.routineFocus,
@@ -8678,7 +8771,7 @@ export default function App() {
 
   const ringRadius = 86;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const goalSafe = Math.max(1, Number(state.waterGoal) || 2500);
+  const goalSafe = Math.max(1, Number(waterGoalEffective) || 2500);
 
   let cumulativeFraction = 0;
   const ringSegments = Array.from(todayLogs)
@@ -10964,16 +11057,9 @@ export default function App() {
         const subsList = Array.isArray(state.subscriptions) ? state.subscriptions : [];
         const wLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
         const calEventsList = Array.isArray(state.calendarEvents) ? state.calendarEvents : [];
+        const routinesList = Array.isArray(state.routines) ? state.routines : [];
+        const cardioList = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
         const rotWeek = state.currentRotationWeek || 'A';
-
-        const getWorkoutDateKey = (wl) => {
-          if (!wl) return '';
-          if (typeof wl.id === 'string' && wl.id.startsWith('wlog-')) {
-            const ts = parseInt(wl.id.slice(5), 10);
-            if (Number.isFinite(ts) && ts > 0) return getTodayKey(new Date(ts));
-          }
-          return '';
-        };
 
         const getDayData = (dateKey) => {
           const parts = dateKey.split('-');
@@ -11005,6 +11091,7 @@ export default function App() {
 
           const dayAlarms = alarmsList.filter((al) => {
             if (!al) return false;
+            if (al.linkedEventId) return false; // o lembrete aparece no próprio evento
             if (al.scheduleMode === 'calendar') {
               return Array.isArray(al.specificDates) && al.specificDates.includes(dateKey);
             }
@@ -11029,10 +11116,21 @@ export default function App() {
             return false;
           });
 
-          const daySubs = subsList.filter((s) => s && s.active !== false && Number(s.billingDay) === dNum);
-          const dayWorkouts = wLogs.filter((wl) => getWorkoutDateKey(wl) === dateKey);
+          const daysInThisMonth = new Date(dObj.getFullYear(), dObj.getMonth() + 1, 0).getDate();
+          const daySubs = subsList.filter(
+            (s) => s && s.active !== false && Math.min(Number(s.billingDay) || 0, daysInThisMonth) === dNum
+          );
+          const dayWorkouts = getWorkoutLogsForDate(wLogs, dateKey);
+          const dayCardio = getCardioLogsForDate(cardioList, dateKey);
+          // Treino planejado que ainda não foi feito (os feitos já aparecem em dayWorkouts).
+          const dayPlanned = getPlannedRoutinesForDate(routinesList, dateKey)
+            .filter((rt) => !isRoutineDoneInLogs(rt, dayWorkouts))
+            .map((rt) => ({
+              routine: rt,
+              status: dateKey < todayStr ? 'missed' : dateKey === todayStr ? 'today' : 'planned'
+            }));
 
-          return { dayEvents, dayTodos, dayAlarms, dayFinances, daySubs, dayWorkouts };
+          return { dayEvents, dayTodos, dayAlarms, dayFinances, daySubs, dayWorkouts, dayCardio, dayPlanned };
         };
 
         const handleCreateCalendarEvent = (e) => {
@@ -11068,9 +11166,246 @@ export default function App() {
         const handleDeleteCalendarEvent = (evId) => {
           setState((prev) => ({
             ...prev,
-            calendarEvents: (Array.isArray(prev.calendarEvents) ? prev.calendarEvents : []).filter((x) => x.id !== evId)
+            calendarEvents: (Array.isArray(prev.calendarEvents) ? prev.calendarEvents : []).filter((x) => x.id !== evId),
+            // o lembrete vinculado some junto com o evento
+            alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).filter((a) => !a || a.linkedEventId !== evId)
           }));
           triggerToast('Evento removido');
+        };
+
+        const getEventReminder = (evId) => alarmsList.find((a) => a && a.linkedEventId === evId) || null;
+
+        // Evento com horário → alarme de data específica (mesmo mecanismo das tarefas).
+        const handleToggleEventReminder = (ev) => {
+          if (!ev || ev.isBirthdayAuto) return;
+          if (getEventReminder(ev.id)) {
+            setState((prev) => ({
+              ...prev,
+              alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).filter((a) => !a || a.linkedEventId !== ev.id)
+            }));
+            triggerToast('Lembrete removido');
+            return;
+          }
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(ev.time || ''))) {
+            triggerToast('Defina um horário no evento para criar o lembrete');
+            return;
+          }
+          const [ey, em, ed] = String(ev.date).split('-').map(Number);
+          const [eh, emin] = String(ev.time).split(':').map(Number);
+          if (new Date(ey, em - 1, ed, eh, emin, 0, 0).getTime() <= Date.now()) {
+            triggerToast('Esse horário já passou');
+            return;
+          }
+          const conflict = findAlarmSlotConflict({
+            dateKey: ev.date,
+            timeHHMM: ev.time,
+            weekType: rotWeek,
+            alarmsList,
+            todosList,
+            financesEntries: finEntries
+          });
+          if (conflict) {
+            triggerToast(formatAlarmConflictMessage(conflict));
+            return;
+          }
+          const evDow = new Date(ey, em - 1, ed).getDay();
+          setState((prev) => {
+            const cur = Array.isArray(prev.alarms) ? prev.alarms : [];
+            return {
+              ...prev,
+              alarms: [
+                ...cur,
+                {
+                  id: 'al_ev_' + ev.id,
+                  notiId: uniqueNotiId(cur.map((a) => a.notiId), 5000, 9000),
+                  linkedEventId: ev.id,
+                  label: String(ev.title || 'Evento').slice(0, 40),
+                  time: ev.time,
+                  enabled: true,
+                  scheduleMode: 'calendar',
+                  rotative: false,
+                  weekADays: [evDow],
+                  weekBDays: [evDow],
+                  specificDates: [ev.date],
+                  xpReward: 10
+                }
+              ]
+            };
+          });
+          triggerToast('Lembrete criado para ' + ev.time);
+        };
+
+        // Primeiro horário livre (de 5 em 5 min) a partir de startHHMM, respeitando o bloqueio de conflitos.
+        const findFreeReminderTime = (dateKey, startHHMM, ignoreFinanceId = null) => {
+          let [h, m] = String(startHHMM).split(':').map(Number);
+          for (let i = 0; i < 24; i += 1) {
+            const t = pad2(h) + ':' + pad2(m);
+            const c = findAlarmSlotConflict({
+              dateKey,
+              timeHHMM: t,
+              weekType: rotWeek,
+              alarmsList,
+              todosList,
+              financesEntries: finEntries,
+              ignoreFinanceId
+            });
+            if (!c) return t;
+            m += 5;
+            if (m >= 60) {
+              m -= 60;
+              h = (h + 1) % 24;
+            }
+          }
+          return null;
+        };
+
+        const isFinanceDayBefore = (f) => Boolean(f && f.alarmEnabled && f.alarmAdvance === '1_day_before');
+
+        // Despesa com vencimento → aviso na véspera (usa o alarme que a própria despesa já suporta).
+        const handleToggleFinanceReminder = (f) => {
+          if (!f) return;
+          if (isFinanceDayBefore(f)) {
+            setState((prev) => ({
+              ...prev,
+              finances: {
+                ...prev.finances,
+                entries: (prev.finances?.entries || []).map((en) =>
+                  en.id === f.id ? { ...en, alarmEnabled: false } : en
+                )
+              }
+            }));
+            triggerToast('Aviso removido');
+            return;
+          }
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.dueDate || ''))) {
+            triggerToast('Defina um vencimento na despesa para criar o aviso');
+            return;
+          }
+          const trigKey = getFinanceAlarmTriggerDateKey({ ...f, alarmAdvance: '1_day_before' });
+          const startAt = /^\d{2}:\d{2}$/.test(String(f.alarmTime || '')) ? f.alarmTime : '09:00';
+          const freeTime = findFreeReminderTime(trigKey, startAt, f.id);
+          if (!freeTime) {
+            triggerToast('Sem horário livre para o aviso nesse dia');
+            return;
+          }
+          const [ty, tm, td] = trigKey.split('-').map(Number);
+          const [th, tmin] = freeTime.split(':').map(Number);
+          if (new Date(ty, tm - 1, td, th, tmin, 0, 0).getTime() <= Date.now() && !f.recurring) {
+            triggerToast('O horário do aviso na véspera já passou');
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            finances: {
+              ...prev.finances,
+              entries: (prev.finances?.entries || []).map((en) =>
+                en.id === f.id ? { ...en, alarmEnabled: true, alarmAdvance: '1_day_before', alarmTime: freeTime } : en
+              )
+            }
+          }));
+          triggerToast(`Aviso na véspera: ${trigKey.split('-').reverse().slice(0, 2).join('/')} às ${freeTime}`);
+        };
+
+        // Assinatura → aviso às 09:00 do dia anterior à cobrança.
+        const handleToggleSubReminder = (sb) => {
+          if (!sb) return;
+          const next = !sb.remindDayBefore;
+          setState((prev) => ({
+            ...prev,
+            subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).map((x) =>
+              x && x.id === sb.id ? { ...x, remindDayBefore: next } : x
+            )
+          }));
+          triggerToast(next ? 'Aviso na véspera ativado (09:00)' : 'Aviso removido');
+        };
+
+        const handleToggleTrainingAdjust = () => {
+          setState((prev) => {
+            const cur = getTrainingDayAdjust(prev);
+            return { ...prev, trainingDayAdjust: { ...cur, enabled: !cur.enabled } };
+          });
+        };
+
+        // Resumo do dia: tudo que o app guarda sobre a data, num só lugar.
+        const buildDaySummary = (dk, data) => {
+          const isToday = dk === todayStr;
+          const hist = state.dayHistory && typeof state.dayHistory === 'object' ? state.dayHistory[dk] : null;
+          const tiles = [];
+
+          const sleepLog = (Array.isArray(state.sleepTracker?.logs) ? state.sleepTracker.logs : []).find(
+            (l) => l && l.dateKey === dk
+          );
+          const sleepQ = { excelente: 'Excelente', boa: 'Boa', regular: 'Regular', ruim: 'Baixa' };
+          tiles.push({
+            key: 'sleep',
+            label: 'Sono',
+            value: sleepLog ? formatSleepMinutes(sleepLog.durationMinutes || 0) : '—',
+            sub: sleepLog ? `${sleepLog.bedTime || ''} → ${sleepLog.wakeTime || ''} • ${sleepQ[sleepLog.quality] || 'Boa'}` : 'sem registro',
+            action: 'sleep'
+          });
+
+          const doneNames = data.dayWorkouts.map((w) => w.routineName || 'Treino');
+          const cardioMin = data.dayCardio.reduce((a, c) => a + (Number(c.durationMin) || 0), 0);
+          let trainValue = 'Descanso';
+          let trainSub = 'nada planejado';
+          if (doneNames.length > 0 || data.dayCardio.length > 0) {
+            trainValue = 'Feito';
+            trainSub = [doneNames.join(', '), cardioMin > 0 ? `cárdio ${cardioMin} min` : ''].filter(Boolean).join(' • ');
+          } else if (data.dayPlanned.length > 0) {
+            const names = data.dayPlanned.map((p) => p.routine.name).join(', ');
+            trainValue = dk < todayStr ? 'Não feito' : 'Planejado';
+            trainSub = names;
+          }
+          tiles.push({ key: 'train', label: 'Treino', value: trainValue, sub: trainSub });
+
+          const diaryCount = (Array.isArray(state.diaryEntries) ? state.diaryEntries : []).filter(
+            (d) => d && d.dateKey === dk
+          ).length;
+          tiles.push({
+            key: 'diary',
+            label: 'Diário',
+            value: diaryCount > 0 ? `${diaryCount} ${diaryCount === 1 ? 'registro' : 'registros'}` : '—',
+            sub: diaryCount > 0 ? 'escrito neste dia' : 'sem registro'
+          });
+
+          const waterMl = isToday ? totalWaterMl : hist ? Number(hist.waterMl) || 0 : null;
+          const waterGoalDay = isToday ? waterGoalEffective : hist ? Number(hist.waterGoal) || 0 : 0;
+          tiles.push({
+            key: 'water',
+            label: 'Água',
+            value: waterMl === null ? '—' : `${waterMl} ml`,
+            sub: waterMl === null ? 'sem registro' : `meta ${waterGoalDay} ml • ${Math.min(999, Math.round((waterMl / Math.max(1, waterGoalDay)) * 100))}%`
+          });
+
+          const kcalDay = isToday ? totalCaloriesToday : hist ? Number(hist.kcal) || 0 : null;
+          const kcalGoalDay = isToday ? calorieGoalSafe : hist ? Number(hist.kcalGoal) || 0 : 0;
+          tiles.push({
+            key: 'kcal',
+            label: 'Calorias',
+            value: kcalDay === null ? '—' : `${kcalDay} kcal`,
+            sub: kcalDay === null ? 'sem registro' : `meta ${kcalGoalDay} kcal • ${Math.min(999, Math.round((kcalDay / Math.max(1, kcalGoalDay)) * 100))}%`
+          });
+
+          const jf = state.intermittentFasting || {};
+          const fastDone = Array.isArray(jf.completedDates) && jf.completedDates.includes(dk);
+          const fastingNow = isToday && jf.isFasting;
+          tiles.push({
+            key: 'fast',
+            label: 'Jejum',
+            value: fastingNow ? 'Em andamento' : fastDone ? 'Concluído' : '—',
+            sub: fastingNow || fastDone ? 'jejum intermitente' : 'sem registro'
+          });
+
+          const stepsHist = state.stepsHistory && typeof state.stepsHistory === 'object' ? state.stepsHistory : {};
+          const stepsDay = isToday ? Number(state.steps) || 0 : Number(stepsHist[dk]) || 0;
+          const stepsGoalDay = Math.max(1, Number(state.stepsGoal) || 8000);
+          tiles.push({
+            key: 'steps',
+            label: 'Passos',
+            value: stepsDay > 0 ? stepsDay.toLocaleString('pt-BR') : '—',
+            sub: stepsDay > 0 ? `meta ${stepsGoalDay.toLocaleString('pt-BR')} • ${Math.round((stepsDay / stepsGoalDay) * 100)}%` : 'sem registro'
+          });
+          return tiles;
         };
 
         const selectedData = getDayData(calendarSelectedDate);
@@ -11090,7 +11425,7 @@ export default function App() {
           (showTodos ? selectedData.dayTodos.length : 0) +
           (showAlarms ? selectedData.dayAlarms.length : 0) +
           (showFinances ? selectedData.dayFinances.length + selectedData.daySubs.length : 0) +
-          (showWorkouts ? selectedData.dayWorkouts.length : 0);
+          (showWorkouts ? selectedData.dayWorkouts.length + selectedData.dayCardio.length + selectedData.dayPlanned.length : 0);
 
         const cells = [];
         for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
@@ -11377,7 +11712,8 @@ export default function App() {
                       const hasT = showTodos && info.dayTodos.length > 0;
                       const hasA = showAlarms && info.dayAlarms.length > 0;
                       const hasF = showFinances && (info.dayFinances.length > 0 || info.daySubs.length > 0);
-                      const hasW = showWorkouts && info.dayWorkouts.length > 0;
+                      const hasW = showWorkouts && (info.dayWorkouts.length > 0 || info.dayCardio.length > 0);
+                      const hasP = showWorkouts && !hasW && info.dayPlanned.length > 0;
 
                       return (
                         <button
@@ -11402,6 +11738,7 @@ export default function App() {
                             {hasA && <span className="w-1 h-1 rounded-full bg-violet-400" />}
                             {hasF && <span className="w-1 h-1 rounded-full bg-orange-400" />}
                             {hasW && <span className="w-1 h-1 rounded-full bg-sky-400" />}
+                            {hasP && <span className="w-1 h-1 rounded-full border border-sky-400" />}
                           </div>
                         </button>
                       );
@@ -11538,6 +11875,77 @@ export default function App() {
                     </form>
                   )}
 
+                  {(() => {
+                    const tiles = buildDaySummary(calendarSelectedDate, selectedData);
+                    const adj = getTrainingDayAdjust(state);
+                    const isTrainDay = isTrainingDay(state, calendarSelectedDate, true);
+                    return (
+                      <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-3 space-y-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setCalendarSummaryOpen((prev) => !prev)}
+                          className="w-full flex items-center justify-between gap-2"
+                        >
+                          <span className="text-xs font-extrabold text-zinc-100">
+                            Resumo do dia
+                            {isTrainDay && (
+                              <span className="ml-2 px-1.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/35 text-[9px] font-bold text-sky-300 align-middle">
+                                dia de treino
+                              </span>
+                            )}
+                          </span>
+                          <ChevronDown className={'w-4 h-4 text-zinc-500 transition-transform ' + (calendarSummaryOpen ? 'rotate-180' : '')} />
+                        </button>
+                        {calendarSummaryOpen && (
+                          <>
+                            <div className="grid grid-cols-2 gap-2">
+                              {tiles.map((t) => {
+                                const Tag = t.action ? 'button' : 'div';
+                                return (
+                                  <Tag
+                                    key={t.key}
+                                    {...(t.action
+                                      ? {
+                                          type: 'button',
+                                          onClick: () => {
+                                            handleOpenSleepDayInCalendar(calendarSelectedDate);
+                                            setCalendarOpen(false);
+                                            setActiveTab('today');
+                                            setTodaySubTab('overview');
+                                            setPendingScrollTarget({ target: 'section-sleep', ts: Date.now() });
+                                          }
+                                        }
+                                      : {})}
+                                    className={'text-left bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-2.5 min-w-0 ' + (t.action ? 'hover:border-emerald-500/40 transition' : '')}
+                                  >
+                                    <span className="text-[9px] font-extrabold uppercase tracking-wider text-zinc-500 block">{t.label}</span>
+                                    <span className="text-xs font-extrabold text-zinc-100 block truncate">{t.value}</span>
+                                    <span className="text-[10px] text-zinc-400 block truncate">{t.sub}</span>
+                                  </Tag>
+                                );
+                              })}
+                            </div>
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-bold text-zinc-200">Ajustar metas em dias de treino</p>
+                                <p className="text-[10px] text-zinc-500 leading-snug">
+                                  +{adj.waterBonusMl} ml de água • +{adj.kcalBonus} kcal • jejum até {adj.fastCapHours}h
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleToggleTrainingAdjust}
+                                className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (adj.enabled ? 'bg-emerald-500' : 'bg-zinc-800')}
+                              >
+                                <div className={'w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (adj.enabled ? 'translate-x-4' : 'translate-x-0')} />
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {visibleCount === 0 ? (
                     <div className="bg-zinc-900/40 border border-zinc-800/70 rounded-2xl p-5 text-center">
                       <p className="text-xs text-zinc-500">Nada agendado para esta data.</p>
@@ -11573,14 +11981,31 @@ export default function App() {
                               Aniversário
                             </span>
                           ) : (
-                            <button
-                            type="button"
-                            onClick={() => handleDeleteCalendarEvent(ev.id)}
-                            title="Excluir evento"
-                            className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-rose-300 transition shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {ev.time && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleEventReminder(ev)}
+                                  title={getEventReminder(ev.id) ? 'Remover lembrete' : 'Lembrar no horário do evento'}
+                                  className={'px-2 py-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition ' + (
+                                    getEventReminder(ev.id)
+                                      ? 'bg-violet-500/20 border-violet-500/45 text-violet-200'
+                                      : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-violet-300'
+                                  )}
+                                >
+                                  <Bell className="w-3 h-3" />
+                                  {getEventReminder(ev.id) ? 'Lembrando' : 'Lembrar'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCalendarEvent(ev.id)}
+                                title="Excluir evento"
+                                className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-rose-300 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </div>
                       ))}
@@ -11650,6 +12075,19 @@ export default function App() {
                             <p className="text-xs font-bold text-zinc-100 truncate">{s.name}</p>
                             <p className="text-[10px] text-orange-300">Assinatura • vence dia {s.billingDay}</p>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSubReminder(s)}
+                            title="Avisar às 09:00 do dia anterior"
+                            className={'px-2 py-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 shrink-0 transition ' + (
+                              s.remindDayBefore
+                                ? 'bg-orange-500/20 border-orange-500/45 text-orange-200'
+                                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-orange-300'
+                            )}
+                          >
+                            <Bell className="w-3 h-3" />
+                            {s.remindDayBefore ? 'Avisando' : 'Avisar'}
+                          </button>
                           <span className="text-xs font-extrabold text-orange-300 tabular-nums shrink-0">
                             R$ {Number(s.amount || 0).toFixed(2).replace('.', ',')}
                           </span>
@@ -11665,8 +12103,24 @@ export default function App() {
                             <p className="text-xs font-bold text-zinc-100 truncate">{f.title}</p>
                             <p className="text-[10px] text-orange-300">
                               {f.kind === 'income' ? 'Entrada financeira' : 'Despesa'}
+                              {f.kind === 'expense' && f.dueDate === calendarSelectedDate && !f.paid ? ' • vence hoje' : ''}
                             </p>
                           </div>
+                          {f.kind === 'expense' && !f.paid && f.dueDate === calendarSelectedDate && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFinanceReminder(f)}
+                              title="Avisar no dia anterior ao vencimento"
+                              className={'px-2 py-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 shrink-0 transition ' + (
+                                isFinanceDayBefore(f)
+                                  ? 'bg-orange-500/20 border-orange-500/45 text-orange-200'
+                                  : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-orange-300'
+                              )}
+                            >
+                              <Bell className="w-3 h-3" />
+                              {isFinanceDayBefore(f) ? 'Avisando' : 'Avisar'}
+                            </button>
+                          )}
                           <span className={'text-xs font-extrabold tabular-nums shrink-0 ' + (
                             f.kind === 'income' ? 'text-emerald-400' : 'text-rose-400'
                           )}>
@@ -11686,6 +12140,56 @@ export default function App() {
                               Treino concluído{wl.totalVolumeKg ? ' • ' + wl.totalVolumeKg + ' kg' : ''}
                             </p>
                           </div>
+                        </div>
+                      ))}
+
+                      {showWorkouts && selectedData.dayCardio.map((c) => {
+                        const modLabel = (CARDIO_MODALITIES.find((m) => m.id === c.modality) || {}).label || c.modality || 'Cárdio';
+                        return (
+                          <div
+                            key={'cal-cardio-' + c.id}
+                            className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-zinc-100 truncate">{modLabel}</p>
+                              <p className="text-[10px] text-sky-300">
+                                Cárdio concluído • {Number(c.durationMin) || 0} min
+                                {Number(c.distanceKm) > 0 ? ' • ' + Number(c.distanceKm).toFixed(1).replace('.', ',') + ' km' : ''}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {showWorkouts && selectedData.dayPlanned.map((p) => (
+                        <div
+                          key={'cal-plan-' + p.routine.id}
+                          className="bg-zinc-900/40 border border-dashed border-sky-500/30 rounded-2xl p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-zinc-100 truncate">{p.routine.name}</p>
+                            <p className={'text-[10px] ' + (p.status === 'missed' ? 'text-rose-300' : 'text-sky-300')}>
+                              {p.status === 'missed'
+                                ? 'Treino planejado • não feito'
+                                : p.status === 'today'
+                                  ? 'Treino planejado para hoje • pendente'
+                                  : 'Treino planejado'}
+                            </p>
+                          </div>
+                          {p.status === 'today' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setState((prev) => ({ ...prev, selectedRoutineId: p.routine.id }));
+                                setWorkoutSubTab('workout');
+                                setActiveTab('workout');
+                                setCalendarOpen(false);
+                              }}
+                              className="px-2 py-1.5 rounded-lg bg-sky-400 text-zinc-950 text-[10px] font-extrabold shrink-0"
+                            >
+                              Ir ao treino
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -15423,9 +15927,9 @@ export default function App() {
       </header>
 
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
-        {activeTab === 'today' && <TodayTab ctx={{ CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, selfCareCategoryFilter, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSelfCareManager, showSelfCarePanel, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent }} />}
+        {activeTab === 'today' && <TodayTab ctx={{ CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, selfCareCategoryFilter, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSelfCareManager, showSelfCarePanel, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, trainingDayToday, waterGoalEffective, waterPercent }} />}
 
-        {activeTab === 'nutrition' && <NutritionTab ctx={{ addCustomReminderTime, adjustMealPresetDirect, adjustPresetAmountDirect, baseCalorieGoalSafe, bmi, bmiGuidance, calcKcalFromGrams, calorieGoalSafe, caloriePercent, calorieRingSegments, consumeCalories, consumeDrink, createCustomDrinkPreset, createCustomMealPreset, customDrinkColor, customDrinkIcon, customDrinkMlDraft, customDrinkName, customIntervalDraft, customMealColor, customMealGramsDraft, customMealIcon, customMealInputMode, customMealKcal100Draft, customMealKcalDraft, customMealName, deleteMealPreset, deletePreset, editMealColor, editMealIcon, editMealKcalDraft, editMealName, editPresetColor, editPresetIcon, editPresetMlDraft, editPresetName, editingMealPresetId, editingPresetId, fastingCardRef, fastingCustomHoursDraft, fastingNowMs, formatFinishClock, handleQuickFoodSubmit, lastDrinkColor, lastMealColor, newReminderTime, nutritionSubTab, onlyFavoriteMeals, onlyFavorites, quickFoodGramsDraft, quickFoodKcal100Draft, quickFoodKcalDraft, quickFoodMode, quickFoodName, reminderSummaryText, removeCalorieLog, removeCustomReminderTime, removeWaterLog, renderPhaseTargetsAndActivityBlock, ringCircumference, ringRadius, ringSegments, sanitizeIntMax, saveCustomIntervalDraft, saveEditedMealPreset, saveEditedPreset, setCustomDrinkColor, setCustomDrinkIcon, setCustomDrinkMlDraft, setCustomDrinkName, setCustomIntervalDraft, setCustomMealColor, setCustomMealGramsDraft, setCustomMealIcon, setCustomMealInputMode, setCustomMealKcal100Draft, setCustomMealKcalDraft, setCustomMealName, setEditMealColor, setEditMealIcon, setEditMealKcalDraft, setEditMealName, setEditPresetColor, setEditPresetIcon, setEditPresetMlDraft, setEditPresetName, setEditingMealPresetId, setEditingPresetId, setFastingCustomHoursDraft, setFastingNowMs, setFoodSearchOpen, setNewReminderTime, setNutritionSubTab, setOnlyFavoriteMeals, setOnlyFavorites, setQuickFoodGramsDraft, setQuickFoodKcal100Draft, setQuickFoodKcalDraft, setQuickFoodMode, setQuickFoodName, setShowCustomDrinkForm, setShowCustomMealForm, setShowFastingPanel, setShowReminderConfig, setState, showCustomDrinkForm, showCustomMealForm, showFastingPanel, showReminderConfig, startEditingMealPreset, startEditingPreset, state, testFloatingHydrationNotification, todayCalorieLogs, todayCardioBurnKcal, todayLogs, todayStepsBonusKcal, toggleFavoriteMealPreset, toggleFavoritePreset, totalCaloriesToday, totalWaterMl, triggerHaptic, triggerToast, visibleMealPresets, visiblePresets, waterPercent }} />}
+        {activeTab === 'nutrition' && <NutritionTab ctx={{ addCustomReminderTime, adjustMealPresetDirect, adjustPresetAmountDirect, baseCalorieGoalSafe, bmi, bmiGuidance, calcKcalFromGrams, calorieGoalSafe, caloriePercent, calorieRingSegments, consumeCalories, consumeDrink, createCustomDrinkPreset, createCustomMealPreset, customDrinkColor, customDrinkIcon, customDrinkMlDraft, customDrinkName, customIntervalDraft, customMealColor, customMealGramsDraft, customMealIcon, customMealInputMode, customMealKcal100Draft, customMealKcalDraft, customMealName, deleteMealPreset, deletePreset, editMealColor, editMealIcon, editMealKcalDraft, editMealName, editPresetColor, editPresetIcon, editPresetMlDraft, editPresetName, editingMealPresetId, editingPresetId, fastingCardRef, fastingCustomHoursDraft, fastingNowMs, formatFinishClock, handleQuickFoodSubmit, lastDrinkColor, lastMealColor, newReminderTime, nutritionSubTab, onlyFavoriteMeals, onlyFavorites, quickFoodGramsDraft, quickFoodKcal100Draft, quickFoodKcalDraft, quickFoodMode, quickFoodName, reminderSummaryText, removeCalorieLog, removeCustomReminderTime, removeWaterLog, renderPhaseTargetsAndActivityBlock, ringCircumference, ringRadius, ringSegments, sanitizeIntMax, saveCustomIntervalDraft, saveEditedMealPreset, saveEditedPreset, setCustomDrinkColor, setCustomDrinkIcon, setCustomDrinkMlDraft, setCustomDrinkName, setCustomIntervalDraft, setCustomMealColor, setCustomMealGramsDraft, setCustomMealIcon, setCustomMealInputMode, setCustomMealKcal100Draft, setCustomMealKcalDraft, setCustomMealName, setEditMealColor, setEditMealIcon, setEditMealKcalDraft, setEditMealName, setEditPresetColor, setEditPresetIcon, setEditPresetMlDraft, setEditPresetName, setEditingMealPresetId, setEditingPresetId, setFastingCustomHoursDraft, setFastingNowMs, setFoodSearchOpen, setNewReminderTime, setNutritionSubTab, setOnlyFavoriteMeals, setOnlyFavorites, setQuickFoodGramsDraft, setQuickFoodKcal100Draft, setQuickFoodKcalDraft, setQuickFoodMode, setQuickFoodName, setShowCustomDrinkForm, setShowCustomMealForm, setShowFastingPanel, setShowReminderConfig, setState, showCustomDrinkForm, showCustomMealForm, showFastingPanel, showReminderConfig, startEditingMealPreset, startEditingPreset, state, testFloatingHydrationNotification, todayCalorieLogs, todayCardioBurnKcal, todayLogs, todayStepsBonusKcal, toggleFavoriteMealPreset, toggleFavoritePreset, totalCaloriesToday, totalWaterMl, triggerHaptic, triggerToast, visibleMealPresets, visiblePresets, trainingDayToday, waterGoalEffective, waterPercent }} />}
 
         {activeTab === 'workout' && <WorkoutTab ctx={{ CARDIO_MODALITIES, activeRoutine, activeSession, addCustomExerciseToActiveRoutine, addSavedExerciseToActiveRoutine, addXp, cardioCustomKcalDraft, cardioDistanceKmDraft, cardioDurationMinDraft, cardioIntensityDraft, cardioLiveNowTs, cardioTemplateLabelDraft, cardioTypeDraft, compareBaseLogId, compareTargetLogId, createCompleteWorkoutRoutine, createExMuscle, createExMuscleCustomMode, createExName, createExReps, createExWeight, createSavedExercise, customExMuscle, customExMuscleCustomMode, customExName, customExReps, customExWeight, customRestSecDraft, deleteRoutine, deleteSavedExercise, editingCardioTemplateId, estimateCardioCalories, formatDurationCompact, formatDurationSummary, getAvailableMuscleGroups, historyFilterType, historySelectedDateKey, newRoutineCategory, newRoutineFocus, newRoutineName, newRoutineVisibleBankIds, openEditRoutineTemplate, openWorkoutShareModal, removeRestPreset, restActive, restDuration, restSeconds, safeCardioLogs, saveCustomRestDraft, selectedUserExerciseIds, setCardioCustomKcalDraft, setCardioDistanceKmDraft, setCardioDurationMinDraft, setCardioIntensityDraft, setCardioLiveNowTs, setCardioTemplateLabelDraft, setCardioTypeDraft, setCompareBaseLogId, setCompareTargetLogId, setCreateExMuscle, setCreateExMuscleCustomMode, setCreateExName, setCreateExReps, setCreateExWeight, setCustomExMuscle, setCustomExMuscleCustomMode, setCustomExName, setCustomExReps, setCustomExWeight, setCustomRestSecDraft, setEditingCardioTemplateId, setHistoryFilterType, setHistorySelectedDateKey, setNewRoutineCategory, setNewRoutineFocus, setNewRoutineName, setNewRoutineVisibleBankIds, setRestActive, setRestDuration, setRestSeconds, setSelectedUserExerciseIds, setShowCardioFormCard, setShowCardioHistoryCard, setShowExerciseManagerModal, setShowExercisePicker, setShowNewRoutineModal, setShowRestEditor, setShowWorkoutCompare, setState, setWorkoutSubTab, showCardioFormCard, showCardioHistoryCard, showExercisePicker, showNewRoutineModal, showRestEditor, showWorkoutCompare, startActiveWorkoutSession, state, todayCardioBurnKcal, todayCardioDistanceKm, todayCardioLogs, todayCardioMinutes, triggerHaptic, triggerToast, workoutSubTab }} />}
 
