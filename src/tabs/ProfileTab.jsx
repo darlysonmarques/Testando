@@ -1,5 +1,6 @@
 import { GamepadIcon } from '../components/icons.jsx';
-import { Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink, Eye, HelpCircle, Minus, Moon, Plus, RotateCcw, Ruler, Scale, Settings, ShieldCheck, Utensils, X } from 'lucide-react';
+import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink, Eye, HelpCircle, Minus, Moon, Plus, RotateCcw, Ruler, Scale, Settings, ShieldCheck, Utensils, X } from 'lucide-react';
+import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
 import { getBmiMacroTargets } from '../utils/nutrition.js';
@@ -732,23 +733,13 @@ export default function ProfileTab({ ctx }) {
             )}
 
             <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-sm text-zinc-100">Dados Biométricos</h3>
-                  {!showBiometricsSection && (
-                    <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">
-                      {state.profile.age} anos • {state.profile.weight} kg • IMC {bmi} • {formatKcalLabel(calorieGoalSafe)}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowBiometricsSection((prev) => !prev)}
-                  className="px-3 py-1 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition shrink-0"
-                >
-                  {showBiometricsSection ? 'Ocultar' : 'Expandir'}
-                </button>
-              </div>
+              <CollapsibleHeader
+                icon={Activity}
+                title="Dados Biométricos"
+                summary={`${state.profile.age} anos • ${state.profile.weight} kg • IMC ${bmi} • ${formatKcalLabel(calorieGoalSafe)}`}
+                open={showBiometricsSection}
+                onToggle={() => setShowBiometricsSection((prev) => !prev)}
+              />
 
               {showBiometricsSection && (
               <>
