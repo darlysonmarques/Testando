@@ -4,6 +4,7 @@ import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
 import { getBmiMacroTargets } from '../utils/nutrition.js';
 import BackupSection from '../BackupSection.jsx';
+import ProgressSection from '../components/ProgressSection.jsx';
 
 export default function ProfileTab({ ctx }) {
   const {
@@ -1215,6 +1216,7 @@ export default function ProfileTab({ ctx }) {
               </>
               )}
             </section>
+            <ProgressSection state={state} setState={setState} nightMode={nightMode} triggerToast={triggerToast} saveWeightDraft={saveWeightDraft} />
             <BackupSection nightMode={nightMode} triggerToast={triggerToast} />
           </>
   );
