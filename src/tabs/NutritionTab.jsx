@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Bell, Check, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, Heart, Minus, Palette, Pencil, Plus, Search, Sparkles, Trash2, Utensils } from 'lucide-react';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import { estimateDrinkMetrics, estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
