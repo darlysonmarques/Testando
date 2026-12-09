@@ -83,7 +83,7 @@ export default function TrendChart({
     const xs = data.map((d, i) => (typeof d.x === 'number' ? d.x : i));
     const x0 = Math.min(...xs);
     const x1 = Math.max(...xs);
-    const xPos = (x) => PAD.l + ((x - x0) / (x1 - x0 || 1)) * innerW;
+    const xPos = (x) => (x1 === x0 ? PAD.l + innerW / 2 : PAD.l + ((x - x0) / (x1 - x0)) * innerW);
     const pts = data
       .map((d, i) => ({ d, i, x: xPos(xs[i]), y: d.value === null ? null : yPos(d.value) }))
       .filter((p) => p.y !== null);
@@ -123,7 +123,7 @@ export default function TrendChart({
           </>
         )}
         {marks}
-        {[first, mid, last].map((d, i) => (
+        {(n === 1 ? [null, first, null] : [first, mid, last]).map((d, i) => (
           <text
             key={'xl' + i}
             x={i === 0 ? PAD.l : i === 1 ? W / 2 : W - PAD.r}

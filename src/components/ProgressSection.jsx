@@ -17,6 +17,50 @@ import {
 
 const fmtInt = (v) => Math.round(v).toLocaleString('pt-BR');
 
+// Lembra se o cartão estava aberto (conveniência por aparelho; falha silenciosa se não houver storage).
+function useStoredOpen(key) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1';
+    } catch (_) {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(key, next ? '1' : '0');
+      } catch (_) {
+        /* sem storage: só não lembra */
+      }
+      return next;
+    });
+  return [open, toggle];
+}
+
+function CardHeader({ icon: Icon, title, summary, open, onToggle }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <Icon className="w-4 h-4 text-emerald-400 shrink-0" />
+          <h3 className="font-semibold text-sm text-zinc-100">{title}</h3>
+        </div>
+        {!open && summary && <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">{summary}</p>}
+      </div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="px-3 py-1 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition shrink-0"
+      >
+        {open ? 'Ocultar' : 'Expandir'}
+      </button>
+    </div>
+  );
+}
+
 const METRIC_FORMAT = {
   water: (v) => `${fmtInt(v)} ml`,
   kcal: (v) => `${fmtInt(v)} kcal`,
@@ -29,13 +73,16 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
   const today = getTodayKey();
   const [weightInput, setWeightInput] = useState('');
   const [showEntries, setShowEntries] = useState(false);
+  const [weightOpen, toggleWeight] = useStoredOpen('apexpulse_ui_weight_open');
+  const [trendsOpen, toggleTrends] = useStoredOpen('apexpulse_ui_trends_open');
   const [metric, setMetric] = useState('water');
   const [days, setDays] = useState(7);
 
   const cardCls =
-    'border rounded-3xl p-5 space-y-3 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-[#181C26]/85 border-slate-700/70');
-  const chipOn = 'bg-emerald-500 text-zinc-950 border-emerald-400';
-  const chipOff = 'bg-zinc-950/70 text-zinc-300 border-zinc-700';
+    'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-[#181C26]/85 border-slate-700/70');
+  const chipBase = 'w-full px-1 py-1.5 rounded-full border text-[11px] font-bold text-center truncate transition ';
+  const chipOn = chipBase + 'bg-emerald-500 text-zinc-950 border-emerald-400';
+  const chipOff = chipBase + 'bg-zinc-950/70 text-zinc-300 border-zinc-700';
 
   // ---------------- Peso ----------------
   const log = normalizeWeightLog(state.weightLog);
@@ -84,11 +131,19 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
   return (
     <>
       <section className={cardCls}>
-        <div className="flex items-center gap-2">
-          <Scale className="w-4 h-4 text-emerald-400" />
-          <h3 className="text-sm font-extrabold text-zinc-100">Evolução do peso</h3>
-        </div>
+        <CardHeader
+          icon={Scale}
+          title="Evolução do peso"
+          summary={
+            (currentKg ? `${formatKg(currentKg)} kg` : 'Sem peso registrado') +
+            (trend ? ` • ${trend.kgPerWeek >= 0 ? '+' : '−'}${formatKg(Math.abs(trend.kgPerWeek))} kg/sem` : ' • sem tendência ainda')
+          }
+          open={weightOpen}
+          onToggle={toggleWeight}
+        />
 
+        {weightOpen && (
+        <>
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-3xl font-black tabular-nums text-zinc-50 leading-none">
@@ -163,33 +218,40 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
             )}
           </div>
         )}
+        </>
+        )}
       </section>
 
       <section className={cardCls}>
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-emerald-400" />
-          <h3 className="text-sm font-extrabold text-zinc-100">Tendências</h3>
-        </div>
+        <CardHeader
+          icon={TrendingUp}
+          title="Tendências"
+          summary={`${meta.label} • ${days} dias • média ${series.avg === null ? '—' : fmt(series.avg)}`}
+          open={trendsOpen}
+          onToggle={toggleTrends}
+        />
 
-        <div className="flex flex-wrap gap-1.5">
+        {trendsOpen && (
+        <>
+        <div className="grid grid-cols-5 gap-1.5">
           {TREND_METRICS.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setMetric(m.id)}
-              className={'px-3 py-1.5 rounded-full border text-[11px] font-bold transition ' + (metric === m.id ? chipOn : chipOff)}
+              className={metric === m.id ? chipOn : chipOff}
             >
               {m.label}
             </button>
           ))}
         </div>
-        <div className="flex gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {[7, 30].map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => setDays(d)}
-              className={'px-3 py-1 rounded-full border text-[11px] font-bold transition ' + (days === d ? chipOn : chipOff)}
+              className={days === d ? chipOn : chipOff}
             >
               {d} dias
             </button>
@@ -225,6 +287,8 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
         <p className="text-[10px] text-zinc-500 leading-relaxed">
           Água e calorias passam a ser guardadas dia a dia a partir desta versão; os dias anteriores não podem ser recuperados. A média considera só os dias com registro.
         </p>
+        </>
+        )}
       </section>
     </>
   );
