@@ -39,14 +39,30 @@ export function flushSave() {
   const { getEntries, onResult } = pending;
   pending = null;
   let result = { ok: true };
+  let entries = {};
+  const prevValues = {};
   try {
-    const entries = getEntries();
-    Object.keys(entries).forEach((k) => {
+    entries = getEntries();
+    const keys = Object.keys(entries);
+    // Guarda os valores anteriores para desfazer se a gravação falhar no meio (ex.: cota cheia).
+    keys.forEach((k) => {
+      prevValues[k] = localStorage.getItem(k);
+    });
+    keys.forEach((k) => {
       localStorage.setItem(k, entries[k]);
     });
   } catch (e) {
     result = { ok: false, quota: isQuotaError(e), error: e };
     console.error('Erro ao salvar dados:', e);
+    // Evita estado parcialmente salvo: volta cada chave ao valor que tinha antes deste flush.
+    Object.keys(prevValues).forEach((k) => {
+      try {
+        if (prevValues[k] === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, prevValues[k]);
+      } catch (_) {
+        /* se não der para restaurar essa chave, segue com as demais */
+      }
+    });
   }
   if (typeof onResult === 'function') {
     try {

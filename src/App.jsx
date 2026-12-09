@@ -1,22 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import BackupSection from './BackupSection.jsx';
 import { logSoft } from './log.js';
 import { randSuffix, uniqueNotiId } from './ids.js';
 import { quarantineCorruptState, loadAudioMap, applyAudioMap, scheduleSave, serializeState, compressImageToDataUrl } from './storage.js';
-import { SlidersHorizontal, Pencil, HelpCircle, Calendar, Sparkles, BellRing, Check, VolumeX, Volume2, X, ChevronDown, ChevronLeft, ChevronRight, Trash2, Dumbbell, Search, ArrowLeft, Footprints, Trophy, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play, Share2, ShieldCheck, Flame, CheckSquare, Wallet, Droplets, Utensils, Minus, Plus, AlarmClock, BookOpen, Camera, Mic, Square, Flag, EyeOff, Eye, ArrowUpRight, ArrowDownRight, Pause, Palette, Heart, Cookie, Coffee, RotateCcw, Layers, Bookmark, ExternalLink, Ruler, Scale, Star, User } from 'lucide-react';
-import { AMBIENT_SOUNDS, AVATAR_GRADIENTS, BIRTHDAY_NOTIF_ID, CALORIE_PHASES, CARDIO_FREQUENCY_OPTIONS, COMMON_FOODS_100G, DAYS_SHORT, DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS, DRINK_COLOR_PALETTE, DRINK_ICONS, MAX_DRINK_ML, MAX_MEAL_KCAL, MAX_REMINDER_MIN, MAX_REST_SEC, MEAL_COLOR_PALETTE, MEAL_ICONS, METABOLISM_RATE_OPTIONS, MIN_DRINK_ML, MIN_MEAL_KCAL, MIN_REMINDER_MIN, MIN_REST_SEC, MONTHS_PT, REMINDER_FIXED_INTERVALS, SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, SELFCARE_PERIODS, SELFCARE_PRODUCT_TYPES, STORAGE_KEY, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SUBSCRIPTION_PRESETS, WORKOUT_FREQUENCY_OPTIONS, WORKOUT_ROUTINE_CATEGORIES } from './data/constants.js';
-import { applyBirthDateSlashMask, applyGenericDateMask, calculateAgeFromBirthDate, clampAge, clampCalorieGoal, clampHeightCm, clampRange, clampWaterGoal, clampWeightKg, formatIntervalLabel, formatIsoBirthDateToBr, formatIsoDateKey, formatIsoGenericDateToBr, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, normalizeProfileGender, parseBrBirthDateToIso, parseBrGenericDateToIso } from './utils/dates.js';
+import { SlidersHorizontal, Pencil, HelpCircle, Calendar, Sparkles, BellRing, Check, VolumeX, Volume2, X, ChevronDown, ChevronLeft, ChevronRight, Trash2, Dumbbell, Search, ArrowLeft, Footprints, Trophy, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play, Share2, ShieldCheck, Flame, Utensils, AlarmClock, BookOpen, Pause, RotateCcw, Scale, Star, User } from 'lucide-react';
+import { AMBIENT_SOUNDS, BIRTHDAY_NOTIF_ID, CALORIE_PHASES, CARDIO_FREQUENCY_OPTIONS, COMMON_FOODS_100G, DAYS_SHORT, DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS, DRINK_ICONS, MAX_DRINK_ML, MAX_MEAL_KCAL, MAX_REMINDER_MIN, MAX_REST_SEC, MEAL_ICONS, METABOLISM_RATE_OPTIONS, MIN_DRINK_ML, MIN_MEAL_KCAL, MIN_REMINDER_MIN, MIN_REST_SEC, MONTHS_PT, SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, SELFCARE_PERIODS, SELFCARE_PRODUCT_TYPES, STORAGE_KEY, WORKOUT_FREQUENCY_OPTIONS } from './data/constants.js';
+import { applyBirthDateSlashMask, applyGenericDateMask, calculateAgeFromBirthDate, clampAge, clampCalorieGoal, clampHeightCm, clampRange, clampWaterGoal, clampWeightKg, formatIntervalLabel, formatIsoBirthDateToBr, formatIsoGenericDateToBr, formatShortDatePt, getTodayKey, normalizeProfileGender, parseBrBirthDateToIso, parseBrGenericDateToIso } from './utils/dates.js';
 import { DEFAULT_ALARMS, DEFAULT_STATE } from './data/defaultState.js';
-import { computeCalculatedPhaseTargets, estimateDrinkMetrics, estimateMacrosForEntry, getBmiCalorieGuidance, getBmiMacroTargets } from './utils/nutrition.js';
+import { computeCalculatedPhaseTargets, estimateDrinkMetrics, estimateMacrosForEntry, getBmiCalorieGuidance } from './utils/nutrition.js';
 import { NativeAlarm } from './native.js';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate, getProductAlertInfo, getSelfCareRoutineNotifIds, normalizeSelfCarePeriod, normalizeSelfCareSteps, playSelfCareCompleteSound, playSelfCareStepSound } from './utils/selfcare.js';
 import { buildHydrationTriggerTimestamps, getNextAlarmOccurrence } from './utils/alarms.js';
 import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCategoryMeta, normalizeWorkoutRoutineCategory } from './utils/workout.js';
-import { AmbientSoundIcon, DrinkIcon, FinanceCategoryIcon, GamepadIcon, MealIcon, PriorityEmblemIcon, SubscriptionBrandBadge, renderSelfCareProductIcon } from './components/icons.jsx';
+import { FinanceCategoryIcon, PriorityEmblemIcon, renderSelfCareProductIcon } from './components/icons.jsx';
 import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
-import { AlarmCalendarPicker } from './components/AlarmCalendarPicker.jsx';
 import ProfileTab from './tabs/ProfileTab.jsx';
 import AlarmsTab from './tabs/AlarmsTab.jsx';
 import WorkoutTab from './tabs/WorkoutTab.jsx';
@@ -498,6 +496,11 @@ export default function App() {
   const [editTodoSubtasks, setEditTodoSubtasks] = useState([]);
   const [editTodoSubtaskDraft, setEditTodoSubtaskDraft] = useState('');
   const [dismissedAlarmKey, setDismissedAlarmKey] = useState('');
+  // Refs com o valor mais recente: efeitos que rodam só na montagem ([]) não enxergam o state atual.
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+  const dismissedAlarmKeyRef = useRef(dismissedAlarmKey);
+  dismissedAlarmKeyRef.current = dismissedAlarmKey;
   const [tasksSectionMode, setTasksSectionMode] = useState('tasks'); // 'tasks' | 'notes'
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
@@ -1820,6 +1823,11 @@ export default function App() {
 
     setEditingPhaseTargets(false);
   };
+
+  // Mantém o campo do Perfil em sincronia quando a meta muda por outro lugar (±250 ml, aba Água)
+  useEffect(() => {
+    setWaterGoalDraft(String(state.waterGoal));
+  }, [state.waterGoal]);
 
   const saveWaterGoalDraft = (rawValue) => {
     const trimmed = String(rawValue ?? '').trim();
@@ -5626,7 +5634,7 @@ export default function App() {
 
     const handleSensorDelta = (delta) => {
       if (!delta || delta <= 0) return;
-      if (state.activeCardioSession && state.activeCardioSession.active) {
+      if (latestStateRef.current.activeCardioSession && latestStateRef.current.activeCardioSession.active) {
         setState((prev) => {
           if (!prev.activeCardioSession || !prev.activeCardioSession.active) return prev;
           return {
@@ -5789,7 +5797,7 @@ export default function App() {
         const todayKey = getTodayKey();
         const status = await NativeAlarm.startStepSensor({
           dateKey: todayKey,
-          currentSteps: state.lastStepDate === todayKey ? Number(state.steps) || 0 : 0
+          currentSteps: latestStateRef.current.lastStepDate === todayKey ? Number(latestStateRef.current.steps) || 0 : 0
         });
         if (status) {
           reconcileHardwareCounter(
@@ -5829,7 +5837,7 @@ export default function App() {
         const todayKeyInit = getTodayKey();
         const status = await NativeAlarm.startStepSensor({
           dateKey: todayKeyInit,
-          currentSteps: state.lastStepDate === todayKeyInit ? Number(state.steps) || 0 : 0
+          currentSteps: latestStateRef.current.lastStepDate === todayKeyInit ? Number(latestStateRef.current.steps) || 0 : 0
         });
         if (status && status.available) {
           setState((prev) => ({ ...prev, sensorActive: true }));
@@ -6040,31 +6048,31 @@ export default function App() {
           if (isNativeAndroid()) return;
           const aid = res.alarmId || 'native';
           const signature = `${aid}|${res.time || ''}|${res.title || ''}`;
-          if (signature === dismissedAlarmKey) return;
+          if (signature === dismissedAlarmKeyRef.current) return;
           if (aid.startsWith('al_todo_')) {
             const linkedId = aid.replace(/^al_todo_/, '');
-            const alreadyDone = (Array.isArray(state.todos) ? state.todos : []).some(
+            const alreadyDone = (Array.isArray(latestStateRef.current.todos) ? latestStateRef.current.todos : []).some(
               (t) => t.id === linkedId && t.completed
             );
             if (alreadyDone) return;
           }
           if (aid.startsWith('al_fin_')) {
             const finId = aid.replace(/^al_fin_/, '');
-            const alreadyPaid = (Array.isArray(state.finances?.entries) ? state.finances.entries : []).some(
+            const alreadyPaid = (Array.isArray(latestStateRef.current.finances?.entries) ? latestStateRef.current.finances.entries : []).some(
               (en) => en.id === finId && en.paid
             );
             if (alreadyPaid) return;
           }
-          const matchedAlarmObj = (Array.isArray(state.alarms) ? state.alarms : []).find((a) => a.id === aid);
+          const matchedAlarmObj = (Array.isArray(latestStateRef.current.alarms) ? latestStateRef.current.alarms : []).find((a) => a.id === aid);
           const resolvedTodoId = matchedAlarmObj?.linkedTodoId
             || (aid.startsWith('alarm-todo-') ? aid.replace(/^alarm-todo-/, '') : null)
             || (aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null);
           const resolvedFinId = matchedAlarmObj?.linkedFinanceId
             || (aid.startsWith('al_fin_') ? aid.replace(/^al_fin_/, '') : null);
           const matchedTodoObj = resolvedTodoId
-            ? (Array.isArray(state.todos) ? state.todos : []).find((t) => t.id === resolvedTodoId)
-            : (Array.isArray(state.todos)
-                ? state.todos.find((t) => !t.completed && t.alarmEnabled && t.dueTime === (res.time || '') && String(res.title || '').startsWith(String(t.title || '')))
+            ? (Array.isArray(latestStateRef.current.todos) ? latestStateRef.current.todos : []).find((t) => t.id === resolvedTodoId)
+            : (Array.isArray(latestStateRef.current.todos)
+                ? latestStateRef.current.todos.find((t) => !t.completed && t.alarmEnabled && t.dueTime === (res.time || '') && String(res.title || '').startsWith(String(t.title || '')))
                 : null);
           const finalTodoId = resolvedTodoId || matchedTodoObj?.id || null;
           setSoundMuted(Boolean(res.muted));
