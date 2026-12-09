@@ -3788,7 +3788,7 @@ public class VoiceRecorderService extends Service {
     '    <service android:name=".AmbientSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
     '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>',
     '    <service android:name=".StepCounterForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="step_counter_background_tracking" /></service>',
-    '    <receiver android:name=".StepBootReceiver" android:exported="true" android:enabled="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>',
+    '    <receiver android:name=".StepBootReceiver" android:exported="false" android:enabled="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>',
     '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apexpulse_file_paths" /></provider>'
   ].join("\n");
 
