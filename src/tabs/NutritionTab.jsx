@@ -2341,14 +2341,11 @@ export default function NutritionTab({ ctx }) {
                         </div>
 
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-xs font-semibold text-zinc-100 truncate">{log.name}</span>
-                            <span className="text-xs font-extrabold text-zinc-100 tabular-nums shrink-0">
-                              {formatVolumeLabel(log.amountMl)}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <span className="text-[10px] text-zinc-500 tabular-nums leading-4">{log.time}</span>
+                          <span className="text-sm font-semibold text-zinc-100 truncate block leading-5">{log.name}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap leading-5">
+                            <span className="text-xs font-extrabold text-sky-300 tabular-nums">{formatVolumeLabel(log.amountMl)}</span>
+                            <span className="text-[10px] text-zinc-600">•</span>
+                            <span className="text-[11px] text-zinc-500 tabular-nums">{log.time}</span>
                             {m.sugarG > 0 && (
                               <span className="text-[9px] font-bold leading-4 px-1.5 rounded-full bg-rose-500/15 text-rose-300 tabular-nums">
                                 {Math.round(m.sugarG * 10) / 10} g açúcar
