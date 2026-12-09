@@ -5,8 +5,17 @@ import { useEffect, useRef } from 'react';
 
 const listeners = new Set();
 let attached = false;
+// Seletor de arquivos, câmera e folha de compartilhar são outras telas do Android: o app vai para
+// segundo plano enquanto elas estão abertas. Se os painéis recolhessem nesse momento, o <input type="file">
+// sairia da tela antes de o usuário escolher e a escolha se perderia (importar backup, foto do diário...).
+let suppressUntil = 0;
+
+export function suppressBackgroundCollapse(ms = 120000) {
+  suppressUntil = Math.max(suppressUntil, Date.now() + ms);
+}
 
 function emit() {
+  if (Date.now() < suppressUntil) return;
   listeners.forEach((fn) => {
     try {
       fn();
@@ -19,6 +28,15 @@ function emit() {
 function attach() {
   if (attached || typeof document === 'undefined') return;
   attached = true;
+  // Toque em um seletor de arquivo (ou no <label> que o contém): protege os painéis enquanto ele estiver aberto
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('label, input[type="file"]') : null;
+      if (el && (el.matches('input[type="file"]') || el.querySelector('input[type="file"]'))) suppressBackgroundCollapse();
+    },
+    true
+  );
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') emit();
   });
