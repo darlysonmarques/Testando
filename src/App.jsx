@@ -3057,6 +3057,7 @@ export default function App() {
       return {
         ...prev,
         finances: {
+          ...currentFin,
           totalBalance: nextTotal,
           entries: list.filter((item) => item.id !== entryId)
         }
@@ -3167,6 +3168,7 @@ export default function App() {
       return {
         ...prev,
         finances: {
+          ...currentFin,
           totalBalance: nextTotal,
           entries: nextList
         }
