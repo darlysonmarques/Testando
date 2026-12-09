@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { logSoft } from './log.js';
+import { subscribeBackground } from './utils/backgroundCollapse.js';
 import { randSuffix, uniqueNotiId } from './ids.js';
 import { addWeightEntry, archiveDayTotals, normalizeWeightLog, pruneDayTotals, summarizeCalorieLogs, summarizeWaterLogs, upsertDayTotals } from './utils/history.js';
 import { quarantineCorruptState, loadAudioMap, applyAudioMap, scheduleSave, serializeState, compressImageToDataUrl } from './storage.js';
@@ -4598,6 +4599,15 @@ export default function App() {
     setShowAddAlarm(false);
     setEditingAlarmId(null);
     setShowBiometricsSection(false);
+    setSelfCareModuleOpen(false);
+    setStepsModuleOpen(false);
+    setShowDiaryPanel(false);
+    setDiaryAudioPickerOpen(false);
+    setShowSleepPanel(false);
+    setShowSleepLegend(false);
+    setSleepAlarmPickerOpen(false);
+    setFoodSearchOpen(false);
+    setFoodCreatorOpen(false);
     setShowScheduleEditor(false);
     setShowAmbientPanel(false);
     setShowSelfCarePanel(false);
@@ -4608,12 +4618,14 @@ export default function App() {
     setShowSelfCareProductForm(false);
     setEditingSelfCareProductId(null);
     setShowAppSettingsPanel(false);
-    setShowPermissionsDrawer(false);
     setShowAvatarViewer(false);
     setCalendarMonthYearPickerOpen(false);
     setCalendarEventFormOpen(false);
     setCalendarOpen(false);
   }, []);
+
+  // A função acima existia mas nunca era chamada: agora recolhe tudo quando o app vai para segundo plano.
+  useEffect(() => subscribeBackground(collapseAllExpandablePanels), [collapseAllExpandablePanels]);
 
 
 
