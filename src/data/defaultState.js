@@ -1,7 +1,6 @@
 import { computeCalculatedPhaseTargets } from '../utils/nutrition.js';
 import { getTodayKey } from '../utils/dates.js';
 import { DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS } from './constants.js';
-import { TRAINING_DAY_DEFAULTS } from '../utils/workout.js';
 
 export const DEFAULT_ALARMS = [
   {
@@ -104,10 +103,6 @@ export const DEFAULT_STATE = {
   subscriptions: [],
   subscriptionsIncludeInMonth: true,
   calendarEvents: [],
-  // Resumo diário (água/calorias) guardado dia a dia, porque os registros do dia são zerados à meia-noite.
-  dayHistory: {},
-  // Em dias de treino: soma à meta de água/calorias e limita a duração do jejum.
-  trainingDayAdjust: { ...TRAINING_DAY_DEFAULTS },
   selfCareItems: [],
   selfCareProducts: [],
   selfCareLogs: {},
@@ -129,6 +124,8 @@ export const DEFAULT_STATE = {
   },
   notificationsInbox: [],
   diaryEntries: [],
+  dayTotals: {},
+  weightLog: [],
   sleepTracker: {
     targetHours: 8,
     targetBedtime: '23:00',
