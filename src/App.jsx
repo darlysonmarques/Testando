@@ -6,9 +6,9 @@ import { subscribeBackground } from './utils/backgroundCollapse.js';
 import { randSuffix, uniqueNotiId } from './ids.js';
 import { addWeightEntry, archiveDayTotals, normalizeWeightLog, pruneDayTotals, summarizeCalorieLogs, summarizeWaterLogs, upsertDayTotals } from './utils/history.js';
 import { quarantineCorruptState, loadAudioMap, applyAudioMap, scheduleSave, serializeState, compressImageToDataUrl } from './storage.js';
-import { SlidersHorizontal, Pencil, HelpCircle, Calendar, Sparkles, BellRing, Check, VolumeX, Volume2, X, ChevronDown, ChevronLeft, ChevronRight, Trash2, Dumbbell, Search, ArrowLeft, Footprints, Trophy, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play, Share2, ShieldCheck, Flame, Utensils, AlarmClock, BookOpen, Pause, RotateCcw, Scale, Star, User } from 'lucide-react';
+import { Droplets, SlidersHorizontal, Pencil, HelpCircle, Calendar, Sparkles, BellRing, Check, VolumeX, Volume2, X, ChevronDown, ChevronLeft, ChevronRight, Trash2, Dumbbell, Search, ArrowLeft, Footprints, Trophy, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play, Share2, ShieldCheck, Flame, Utensils, AlarmClock, BookOpen, Pause, RotateCcw, Scale, Star, User } from 'lucide-react';
 import { AMBIENT_SOUNDS, BIRTHDAY_NOTIF_ID, CALORIE_PHASES, CARDIO_FREQUENCY_OPTIONS, COMMON_FOODS_100G, DAYS_SHORT, DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS, DRINK_ICONS, MAX_DRINK_ML, MAX_MEAL_KCAL, MAX_REMINDER_MIN, MAX_REST_SEC, MEAL_ICONS, METABOLISM_RATE_OPTIONS, MIN_DRINK_ML, MIN_MEAL_KCAL, MIN_REMINDER_MIN, MIN_REST_SEC, MONTHS_PT, SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, SELFCARE_PERIODS, SELFCARE_PRODUCT_TYPES, STORAGE_KEY, WORKOUT_FREQUENCY_OPTIONS } from './data/constants.js';
-import { applyBirthDateSlashMask, applyGenericDateMask, calculateAgeFromBirthDate, clampAge, clampCalorieGoal, clampHeightCm, clampRange, clampWaterGoal, clampWeightKg, formatIntervalLabel, formatIsoBirthDateToBr, formatIsoGenericDateToBr, formatShortDatePt, getTodayKey, normalizeProfileGender, parseBrBirthDateToIso, parseBrGenericDateToIso } from './utils/dates.js';
+import { applyBirthDateSlashMask, applyGenericDateMask, calculateAgeFromBirthDate, clampAge, clampCalorieGoal, clampHeightCm, clampRange, clampWaterGoal, clampWeightKg, formatIntervalLabel, formatIsoBirthDateToBr, formatIsoGenericDateToBr, formatShortDatePt, formatVolumeLabel, getTodayKey, normalizeProfileGender, parseBrBirthDateToIso, parseBrGenericDateToIso } from './utils/dates.js';
 import { DEFAULT_ALARMS, DEFAULT_STATE } from './data/defaultState.js';
 import { computeCalculatedPhaseTargets, estimateDrinkMetrics, estimateMacrosForEntry, getBmiCalorieGuidance } from './utils/nutrition.js';
 import { NativeAlarm } from './native.js';
@@ -273,7 +273,7 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
   const [hydrationPopup, setHydrationPopup] = useState(null);
 
-  const [ageDraft, setAgeDraft] = useState(() => String(state.profile.age));
+  const [, setAgeDraft] = useState(() => String(state.profile.age));
   const [birthDateTextDraft, setBirthDateTextDraft] = useState(() =>
     state.profile.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
   );
@@ -373,8 +373,8 @@ export default function App() {
   const [selfCareStepsListDraft, setSelfCareStepsListDraft] = useState([]);
   const [selfCareCustomStepDraft, setSelfCareCustomStepDraft] = useState('');
   const [selfCareMenuOpenId, setSelfCareMenuOpenId] = useState(null);
-  const [selfCareProductIdDraft, setSelfCareProductIdDraft] = useState('');
-  const [selfCareConsumeAmtDraft, setSelfCareConsumeAmtDraft] = useState('');
+  const [, setSelfCareProductIdDraft] = useState('');
+  const [, setSelfCareConsumeAmtDraft] = useState('');
   const [selfCarePausedDraft, setSelfCarePausedDraft] = useState(false);
   const [selfCareReminderDraft, setSelfCareReminderDraft] = useState(false);
   const [showSelfCareProductForm, setShowSelfCareProductForm] = useState(false);
@@ -696,7 +696,7 @@ export default function App() {
   const [editSubAmountDraft, setEditSubAmountDraft] = useState('');
   const [editSubDayDraft, setEditSubDayDraft] = useState('');
   const [financeQuickListKind, setFinanceQuickListKind] = useState(null);
-  const [comparedExerciseIds, setComparedExerciseIds] = useState({});
+  
 
   const handleStartEditSubscription = (sub) => {
     setEditingSubId(sub.id);
@@ -2128,7 +2128,7 @@ export default function App() {
           };
           setPermStatus(next);
           if (showFeedback) {
-            const activeCount = Object.values(next).filter(Boolean).length;
+            
           }
           return next;
         }
@@ -3440,26 +3440,7 @@ export default function App() {
     );
   };
 
-  const formatAlarmConflictMessage = (conflict) => {
-    if (!conflict) return '';
-    const rawOrigin = conflict.originLabel || (
-      conflict.source === 'finance'
-        ? 'Finanças'
-        : conflict.source === 'task'
-          ? 'Tarefas'
-          : 'aba Alarmes'
-    );
-    const whereFormatted = rawOrigin === 'aba Alarmes'
-      ? 'na aba Alarmes'
-      : rawOrigin.startsWith('Finanças')
-        ? `em ${rawOrigin}`
-        : `em ${rawOrigin}`;
-    const dateFmt = /^\d{4}-\d{2}-\d{2}$/.test(conflict.dateKey || '')
-      ? conflict.dateKey.split('-').reverse().join('/')
-      : '';
-    const datePart = dateFmt ? ` no dia ${dateFmt}` : '';
-    return `Já existe um alarme às ${conflict.timeHHMM}${datePart} ${whereFormatted} ("${conflict.name}"). Escolha outro horário.`;
-  };
+  
 
   const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A' }) => {
     const targetDate = todoObj.dueDate || getTodayKey();
@@ -5635,6 +5616,16 @@ export default function App() {
     triggerToast('+' + amount + ' XP • ' + reason);
   };
 
+  // Metas diárias (água, calorias, passos) rendem XP uma vez por dia. Também evita XP em dobro quando o
+  // React executa o updater do setState duas vezes (StrictMode) e o "farm" de apagar e refazer o registro.
+  const xpAwardedKeysRef = useRef(new Set());
+  const awardDailyXp = (kind, amount, reason) => {
+    const key = getTodayKey() + ':' + kind;
+    if (xpAwardedKeysRef.current.has(key)) return;
+    xpAwardedKeysRef.current.add(key);
+    setTimeout(() => addXp(amount, reason), 150);
+  };
+
   const openHydrationPopup = (timeLabel = '') => {
     const now = new Date();
     const t =
@@ -5657,10 +5648,20 @@ export default function App() {
 
     if (isNativeAndroid()) {
       try {
-        await NativeAlarm.scheduleHydrationFloating({
-          triggerAtMillis: snoozeUntil,
-          title: 'ApexPulse • Hidratação (Adiado)',
-          body: 'Hora de beber água e manter a meta do dia.'
+        const d = new Date(snoozeUntil);
+        const tLabel = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        await LocalNotifications.cancel({ notifications: [{ id: 5099 }] }).catch(() => {});
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: 5099,
+              title: 'ApexPulse • Hidratação (adiado)',
+              body: 'Hora de beber água e manter a meta do dia.',
+              schedule: { at: d },
+              channelId: 'apexpulse_hydration',
+              extra: { type: 'hydration', time: tLabel, popup: true }
+            }
+          ]
         });
       } catch (e) { logSoft('hydration-snooze', e); }
     }
@@ -5693,7 +5694,7 @@ export default function App() {
         const baseSteps = isSameDay ? prev.steps : 0;
         const nextSteps = baseSteps + delta;
         if (baseSteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
-          setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
+          awardDailyXp('steps', 120, 'Meta diária de passos!');
         }
         const prevHist =
           prev.stepsHistory && typeof prev.stepsHistory === 'object' ? prev.stepsHistory : {};
@@ -5759,7 +5760,7 @@ export default function App() {
           ? currentDaySteps
           : Math.max(currentDaySteps + effectiveDelta, nativeToday);
         if (nextSteps > currentDaySteps && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
-          setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
+          awardDailyXp('steps', 120, 'Meta diária de passos!');
         }
 
         const nextHwTotal = hasValidCounter ? counterTotal : prev.lastSensorStepTotal;
@@ -6473,7 +6474,7 @@ export default function App() {
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.amountMl) || 0), 0);
       const nextSum = prevSum + ml;
       if (prevSum < prev.waterGoal && nextSum >= prev.waterGoal) {
-        setTimeout(() => addXp(100, 'Meta de hidratação atingida!'), 150);
+        awardDailyXp('water', 100, 'Meta de hidratação atingida!');
       }
       return {
         ...prev,
@@ -6640,7 +6641,7 @@ export default function App() {
   const baseCalorieGoalSafe = Math.max(1, Number(state.calorieGoal) || 2200);
   const calorieGoalSafe = baseCalorieGoalSafe + activeBurnBonusKcal;
   const caloriePercent = Math.min(100, Math.round((totalCaloriesToday / calorieGoalSafe) * 100));
-  const remainingCalories = Math.max(0, calorieGoalSafe - totalCaloriesToday);
+  
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
 
   const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
@@ -6670,7 +6671,7 @@ export default function App() {
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
       const nextSum = prevSum + amount;
       if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
-        setTimeout(() => addXp(100, 'Meta diária de calorias atingida!'), 150);
+        awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
       }
       return {
         ...prev,
@@ -6967,15 +6968,7 @@ export default function App() {
     });
   };
 
-  const addSteps = (count) => {
-    setState((prev) => {
-      const next = prev.steps + count;
-      if (prev.steps < prev.stepsGoal && next >= prev.stepsGoal) {
-        setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
-      }
-      return { ...prev, steps: next, lastStepDate: getTodayKey() };
-    });
-  };
+  
 
   const activeRoutine = state.routines.find((r) => r.id === state.selectedRoutineId) || null;
 
@@ -7085,7 +7078,7 @@ export default function App() {
     }));
   };
 
-  const [activeRestAnchorId, setActiveRestAnchorId] = useState(null);
+  const [, setActiveRestAnchorId] = useState(null);
 
   const startRestCountdown = (anchorId = null, customDuration = null) => {
     const targetRest = clampRange(
@@ -7114,29 +7107,7 @@ export default function App() {
     triggerToast('Descanso pulado');
   };
 
-  const toggleSetDone = (exId, setId) => {
-    triggerHaptic(22);
-    updateActiveRoutineExercises((exercises) =>
-      exercises.map((ex) => {
-        if (ex.id !== exId) return ex;
-        const updatedSets = ex.sets.map((s) => {
-          if (s.id !== setId) return s;
-          const nextDone = !s.done;
-          if (nextDone) {
-            startRestCountdown(setId);
-          }
-          return { ...s, done: nextDone };
-        });
-        const allExerciseDone = updatedSets.length > 0 && updatedSets.every((s) => s.done);
-        if (allExerciseDone) {
-        }
-        return {
-          ...ex,
-          sets: updatedSets
-        };
-      })
-    );
-  };
+  
 
   const clampRirValue = (raw) => {
     const str = String(raw ?? '').trim();
@@ -7153,17 +7124,7 @@ export default function App() {
     setRirDrafts((prev) => ({ ...prev, [setId]: cleaned }));
   };
 
-  const commitRoutineRirDraft = (exId, setId, fallbackVal) => {
-    const hasDraft = Object.prototype.hasOwnProperty.call(rirDrafts, setId);
-    const raw = hasDraft ? rirDrafts[setId] : String(fallbackVal ?? 0);
-    const finalVal = clampRirValue(raw);
-    updateSetField(exId, setId, 'rir', finalVal);
-    setRirDrafts((prev) => {
-      const next = { ...prev };
-      delete next[setId];
-      return next;
-    });
-  };
+  
 
   const commitSessionRirDraft = (exId, setId, fallbackVal) => {
     const hasDraft = Object.prototype.hasOwnProperty.call(rirDrafts, setId);
@@ -7177,42 +7138,9 @@ export default function App() {
     });
   };
 
-  const updateSetField = (exId, setId, field, value) => {
-    updateActiveRoutineExercises((exercises) =>
-      exercises.map((ex) => {
-        if (ex.id !== exId) return ex;
-        return {
-          ...ex,
-          sets: ex.sets.map((s) =>
-            s.id === setId ? { ...s, [field]: Number(value) || 0 } : s
-          )
-        };
-      })
-    );
-  };
+  
 
-  const addSetToExercise = (exId, type = 'SV') => {
-    updateActiveRoutineExercises((exercises) =>
-      exercises.map((ex) => {
-        if (ex.id !== exId) return ex;
-        const lastSet = ex.sets[ex.sets.length - 1];
-        return {
-          ...ex,
-          sets: [
-            ...ex.sets,
-            {
-              id: 's-' + Date.now() + '-' + randSuffix(6),
-              type,
-              weight: lastSet ? lastSet.weight : 20,
-              reps: lastSet ? lastSet.reps : 10,
-              rir: type === 'AQ' ? 3 : 0,
-              done: false
-            }
-          ]
-        };
-      })
-    );
-  };
+  
 
   const addSavedExerciseToActiveRoutine = (savedEx) => {
     const w = Number(savedEx.defaultWeight) || 20;
@@ -7271,9 +7199,7 @@ export default function App() {
     setShowExercisePicker(false);
   };
 
-  const removeExerciseFromRoutine = (exId) => {
-    updateActiveRoutineExercises((exercises) => exercises.filter((e) => e.id !== exId));
-  };
+  
 
   const createCompleteWorkoutRoutine = () => {
     if (!newRoutineName.trim()) return;
@@ -7884,7 +7810,7 @@ export default function App() {
     }
   };
 
-  const lastBackPressRef = React.useRef(0);
+  
   const backStateRef = React.useRef({
     globalSearchOpen: false,
     foodSearchOpen: false,
@@ -8484,40 +8410,9 @@ export default function App() {
     setActiveSession(null);
   };
 
-  const finishWorkout = () => {
-    if (!state.workoutCompletedToday) {
-      const nextWorkoutNumber = (Number(state.workoutCount) || 0) + 1;
-      setState((prev) => ({
-        ...prev,
-        workoutCompletedToday: true,
-        workoutCount: nextWorkoutNumber,
-        streak: prev.streak + 1,
-        xp: prev.xp + 200
-      }));
-      triggerToast('+200 XP • Treino concluído e ofensiva aumentada!');
-    } else {
-      triggerToast('Treino já registrado hoje!');
-    }
-  };
+  
 
-  const resetWorkoutChecks = () => {
-    if (!activeRoutine) return;
-    setState((prev) => ({
-      ...prev,
-      workoutCompletedToday: false,
-      routines: prev.routines.map((r) =>
-        r.id === activeRoutine.id
-          ? {
-              ...r,
-              exercises: r.exercises.map((ex) => ({
-                ...ex,
-                sets: ex.sets.map((s) => ({ ...s, done: false }))
-              }))
-            }
-          : r
-      )
-    }));
-  };
+  
 
   const toggleAlarm = (id) => {
     const target = (Array.isArray(state.alarms) ? state.alarms : []).find((al) => al.id === id);
@@ -8680,21 +8575,7 @@ export default function App() {
       .catch(() => triggerToast('Não foi possível ler a imagem'));
   };
 
-  const testNativeRing = async (al) => {
-    setSoundMuted(false);
-    if (isNativeAndroid()) {
-      setRingingAlarm(null);
-      try {
-        await NativeAlarm.testRingNow({
-          alarmId: al.id,
-          title: al.label,
-          time: al.time
-        });
-      } catch (e) { logSoft('test-ring', e); }
-      return;
-    }
-    setRingingAlarm(al);
-  };
+  
 
   const testFloatingHydrationNotification = async () => {
     openHydrationPopup('');
@@ -8773,15 +8654,11 @@ export default function App() {
   const activePhaseObj =
     CALORIE_PHASES.find((p) => p.id === state.caloriePhase) || CALORIE_PHASES[1];
 
-  const activeWorkoutFreqObj =
-    WORKOUT_FREQUENCY_OPTIONS.find((w) => w.id === state.workoutFreq) ||
-    WORKOUT_FREQUENCY_OPTIONS[1];
+  
   const activeCardioFreqObj =
     CARDIO_FREQUENCY_OPTIONS.find((c) => c.id === state.cardioFreq) ||
     CARDIO_FREQUENCY_OPTIONS[0];
-  const activeMetabolismObj =
-    METABOLISM_RATE_OPTIONS.find((m) => m.id === state.metabolismRate) ||
-    METABOLISM_RATE_OPTIONS[1];
+  
 
   const renderPhaseTargetsAndActivityBlock = () => (
     <div className="space-y-2.5">
@@ -9967,6 +9844,50 @@ export default function App() {
       )}
 
       
+
+      {hydrationPopup && !ringingAlarm && (
+        <div className="fixed inset-0 z-[90] bg-black/70 flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-zinc-900 border border-sky-500/40 rounded-3xl p-5 space-y-3.5 shadow-2xl">
+            <div className="flex items-center gap-2">
+              <Droplets className="w-5 h-5 text-sky-400" />
+              <div>
+                <h3 className="text-sm font-extrabold text-zinc-100">Hora de se hidratar</h3>
+                <p className="text-[11px] text-zinc-400 tabular-nums">
+                  Lembrete das {hydrationPopup.time} • hoje {formatVolumeLabel(totalWaterMl)} de {formatVolumeLabel(state.waterGoal)}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(24);
+                  consumeDrink({ name: 'Água', amountMl: 250, icon: 'water', color: '#38BDF8' });
+                  setHydrationPopup(null);
+                  triggerToast('+250 ml de água registrados');
+                }}
+                className="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-extrabold text-xs active:scale-95 transition"
+              >
+                Beber 250 ml
+              </button>
+              <button
+                type="button"
+                onClick={() => snoozeHydrationReminder(15)}
+                className="py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-200 font-bold text-xs active:scale-95 transition"
+              >
+                Adiar 15 min
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHydrationPopup(null)}
+              className="w-full py-2 text-[11px] text-zinc-400"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
 
       {ringingAlarm && (() => {
         const rawAlarmId = String(ringingAlarm.id || '');
@@ -11810,7 +11731,7 @@ export default function App() {
             const base = prev.lastStepDate === tk ? Number(prev.steps) || 0 : 0;
             const next = Math.max(0, base + dVal);
             if (base < prev.stepsGoal && next >= prev.stepsGoal) {
-              setTimeout(() => addXp(120, 'Meta diária de passos!'), 150);
+              awardDailyXp('steps', 120, 'Meta diária de passos!');
             }
             const prevH =
               prev.stepsHistory && typeof prev.stepsHistory === 'object' ? prev.stepsHistory : {};
