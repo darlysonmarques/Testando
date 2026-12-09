@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { Bell, Check, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, Heart, Minus, Palette, Pencil, Plus, Search, Sparkles, Trash2, Utensils } from 'lucide-react';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import { estimateDrinkMetrics, estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
-import { getTrainingDayAdjust, isTrainingDay } from '../utils/workout.js';
 import { DRINK_COLOR_PALETTE, DRINK_ICONS, MAX_DRINK_ML, MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_DRINK_ML, MIN_MEAL_KCAL, REMINDER_FIXED_INTERVALS } from '../data/constants.js';
 import { DrinkIcon, MealIcon } from '../components/icons.jsx';
 import { DEFAULT_STATE } from '../data/defaultState.js';
@@ -130,8 +130,6 @@ export default function NutritionTab({ ctx }) {
     toggleFavoritePreset,
     totalCaloriesToday,
     totalWaterMl,
-    trainingDayToday,
-    waterGoalEffective,
     triggerHaptic,
     triggerToast,
     visibleMealPresets,
@@ -198,7 +196,7 @@ export default function NutritionTab({ ctx }) {
                 >
                   <span className="block text-[10px] text-zinc-400">Água hoje</span>
                   <strong className="font-bold text-zinc-100">
-                    {totalWaterMl} ml / {formatVolumeLabel(waterGoalEffective)}
+                    {totalWaterMl} ml / {formatVolumeLabel(state.waterGoal)}
                   </strong>
                 </button>
               </div>
@@ -1033,9 +1031,7 @@ export default function NutritionTab({ ctx }) {
                 : 16;
               const eatHours = 24 - fastHours;
               const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
-              const totalFastMs = isFastingActive
-                ? Math.max(1, Math.min(fastHours * 3600000, Number(jf.targetEndAt) - Number(jf.startedAt)))
-                : Math.max(1, fastHours * 3600000);
+              const totalFastMs = Math.max(1, fastHours * 3600000);
               const elapsedMs = isFastingActive
                 ? Math.max(0, fastingNowMs - Number(jf.startedAt))
                 : 0;
@@ -1077,17 +1073,7 @@ export default function NutritionTab({ ctx }) {
 
               const handleStartFast = () => {
                 const nowTs = Date.now();
-                // Dia de treino: limita a duração do jejum ao teto configurado.
-                const trainAdj = getTrainingDayAdjust(state);
-                let useHours = fastHours;
-                if (
-                  trainAdj.enabled &&
-                  fastHours > trainAdj.fastCapHours &&
-                  isTrainingDay(state, getTodayKey(new Date(nowTs + fastHours * 3600000)), false)
-                ) {
-                  useHours = trainAdj.fastCapHours;
-                }
-                const endTs = nowTs + useHours * 3600000;
+                const endTs = nowTs + fastHours * 3600000;
                 setFastingNowMs(nowTs);
                 updateFastingState({
                   enabled: true,
@@ -1095,11 +1081,7 @@ export default function NutritionTab({ ctx }) {
                   startedAt: nowTs,
                   targetEndAt: endTs
                 });
-                triggerToast(
-                  useHours !== fastHours
-                    ? `Jejum limitado a ${useHours}h (dia de treino)`
-                    : `Jejum ${fastHours}:${eatHours} iniciado`
-                );
+                triggerToast(`Jejum ${fastHours}:${eatHours} iniciado`);
               };
 
               const handleFinishFast = (markCompleted) => {
@@ -1823,8 +1805,8 @@ export default function NutritionTab({ ctx }) {
 
               const pureWaterCurrentLabel =
                 drinkTotals.pureWaterMl === 0
-                  ? `0 / ${formatVolumeLabel(waterGoalEffective)}`
-                  : `${formatVolumeLabel(drinkTotals.pureWaterMl)} / ${formatVolumeLabel(waterGoalEffective)}`;
+                  ? `0 / ${formatVolumeLabel(state.waterGoal)}`
+                  : `${formatVolumeLabel(drinkTotals.pureWaterMl)} / ${formatVolumeLabel(state.waterGoal)}`;
               const sugarTargetG = Number(state.drinkTargets?.sugarG) > 0
                 ? Number(state.drinkTargets.sugarG)
                 : Math.max(25, Math.round((calorieGoalSafe * 0.05) / 4));
@@ -1837,7 +1819,7 @@ export default function NutritionTab({ ctx }) {
                   id: 'pure_water',
                   label: 'Água pura',
                   currentLabel: pureWaterCurrentLabel,
-                  pct: Math.min(100, Math.round((drinkTotals.pureWaterMl / Math.max(1, waterGoalEffective)) * 100)),
+                  pct: Math.min(100, Math.round((drinkTotals.pureWaterMl / Math.max(1, state.waterGoal)) * 100)),
                   barColor: '#38BDF8',
                   iconColor: 'text-sky-400',
                   IconComp: Droplets
@@ -1970,7 +1952,7 @@ export default function NutritionTab({ ctx }) {
                           ml
                         </span>
                         <span className="text-[10px] text-zinc-400 mt-1 tabular-nums leading-none">
-                          de {formatVolumeLabel(waterGoalEffective)}
+                          de {formatVolumeLabel(state.waterGoal)}
                         </span>
                       </div>
                     </div>
@@ -2397,6 +2379,7 @@ function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
   const curCaffeine = Number(state.drinkTargets?.caffeineMg) > 0 ? Number(state.drinkTargets.caffeineMg) : null;
 
   const [open, setOpen] = useState(false);
+  useCollapseOnBackground(() => setOpen(false));
   const [waterDraft, setWaterDraft] = useState('');
   const [sugarDraft, setSugarDraft] = useState('');
   const [caffeineDraft, setCaffeineDraft] = useState('');
