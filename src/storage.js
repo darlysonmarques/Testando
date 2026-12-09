@@ -4,6 +4,9 @@
 // - Detecta falha/cota cheia e devolve o resultado para a UI avisar o usuário
 // - Preserva dados corrompidos em vez de sobrescrevê-los silenciosamente
 
+import { Capacitor } from '@capacitor/core';
+import { Filesystem } from '@capacitor/filesystem';
+
 export const STATE_KEY = 'apexpulse_v69_state';
 export const APP_KEYS_PREFIX = 'apexpulse_';
 // Limite típico do localStorage em WebViews (~5 MB). Em UTF-16 ≈ 2,5 M caracteres.
@@ -373,7 +376,123 @@ export const BACKUP_SETTING_KEYS = [
   'apexpulse_cd_sound_enabled'
 ];
 
-export async function buildBackupPayload() {
+// ---- Áudios gravados pelo app Android (arquivos .m4a em files/recordings) ----
+// No estado só fica o caminho (filePath). Para o backup ser completo, o conteúdo do arquivo é lido
+// e guardado em payload.nativeAudio { caminho: dataUrl } (uma vez por arquivo, mesmo que o áudio
+// apareça nas gravações e no diário).
+const AUDIO_PATH_RE = /(\/recordings\/|\.(m4a|mp4|aac|3gp|webm|ogg|mp3)$)/i;
+
+function isNativeAudioPath(p) {
+  return typeof p === 'string' && p.length > 0 && AUDIO_PATH_RE.test(p);
+}
+
+function walkObjects(node, fn) {
+  if (Array.isArray(node)) {
+    node.forEach((x) => walkObjects(x, fn));
+  } else if (node && typeof node === 'object') {
+    fn(node);
+    Object.keys(node).forEach((k) => walkObjects(node[k], fn));
+  }
+}
+
+// Caminhos de áudio que só existem como arquivo no aparelho (sem cópia em audioDataUrl).
+export function collectNativeAudioPaths(stateObj) {
+  const paths = new Set();
+  walkObjects(stateObj, (o) => {
+    if (isNativeAudioPath(o.filePath) && !(typeof o.audioDataUrl === 'string' && o.audioDataUrl)) {
+      paths.add(o.filePath);
+    }
+  });
+  return Array.from(paths);
+}
+
+function fileUri(path) {
+  return path.startsWith('file://') ? path : 'file://' + path;
+}
+
+async function statNativeFile(path) {
+  try {
+    const st = await Filesystem.stat({ path: fileUri(path) });
+    return Number(st && st.size) || 0;
+  } catch (_) {
+    return -1; // arquivo não encontrado ou ilegível
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(r.error || new Error('Falha ao ler áudio'));
+    r.onloadend = () => resolve(typeof r.result === 'string' ? r.result : '');
+    r.readAsDataURL(blob);
+  });
+}
+
+async function readNativeAudioAsDataUrl(path) {
+  // 1) mesmo caminho que o player do app já usa (convertFileSrc)
+  try {
+    const resp = await fetch(Capacitor.convertFileSrc(path));
+    if (resp.ok) {
+      const blob = await resp.blob();
+      if (blob.size > 0) {
+        const type = blob.type && blob.type.startsWith('audio') ? blob.type : 'audio/mp4';
+        const url = await blobToDataUrl(new Blob([blob], { type }));
+        if (url.startsWith('data:')) return url;
+      }
+    }
+  } catch (_) {
+    /* tenta o plugin de arquivos */
+  }
+  // 2) plugin Filesystem (base64)
+  try {
+    const r = await Filesystem.readFile({ path: fileUri(path) });
+    if (r && typeof r.data === 'string' && r.data) return 'data:audio/mp4;base64,' + r.data;
+  } catch (_) {
+    /* sem leitura */
+  }
+  return '';
+}
+
+// Quantos áudios nativos há e quanto espaço ocupam (para a tela de backup avisar o tamanho).
+export async function inspectNativeAudio() {
+  if (!Capacitor.isNativePlatform()) return { count: 0, totalBytes: 0, missing: 0 };
+  let stateObj = null;
+  try {
+    stateObj = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+  } catch (_) {
+    stateObj = null;
+  }
+  const paths = collectNativeAudioPaths(stateObj);
+  let totalBytes = 0;
+  let missing = 0;
+  for (const p of paths) {
+    const size = await statNativeFile(p);
+    if (size < 0) missing += 1;
+    else totalBytes += size;
+  }
+  return { count: paths.length - missing, totalBytes, missing };
+}
+
+// Devolve o estado com os áudios nativos embutidos (filePath trocado por audioDataUrl).
+function inlineNativeAudio(node, audioMap) {
+  if (Array.isArray(node)) return node.map((x) => inlineNativeAudio(x, audioMap));
+  if (node && typeof node === 'object') {
+    const out = {};
+    Object.keys(node).forEach((k) => {
+      out[k] = inlineNativeAudio(node[k], audioMap);
+    });
+    const fp = node.filePath;
+    const hasData = typeof node.audioDataUrl === 'string' && node.audioDataUrl;
+    if (!hasData && typeof fp === 'string' && audioMap[fp]) {
+      out.audioDataUrl = audioMap[fp];
+      out.filePath = '';
+    }
+    return out;
+  }
+  return node;
+}
+
+export async function buildBackupWithReport({ includeNativeAudio = false } = {}) {
   flushSave(); // garante que o backup contém o estado mais recente
   const settings = {};
   BACKUP_SETTING_KEYS.forEach((k) => {
@@ -386,17 +505,45 @@ export async function buildBackupPayload() {
   } catch (_) {
     stateObj = null;
   }
+  const report = { nativeEmbedded: 0, nativeMissing: 0, nativeSkipped: 0, unresolvedAudio: 0 };
+  let nativeAudio = null;
   if (stateObj) {
     // Reinsere os áudios guardados no IndexedDB para o backup ser autossuficiente
     stateObj = applyAudioMap(stateObj, await loadAudioMap(stateObj));
+    // Referências que não puderam ser lidas continuariam como "idb:..." no arquivo: conta para avisar
+    walkObjects(stateObj, (o) => {
+      if (typeof o.audioDataUrl === 'string' && o.audioDataUrl.startsWith('idb:')) report.unresolvedAudio += 1;
+    });
+    const paths = Capacitor.isNativePlatform() ? collectNativeAudioPaths(stateObj) : [];
+    if (includeNativeAudio) {
+      nativeAudio = {};
+      for (const p of paths) {
+        const data = await readNativeAudioAsDataUrl(p);
+        if (data) {
+          nativeAudio[p] = data;
+          report.nativeEmbedded += 1;
+        } else {
+          report.nativeMissing += 1;
+        }
+      }
+      if (report.nativeEmbedded === 0) nativeAudio = null;
+    } else {
+      report.nativeSkipped = paths.length;
+    }
   }
-  return {
+  const payload = {
     app: 'apexpulse',
-    backupVersion: 2,
+    backupVersion: nativeAudio ? 3 : 2,
     exportedAt: new Date().toISOString(),
     state: stateObj,
     settings
   };
+  if (nativeAudio) payload.nativeAudio = nativeAudio;
+  return { payload, report };
+}
+
+export async function buildBackupPayload(opts) {
+  return (await buildBackupWithReport(opts)).payload;
 }
 
 // Valida um backup e, se válido, grava no localStorage. O chamador deve recarregar a página
@@ -414,8 +561,16 @@ export async function applyBackupPayload(payload) {
   cancelPendingSave();
   try {
     let stateToStore = payload.state;
+    if (payload.nativeAudio && typeof payload.nativeAudio === 'object') {
+      const audioMap = {};
+      Object.keys(payload.nativeAudio).forEach((p) => {
+        const d = payload.nativeAudio[p];
+        if (typeof d === 'string' && d.startsWith('data:')) audioMap[p] = d;
+      });
+      if (Object.keys(audioMap).length) stateToStore = inlineNativeAudio(stateToStore, audioMap);
+    }
     try {
-      stateToStore = await externalizeAudio(payload.state);
+      stateToStore = await externalizeAudio(stateToStore);
     } catch (e) {
       console.error('Áudios do backup mantidos inline:', e);
     }

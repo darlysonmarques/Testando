@@ -6,7 +6,8 @@ import { Share } from '@capacitor/share';
 import {
   STORAGE_SOFT_LIMIT_BYTES,
   getStorageUsageBytes,
-  buildBackupPayload,
+  buildBackupWithReport,
+  inspectNativeAudio,
   applyBackupPayload
 } from './storage.js';
 import { getSoftLogText } from './log.js';
@@ -23,6 +24,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [pendingImport, setPendingImport] = useState(null); // payload validado aguardando confirmação
+  const [audioInfo, setAudioInfo] = useState(null); // { count, totalBytes, missing } dos áudios nativos do Android
+  const [busy, setBusy] = useState(false);
 
   const pct = Math.min(100, Math.round((usage / STORAGE_SOFT_LIMIT_BYTES) * 100));
   const barColor = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-400' : 'bg-emerald-500';
@@ -35,10 +38,18 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
   const refreshUsage = () => setUsage(getStorageUsageBytes());
 
-  const exportBackup = async () => {
+  const exportBackup = async (includeAudio = false) => {
+    setAudioInfo(null);
+    setBusy(true);
     try {
-      const payload = await buildBackupPayload();
+      const { payload, report } = await buildBackupWithReport({ includeNativeAudio: includeAudio });
       const text = JSON.stringify(payload);
+      const notes = [];
+      if (report.nativeEmbedded) notes.push(report.nativeEmbedded + ' áudio(s) do Android incluído(s)');
+      if (report.nativeMissing) notes.push(report.nativeMissing + ' áudio(s) não encontrado(s) no aparelho');
+      if (report.nativeSkipped) notes.push('sem os áudios do Android');
+      if (report.unresolvedAudio) notes.push(report.unresolvedAudio + ' áudio(s) não puderam ser lidos');
+      const doneMsg = 'Backup exportado' + (notes.length ? ' — ' + notes.join(', ') : '');
       const stamp = new Date().toISOString().slice(0, 10);
       const fileName = `apexpulse-backup-${stamp}.json`;
 
@@ -58,7 +69,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
             url: written.uri,
             dialogTitle: 'Salvar backup'
           });
-          triggerToast('Backup exportado');
+          triggerToast(doneMsg);
           return;
         } catch (e) {
           const msg = String((e && e.message) || e || '');
@@ -72,7 +83,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         const file = new File([text], fileName, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
           await navigator.share({ files: [file], title: 'Backup ApexPulse' });
-          triggerToast('Backup exportado');
+          triggerToast(doneMsg);
           return;
         }
       } catch (e) {
@@ -102,7 +113,33 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
     } catch (e) {
       console.error('Erro ao exportar backup:', e);
       triggerToast('Não foi possível exportar o backup');
+    } finally {
+      setBusy(false);
     }
+  };
+
+  // No Android, primeiro vê se há gravações de voz (arquivos) e deixa o usuário escolher incluir ou não,
+  // porque elas deixam o arquivo de backup bem maior.
+  const onExportClick = async () => {
+    if (busy) return;
+    if (Capacitor.isNativePlatform()) {
+      setBusy(true);
+      let info = null;
+      try {
+        info = await inspectNativeAudio();
+      } catch (_) {
+        info = null;
+      }
+      setBusy(false);
+      if (info && info.count > 0) {
+        setAudioInfo(info);
+        return;
+      }
+      await exportBackup(true); // sem arquivos de áudio legíveis: só registra eventuais ausentes
+    } else {
+      await exportBackup(false);
+    }
+    refreshUsage();
   };
 
   const stageImport = (text) => {
@@ -165,8 +202,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       </div>
 
       <div className="flex gap-2">
-        <button type="button" onClick={() => { exportBackup(); refreshUsage(); }} className={btnCls}>
-          <Download className="w-3.5 h-3.5" /> Exportar
+        <button type="button" onClick={onExportClick} disabled={busy} className={btnCls + ' disabled:opacity-50'}>
+          <Download className="w-3.5 h-3.5" /> {busy ? 'Aguarde…' : 'Exportar'}
         </button>
         <button type="button" onClick={() => fileRef.current && fileRef.current.click()} className={btnCls}>
           <Upload className="w-3.5 h-3.5" /> Importar
@@ -175,6 +212,36 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           <Copy className="w-3.5 h-3.5" /> Colar
         </button>
       </div>
+
+      {audioInfo && (
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-2">
+          <p className="text-[11px] text-emerald-100 leading-relaxed">
+            Há <strong>{audioInfo.count}</strong> gravação(ões) de voz do Android ({formatBytes(audioInfo.totalBytes)}).
+            Incluí-las deixa o backup com cerca de <strong>{formatBytes(Math.round(audioInfo.totalBytes * 1.37))}</strong> a mais.
+            {audioInfo.missing > 0 ? ' ' + audioInfo.missing + ' arquivo(s) não foi(ram) encontrado(s) e ficará(ão) de fora.' : ''}
+          </p>
+          {audioInfo.totalBytes > 40 * 1024 * 1024 && (
+            <p className="text-[11px] text-amber-300 leading-relaxed">
+              Arquivo grande: pode demorar e falhar em aparelhos com pouca memória. Se falhar, exporte sem áudios.
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setAudioInfo(null)} className={btnCls}>
+              Cancelar
+            </button>
+            <button type="button" onClick={() => exportBackup(false)} className={btnCls}>
+              Sem áudios
+            </button>
+            <button
+              type="button"
+              onClick={async () => { await exportBackup(true); refreshUsage(); }}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 text-zinc-950 text-xs font-extrabold active:scale-95 transition"
+            >
+              Incluir áudios
+            </button>
+          </div>
+        </div>
+      )}
 
       <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
 
@@ -236,8 +303,9 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       </button>
 
       <p className="text-[10px] text-zinc-500 leading-relaxed">
-        O backup inclui perfil, treinos, cardio, nutrição, finanças, notas e configurações. Arquivos de áudio das gravações
-        ficam no aparelho e não entram no backup.
+        O backup inclui perfil, treinos, cardio, nutrição, finanças, notas, diário e configurações. Os áudios gravados
+        entram junto, mas no Android você escolhe incluir ou não, pois deixam o arquivo bem maior. Permissões do
+        Android (notificações, alarme exato, microfone, passos) não fazem parte do backup e precisam ser concedidas de novo.
       </p>
     </section>
   );
