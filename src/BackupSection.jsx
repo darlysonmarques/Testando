@@ -11,6 +11,8 @@ import {
   applyBackupPayload
 } from './storage.js';
 import { getSoftLogText } from './log.js';
+import CollapsibleHeader from './components/CollapsibleHeader.jsx';
+import { useCollapseOnBackground } from './utils/backgroundCollapse.js';
 
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
@@ -26,12 +28,21 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [pendingImport, setPendingImport] = useState(null); // payload validado aguardando confirmação
   const [audioInfo, setAudioInfo] = useState(null); // { count, totalBytes, missing } dos áudios nativos do Android
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  // Como os demais cards: recolhe ao minimizar o app (exceto durante exportação, que abre a folha de compartilhar)
+  useCollapseOnBackground(() => {
+    if (busyRef.current) return;
+    setOpen(false);
+    setPasteOpen(false);
+  });
 
   const pct = Math.min(100, Math.round((usage / STORAGE_SOFT_LIMIT_BYTES) * 100));
   const barColor = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-400' : 'bg-emerald-500';
 
   const cardCls =
-    'border rounded-3xl p-5 space-y-3 mt-4 ' +
+    'border rounded-3xl p-5 space-y-4 mt-4 ' +
     (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-[#181C26]/85 border-slate-700/70');
   const btnCls =
     'flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-200 text-xs font-bold active:scale-95 transition';
@@ -149,6 +160,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         throw new Error('Arquivo não é um backup válido do ApexPulse.');
       }
       setPendingImport(payload);
+      setOpen(true);
     } catch (e) {
       triggerToast(e && e.message ? e.message : 'Backup inválido');
     }
@@ -179,11 +191,19 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
   return (
     <section className={cardCls}>
-      <div className="flex items-center gap-2">
-        <HardDrive className="w-4 h-4 text-emerald-400" />
-        <h3 className="text-sm font-extrabold text-zinc-100">Backup e armazenamento</h3>
-      </div>
+      <CollapsibleHeader
+        icon={HardDrive}
+        title="Backup e armazenamento"
+        summary={`${formatBytes(usage)} de ~${formatBytes(STORAGE_SOFT_LIMIT_BYTES)} (${pct}%)${pct >= 70 ? ' • quase cheio' : ''}`}
+        open={open}
+        onToggle={() => {
+          setOpen((v) => !v);
+          refreshUsage();
+        }}
+      />
 
+      {open && (
+      <>
       <div className="space-y-1.5">
         <div className="flex justify-between text-[11px] text-zinc-400 tabular-nums">
           <span>Dados do app</span>
@@ -307,6 +327,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         entram junto, mas no Android você escolhe incluir ou não, pois deixam o arquivo bem maior. Permissões do
         Android (notificações, alarme exato, microfone, passos) não fazem parte do backup e precisam ser concedidas de novo.
       </p>
+      </>
+      )}
     </section>
   );
 }
