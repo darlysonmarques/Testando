@@ -194,8 +194,6 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
   return (
     <section className={cardCls}>
-      {/* Sempre montado: se o painel recolher enquanto o seletor está aberto, o onChange ainda é entregue */}
-      <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
 
       <CollapsibleHeader
         icon={HardDrive}
@@ -340,6 +338,9 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       </p>
       </>
       )}
+
+      {/* Fica por último e sempre montado (display:none não ocupa espaço no layout). Sempre montado: se o painel recolher enquanto o seletor está aberto, o onChange ainda é entregue */}
+      <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
     </section>
   );
 }
