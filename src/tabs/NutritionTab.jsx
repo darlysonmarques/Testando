@@ -2325,35 +2325,55 @@ export default function NutritionTab({ ctx }) {
 
               {todayLogs.length > 0 ? (
                 <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {todayLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{ backgroundColor: log.color }}
-                        />
-                        <DrinkIcon iconId={log.icon} className="w-4 h-4" color={log.color} />
-                        <div>
-                          <span className="text-xs font-semibold text-zinc-100 block">
-                            {log.name} • {formatVolumeLabel(log.amountMl)}
-                          </span>
-                          <span className="text-[10px] text-zinc-500 tabular-nums">{log.time}</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => removeWaterLog(log.id)}
-                        className="text-zinc-600 hover:text-rose-400 p-1"
-                        title="Remover registro"
+                  {todayLogs.map((log) => {
+                    const m = estimateDrinkMetrics(log);
+                    const tint = /^#[0-9a-fA-F]{6}$/.test(String(log.color || '')) ? log.color : '#38BDF8';
+                    return (
+                      <div
+                        key={log.id}
+                        className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl pl-2.5 pr-1 py-2 flex items-center gap-3"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: tint + '22', border: '1px solid ' + tint + '44' }}
+                        >
+                          <DrinkIcon iconId={log.icon} className="w-5 h-5" color={tint} />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs font-semibold text-zinc-100 truncate">{log.name}</span>
+                            <span className="text-xs font-extrabold text-zinc-100 tabular-nums shrink-0">
+                              {formatVolumeLabel(log.amountMl)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <span className="text-[10px] text-zinc-500 tabular-nums leading-4">{log.time}</span>
+                            {m.sugarG > 0 && (
+                              <span className="text-[9px] font-bold leading-4 px-1.5 rounded-full bg-rose-500/15 text-rose-300 tabular-nums">
+                                {Math.round(m.sugarG * 10) / 10} g açúcar
+                              </span>
+                            )}
+                            {m.caffeineMg > 0 && (
+                              <span className="text-[9px] font-bold leading-4 px-1.5 rounded-full bg-amber-500/15 text-amber-300 tabular-nums">
+                                {Math.round(m.caffeineMg)} mg cafeína
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeWaterLog(log.id)}
+                          className="w-10 h-10 flex items-center justify-center rounded-xl text-zinc-600 hover:text-rose-400 active:bg-zinc-900 shrink-0"
+                          title="Remover registro"
+                          aria-label={'Remover ' + log.name}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-zinc-500 py-2">
