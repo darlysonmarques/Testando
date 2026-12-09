@@ -360,6 +360,8 @@ export default function TodayTab({ ctx }) {
     totalCaloriesToday,
     totalSets,
     totalWaterMl,
+    trainingDayToday,
+    waterGoalEffective,
     triggerToast,
     waterPercent
   } = ctx;
@@ -463,7 +465,7 @@ export default function TodayTab({ ctx }) {
                 <div>
                   <h2 className="font-semibold text-sm text-zinc-100">Hidratação</h2>
                   <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
-                    {totalWaterMl} / {formatVolumeLabel(state.waterGoal)}
+                    {totalWaterMl} / {formatVolumeLabel(waterGoalEffective)}
                   </p>
                 </div>
 
@@ -1761,11 +1763,16 @@ export default function TodayTab({ ctx }) {
 
             {state.intermittentFasting?.enabled && (() => {
               const jf = state.intermittentFasting;
-              const fastHrs = jf.protocol === 'custom'
+              const plannedFastHrs = jf.protocol === 'custom'
                 ? clampRange(Number(jf.customFastHours), 1, 23, 16)
                 : 16;
-              const eatHrs = 24 - fastHrs;
               const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
+              // Em dia de treino o jejum pode ter sido encurtado: mostra a duração real da janela.
+              const actualFastHrs = isFastingActive
+                ? Math.round((Number(jf.targetEndAt) - Number(jf.startedAt)) / 3600000)
+                : plannedFastHrs;
+              const fastHrs = actualFastHrs >= 1 && actualFastHrs < plannedFastHrs ? actualFastHrs : plannedFastHrs;
+              const eatHrs = 24 - fastHrs;
               const remMs = isFastingActive ? Math.max(0, Number(jf.targetEndAt) - fastingNowMs) : 0;
               const remH = Math.floor(remMs / 3600000);
               const remM = Math.floor((remMs % 3600000) / 60000);
