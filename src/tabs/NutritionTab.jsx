@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Bell, Check, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, Heart, Minus, Palette, Pencil, Plus, Search, Sparkles, Trash2, Utensils } from 'lucide-react';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import { estimateDrinkMetrics, estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
@@ -1805,8 +1806,12 @@ export default function NutritionTab({ ctx }) {
                 drinkTotals.pureWaterMl === 0
                   ? `0 / ${formatVolumeLabel(state.waterGoal)}`
                   : `${formatVolumeLabel(drinkTotals.pureWaterMl)} / ${formatVolumeLabel(state.waterGoal)}`;
-              const sugarTargetG = Math.max(25, Math.round((calorieGoalSafe * 0.05) / 4));
-              const caffeineTargetMg = Math.min(400, Math.max(200, Math.round((parseFloat(state.profile.weight) || 69) * 5.5)));
+              const sugarTargetG = Number(state.drinkTargets?.sugarG) > 0
+                ? Number(state.drinkTargets.sugarG)
+                : Math.max(25, Math.round((calorieGoalSafe * 0.05) / 4));
+              const caffeineTargetMg = Number(state.drinkTargets?.caffeineMg) > 0
+                ? Number(state.drinkTargets.caffeineMg)
+                : Math.min(400, Math.max(200, Math.round((parseFloat(state.profile.weight) || 69) * 5.5)));
 
               const drinkMetricRows = [
                 {
@@ -1982,6 +1987,8 @@ export default function NutritionTab({ ctx }) {
                 </section>
               );
             })()}
+
+            <WaterGoalEditor state={state} setState={setState} triggerToast={triggerToast} calorieGoalSafe={calorieGoalSafe} />
 
             {showCustomDrinkForm && (
               <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
@@ -2357,5 +2364,141 @@ export default function NutritionTab({ ctx }) {
               </div>
             )}
           </div>
+  );
+}
+
+// "Editar médias" da aba Água: meta de água, limite de açúcares e limite de cafeína.
+// Açúcar e cafeína ficam em automático (calculados por calorias/peso) até o usuário definir um valor.
+function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
+  const weight = parseFloat(state.profile?.weight) || 70;
+  const recommendedWater = clampWaterGoal(Math.round(weight * 35));
+  const autoSugar = Math.max(25, Math.round(((Number(calorieGoalSafe) || 2000) * 0.05) / 4));
+  const autoCaffeine = Math.min(400, Math.max(200, Math.round((parseFloat(state.profile?.weight) || 69) * 5.5)));
+  const curSugar = Number(state.drinkTargets?.sugarG) > 0 ? Number(state.drinkTargets.sugarG) : null;
+  const curCaffeine = Number(state.drinkTargets?.caffeineMg) > 0 ? Number(state.drinkTargets.caffeineMg) : null;
+
+  const [open, setOpen] = useState(false);
+  const [waterDraft, setWaterDraft] = useState('');
+  const [sugarDraft, setSugarDraft] = useState('');
+  const [caffeineDraft, setCaffeineDraft] = useState('');
+
+  const openEditor = () => {
+    setWaterDraft(String(state.waterGoal));
+    setSugarDraft(curSugar ? String(curSugar) : '');
+    setCaffeineDraft(curCaffeine ? String(curCaffeine) : '');
+    setOpen(true);
+  };
+
+  const parseOrNull = (raw, min, max) => {
+    const n = Math.round(parseFloat(String(raw ?? '').trim().replace(',', '.')));
+    if (!Number.isFinite(n) || n <= 0) return null; // vazio = automático
+    return Math.min(max, Math.max(min, n));
+  };
+
+  const saveAll = () => {
+    const water = String(waterDraft).trim() ? clampWaterGoal(waterDraft) : state.waterGoal;
+    const sugar = parseOrNull(sugarDraft, 5, 300);
+    const caffeine = parseOrNull(caffeineDraft, 50, 1000);
+    setState((prev) => ({
+      ...prev,
+      waterGoal: water,
+      drinkTargets: { sugarG: sugar, caffeineMg: caffeine }
+    }));
+    setOpen(false);
+    if (typeof triggerToast === 'function') triggerToast('Médias de bebidas salvas');
+  };
+
+  const inputCls =
+    'w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none ';
+
+  return (
+    <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className="text-xs font-extrabold text-zinc-100">Médias diárias</h4>
+          <p className="text-[11px] text-zinc-400 tabular-nums truncate">
+            Água {formatVolumeLabel(state.waterGoal)} • Açúcar {curSugar || autoSugar} g • Cafeína {curCaffeine || autoCaffeine} mg
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => (open ? setOpen(false) : openEditor())}
+          className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 ' + (
+            open ? 'bg-zinc-950 text-zinc-300 border-zinc-700' : 'bg-zinc-900 text-sky-300 border-zinc-800'
+          )}
+        >
+          <Pencil className="w-3 h-3" />
+          <span>{open ? 'Fechar' : 'Editar médias'}</span>
+        </button>
+      </div>
+
+      {open && (
+        <div className="bg-zinc-950 border border-sky-500/40 rounded-2xl p-3 space-y-2.5">
+          <div className="grid grid-cols-3 gap-1.5">
+            <div>
+              <span className="text-[10px] font-bold text-sky-300 block mb-1">Água (ml)</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                maxLength={5}
+                value={waterDraft}
+                onChange={(e) => setWaterDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveAll(); }}
+                className={inputCls + 'focus:border-sky-400'}
+              />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-rose-300 block mb-1">Açúcar (g)</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
+                value={sugarDraft}
+                placeholder={'Auto ' + autoSugar}
+                onChange={(e) => setSugarDraft(e.target.value.replace(/\D/g, ''))}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveAll(); }}
+                className={inputCls + 'focus:border-rose-400 placeholder:text-zinc-600 placeholder:font-semibold'}
+              />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-amber-300 block mb-1">Cafeína (mg)</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={caffeineDraft}
+                placeholder={'Auto ' + autoCaffeine}
+                onChange={(e) => setCaffeineDraft(e.target.value.replace(/\D/g, ''))}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveAll(); }}
+                className={inputCls + 'focus:border-amber-400 placeholder:text-zinc-600 placeholder:font-semibold'}
+              />
+            </div>
+          </div>
+          <p className="text-[10px] text-zinc-500 leading-snug">
+            Água: ml (2500) ou litros (2,5). Deixe açúcar e cafeína vazios para usar o cálculo automático.
+          </p>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setWaterDraft(String(recommendedWater));
+                setSugarDraft('');
+                setCaffeineDraft('');
+              }}
+              className="text-[11px] text-sky-300 hover:text-sky-200 px-1 py-1"
+            >
+              Usar recomendados ({recommendedWater.toLocaleString('pt-BR')} ml)
+            </button>
+            <button
+              type="button"
+              onClick={saveAll}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+            >
+              Salvar médias
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
