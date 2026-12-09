@@ -121,7 +121,6 @@ export default function NutritionTab({ ctx }) {
     startEditingMealPreset,
     startEditingPreset,
     state,
-    testFloatingHydrationNotification,
     todayCalorieLogs,
     todayCardioBurnKcal,
     todayLogs,
@@ -1549,22 +1548,22 @@ export default function NutritionTab({ ctx }) {
 <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowReminderConfig(!showReminderConfig)}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200 bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-full"
-                >
-                  <Bell className="w-3.5 h-3.5 text-sky-400" />
-                  <span className="tabular-nums">{reminderSummaryText}</span>
-                </button>
+                <div className="flex items-center gap-1.5 min-w-0 text-xs font-semibold text-zinc-200">
+                  <Bell className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <span className="tabular-nums truncate">{reminderSummaryText}</span>
+                </div>
 
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={testFloatingHydrationNotification}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-950 text-sky-300 border border-sky-500/30 hover:bg-sky-500/10"
+                    onClick={() => setShowReminderConfig(!showReminderConfig)}
+                    className={'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ' + (
+                      showReminderConfig
+                        ? 'bg-sky-500/15 text-sky-200 border-sky-500/50'
+                        : 'bg-zinc-950 text-sky-300 border-sky-500/30 hover:bg-sky-500/10'
+                    )}
                   >
-                    Flutuante
+                    Notificações
                   </button>
                   <button
                     type="button"
