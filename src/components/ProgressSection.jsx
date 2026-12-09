@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Scale, TrendingUp, Trash2 } from 'lucide-react';
 import TrendChart from './TrendChart.jsx';
+import CollapsibleHeader from './CollapsibleHeader.jsx';
+import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { clampWeightKg, getTodayKey } from '../utils/dates.js';
 import {
   TREND_METRICS,
@@ -17,50 +19,6 @@ import {
 
 const fmtInt = (v) => Math.round(v).toLocaleString('pt-BR');
 
-// Lembra se o cartão estava aberto (conveniência por aparelho; falha silenciosa se não houver storage).
-function useStoredOpen(key) {
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(key) === '1';
-    } catch (_) {
-      return false;
-    }
-  });
-  const toggle = () =>
-    setOpen((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(key, next ? '1' : '0');
-      } catch (_) {
-        /* sem storage: só não lembra */
-      }
-      return next;
-    });
-  return [open, toggle];
-}
-
-function CardHeader({ icon: Icon, title, summary, open, onToggle }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <Icon className="w-4 h-4 text-emerald-400 shrink-0" />
-          <h3 className="font-semibold text-sm text-zinc-100">{title}</h3>
-        </div>
-        {!open && summary && <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">{summary}</p>}
-      </div>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="px-3 py-1 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition shrink-0"
-      >
-        {open ? 'Ocultar' : 'Expandir'}
-      </button>
-    </div>
-  );
-}
-
 const METRIC_FORMAT = {
   water: (v) => `${fmtInt(v)} ml`,
   kcal: (v) => `${fmtInt(v)} kcal`,
@@ -73,8 +31,16 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
   const today = getTodayKey();
   const [weightInput, setWeightInput] = useState('');
   const [showEntries, setShowEntries] = useState(false);
-  const [weightOpen, toggleWeight] = useStoredOpen('apexpulse_ui_weight_open');
-  const [trendsOpen, toggleTrends] = useStoredOpen('apexpulse_ui_trends_open');
+  const [weightOpen, setWeightOpen] = useState(false);
+  const [trendsOpen, setTrendsOpen] = useState(false);
+  const toggleWeight = () => setWeightOpen((v) => !v);
+  const toggleTrends = () => setTrendsOpen((v) => !v);
+  // Como os demais cards: ao minimizar o app, volta tudo recolhido
+  useCollapseOnBackground(() => {
+    setWeightOpen(false);
+    setTrendsOpen(false);
+    setShowEntries(false);
+  });
   const [metric, setMetric] = useState('water');
   const [days, setDays] = useState(7);
 
@@ -131,7 +97,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
   return (
     <>
       <section className={cardCls}>
-        <CardHeader
+        <CollapsibleHeader
           icon={Scale}
           title="Evolução do peso"
           summary={
@@ -166,7 +132,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
               onKeyDown={(e) => {
                 if (e.key === 'Enter') registerWeight();
               }}
-              placeholder="kg hoje"
+              placeholder="Peso atual"
               className="w-20 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs font-bold tabular-nums text-zinc-100 outline-none focus:border-emerald-500/60"
             />
             <button
@@ -223,7 +189,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
       </section>
 
       <section className={cardCls}>
-        <CardHeader
+        <CollapsibleHeader
           icon={TrendingUp}
           title="Tendências"
           summary={`${meta.label} • ${days} dias • média ${series.avg === null ? '—' : fmt(series.avg)}`}
