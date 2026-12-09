@@ -12,7 +12,7 @@ import {
 } from './storage.js';
 import { getSoftLogText } from './log.js';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
-import { useCollapseOnBackground } from './utils/backgroundCollapse.js';
+import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
 
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
@@ -31,9 +31,12 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [open, setOpen] = useState(false);
   const busyRef = useRef(false);
   busyRef.current = busy;
+  // Decisões em andamento (restaurar? incluir áudios? texto colado) não podem ser recolhidas pelo app em segundo plano
+  const pendingRef = useRef(false);
+  pendingRef.current = !!pendingImport || !!audioInfo || !!pasteText.trim();
   // Como os demais cards: recolhe ao minimizar o app (exceto durante exportação, que abre a folha de compartilhar)
   useCollapseOnBackground(() => {
-    if (busyRef.current) return;
+    if (busyRef.current || pendingRef.current) return;
     setOpen(false);
     setPasteOpen(false);
   });
@@ -191,6 +194,9 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
   return (
     <section className={cardCls}>
+      {/* Sempre montado: se o painel recolher enquanto o seletor está aberto, o onChange ainda é entregue */}
+      <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
+
       <CollapsibleHeader
         icon={HardDrive}
         title="Backup e armazenamento"
@@ -225,7 +231,14 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         <button type="button" onClick={onExportClick} disabled={busy} className={btnCls + ' disabled:opacity-50'}>
           <Download className="w-3.5 h-3.5" /> {busy ? 'Aguarde…' : 'Exportar'}
         </button>
-        <button type="button" onClick={() => fileRef.current && fileRef.current.click()} className={btnCls}>
+        <button
+          type="button"
+          onClick={() => {
+            suppressBackgroundCollapse();
+            if (fileRef.current) fileRef.current.click();
+          }}
+          className={btnCls}
+        >
           <Upload className="w-3.5 h-3.5" /> Importar
         </button>
         <button type="button" onClick={() => setPasteOpen((v) => !v)} className={btnCls}>
@@ -262,8 +275,6 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           </div>
         </div>
       )}
-
-      <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
 
       {pasteOpen && (
         <div className="space-y-2">
