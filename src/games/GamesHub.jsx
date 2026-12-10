@@ -171,16 +171,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     return 3;
   });
   const tttWinLen = tttWinLength(tttSize);
-  const tttNeedsConfirm = tttSize === 15; // no 15×15 a jogada só vale depois de confirmada
   const [tttCells, setTttCells] = React.useState(() => tttCreateCells(tttSize));
-  const [tttPending, setTttPending] = React.useState(null); // casa tocada aguardando confirmação (15×15)
   const [tttLastMove, setTttLastMove] = React.useState(null);
   const [tttSizeConfirm, setTttSizeConfirm] = React.useState(null); // tamanho aguardando confirmação
-  const [tttZoom, setTttZoom] = React.useState(1);
-  const tttZoomRef = React.useRef(1);
-  const tttViewRef = React.useRef(null);
-  const tttPinchRef = React.useRef(null);
-  const tttScrollTargetRef = React.useRef(null);
   const [tttTurn, setTttTurn] = React.useState('X'); // X = Você / J1, O = IA / J2
   const [tttScore, setTttScore] = React.useState({ x: 0, draws: 0, o: 0 });
   const [tttAiThinking, setTttAiThinking] = React.useState(false);
@@ -711,19 +704,15 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setTttCells(tttCreateCells(nextSize));
     setTttTurn(nextMode === 'ai' && nextStarter === 'ai' ? 'O' : 'X');
     setTttAiThinking(false);
-    setTttPending(null);
     setTttLastMove(null);
     setTttSizeConfirm(null);
-    tttZoomRef.current = 1;
-    tttScrollTargetRef.current = null;
-    setTttZoom(1);
     tttScoreRecordedRef.current = false;
     if (clearScores) {
       setTttScore({ x: 0, draws: 0, o: 0 });
     }
   };
 
-  // Troca de tamanho (3×3 / 9×9 / 15×15): reinicia a rodada e zera o placar; pede confirmação se há partida em andamento
+  // Troca de tamanho (3×3 / 9×9): reinicia a rodada e zera o placar; pede confirmação se há partida em andamento
   const requestTttSize = (nextSize) => {
     if (nextSize === tttSize) {
       setTttSizeConfirm(null);
@@ -736,66 +725,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, nextSize);
   };
 
-  // Zoom do tabuleiro 15×15 (pinça ou botões), mantendo o ponto focal parado na tela
-  const applyTttZoom = (nextZoom, focal) => {
-    const z = Math.max(1, Math.min(3.5, nextZoom));
-    const prevZoom = tttZoomRef.current;
-    if (Math.abs(z - prevZoom) < 0.001) return;
-    const el = tttViewRef.current;
-    if (el) {
-      const fx = focal ? focal.x : el.clientWidth / 2;
-      const fy = focal ? focal.y : el.clientHeight / 2;
-      const pend = tttScrollTargetRef.current;
-      const curLeft = pend ? pend.left : el.scrollLeft;
-      const curTop = pend ? pend.top : el.scrollTop;
-      tttScrollTargetRef.current = {
-        left: ((curLeft + fx) / prevZoom) * z - fx,
-        top: ((curTop + fy) / prevZoom) * z - fy
-      };
-    }
-    tttZoomRef.current = z;
-    setTttZoom(z);
-  };
-
-  React.useLayoutEffect(() => {
-    const el = tttViewRef.current;
-    const target = tttScrollTargetRef.current;
-    if (el && target) {
-      el.scrollLeft = target.left;
-      el.scrollTop = target.top;
-    }
-    tttScrollTargetRef.current = null;
-  }, [tttZoom]);
-
-  const handleTttTouchStart = (e) => {
-    if (e.touches.length === 2) {
-      const a = e.touches[0];
-      const b = e.touches[1];
-      tttPinchRef.current = {
-        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
-        zoom: tttZoomRef.current
-      };
-    }
-  };
-
-  const handleTttTouchMove = (e) => {
-    const pinch = tttPinchRef.current;
-    if (!pinch || e.touches.length !== 2) return;
-    const el = tttViewRef.current;
-    if (!el) return;
-    const a = e.touches[0];
-    const b = e.touches[1];
-    const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
-    const rect = el.getBoundingClientRect();
-    applyTttZoom(pinch.zoom * (dist / pinch.dist), {
-      x: (a.clientX + b.clientX) / 2 - rect.left,
-      y: (a.clientY + b.clientY) / 2 - rect.top
-    });
-  };
-
-  const handleTttTouchEnd = (e) => {
-    if (e.touches.length < 2) tttPinchRef.current = null;
-  };
 
   // Atualiza placar e som ao fim de uma rodada do Jogo da Velha
   React.useEffect(() => {
@@ -908,19 +837,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const handleTttCellClick = (idx) => {
     if (!canTttAct) return;
     if (tttCells[idx] !== null) return;
-
-    // 15×15: o toque só marca a casa; a jogada vale ao tocar em "Confirmar jogada"
-    if (tttNeedsConfirm) {
-      setTttPending(idx);
-      playCheckersSound('select');
-      return;
-    }
     placeTttMark(idx);
-  };
-
-  const confirmTttMove = () => {
-    if (!canTttAct || tttPending === null || tttCells[tttPending] !== null) return;
-    placeTttMark(tttPending);
   };
 
   const statusText = (() => {
@@ -1071,7 +988,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
-                  3×3 • 9×9 • 15×15
+                  3×3 • 9×9
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
                   3 ou 5 em linha
@@ -1097,7 +1014,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         return tttMode === 'ai' ? 'A IA venceu esta rodada' : 'Jogador 2 (O) venceu!';
       }
       if (tttAiThinking) return 'IA pensando...';
-      if (tttNeedsConfirm && tttPending !== null && canTttAct) return 'Casa marcada • toque em Confirmar jogada';
       if (tttMode === 'ai') return tttTurn === 'X' ? 'Sua vez (X)' : 'Vez da IA (O)';
       return tttTurn === 'X' ? 'Vez do Jogador 1 (X)' : 'Vez do Jogador 2 (O)';
     })();
@@ -1523,15 +1439,14 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <span className="text-xs font-bold">{tttStatusText}</span>
             </div>
 
-            {/* Tabuleiro (3×3, 9×9 ou 15×15) */}
+            {/* Tabuleiro (3×3 ou 9×9) */}
             {(() => {
               const isBig = tttSize > 3;
               const markCls = isBig ? 'w-[72%] h-[72%]' : 'w-11 h-11';
-              const ghostTurn = tttTurn;
               const grid = (
                 <div
                   className={'grid aspect-square w-full ' + (
-                    tttSize === 3 ? 'gap-2.5' : tttSize === 9 ? 'gap-[3px]' : 'gap-px'
+                    tttSize === 3 ? 'gap-2.5' : 'gap-[3px]'
                   )}
                   style={{
                     gridTemplateColumns: `repeat(${tttSize}, minmax(0, 1fr))`,
@@ -1540,24 +1455,21 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 >
                   {tttCells.map((cell, idx) => {
                     const isWinCell = tttResult.line.includes(idx);
-                    const isPending = tttPending === idx && cell === null;
                     const isLast = isBig && tttLastMove === idx && !isWinCell;
                     return (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => handleTttCellClick(idx)}
-                        className={(tttSize === 3 ? 'rounded-2xl border ' : tttSize === 9 ? 'rounded-md border ' : 'rounded-[3px] border ') +
+                        className={(tttSize === 3 ? 'rounded-2xl border ' : 'rounded-md border ') +
                           'flex items-center justify-center transition-colors duration-100 min-w-0 min-h-0 p-0 ' + (
                           isWinCell
                             ? cell === 'X'
                               ? 'bg-emerald-500/45 border-2 border-emerald-300 text-emerald-200'
                               : 'bg-amber-500/45 border-2 border-amber-300 text-amber-200'
-                            : isPending
-                              ? 'bg-zinc-600 border-white ring-2 ring-inset ring-white/80'
-                              : isLast
-                                ? 'bg-zinc-700 border-sky-400 ring-1 ring-inset ring-sky-400/80'
-                                : 'bg-zinc-700 border-zinc-500 hover:border-zinc-400'
+                            : isLast
+                              ? 'bg-zinc-700 border-sky-400 ring-1 ring-inset ring-sky-400/80'
+                              : 'bg-zinc-700 border-zinc-500 hover:border-zinc-400'
                         )}
                       >
                         {cell === 'X' && (
@@ -1568,17 +1480,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         )}
                         {cell === 'O' && (
                           <svg viewBox="0 0 40 40" className={markCls + ' text-amber-400 apx-mark-pop'} aria-hidden="true">
-                            <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
-                          </svg>
-                        )}
-                        {isPending && ghostTurn === 'X' && (
-                          <svg viewBox="0 0 40 40" className={markCls + ' text-emerald-400 opacity-60'} aria-hidden="true">
-                            <line x1="9" y1="9" x2="31" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-                            <line x1="31" y1="9" x2="9" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-                          </svg>
-                        )}
-                        {isPending && ghostTurn === 'O' && (
-                          <svg viewBox="0 0 40 40" className={markCls + ' text-amber-400 opacity-60'} aria-hidden="true">
                             <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
                           </svg>
                         )}
@@ -1596,71 +1497,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 );
               }
 
-              if (tttSize === 9) {
-                return (
-                  <div className="w-full max-w-[340px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-2">
-                    {grid}
-                  </div>
-                );
-              }
-
-              // 15×15: área rolável com zoom por pinça (e botões +/−)
               return (
-                <div className="w-full max-w-[340px] mx-auto space-y-2">
-                  <div
-                    ref={tttViewRef}
-                    onTouchStart={handleTttTouchStart}
-                    onTouchMove={handleTttTouchMove}
-                    onTouchEnd={handleTttTouchEnd}
-                    onTouchCancel={handleTttTouchEnd}
-                    className="w-full aspect-square overflow-auto bg-zinc-800 border border-zinc-600 rounded-2xl"
-                    style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'contain' }}
-                  >
-                    <div className="p-1" style={{ width: `${tttZoom * 100}%` }}>
-                      {grid}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={confirmTttMove}
-                    disabled={!canTttAct || tttPending === null}
-                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-40 disabled:active:scale-100"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>Confirmar jogada</span>
-                  </button>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10px] text-zinc-500 leading-snug">
-                      Pinça para dar zoom. Toque numa casa e confirme.
-                    </p>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => applyTttZoom(tttZoomRef.current / 1.4)}
-                        disabled={tttZoom <= 1.001}
-                        title="Diminuir zoom"
-                        aria-label="Diminuir zoom"
-                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-40"
-                      >
-                        <ZoomOut className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-[10px] font-bold text-zinc-400 tabular-nums w-9 text-center">
-                        {Math.round(tttZoom * 100)}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => applyTttZoom(tttZoomRef.current * 1.4)}
-                        disabled={tttZoom >= 3.49}
-                        title="Aumentar zoom"
-                        aria-label="Aumentar zoom"
-                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-40"
-                      >
-                        <ZoomIn className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
+                <div className="w-full max-w-[340px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-2">
+                  {grid}
                 </div>
               );
             })()}
