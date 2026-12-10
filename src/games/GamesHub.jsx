@@ -810,15 +810,15 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
-                    <span className="rounded-sm bg-zinc-900/60 block" />
+                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
+                    <span className="rounded-sm bg-zinc-500 block" />
                     <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
                       <span className="w-3 h-3 rounded-full bg-amber-400" />
                     </span>
                     <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
                       <span className="w-3 h-3 rounded-full bg-emerald-400" />
                     </span>
-                    <span className="rounded-sm bg-zinc-900/60 block" />
+                    <span className="rounded-sm bg-zinc-500 block" />
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
@@ -853,16 +853,16 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 p-1.5 grid grid-cols-3 grid-rows-3 gap-0.5 shrink-0">
-                    <span className="rounded-[2px] bg-zinc-900/80 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
-                    <span className="rounded-[2px] bg-zinc-900/40 block" />
-                    <span className="rounded-[2px] bg-zinc-900/80 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
-                    <span className="rounded-[2px] bg-zinc-900/40 block" />
-                    <span className="rounded-[2px] bg-zinc-900/80 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
-                    <span className="rounded-[2px] bg-zinc-900/40 block" />
-                    <span className="rounded-[2px] bg-zinc-900/80 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
-                    <span className="rounded-[2px] bg-zinc-900/40 block" />
-                    <span className="rounded-[2px] bg-zinc-900/80 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
+                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-3 grid-rows-3 gap-0.5 shrink-0">
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
+                    <span className="rounded-[2px] bg-zinc-700 block" />
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
+                    <span className="rounded-[2px] bg-zinc-700 block" />
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
+                    <span className="rounded-[2px] bg-zinc-700 block" />
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
+                    <span className="rounded-[2px] bg-zinc-700 block" />
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
@@ -1283,7 +1283,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
 
             {/* Tabuleiro 3x3 */}
-            <div className="w-full max-w-[310px] mx-auto bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3">
+            <div className="w-full max-w-[310px] mx-auto bg-zinc-800 border border-zinc-600 rounded-3xl p-3">
               <div className="grid grid-cols-3 grid-rows-3 gap-2.5 aspect-square w-full">
                 {tttCells.map((cell, idx) => {
                   const isWinCell = tttResult.line.includes(idx);
@@ -1295,9 +1295,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                       className={'rounded-2xl border flex items-center justify-center transition-colors duration-100 ' + (
                         isWinCell
                           ? cell === 'X'
-                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300'
-                            : 'bg-amber-500/25 border-amber-400 text-amber-300'
-                          : 'bg-zinc-950 border-zinc-800/90 hover:border-zinc-700'
+                            ? 'bg-emerald-500/45 border-2 border-emerald-300 text-emerald-200'
+                            : 'bg-amber-500/45 border-2 border-amber-300 text-amber-200'
+                          : 'bg-zinc-700 border-zinc-500 hover:border-zinc-400'
                       )}
                     >
                       {cell === 'X' && (
@@ -1769,8 +1769,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           )}
 
           {/* Tabuleiro 8x8 com animação leve via translate3d */}
-          <div className="w-full max-w-[360px] mx-auto bg-zinc-900/80 border border-zinc-800 rounded-2xl p-1.5">
-            <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-800/90">
+          <div className="w-full max-w-[360px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-1.5">
+            <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-600">
               <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
                 {board.map((row, r) =>
                   row.map((cell, c) => {
@@ -1801,23 +1801,23 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         onClick={() => handleSquareClick(r, c)}
                         className={'relative flex items-center justify-center select-none transition-colors duration-100 ' + (
                           !isDark
-                            ? 'bg-zinc-900/40'
+                            ? 'bg-zinc-500'
                             : isBeingCaptured
-                              ? 'bg-rose-500/25'
+                              ? 'bg-rose-600/70 ring-2 ring-inset ring-rose-400'
                               : isSel
-                                ? 'bg-emerald-500/25'
+                                ? 'bg-emerald-500/60 ring-2 ring-inset ring-emerald-300'
                                 : isTarget
-                                  ? 'bg-emerald-500/15'
+                                  ? 'bg-emerald-600/45 ring-1 ring-inset ring-emerald-400/80'
                                   : isLastFrom || isLastTo
-                                    ? 'bg-amber-500/15'
+                                    ? 'bg-amber-500/45 ring-1 ring-inset ring-amber-400/80'
                                     : 'bg-zinc-950'
                         )}
                       >
                         {isTarget && cell === 0 && (
-                          <span className={'w-3 h-3 rounded-full ' + (
+                          <span className={'w-3.5 h-3.5 rounded-full ring-2 ring-zinc-950/80 ' + (
                             mustCapture || chainState
-                              ? 'bg-amber-400/90'
-                              : 'bg-emerald-400/80'
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-400'
                           )} />
                         )}
 
