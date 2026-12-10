@@ -1,8 +1,8 @@
 import React from 'react';
 import { randSuffix } from '../ids.js';
-import { ChevronLeft, ChevronRight, HelpCircle, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, HelpCircle, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
-import { tttChooseAIMove, tttEvaluateResult } from './tictactoe.js';
+import { TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
 
 export class GamesErrorBoundary extends React.Component {
@@ -38,6 +38,30 @@ export class GamesErrorBoundary extends React.Component {
   }
 }
 
+// Cores de seleção por jogador (J1 = verde, J2 = âmbar): casa da peça selecionada e casas de destino
+const CHK_SELECT_STYLE = {
+  emerald: {
+    selected: 'bg-emerald-500/60 ring-2 ring-inset ring-emerald-300',
+    target: 'bg-emerald-600/45 ring-1 ring-inset ring-emerald-400/80',
+    dot: 'bg-emerald-400',
+    text: 'text-emerald-300'
+  },
+  amber: {
+    selected: 'bg-amber-500/60 ring-2 ring-inset ring-amber-300',
+    target: 'bg-amber-600/45 ring-1 ring-inset ring-amber-400/80',
+    dot: 'bg-amber-400',
+    text: 'text-amber-300'
+  }
+};
+
+const CHK_VARIANT_INFO = {
+  brazilian: { size: 8, label: 'Brasileiras', title: 'Damas Brasileiras', board: '8×8', pieces: 12 },
+  international: { size: 10, label: 'Internacionais', title: 'Damas Internacionais', board: '10×10', pieces: 20 }
+};
+
+const tttDiffLabel = (difficulty, size) =>
+  difficulty === 'unbeatable' ? (size === 3 ? 'Imbatível' : 'Forte') : 'Normal';
+
 export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = true }) {
   const [mode, setMode] = React.useState('ai');
   const [difficulty, setDifficulty] = React.useState('medium');
@@ -67,7 +91,14 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     checkersLastStarterRef.current = first;
     return first;
   });
-  const [board, setBoard] = React.useState(() => checkersCreateBoard());
+  const [checkersVariant, setCheckersVariant] = React.useState(() => {
+    try {
+      if (localStorage.getItem('apexpulse_checkers_variant') === 'international') return 'international';
+    } catch {}
+    return 'brazilian';
+  });
+  const [chkVariantConfirm, setChkVariantConfirm] = React.useState(null); // variante aguardando confirmação
+  const [board, setBoard] = React.useState(() => checkersCreateBoard(CHK_VARIANT_INFO[checkersVariant].size));
   const [turn, setTurn] = React.useState(() => checkersActualStarter);
   const [selected, setSelected] = React.useState(null);
   const [chainState, setChainState] = React.useState(null);
@@ -132,7 +163,24 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [tttMode, setTttMode] = React.useState('ai'); // 'ai' | 'pvp'
   const [tttDifficulty, setTttDifficulty] = React.useState('unbeatable'); // 'normal' | 'unbeatable'
   const [tttStarter, setTttStarter] = React.useState('human'); // 'human' | 'ai'
-  const [tttCells, setTttCells] = React.useState(() => Array(9).fill(null));
+  const [tttSize, setTttSize] = React.useState(() => {
+    try {
+      const saved = parseInt(localStorage.getItem('apexpulse_ttt_size'), 10);
+      if (TTT_SIZES.includes(saved)) return saved;
+    } catch {}
+    return 3;
+  });
+  const tttWinLen = tttWinLength(tttSize);
+  const tttNeedsConfirm = tttSize === 15; // no 15×15 a jogada só vale depois de confirmada
+  const [tttCells, setTttCells] = React.useState(() => tttCreateCells(tttSize));
+  const [tttPending, setTttPending] = React.useState(null); // casa tocada aguardando confirmação (15×15)
+  const [tttLastMove, setTttLastMove] = React.useState(null);
+  const [tttSizeConfirm, setTttSizeConfirm] = React.useState(null); // tamanho aguardando confirmação
+  const [tttZoom, setTttZoom] = React.useState(1);
+  const tttZoomRef = React.useRef(1);
+  const tttViewRef = React.useRef(null);
+  const tttPinchRef = React.useRef(null);
+  const tttScrollTargetRef = React.useRef(null);
   const [tttTurn, setTttTurn] = React.useState('X'); // X = Você / J1, O = IA / J2
   const [tttScore, setTttScore] = React.useState({ x: 0, draws: 0, o: 0 });
   const [tttAiThinking, setTttAiThinking] = React.useState(false);
@@ -314,6 +362,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       appendGameMatchRecord({
         id: 'gm-chk-' + Date.now() + '-' + randSuffix(6),
         game: 'checkers',
+        variant: checkersVariant,
         mode,
         difficulty: mode === 'ai' ? difficulty : null,
         outcome: endType,
@@ -332,6 +381,22 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   }, [gameResult.status, gameResult.winner, mode, difficulty, checkersActualStarter, checkersStartMode]);
 
   const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
+
+  // Partida de Damas em andamento = já houve ao menos um lance e ainda não terminou
+  const checkersInProgress =
+    gameResult.status === 'playing' && (history.length > 0 || Boolean(chainState) || lastMove !== null);
+
+  const requestCheckersVariant = (nextVariant) => {
+    if (nextVariant === checkersVariant) {
+      setChkVariantConfirm(null);
+      return;
+    }
+    if (checkersInProgress) {
+      setChkVariantConfirm(nextVariant);
+      return;
+    }
+    resetGame(mode, difficulty, checkersStartMode, nextVariant);
+  };
 
   const movableOriginSet = React.useMemo(() => {
     const s = new Set();
@@ -364,18 +429,21 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     return map;
   }, [selected, legalMoves, chainState]);
 
-  const resetGame = (nextMode = mode, nextDiff = difficulty, nextStartMode = checkersStartMode) => {
+  const resetGame = (nextMode = mode, nextDiff = difficulty, nextStartMode = checkersStartMode, nextVariant = checkersVariant) => {
     clearAllTimers();
     const initialTurn = resolveCheckersStarter(nextStartMode);
     try {
       localStorage.setItem('apexpulse_checkers_start_mode', nextStartMode);
+      localStorage.setItem('apexpulse_checkers_variant', nextVariant);
     } catch {}
     prevStatusRef.current = 'playing';
     setMode(nextMode);
     setDifficulty(nextDiff);
     setCheckersStartMode(nextStartMode);
     setCheckersActualStarter(initialTurn);
-    setBoard(checkersCreateBoard());
+    setCheckersVariant(nextVariant);
+    setChkVariantConfirm(null);
+    setBoard(checkersCreateBoard(CHK_VARIANT_INFO[nextVariant].size));
     setTurn(initialTurn);
     setSelected(null);
     setChainState(null);
@@ -457,7 +525,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           }
 
           let placedPiece = p;
-          if (isLastStep && p === -1 && st.toR === 7) {
+          if (isLastStep && p === -1 && st.toR === workingBoard.length - 1) {
             placedPiece = -2;
             playCheckersSound('king');
           }
@@ -554,7 +622,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         if (piece === 1 && step.toR === 0) {
           finalPiece = 2;
           playCheckersSound('king');
-        } else if (piece === -1 && step.toR === 7) {
+        } else if (piece === -1 && step.toR === board.length - 1) {
           finalPiece = -2;
           playCheckersSound('king');
         }
@@ -614,23 +682,119 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     master: 'Mestre'
   };
 
-  const tttResult = React.useMemo(() => tttEvaluateResult(tttCells), [tttCells]);
+  const tttResult = React.useMemo(
+    () => tttEvaluateResult(tttCells, tttSize, tttWinLen),
+    [tttCells, tttSize, tttWinLen]
+  );
 
-  const resetTttRound = (nextMode = tttMode, nextDiff = tttDifficulty, nextStarter = tttStarter, clearScores = false) => {
+  // Partida da Velha em andamento = há jogadas no tabuleiro e ninguém venceu / não deu velha
+  const tttInProgress = !tttResult.winner && tttCells.some((cell) => cell !== null);
+
+  const resetTttRound = (
+    nextMode = tttMode,
+    nextDiff = tttDifficulty,
+    nextStarter = tttStarter,
+    clearScores = false,
+    nextSize = tttSize
+  ) => {
     if (tttTimerRef.current) {
       clearTimeout(tttTimerRef.current);
       tttTimerRef.current = null;
     }
+    try {
+      localStorage.setItem('apexpulse_ttt_size', String(nextSize));
+    } catch {}
     setTttMode(nextMode);
     setTttDifficulty(nextDiff);
     setTttStarter(nextStarter);
-    setTttCells(Array(9).fill(null));
+    setTttSize(nextSize);
+    setTttCells(tttCreateCells(nextSize));
     setTttTurn(nextMode === 'ai' && nextStarter === 'ai' ? 'O' : 'X');
     setTttAiThinking(false);
+    setTttPending(null);
+    setTttLastMove(null);
+    setTttSizeConfirm(null);
+    tttZoomRef.current = 1;
+    tttScrollTargetRef.current = null;
+    setTttZoom(1);
     tttScoreRecordedRef.current = false;
     if (clearScores) {
       setTttScore({ x: 0, draws: 0, o: 0 });
     }
+  };
+
+  // Troca de tamanho (3×3 / 9×9 / 15×15): reinicia a rodada e zera o placar; pede confirmação se há partida em andamento
+  const requestTttSize = (nextSize) => {
+    if (nextSize === tttSize) {
+      setTttSizeConfirm(null);
+      return;
+    }
+    if (tttInProgress) {
+      setTttSizeConfirm(nextSize);
+      return;
+    }
+    resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, nextSize);
+  };
+
+  // Zoom do tabuleiro 15×15 (pinça ou botões), mantendo o ponto focal parado na tela
+  const applyTttZoom = (nextZoom, focal) => {
+    const z = Math.max(1, Math.min(3.5, nextZoom));
+    const prevZoom = tttZoomRef.current;
+    if (Math.abs(z - prevZoom) < 0.001) return;
+    const el = tttViewRef.current;
+    if (el) {
+      const fx = focal ? focal.x : el.clientWidth / 2;
+      const fy = focal ? focal.y : el.clientHeight / 2;
+      const pend = tttScrollTargetRef.current;
+      const curLeft = pend ? pend.left : el.scrollLeft;
+      const curTop = pend ? pend.top : el.scrollTop;
+      tttScrollTargetRef.current = {
+        left: ((curLeft + fx) / prevZoom) * z - fx,
+        top: ((curTop + fy) / prevZoom) * z - fy
+      };
+    }
+    tttZoomRef.current = z;
+    setTttZoom(z);
+  };
+
+  React.useLayoutEffect(() => {
+    const el = tttViewRef.current;
+    const target = tttScrollTargetRef.current;
+    if (el && target) {
+      el.scrollLeft = target.left;
+      el.scrollTop = target.top;
+    }
+    tttScrollTargetRef.current = null;
+  }, [tttZoom]);
+
+  const handleTttTouchStart = (e) => {
+    if (e.touches.length === 2) {
+      const a = e.touches[0];
+      const b = e.touches[1];
+      tttPinchRef.current = {
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+        zoom: tttZoomRef.current
+      };
+    }
+  };
+
+  const handleTttTouchMove = (e) => {
+    const pinch = tttPinchRef.current;
+    if (!pinch || e.touches.length !== 2) return;
+    const el = tttViewRef.current;
+    if (!el) return;
+    const a = e.touches[0];
+    const b = e.touches[1];
+    const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+    const rect = el.getBoundingClientRect();
+    applyTttZoom(pinch.zoom * (dist / pinch.dist), {
+      x: (a.clientX + b.clientX) / 2 - rect.left,
+      y: (a.clientY + b.clientY) / 2 - rect.top
+    });
+  };
+
+  const handleTttTouchEnd = (e) => {
+    if (e.touches.length < 2) tttPinchRef.current = null;
   };
 
   // Atualiza placar e som ao fim de uma rodada do Jogo da Velha
@@ -656,6 +820,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       appendGameMatchRecord({
         id: 'gm-ttt-' + Date.now() + '-' + randSuffix(6),
         game: 'tictactoe',
+        size: tttSize,
         mode: tttMode,
         difficulty: tttMode === 'ai' ? tttDifficulty : null,
         outcome: 'draw',
@@ -670,6 +835,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       appendGameMatchRecord({
         id: 'gm-ttt-' + Date.now() + '-' + randSuffix(6),
         game: 'tictactoe',
+        size: tttSize,
         mode: tttMode,
         difficulty: tttMode === 'ai' ? tttDifficulty : null,
         outcome: 'win',
@@ -684,6 +850,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       appendGameMatchRecord({
         id: 'gm-ttt-' + Date.now() + '-' + randSuffix(6),
         game: 'tictactoe',
+        size: tttSize,
         mode: tttMode,
         difficulty: tttMode === 'ai' ? tttDifficulty : null,
         outcome: tttMode === 'ai' ? 'lose' : 'win',
@@ -705,11 +872,13 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
     setTttAiThinking(true);
     tttTimerRef.current = setTimeout(() => {
-      const moveIdx = tttChooseAIMove(tttCells, tttDifficulty, 'O');
+      const moveIdx = tttChooseAIMove(tttCells, tttDifficulty, 'O', tttSize, tttWinLen);
       if (moveIdx >= 0 && tttCells[moveIdx] === null) {
         const nextCells = tttCells.slice();
         nextCells[moveIdx] = 'O';
         setTttCells(nextCells);
+        setTttLastMove(moveIdx);
+        setTttPending(null);
         setTttTurn('X');
         playCheckersSound('mark_o');
       }
@@ -722,19 +891,36 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         tttTimerRef.current = null;
       }
     };
-  }, [activeGame, tttMode, tttTurn, tttCells, tttDifficulty, tttResult.winner]);
+  }, [activeGame, tttMode, tttTurn, tttCells, tttDifficulty, tttResult.winner, tttSize, tttWinLen]);
 
-  const handleTttCellClick = (idx) => {
-    if (tttResult.winner) return;
-    if (tttAiThinking) return;
-    if (tttMode === 'ai' && tttTurn === 'O') return;
-    if (tttCells[idx] !== null) return;
+  const canTttAct = !tttResult.winner && !tttAiThinking && !(tttMode === 'ai' && tttTurn === 'O');
 
+  const placeTttMark = (idx) => {
     const nextCells = tttCells.slice();
     nextCells[idx] = tttTurn;
     setTttCells(nextCells);
+    setTttLastMove(idx);
+    setTttPending(null);
     playCheckersSound(tttTurn === 'X' ? 'mark_x' : 'mark_o');
     setTttTurn(tttTurn === 'X' ? 'O' : 'X');
+  };
+
+  const handleTttCellClick = (idx) => {
+    if (!canTttAct) return;
+    if (tttCells[idx] !== null) return;
+
+    // 15×15: o toque só marca a casa; a jogada vale ao tocar em "Confirmar jogada"
+    if (tttNeedsConfirm) {
+      setTttPending(idx);
+      playCheckersSound('select');
+      return;
+    }
+    placeTttMark(idx);
+  };
+
+  const confirmTttMove = () => {
+    if (!canTttAct || tttPending === null || tttCells[tttPending] !== null) return;
+    placeTttMark(tttPending);
   };
 
   const statusText = (() => {
@@ -822,7 +1008,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
-                      Damas Brasileiras
+                      Damas
                     </h4>
                     <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
                       I.A ou 2 jogadores
@@ -842,6 +1028,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
                   Dama livre
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                  Brasileiras 8×8 • Internacionais 10×10
                 </span>
               </div>
             </button>
@@ -882,10 +1071,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
-                  Tabuleiro 3×3
+                  3×3 • 9×9 • 15×15
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
-                  Minimax
+                  3 ou 5 em linha
                 </span>
               </div>
             </button>
@@ -908,6 +1097,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         return tttMode === 'ai' ? 'A IA venceu esta rodada' : 'Jogador 2 (O) venceu!';
       }
       if (tttAiThinking) return 'IA pensando...';
+      if (tttNeedsConfirm && tttPending !== null && canTttAct) return 'Casa marcada • toque em Confirmar jogada';
       if (tttMode === 'ai') return tttTurn === 'X' ? 'Sua vez (X)' : 'Vez da IA (O)';
       return tttTurn === 'X' ? 'Vez do Jogador 1 (X)' : 'Vez do Jogador 2 (O)';
     })();
@@ -915,8 +1105,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     const tttHistoryCount = gameMatchHistory.filter((m) => m.game === 'tictactoe').length;
     const tttConfigSummary =
       tttMode === 'ai'
-        ? `Contra IA • ${tttDifficulty === 'unbeatable' ? 'Imbatível' : 'Normal'} • Saída: ${tttStarter === 'ai' ? 'IA (O)' : 'Você (X)'}`
-        : '2 Jogadores • Saída: J1 (X)';
+        ? `${tttSize}×${tttSize} • Contra IA • ${tttDiffLabel(tttDifficulty, tttSize)} • Saída: ${tttStarter === 'ai' ? 'IA (O)' : 'Você (X)'}`
+        : `${tttSize}×${tttSize} • 2 Jogadores • Saída: J1 (X)`;
 
     return (
       <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
@@ -947,7 +1137,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 <p className="text-[10px] text-zinc-400 truncate">
                   {tttSubTab === 'history'
                     ? `${tttHistoryCount} ${tttHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
-                    : 'Tabuleiro 3×3 • Minimax'}
+                    : `Tabuleiro ${tttSize}×${tttSize} • ${tttSize === 3 ? 'Minimax' : tttWinLen + ' em linha'}`}
                 </p>
               </div>
             </div>
@@ -1122,9 +1312,14 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                               </span>
                               <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">
                                 {item.mode === 'ai'
-                                  ? `I.A. (${item.difficulty === 'unbeatable' ? 'Imbatível' : 'Normal'})`
+                                  ? `I.A. (${tttDiffLabel(item.difficulty, item.size || 3)})`
                                   : '2 Jogadores'}
                               </span>
+                              {item.size > 3 && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-sky-300">
+                                  {item.size}×{item.size}
+                                </span>
+                              )}
                             </div>
                             <p className="text-[11px] text-zinc-400 truncate">
                               Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong> • {item.movesCount || 0} jogadas
@@ -1163,6 +1358,52 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
               {tttConfigOpen && (
                 <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                  <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+                    {TTT_SIZES.map((sz) => (
+                      <button
+                        key={'ttt_size_' + sz}
+                        type="button"
+                        onClick={() => requestTttSize(sz)}
+                        className={'py-1 px-1 rounded-lg whitespace-nowrap transition-colors ' + (
+                          tttSize === sz
+                            ? 'bg-emerald-500 text-zinc-950'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        <span className="block text-xs font-extrabold leading-tight">{sz}×{sz}</span>
+                        <span className="block text-[9px] font-semibold leading-tight opacity-75">
+                          {tttWinLength(sz)} em linha
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {tttSizeConfirm && (
+                    <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 space-y-1.5">
+                      <p className="text-[11px] text-rose-200 leading-snug">
+                        Trocar para {tttSizeConfirm}×{tttSizeConfirm} reinicia a partida em andamento e zera o placar. Continuar?
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setTttSizeConfirm(null)}
+                          className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, tttSizeConfirm)
+                          }
+                          className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
+                        >
+                          Trocar e reiniciar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                     <button
                       type="button"
@@ -1211,7 +1452,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                               : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                           )}
                         >
-                          Imbatível
+                          {tttSize === 3 ? 'Imbatível' : 'Forte'}
                         </button>
                       </div>
 
@@ -1263,7 +1504,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               </div>
               <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
                 <span className="text-[10px] text-amber-400 font-semibold block">
-                  {tttMode === 'ai' ? `IA (${tttDifficulty === 'unbeatable' ? 'Máx' : 'Norm'})` : 'Jogador 2 (O)'}
+                  {tttMode === 'ai' ? `IA (${tttDifficulty === 'unbeatable' ? (tttSize === 3 ? 'Máx' : 'Forte') : 'Norm'})` : 'Jogador 2 (O)'}
                 </span>
                 <span className="text-base font-extrabold text-zinc-100 tabular-nums">
                   {tttScore.o}
@@ -1282,42 +1523,149 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <span className="text-xs font-bold">{tttStatusText}</span>
             </div>
 
-            {/* Tabuleiro 3x3 */}
-            <div className="w-full max-w-[310px] mx-auto bg-zinc-800 border border-zinc-600 rounded-3xl p-3">
-              <div className="grid grid-cols-3 grid-rows-3 gap-2.5 aspect-square w-full">
-                {tttCells.map((cell, idx) => {
-                  const isWinCell = tttResult.line.includes(idx);
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleTttCellClick(idx)}
-                      className={'rounded-2xl border flex items-center justify-center transition-colors duration-100 ' + (
-                        isWinCell
-                          ? cell === 'X'
-                            ? 'bg-emerald-500/45 border-2 border-emerald-300 text-emerald-200'
-                            : 'bg-amber-500/45 border-2 border-amber-300 text-amber-200'
-                          : 'bg-zinc-700 border-zinc-500 hover:border-zinc-400'
-                      )}
-                    >
-                      {cell === 'X' && (
-                        <svg viewBox="0 0 40 40" className="w-11 h-11 text-emerald-400 apx-mark-pop" aria-hidden="true">
-                          <line x1="9" y1="9" x2="31" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-                          <line x1="31" y1="9" x2="9" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-                        </svg>
-                      )}
-                      {cell === 'O' && (
-                        <svg viewBox="0 0 40 40" className="w-11 h-11 text-amber-400 apx-mark-pop" aria-hidden="true">
-                          <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
-                        </svg>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Tabuleiro (3×3, 9×9 ou 15×15) */}
+            {(() => {
+              const isBig = tttSize > 3;
+              const markCls = isBig ? 'w-[72%] h-[72%]' : 'w-11 h-11';
+              const ghostTurn = tttTurn;
+              const grid = (
+                <div
+                  className={'grid aspect-square w-full ' + (
+                    tttSize === 3 ? 'gap-2.5' : tttSize === 9 ? 'gap-[3px]' : 'gap-px'
+                  )}
+                  style={{
+                    gridTemplateColumns: `repeat(${tttSize}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${tttSize}, minmax(0, 1fr))`
+                  }}
+                >
+                  {tttCells.map((cell, idx) => {
+                    const isWinCell = tttResult.line.includes(idx);
+                    const isPending = tttPending === idx && cell === null;
+                    const isLast = isBig && tttLastMove === idx && !isWinCell;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleTttCellClick(idx)}
+                        className={(tttSize === 3 ? 'rounded-2xl border ' : tttSize === 9 ? 'rounded-md border ' : 'rounded-[3px] border ') +
+                          'flex items-center justify-center transition-colors duration-100 min-w-0 min-h-0 p-0 ' + (
+                          isWinCell
+                            ? cell === 'X'
+                              ? 'bg-emerald-500/45 border-2 border-emerald-300 text-emerald-200'
+                              : 'bg-amber-500/45 border-2 border-amber-300 text-amber-200'
+                            : isPending
+                              ? 'bg-zinc-600 border-white ring-2 ring-inset ring-white/80'
+                              : isLast
+                                ? 'bg-zinc-700 border-sky-400 ring-1 ring-inset ring-sky-400/80'
+                                : 'bg-zinc-700 border-zinc-500 hover:border-zinc-400'
+                        )}
+                      >
+                        {cell === 'X' && (
+                          <svg viewBox="0 0 40 40" className={markCls + ' text-emerald-400 apx-mark-pop'} aria-hidden="true">
+                            <line x1="9" y1="9" x2="31" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+                            <line x1="31" y1="9" x2="9" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+                          </svg>
+                        )}
+                        {cell === 'O' && (
+                          <svg viewBox="0 0 40 40" className={markCls + ' text-amber-400 apx-mark-pop'} aria-hidden="true">
+                            <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
+                          </svg>
+                        )}
+                        {isPending && ghostTurn === 'X' && (
+                          <svg viewBox="0 0 40 40" className={markCls + ' text-emerald-400 opacity-60'} aria-hidden="true">
+                            <line x1="9" y1="9" x2="31" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+                            <line x1="31" y1="9" x2="9" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+                          </svg>
+                        )}
+                        {isPending && ghostTurn === 'O' && (
+                          <svg viewBox="0 0 40 40" className={markCls + ' text-amber-400 opacity-60'} aria-hidden="true">
+                            <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
+                          </svg>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
 
-            <div className="flex items-center justify-between gap-2 max-w-[310px] mx-auto">
+              if (tttSize === 3) {
+                return (
+                  <div className="w-full max-w-[310px] mx-auto bg-zinc-800 border border-zinc-600 rounded-3xl p-3">
+                    {grid}
+                  </div>
+                );
+              }
+
+              if (tttSize === 9) {
+                return (
+                  <div className="w-full max-w-[340px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-2">
+                    {grid}
+                  </div>
+                );
+              }
+
+              // 15×15: área rolável com zoom por pinça (e botões +/−)
+              return (
+                <div className="w-full max-w-[340px] mx-auto space-y-2">
+                  <div
+                    ref={tttViewRef}
+                    onTouchStart={handleTttTouchStart}
+                    onTouchMove={handleTttTouchMove}
+                    onTouchEnd={handleTttTouchEnd}
+                    onTouchCancel={handleTttTouchEnd}
+                    className="w-full aspect-square overflow-auto bg-zinc-800 border border-zinc-600 rounded-2xl"
+                    style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'contain' }}
+                  >
+                    <div className="p-1" style={{ width: `${tttZoom * 100}%` }}>
+                      {grid}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={confirmTttMove}
+                    disabled={!canTttAct || tttPending === null}
+                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-40 disabled:active:scale-100"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>Confirmar jogada</span>
+                  </button>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] text-zinc-500 leading-snug">
+                      Pinça para dar zoom. Toque numa casa e confirme.
+                    </p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => applyTttZoom(tttZoomRef.current / 1.4)}
+                        disabled={tttZoom <= 1.001}
+                        title="Diminuir zoom"
+                        aria-label="Diminuir zoom"
+                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-40"
+                      >
+                        <ZoomOut className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-[10px] font-bold text-zinc-400 tabular-nums w-9 text-center">
+                        {Math.round(tttZoom * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => applyTttZoom(tttZoomRef.current * 1.4)}
+                        disabled={tttZoom >= 3.49}
+                        title="Aumentar zoom"
+                        aria-label="Aumentar zoom"
+                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-40"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className={'flex items-center justify-between gap-2 mx-auto ' + (tttSize === 3 ? 'max-w-[310px]' : 'max-w-[340px]')}>
               <button
                 type="button"
                 onClick={() => resetTttRound(tttMode, tttDifficulty, tttStarter, false)}
@@ -1356,10 +1704,16 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         : mode === 'ai'
           ? 'I.A.'
           : 'J2 Âmbar';
+  const chkVariantInfo = CHK_VARIANT_INFO[checkersVariant];
+  const chkBoardN = board.length;
+  const chkVariantPrefix = checkersVariant === 'international' ? 'Int. 10×10 • ' : '';
   const chkConfigSummary =
     mode === 'ai'
-      ? `Contra IA • ${diffLabels[difficulty]} • Saída: ${chkStartLabel}`
-      : `2 Jogadores • Saída: ${chkStartLabel}`;
+      ? `${chkVariantPrefix}Contra IA • ${diffLabels[difficulty]} • Saída: ${chkStartLabel}`
+      : `${chkVariantPrefix}2 Jogadores • Saída: ${chkStartLabel}`;
+  // Cor da seleção acompanha o dono da peça selecionada (J1 verde / J2 âmbar)
+  const selOwner = selected && board[selected.r] ? checkersOwner(board[selected.r][selected.c]) : turn;
+  const selStyle = CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
 
   return (
     <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
@@ -1386,12 +1740,12 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </button>
             <div className="min-w-0">
               <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
-                {checkersSubTab === 'history' ? 'Histórico • Damas' : 'Damas Brasileiras'}
+                {checkersSubTab === 'history' ? 'Histórico • Damas' : chkVariantInfo.title}
               </h3>
               <p className="text-[10px] text-zinc-400 truncate">
                 {checkersSubTab === 'history'
                   ? `${chkHistoryCount} ${chkHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
-                  : 'Tabuleiro 8×8 • Regras brasileiras'}
+                  : `Tabuleiro ${chkVariantInfo.board} • Regras ${checkersVariant === 'international' ? 'internacionais' : 'brasileiras'}`}
               </p>
             </div>
           </div>
@@ -1401,8 +1755,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <button
                 type="button"
                 onClick={() => setCheckersRulesOpen((prev) => !prev)}
-                title="Regras brasileiras"
-                aria-label="Regras brasileiras"
+                title={checkersVariant === 'international' ? 'Regras internacionais' : 'Regras brasileiras'}
+                aria-label={checkersVariant === 'international' ? 'Regras internacionais' : 'Regras brasileiras'}
                 className={'p-1.5 rounded-xl border transition shrink-0 ' + (
                   checkersRulesOpen
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
@@ -1584,6 +1938,11 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                                 ? `I.A. (${diffLabels[item.difficulty] || item.difficulty})`
                                 : '2 Jogadores'}
                             </span>
+                            {item.variant === 'international' && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-sky-300">
+                                10×10
+                              </span>
+                            )}
                           </div>
                           <p className="text-[11px] text-zinc-400 truncate">
                             Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong>
@@ -1609,7 +1968,15 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             <>
           {checkersRulesOpen && (
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
-              <strong className="text-emerald-300">Regras brasileiras:</strong> captura obrigatória pelo maior número de peças, captura para trás permitida e Dama com movimento livre na diagonal.
+              {checkersVariant === 'international' ? (
+                <>
+                  <strong className="text-emerald-300">Regras internacionais:</strong> tabuleiro 10×10 com 20 peças por jogador, captura obrigatória pelo maior número de peças, peões capturam para trás e a Dama voa livre pela diagonal.
+                </>
+              ) : (
+                <>
+                  <strong className="text-emerald-300">Regras brasileiras:</strong> captura obrigatória pelo maior número de peças, captura para trás permitida e Dama com movimento livre na diagonal.
+                </>
+              )}
             </div>
           )}
 
@@ -1630,6 +1997,50 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
             {checkersConfigOpen && (
               <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+                  {Object.keys(CHK_VARIANT_INFO).map((vk) => (
+                    <button
+                      key={'chk_variant_' + vk}
+                      type="button"
+                      onClick={() => requestCheckersVariant(vk)}
+                      className={'py-1 px-1 rounded-lg whitespace-nowrap transition-colors ' + (
+                        checkersVariant === vk
+                          ? 'bg-emerald-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      <span className="block text-xs font-extrabold leading-tight">{CHK_VARIANT_INFO[vk].label}</span>
+                      <span className="block text-[9px] font-semibold leading-tight opacity-75">
+                        {CHK_VARIANT_INFO[vk].board} • {CHK_VARIANT_INFO[vk].pieces} peças
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {chkVariantConfirm && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 space-y-1.5">
+                    <p className="text-[11px] text-rose-200 leading-snug">
+                      Trocar para Damas {CHK_VARIANT_INFO[chkVariantConfirm].label} ({CHK_VARIANT_INFO[chkVariantConfirm].board}) reinicia a partida em andamento. Continuar?
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setChkVariantConfirm(null)}
+                        className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => resetGame(mode, difficulty, checkersStartMode, chkVariantConfirm)}
+                        className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
+                      >
+                        Trocar e reiniciar
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                   <button
                     type="button"
@@ -1727,7 +2138,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 gameResult.status === 'win'
                   ? 'text-emerald-300'
                   : mustCapture || chainState
-                    ? 'text-amber-300'
+                    ? (turn === 1 ? CHK_SELECT_STYLE.emerald.text : CHK_SELECT_STYLE.amber.text)
                     : 'text-zinc-200'
               )}>
                 {statusText}
@@ -1771,7 +2182,13 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           {/* Tabuleiro 8x8 com animação leve via translate3d */}
           <div className="w-full max-w-[360px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-1.5">
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-600">
-              <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
+              <div
+                className="grid w-full h-full"
+                style={{
+                  gridTemplateColumns: `repeat(${chkBoardN}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${chkBoardN}, minmax(0, 1fr))`
+                }}
+              >
                 {board.map((row, r) =>
                   row.map((cell, c) => {
                     const isDark = (r + c) % 2 === 1;
@@ -1805,19 +2222,19 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                             : isBeingCaptured
                               ? 'bg-rose-600/70 ring-2 ring-inset ring-rose-400'
                               : isSel
-                                ? 'bg-emerald-500/60 ring-2 ring-inset ring-emerald-300'
+                                ? selStyle.selected
                                 : isTarget
-                                  ? 'bg-emerald-600/45 ring-1 ring-inset ring-emerald-400/80'
+                                  ? selStyle.target
                                   : isLastFrom || isLastTo
-                                    ? 'bg-amber-500/45 ring-1 ring-inset ring-amber-400/80'
+                                    ? 'bg-sky-500/35 ring-1 ring-inset ring-sky-400/80'
                                     : 'bg-zinc-950'
                         )}
                       >
                         {isTarget && cell === 0 && (
-                          <span className={'w-3.5 h-3.5 rounded-full ring-2 ring-zinc-950/80 ' + (
+                          <span className={(chkBoardN > 8 ? 'w-3 h-3 ' : 'w-3.5 h-3.5 ') + 'rounded-full ring-2 ' + selStyle.dot + ' ' + (
                             mustCapture || chainState
-                              ? 'bg-amber-400'
-                              : 'bg-emerald-400'
+                              ? 'ring-white/90'
+                              : 'ring-zinc-950/80'
                           )} />
                         )}
 
@@ -1832,7 +2249,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                               : isSel
                                 ? 'scale-105 ring-2 ring-white/80'
                                 : isForcedHighlight
-                                  ? 'ring-1 ring-amber-300/80'
+                                  ? 'ring-2 ring-white/70'
                                   : ''
                           )
                         )}
@@ -1848,8 +2265,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   key={animStep.id}
                   className="pointer-events-none absolute top-0 left-0 z-20 flex items-center justify-center"
                   style={{
-                    width: '12.5%',
-                    height: '12.5%',
+                    width: (100 / chkBoardN) + '%',
+                    height: (100 / chkBoardN) + '%',
                     transform: 'translate3d(' +
                       ((animStep.active ? animStep.toC : animStep.fromC) * 100) + '%, ' +
                       ((animStep.active ? animStep.toR : animStep.fromR) * 100) + '%, 0)',

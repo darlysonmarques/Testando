@@ -5,13 +5,15 @@ export const CHECKERS_DIRS = [
   [1, 1]
 ];
 
-export function checkersCreateBoard() {
-  const b = Array.from({ length: 8 }, () => Array(8).fill(0));
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+// size = 8 (brasileiras/clássicas: 12 peças por jogador) ou 10 (internacionais: 20 peças por jogador)
+export function checkersCreateBoard(size = 8) {
+  const rows = size / 2 - 1;
+  const b = Array.from({ length: size }, () => Array(size).fill(0));
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
       if ((r + c) % 2 === 1) {
-        if (r < 3) b[r][c] = -1;
-        else if (r > 4) b[r][c] = 1;
+        if (r < rows) b[r][c] = -1;
+        else if (r >= size - rows) b[r][c] = 1;
       }
     }
   }
@@ -22,8 +24,8 @@ export function checkersCloneBoard(b) {
   return b.map((row) => row.slice());
 }
 
-export function checkersInBounds(r, c) {
-  return r >= 0 && r < 8 && c >= 0 && c < 8;
+export function checkersInBounds(r, c, n = 8) {
+  return r >= 0 && r < n && c >= 0 && c < n;
 }
 
 export function checkersOwner(val) {
@@ -41,6 +43,7 @@ export function checkersCapturesForPiece(board, r, c) {
   const owner = checkersOwner(val);
   if (owner === 0) return [];
   const king = checkersIsKing(val);
+  const n = board.length;
   const results = [];
 
   function dfs(curR, curC, capturedList, steps) {
@@ -54,7 +57,7 @@ export function checkersCapturesForPiece(board, r, c) {
         const midC = curC + dc;
         const landR = curR + dr * 2;
         const landC = curC + dc * 2;
-        if (!checkersInBounds(landR, landC)) continue;
+        if (!checkersInBounds(landR, landC, n)) continue;
         const midVal = board[midR][midC];
         if (checkersOwner(midVal) !== -owner) continue;
         if (capturedList.some((p) => p.r === midR && p.c === midC)) continue;
@@ -78,7 +81,7 @@ export function checkersCapturesForPiece(board, r, c) {
         let sc = curC + dc;
         let enemy = null;
 
-        while (checkersInBounds(sr, sc)) {
+        while (checkersInBounds(sr, sc, n)) {
           const cellVal = board[sr][sc];
           const isOrigin = sr === r && sc === c;
           const isAlreadyCap = capturedList.some((p) => p.r === sr && p.c === sc);
@@ -126,6 +129,7 @@ export function checkersQuietMovesForPiece(board, r, c) {
   const owner = checkersOwner(val);
   if (owner === 0) return [];
   const king = checkersIsKing(val);
+  const n = board.length;
   const moves = [];
 
   if (!king) {
@@ -134,7 +138,7 @@ export function checkersQuietMovesForPiece(board, r, c) {
     for (let i = 0; i < cols.length; i++) {
       const nr = r + forwardDr;
       const nc = cols[i];
-      if (checkersInBounds(nr, nc) && board[nr][nc] === 0) {
+      if (checkersInBounds(nr, nc, n) && board[nr][nc] === 0) {
         moves.push({
           fromR: r,
           fromC: c,
@@ -149,7 +153,7 @@ export function checkersQuietMovesForPiece(board, r, c) {
       const dc = CHECKERS_DIRS[d][1];
       let nr = r + dr;
       let nc = c + dc;
-      while (checkersInBounds(nr, nc) && board[nr][nc] === 0) {
+      while (checkersInBounds(nr, nc, n) && board[nr][nc] === 0) {
         moves.push({
           fromR: r,
           fromC: c,
@@ -168,9 +172,10 @@ export function checkersQuietMovesForPiece(board, r, c) {
 export function checkersGetAllLegalMoves(board, player) {
   let maxCap = 0;
   const allCaptures = [];
+  const n = board.length;
 
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
       if (checkersOwner(board[r][c]) !== player) continue;
       const caps = checkersCapturesForPiece(board, r, c);
       for (let i = 0; i < caps.length; i++) {
@@ -185,8 +190,8 @@ export function checkersGetAllLegalMoves(board, player) {
   }
 
   const quiet = [];
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
       if (checkersOwner(board[r][c]) !== player) continue;
       const qm = checkersQuietMovesForPiece(board, r, c);
       for (let i = 0; i < qm.length; i++) quiet.push(qm[i]);
@@ -213,7 +218,7 @@ export function checkersApplyFullMove(board, move) {
 
   let finalPiece = piece;
   if (piece === 1 && endR === 0) finalPiece = 2;
-  else if (piece === -1 && endR === 7) finalPiece = -2;
+  else if (piece === -1 && endR === next.length - 1) finalPiece = -2;
 
   next[endR][endC] = finalPiece;
   return next;
@@ -222,8 +227,9 @@ export function checkersApplyFullMove(board, move) {
 export function checkersCountPieces(board) {
   let p1 = 0;
   let p2 = 0;
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  const n = board.length;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
       const v = board[r][c];
       if (v > 0) p1++;
       else if (v < 0) p2++;
@@ -233,16 +239,24 @@ export function checkersCountPieces(board) {
 }
 
 export function checkersEvaluateBoard(board, evalLevel) {
+  const n = board.length;
+  const last = n - 1;
+  const cLo = 2;
+  const cHi = n - 3;
+  const midLo = n / 2 - 1;
+  const midHi = n / 2;
+  const startTotal = (n / 2 - 1) * n; // 24 no 8x8, 40 no 10x10
   let score = 0;
   let p1Count = 0;
   let p2Count = 0;
   const detailed = evalLevel >= 1;
   const master = evalLevel >= 2;
 
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
       const v = board[r][c];
       if (v === 0) continue;
+      const inCenter = r >= cLo && r <= cHi && c >= cLo && c <= cHi;
 
       if (v === -1) {
         p2Count++;
@@ -250,59 +264,59 @@ export function checkersEvaluateBoard(board, evalLevel) {
         if (detailed) {
           score += r * 7;
           if (r === 0) score += 18;
-          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score += 14;
-          if (c === 0 || c === 7) score += 4;
-          if (r === 6) score += 14;
+          if (inCenter) score += 14;
+          if (c === 0 || c === last) score += 4;
+          if (r === last - 1) score += 14;
         }
         if (master) {
           // Estrutura diagonal apoiada (peças protegidas atrás)
           if (r > 0 && c > 0 && board[r - 1][c - 1] < 0) score += 6;
-          if (r > 0 && c < 7 && board[r - 1][c + 1] < 0) score += 6;
+          if (r > 0 && c < last && board[r - 1][c + 1] < 0) score += 6;
           // Controle central forte
-          if (r >= 3 && r <= 4 && c >= 2 && c <= 5) score += 8;
+          if (r >= midLo && r <= midHi && c >= cLo && c <= cHi) score += 8;
         }
       } else if (v === -2) {
         p2Count++;
         score += master ? 345 : 330;
         if (detailed) {
-          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score += 20;
-          if (r === c || r + c === 7) score += 10;
+          if (inCenter) score += 20;
+          if (r === c || r + c === last) score += 10;
         }
         if (master) {
           // Mobilidade aproximada da Dama
           for (let d = 0; d < 4; d++) {
             const nr = r + CHECKERS_DIRS[d][0];
             const nc = c + CHECKERS_DIRS[d][1];
-            if (checkersInBounds(nr, nc) && board[nr][nc] === 0) score += 5;
+            if (checkersInBounds(nr, nc, n) && board[nr][nc] === 0) score += 5;
           }
         }
       } else if (v === 1) {
         p1Count++;
         score -= 100;
         if (detailed) {
-          score -= (7 - r) * 7;
-          if (r === 7) score -= 18;
-          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score -= 14;
-          if (c === 0 || c === 7) score -= 4;
+          score -= (last - r) * 7;
+          if (r === last) score -= 18;
+          if (inCenter) score -= 14;
+          if (c === 0 || c === last) score -= 4;
           if (r === 1) score -= 14;
         }
         if (master) {
-          if (r < 7 && c > 0 && board[r + 1][c - 1] > 0) score -= 6;
-          if (r < 7 && c < 7 && board[r + 1][c + 1] > 0) score -= 6;
-          if (r >= 3 && r <= 4 && c >= 2 && c <= 5) score -= 8;
+          if (r < last && c > 0 && board[r + 1][c - 1] > 0) score -= 6;
+          if (r < last && c < last && board[r + 1][c + 1] > 0) score -= 6;
+          if (r >= midLo && r <= midHi && c >= cLo && c <= cHi) score -= 8;
         }
       } else if (v === 2) {
         p1Count++;
         score -= master ? 345 : 330;
         if (detailed) {
-          if (r >= 2 && r <= 5 && c >= 2 && c <= 5) score -= 20;
-          if (r === c || r + c === 7) score -= 10;
+          if (inCenter) score -= 20;
+          if (r === c || r + c === last) score -= 10;
         }
         if (master) {
           for (let d = 0; d < 4; d++) {
             const nr = r + CHECKERS_DIRS[d][0];
             const nc = c + CHECKERS_DIRS[d][1];
-            if (checkersInBounds(nr, nc) && board[nr][nc] === 0) score -= 5;
+            if (checkersInBounds(nr, nc, n) && board[nr][nc] === 0) score -= 5;
           }
         }
       }
@@ -312,15 +326,19 @@ export function checkersEvaluateBoard(board, evalLevel) {
   if (p1Count === 0) return 50000;
   if (p2Count === 0) return -50000;
   if (detailed && p2Count > p1Count) {
-    score += (24 - (p1Count + p2Count)) * (master ? 6 : 4);
+    score += (startTotal - (p1Count + p2Count)) * (master ? 6 : 4);
   } else if (master && p1Count > p2Count) {
     // Quando em desvantagem, evita simplificações excessivas
-    score -= (24 - (p1Count + p2Count)) * 3;
+    score -= (startTotal - (p1Count + p2Count)) * 3;
   }
   return score;
 }
 
 export function checkersOrderMoves(moves, board, player) {
+  const n = board.length;
+  const lo = 2;
+  const hi = n - 3;
+  const inCenter = (st) => st.toR >= lo && st.toR <= hi && st.toC >= lo && st.toC <= hi;
   return moves.slice().sort((a, b) => {
     let sa = a.captures * 100;
     let sb = b.captures * 100;
@@ -329,10 +347,10 @@ export function checkersOrderMoves(moves, board, player) {
     const pieceA = board[a.fromR][a.fromC];
     const pieceB = board[b.fromR][b.fromC];
 
-    if (!checkersIsKing(pieceA) && ((player === -1 && endA.toR === 7) || (player === 1 && endA.toR === 0))) sa += 80;
-    if (!checkersIsKing(pieceB) && ((player === -1 && endB.toR === 7) || (player === 1 && endB.toR === 0))) sb += 80;
-    if (endA.toR >= 2 && endA.toR <= 5 && endA.toC >= 2 && endA.toC <= 5) sa += 10;
-    if (endB.toR >= 2 && endB.toR <= 5 && endB.toC >= 2 && endB.toC <= 5) sb += 10;
+    if (!checkersIsKing(pieceA) && ((player === -1 && endA.toR === n - 1) || (player === 1 && endA.toR === 0))) sa += 80;
+    if (!checkersIsKing(pieceB) && ((player === -1 && endB.toR === n - 1) || (player === 1 && endB.toR === 0))) sb += 80;
+    if (inCenter(endA)) sa += 10;
+    if (inCenter(endB)) sb += 10;
     return sb - sa;
   });
 }
@@ -360,12 +378,13 @@ export function checkersChooseAIMove(board, difficulty) {
   }
 
   const counts = checkersCountPieces(board);
+  const bigBoard = board.length > 8;
   const isMaster = difficulty === 'master';
   const isHard = difficulty === 'hard';
   const maxDepth = isMaster
-    ? (counts.total <= 10 ? 7 : 6)
+    ? (counts.total <= 10 ? 7 : bigBoard ? 5 : 6)
     : isHard
-      ? 5
+      ? (bigBoard ? 4 : 5)
       : 3;
   const evalLevel = isMaster ? 2 : isHard ? 1 : 0;
   const timeBudgetMs = isMaster ? 550 : isHard ? 380 : 170;
