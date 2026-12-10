@@ -1516,7 +1516,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
               {tttConfigOpen && (
                 <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                  <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+                  <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
                     {TTT_SIZES.map((sz) => (
                       <button
                         key={'ttt_size_' + sz}
