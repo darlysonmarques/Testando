@@ -2,7 +2,7 @@ import React from 'react';
 import { randSuffix } from '../ids.js';
 import { Check, ChevronLeft, ChevronRight, HelpCircle, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
-import { TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
+import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
 
 export class GamesErrorBoundary extends React.Component {
@@ -59,8 +59,11 @@ const CHK_VARIANT_INFO = {
   international: { size: 10, label: 'Internacionais', title: 'Damas Internacionais', board: '10×10', pieces: 20 }
 };
 
-const tttDiffLabel = (difficulty, size) =>
-  difficulty === 'unbeatable' ? (size === 3 ? 'Imbatível' : 'Forte') : 'Normal';
+const tttDiffLabel = (difficulty) => {
+  if (difficulty === 'unbeatable') return 'Imbatível';
+  if (difficulty === 'medium') return 'Médio';
+  return 'Normal';
+};
 
 export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = true }) {
   const [mode, setMode] = React.useState('ai');
@@ -175,8 +178,186 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [tttLastMove, setTttLastMove] = React.useState(null);
   const [tttSizeConfirm, setTttSizeConfirm] = React.useState(null); // tamanho aguardando confirmação
   const [tttTurn, setTttTurn] = React.useState('X'); // X = Você / J1, O = IA / J2
-  const [tttScore, setTttScore] = React.useState({ x: 0, draws: 0, o: 0 });
+  const [tttScore, setTttScore] = React.useState(() => {
+    try {
+      const raw = localStorage.getItem('apexpulse_ttt_session_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.score && typeof parsed.score === 'object') {
+          return {
+            x: Number(parsed.score.x) || 0,
+            draws: Number(parsed.score.draws) || 0,
+            o: Number(parsed.score.o) || 0
+          };
+        }
+      }
+    } catch {}
+    return { x: 0, draws: 0, o: 0 };
+  });
   const [tttAiThinking, setTttAiThinking] = React.useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = React.useState(false);
+  const restoredSessionRef = React.useRef(false);
+
+  // Restaura última partida e configuração salva ao montar o GamesHubModal
+  React.useEffect(() => {
+    if (restoredSessionRef.current) return;
+    restoredSessionRef.current = true;
+    try {
+      const raw = localStorage.getItem('apexpulse_games_last_session_v1');
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+
+      if (saved.ttt && typeof saved.ttt === 'object') {
+        const nextSize = TTT_SIZES.includes(Number(saved.ttt.size)) ? Number(saved.ttt.size) : 3;
+        const expectedLen = nextSize * nextSize;
+        const validCells =
+          Array.isArray(saved.ttt.cells) &&
+          saved.ttt.cells.length === expectedLen &&
+          saved.ttt.cells.every((c) => c === null || c === 'X' || c === 'O');
+        setTttSize(nextSize);
+        if (saved.ttt.mode === 'ai' || saved.ttt.mode === 'pvp') setTttMode(saved.ttt.mode);
+        if (TTT_DIFFICULTIES.includes(saved.ttt.difficulty)) {
+          setTttDifficulty(saved.ttt.difficulty);
+        }
+        if (saved.ttt.starter === 'human' || saved.ttt.starter === 'ai') setTttStarter(saved.ttt.starter);
+        if (validCells) {
+          setTttCells(saved.ttt.cells);
+          setTttTurn(saved.ttt.turn === 'O' ? 'O' : 'X');
+          setTttLastMove(typeof saved.ttt.lastMove === 'number' ? saved.ttt.lastMove : null);
+        } else {
+          setTttCells(tttCreateCells(nextSize));
+        }
+        if (saved.ttt.score && typeof saved.ttt.score === 'object') {
+          setTttScore({
+            x: Number(saved.ttt.score.x) || 0,
+            draws: Number(saved.ttt.score.draws) || 0,
+            o: Number(saved.ttt.score.o) || 0
+          });
+        }
+      }
+
+      if (saved.checkers && typeof saved.checkers === 'object') {
+        const nextVariant = saved.checkers.variant === 'international' ? 'international' : 'brazilian';
+        const expectedBoardSize = CHK_VARIANT_INFO[nextVariant].size;
+        const validBoard =
+          Array.isArray(saved.checkers.board) &&
+          saved.checkers.board.length === expectedBoardSize &&
+          saved.checkers.board.every(
+            (row) =>
+              Array.isArray(row) &&
+              row.length === expectedBoardSize &&
+              row.every((v) => v === 0 || v === 1 || v === -1 || v === 2 || v === -2)
+          );
+        if (saved.checkers.mode === 'ai' || saved.checkers.mode === 'pvp') setMode(saved.checkers.mode);
+        if (
+          saved.checkers.difficulty === 'easy' ||
+          saved.checkers.difficulty === 'medium' ||
+          saved.checkers.difficulty === 'hard' ||
+          saved.checkers.difficulty === 'master'
+        ) {
+          setDifficulty(saved.checkers.difficulty);
+        }
+        if (
+          saved.checkers.startMode === 'random' ||
+          saved.checkers.startMode === 'p1' ||
+          saved.checkers.startMode === 'p2'
+        ) {
+          setCheckersStartMode(saved.checkers.startMode);
+        }
+        if (saved.checkers.actualStarter === 1 || saved.checkers.actualStarter === -1) {
+          setCheckersActualStarter(saved.checkers.actualStarter);
+        }
+        setCheckersVariant(nextVariant);
+        if (validBoard) {
+          setBoard(saved.checkers.board);
+          setTurn(saved.checkers.turn === -1 ? -1 : 1);
+          setLastMove(saved.checkers.lastMove && typeof saved.checkers.lastMove === 'object' ? saved.checkers.lastMove : null);
+          setHistory(Array.isArray(saved.checkers.history) ? saved.checkers.history : []);
+          setQuietCounter(Number(saved.checkers.quietCounter) || 0);
+          setChainState(saved.checkers.chainState && typeof saved.checkers.chainState === 'object' ? saved.checkers.chainState : null);
+        } else {
+          setBoard(checkersCreateBoard(expectedBoardSize));
+        }
+      }
+    } catch {}
+  }, []);
+
+  const persistLastGameSession = React.useCallback(() => {
+    try {
+      const payload = {
+        savedAt: Date.now(),
+        activeGame: activeGame || null,
+        ttt: {
+          mode: tttMode,
+          difficulty: tttDifficulty,
+          starter: tttStarter,
+          size: tttSize,
+          cells: tttCells,
+          turn: tttTurn,
+          lastMove: tttLastMove,
+          score: tttScore
+        },
+        checkers: {
+          mode,
+          difficulty,
+          startMode: checkersStartMode,
+          actualStarter: checkersActualStarter,
+          variant: checkersVariant,
+          board,
+          turn,
+          lastMove,
+          history,
+          quietCounter,
+          chainState
+        }
+      };
+      localStorage.setItem('apexpulse_games_last_session_v1', JSON.stringify(payload));
+      localStorage.setItem('apexpulse_ttt_session_v1', JSON.stringify({ score: tttScore }));
+    } catch {}
+  }, [
+    activeGame,
+    tttMode,
+    tttDifficulty,
+    tttStarter,
+    tttSize,
+    tttCells,
+    tttTurn,
+    tttLastMove,
+    tttScore,
+    mode,
+    difficulty,
+    checkersStartMode,
+    checkersActualStarter,
+    checkersVariant,
+    board,
+    turn,
+    lastMove,
+    history,
+    quietCounter,
+    chainState
+  ]);
+
+  React.useEffect(() => {
+    persistLastGameSession();
+  }, [persistLastGameSession]);
+
+  React.useEffect(() => {
+    const onVisibilityOrPageHide = () => {
+      if (document.visibilityState === 'hidden') {
+        persistLastGameSession();
+      }
+    };
+    const onPageHide = () => {
+      persistLastGameSession();
+    };
+    document.addEventListener('visibilitychange', onVisibilityOrPageHide);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityOrPageHide);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [persistLastGameSession]);
   const tttTimerRef = React.useRef(null);
   const tttScoreRecordedRef = React.useRef(false);
 
@@ -794,25 +975,44 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
   // Turno da IA no Jogo da Velha
   React.useEffect(() => {
-    if (activeGame !== 'tictactoe') return;
-    if (tttMode !== 'ai') return;
-    if (tttTurn !== 'O') return;
-    if (tttResult.winner) return;
+    if (activeGame !== 'tictactoe') {
+      setTttAiThinking(false);
+      return;
+    }
+    if (tttMode !== 'ai' || tttTurn !== 'O' || tttResult.winner) {
+      setTttAiThinking(false);
+      return;
+    }
 
     setTttAiThinking(true);
     tttTimerRef.current = setTimeout(() => {
-      const moveIdx = tttChooseAIMove(tttCells, tttDifficulty, 'O', tttSize, tttWinLen);
-      if (moveIdx >= 0 && tttCells[moveIdx] === null) {
-        const nextCells = tttCells.slice();
-        nextCells[moveIdx] = 'O';
-        setTttCells(nextCells);
-        setTttLastMove(moveIdx);
-        setTttPending(null);
-        setTttTurn('X');
-        playCheckersSound('mark_o');
+      tttTimerRef.current = null;
+      try {
+        let moveIdx = tttChooseAIMove(tttCells, tttDifficulty, 'O', tttSize, tttWinLen);
+        if (typeof moveIdx !== 'number' || moveIdx < 0 || moveIdx >= tttCells.length || tttCells[moveIdx] !== null) {
+          moveIdx = tttCells.findIndex((c) => c === null);
+        }
+        if (moveIdx >= 0 && tttCells[moveIdx] === null) {
+          const nextCells = tttCells.slice();
+          nextCells[moveIdx] = 'O';
+          setTttCells(nextCells);
+          setTttLastMove(moveIdx);
+          setTttTurn('X');
+          playCheckersSound('mark_o');
+        }
+      } catch {
+        const fallbackIdx = tttCells.findIndex((c) => c === null);
+        if (fallbackIdx >= 0) {
+          const nextCells = tttCells.slice();
+          nextCells[fallbackIdx] = 'O';
+          setTttCells(nextCells);
+          setTttLastMove(fallbackIdx);
+          setTttTurn('X');
+        }
+      } finally {
+        setTttAiThinking(false);
       }
-      setTttAiThinking(false);
-    }, 240);
+    }, 220);
 
     return () => {
       if (tttTimerRef.current) {
@@ -821,7 +1021,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       }
     };
   }, [activeGame, tttMode, tttTurn, tttCells, tttDifficulty, tttResult.winner, tttSize, tttWinLen]);
-
   const canTttAct = !tttResult.winner && !tttAiThinking && !(tttMode === 'ai' && tttTurn === 'O');
 
   const placeTttMark = (idx) => {
@@ -829,7 +1028,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     nextCells[idx] = tttTurn;
     setTttCells(nextCells);
     setTttLastMove(idx);
-    setTttPending(null);
     playCheckersSound(tttTurn === 'X' ? 'mark_x' : 'mark_o');
     setTttTurn(tttTurn === 'X' ? 'O' : 'X');
   };
@@ -875,6 +1073,52 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     </div>
   );
 
+  const hasActiveGameInProgress =
+    (activeGame === 'tictactoe' && tttInProgress) ||
+    (activeGame === 'checkers' && checkersInProgress);
+
+  const performCloseHub = () => {
+    persistLastGameSession();
+    clearAllTimers();
+    setExitConfirmOpen(false);
+    if (typeof onClose === 'function') onClose();
+  };
+
+  const handleRequestClose = () => {
+    if (hasActiveGameInProgress) {
+      setExitConfirmOpen(true);
+      return;
+    }
+    performCloseHub();
+  };
+
+  const renderExitConfirmBanner = () => {
+    if (!exitConfirmOpen) return null;
+    return (
+      <div className="mx-4 mt-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2.5 shrink-0">
+        <p className="text-xs font-semibold text-amber-200 leading-snug">
+          Há uma partida em andamento. Seu progresso será salvo automaticamente. Deseja mesmo sair?
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setExitConfirmOpen(false)}
+            className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 hover:text-white transition"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={performCloseHub}
+            className="py-2 px-3 rounded-xl bg-amber-500 text-zinc-950 text-xs font-extrabold transition active:scale-95"
+          >
+            Sair mesmo assim
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   // ==========================================================
   // TELA 1: MENU DA CENTRAL DE JOGOS OFFLINE
   // ==========================================================
@@ -897,7 +1141,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleRequestClose}
               title="Fechar jogos"
               className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
             >
@@ -1088,10 +1332,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  clearAllTimers();
-                  onClose();
-                }}
+                onClick={handleRequestClose}
                 title="Fechar jogos"
                 className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
               >
@@ -1100,6 +1341,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
           </div>
 
+          {renderExitConfirmBanner()}
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
             {tttSubTab === 'history' ? (() => {
               const allTtt = gameMatchHistory.filter((m) => m.game === 'tictactoe');
@@ -1346,8 +1588,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   </div>
 
                   {tttMode === 'ai' && (
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="grid grid-cols-2 gap-1 flex-1">
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-3 gap-1">
                         <button
                           type="button"
                           onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
@@ -1361,6 +1603,17 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         </button>
                         <button
                           type="button"
+                          onClick={() => resetTttRound('ai', 'medium', tttStarter, false)}
+                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                            tttDifficulty === 'medium'
+                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                          )}
+                        >
+                          Médio
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
                           className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
                             tttDifficulty === 'unbeatable'
@@ -1368,7 +1621,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                               : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                           )}
                         >
-                          {tttSize === 3 ? 'Imbatível' : 'Forte'}
+                          Imbatível
                         </button>
                       </div>
 
@@ -1634,10 +1887,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </button>
             <button
               type="button"
-              onClick={() => {
-                clearAllTimers();
-                onClose();
-              }}
+              onClick={handleRequestClose}
               title="Fechar jogos"
               className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
             >
@@ -1646,6 +1896,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           </div>
         </div>
 
+        {renderExitConfirmBanner()}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
           {checkersSubTab === 'history' ? (() => {
             const allChk = gameMatchHistory.filter((m) => m.game === 'checkers');

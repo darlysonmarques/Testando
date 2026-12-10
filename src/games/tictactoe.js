@@ -1,10 +1,11 @@
 // ============================================================
 // MOTOR DO JOGO DA VELHA
-//  • 3×3 com 3 em linha — Normal e Imbatível (Minimax perfeito)
-//  • 9×9 e 15×15 com 5 em linha — I.A. por padrões (janelas de 5 casas)
+//  • 3×3 com 3 em linha — Normal, Médio e Imbatível (Minimax)
+//  • 9×9 com 5 em linha — I.A. por padrões (janelas de 5 casas)
 // ============================================================
 
-export const TTT_SIZES = [3, 9, 15];
+export const TTT_SIZES = [3, 9];
+export const TTT_DIFFICULTIES = ['normal', 'medium', 'unbeatable'];
 
 // 3 em linha no 3×3; 5 em linha nos tabuleiros maiores
 export function tttWinLength(size) {
@@ -62,13 +63,11 @@ export function tttEvaluateResult(cells, size = 3, winLen = tttWinLength(size)) 
 }
 
 // ------------------------------------------------------------
-// I.A. para tabuleiros grandes (9×9 e 15×15, 5 em linha)
+// I.A. para tabuleiro 9×9 (5 em linha) — Normal, Médio e Imbatível
 // ------------------------------------------------------------
 
 const WIN_SCORE = 1000000;
 
-// Pontua uma casa vazia para "sym": soma, nas 4 direções, todas as janelas de winLen casas
-// que contêm a casa e não têm peça do adversário (contagem de peças de sym após jogar ali).
 function windowScore(cells, size, winLen, r, c, sym) {
   let total = 0;
   for (let d = 0; d < 4; d++) {
@@ -135,12 +134,11 @@ function candidateCells(cells, size) {
 
 function chooseLargeBoardMove(cells, size, winLen, difficulty, aiSymbol) {
   const human = aiSymbol === 'O' ? 'X' : 'O';
-  const strong = difficulty === 'unbeatable';
+  const normDiff = TTT_DIFFICULTIES.includes(difficulty) ? difficulty : 'unbeatable';
   const empties = [];
   for (let i = 0; i < cells.length; i++) if (cells[i] === null) empties.push(i);
   if (empties.length === 0) return -1;
 
-  // Abertura: centro do tabuleiro
   const center = Math.floor(size / 2) * size + Math.floor(size / 2);
   if (empties.length === cells.length) return center;
 
@@ -155,33 +153,36 @@ function chooseLargeBoardMove(cells, size, winLen, difficulty, aiSymbol) {
     return { idx, r, c, atk, def };
   });
 
-  // 1) Vitória imediata
   const win = scored.find((s) => s.atk >= WIN_SCORE);
   if (win) return win.idx;
 
-  // 2) Bloqueio de vitória imediata do adversário (o Normal às vezes "esquece")
   const mustBlock = scored.filter((s) => s.def >= WIN_SCORE);
-  if (mustBlock.length > 0 && (strong || Math.random() < 0.85)) {
-    return mustBlock[0].idx;
+  if (mustBlock.length > 0) {
+    if (normDiff === 'unbeatable') return mustBlock[0].idx;
+    if (normDiff === 'medium' && Math.random() < 0.9) return mustBlock[0].idx;
+    if (normDiff === 'normal' && Math.random() < 0.65) return mustBlock[0].idx;
   }
 
-  const defWeight = strong ? 1.05 : 0.7;
+  const defWeight = normDiff === 'unbeatable' ? 1.1 : normDiff === 'medium' ? 0.9 : 0.65;
   const mid = (size - 1) / 2;
   scored.forEach((s) => {
     s.h = s.atk + s.def * defWeight + (2 - (Math.abs(s.r - mid) + Math.abs(s.c - mid)) * 0.1);
   });
   scored.sort((a, b) => b.h - a.h);
 
-  if (!strong) {
-    // Normal: escolhe entre as melhores com variação e, às vezes, joga sem foco perto das peças
-    if (Math.random() < 0.12) {
-      return scored[Math.floor(Math.random() * Math.min(scored.length, 12))].idx;
+  if (normDiff === 'normal') {
+    if (Math.random() < 0.25) {
+      return scored[Math.floor(Math.random() * Math.min(scored.length, 10))].idx;
     }
-    const pool = scored.slice(0, 3);
+    const pool = scored.slice(0, 4);
     return pool[Math.floor(Math.random() * pool.length)].idx;
   }
 
-  // Forte: olha uma jogada à frente — pontuação própria menos a melhor resposta do adversário
+  if (normDiff === 'medium') {
+    const pool = scored.slice(0, 2);
+    return pool[Math.floor(Math.random() * pool.length)].idx;
+  }
+
   const top = scored.slice(0, 10);
   let bestIdx = top[0].idx;
   let bestVal = -Infinity;
@@ -197,7 +198,7 @@ function chooseLargeBoardMove(cells, size, winLen, difficulty, aiSymbol) {
       if (sc > oppBest) oppBest = sc;
     }
     work[t.idx] = null;
-    const val = t.h - oppBest * 0.9 + Math.random() * 0.5;
+    const val = t.h - oppBest * 0.9 + Math.random() * 0.35;
     if (val > bestVal) {
       bestVal = val;
       bestIdx = t.idx;
@@ -207,11 +208,12 @@ function chooseLargeBoardMove(cells, size, winLen, difficulty, aiSymbol) {
 }
 
 // ------------------------------------------------------------
-// Escolha da jogada da I.A.
+// Escolha da jogada da I.A. (3×3: Normal, Médio e Imbatível)
 // ------------------------------------------------------------
 export function tttChooseAIMove(cells, difficulty, aiSymbol = 'O', size = 3, winLen = tttWinLength(size)) {
+  const normDiff = TTT_DIFFICULTIES.includes(difficulty) ? difficulty : 'unbeatable';
   if (size !== 3) {
-    return chooseLargeBoardMove(cells, size, winLen, difficulty, aiSymbol);
+    return chooseLargeBoardMove(cells, size, winLen, normDiff, aiSymbol);
   }
 
   const humanSymbol = aiSymbol === 'O' ? 'X' : 'O';
@@ -221,42 +223,17 @@ export function tttChooseAIMove(cells, difficulty, aiSymbol = 'O', size = 3, win
   }
   if (emptyIndices.length === 0) return -1;
 
-  // Vitória imediata em 1 lance
-  for (let i = 0; i < emptyIndices.length; i++) {
-    const idx = emptyIndices[i];
-    const copy = cells.slice();
-    copy[idx] = aiSymbol;
-    if (tttEvaluateResult(copy, 3, 3).winner === aiSymbol) return idx;
+  function findWinningMove(boardState, sym) {
+    for (let i = 0; i < 9; i++) {
+      if (boardState[i] !== null) continue;
+      const copy = boardState.slice();
+      copy[i] = sym;
+      if (tttEvaluateResult(copy, 3, 3).winner === sym) return i;
+    }
+    return -1;
   }
 
-  // Modo Normal: bloqueia na maior parte das vezes, mas abre espaço para garfos/estratégia
-  if (difficulty === 'normal') {
-    if (Math.random() < 0.72) {
-      for (let i = 0; i < emptyIndices.length; i++) {
-        const idx = emptyIndices[i];
-        const copy = cells.slice();
-        copy[idx] = humanSymbol;
-        if (tttEvaluateResult(copy, 3, 3).winner === humanSymbol) return idx;
-      }
-    }
-    if (Math.random() < 0.42) {
-      return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
-    }
-    if (cells[4] === null && Math.random() < 0.65) return 4;
-    const corners = [0, 2, 6, 8].filter((c) => cells[c] === null);
-    if (corners.length > 0 && Math.random() < 0.6) {
-      return corners[Math.floor(Math.random() * corners.length)];
-    }
-    return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
-  }
-
-  // Modo Imbatível: Minimax perfeito com variação entre lances igualmente ótimos
-  if (emptyIndices.length === 9) {
-    const openings = [0, 2, 4, 6, 8];
-    return openings[Math.floor(Math.random() * openings.length)];
-  }
-
-  function minimax(boardState, depth, isMaximizing) {
+  function minimaxScored(boardState, depth, isMaximizing) {
     const res = tttEvaluateResult(boardState, 3, 3);
     if (res.winner === aiSymbol) return 10 - depth;
     if (res.winner === humanSymbol) return depth - 10;
@@ -267,7 +244,7 @@ export function tttChooseAIMove(cells, difficulty, aiSymbol = 'O', size = 3, win
       for (let i = 0; i < 9; i++) {
         if (boardState[i] !== null) continue;
         boardState[i] = aiSymbol;
-        const score = minimax(boardState, depth + 1, false);
+        const score = minimaxScored(boardState, depth + 1, false);
         boardState[i] = null;
         if (score > best) best = score;
       }
@@ -277,7 +254,7 @@ export function tttChooseAIMove(cells, difficulty, aiSymbol = 'O', size = 3, win
       for (let i = 0; i < 9; i++) {
         if (boardState[i] !== null) continue;
         boardState[i] = humanSymbol;
-        const score = minimax(boardState, depth + 1, true);
+        const score = minimaxScored(boardState, depth + 1, true);
         boardState[i] = null;
         if (score < best) best = score;
       }
@@ -285,22 +262,59 @@ export function tttChooseAIMove(cells, difficulty, aiSymbol = 'O', size = 3, win
     }
   }
 
-  let bestScore = -Infinity;
-  let bestMoves = [];
-  const work = cells.slice();
-
-  for (let i = 0; i < emptyIndices.length; i++) {
-    const idx = emptyIndices[i];
-    work[idx] = aiSymbol;
-    const score = minimax(work, 0, false);
-    work[idx] = null;
-    if (score > bestScore) {
-      bestScore = score;
-      bestMoves = [idx];
-    } else if (score === bestScore) {
-      bestMoves.push(idx);
+  function rankMovesByMinimax() {
+    const ranked = [];
+    const work = cells.slice();
+    for (let i = 0; i < emptyIndices.length; i++) {
+      const idx = emptyIndices[i];
+      work[idx] = aiSymbol;
+      const score = minimaxScored(work, 0, false);
+      work[idx] = null;
+      ranked.push({ idx, score });
     }
+    ranked.sort((a, b) => b.score - a.score);
+    return ranked;
   }
 
+  const immediateWin = findWinningMove(cells, aiSymbol);
+  if (immediateWin >= 0 && normDiff !== 'normal') {
+    return immediateWin;
+  }
+
+  if (normDiff === 'normal') {
+    if (immediateWin >= 0 && Math.random() < 0.8) return immediateWin;
+    const immediateBlock = findWinningMove(cells, humanSymbol);
+    if (immediateBlock >= 0 && Math.random() < 0.55) return immediateBlock;
+    if (emptyIndices.length === 9 && Math.random() < 0.5) {
+      return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+    }
+    if (Math.random() < 0.45) {
+      return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+    }
+    if (cells[4] === null && Math.random() < 0.5) return 4;
+    return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+  }
+
+  if (normDiff === 'medium') {
+    const immediateBlock = findWinningMove(cells, humanSymbol);
+    if (immediateBlock >= 0 && Math.random() < 0.85) return immediateBlock;
+    if (Math.random() < 0.25) {
+      return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+    }
+    const ranked = rankMovesByMinimax();
+    const topScore = ranked[0].score;
+    const nearBest = ranked.filter((m) => m.score >= topScore - 2);
+    const pool = nearBest.length > 0 ? nearBest : ranked.slice(0, Math.min(2, ranked.length));
+    return pool[Math.floor(Math.random() * pool.length)].idx;
+  }
+
+  if (emptyIndices.length === 9) {
+    const openings = [0, 2, 4, 6, 8];
+    return openings[Math.floor(Math.random() * openings.length)];
+  }
+
+  const ranked = rankMovesByMinimax();
+  const bestScore = ranked[0].score;
+  const bestMoves = ranked.filter((m) => m.score === bestScore).map((m) => m.idx);
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
