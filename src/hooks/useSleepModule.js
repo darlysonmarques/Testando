@@ -58,8 +58,8 @@ export function useSleepModule({ state, setState, triggerToast }) {
   const [showSleepLegend, setShowSleepLegend] = useState(false);
   const [sleepAlarmPickerOpen, setSleepAlarmPickerOpen] = useState(false);
   const [sleepCalendarMonth, setSleepCalendarMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
+    const d = new Date();
+    return { year: d.getFullYear(), month: d.getMonth() };
   });
   const [sleepSelectedDateKey, setSleepSelectedDateKey] = useState(() => getTodayKey());
 

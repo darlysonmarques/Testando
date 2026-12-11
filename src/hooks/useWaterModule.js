@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MAX_DRINK_ML, MAX_REMINDER_MIN, MIN_DRINK_ML, MIN_REMINDER_MIN } from '../data/constants';
+import { DRINK_ICONS, MAX_DRINK_ML, MAX_REMINDER_MIN, MIN_DRINK_ML, MIN_REMINDER_MIN } from '../data/constants';
 import { DEFAULT_STATE } from '../data/defaultState';
 import { getTodayKey } from '../utils/dates';
 import { clampRange, clampWaterGoal, estimateDrinkMetrics } from '../utils/nutrition';
@@ -104,7 +104,10 @@ export function useWaterModule({ state, setState, awardDailyXp }) {
     const ml = clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, 200);
     const preset = {
       id: 'pr-' + Date.now(),
-      name: customDrinkName.trim() || (customDrinkIcon === 'water' ? 'Água' : 'Bebida'),
+      name:
+        customDrinkName.trim() ||
+        DRINK_ICONS.find((i) => i.id === customDrinkIcon)?.label ||
+        'Bebida',
       amountMl: ml,
       icon: customDrinkIcon,
       color: customDrinkColor,
