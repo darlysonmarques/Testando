@@ -215,6 +215,7 @@ export const SupplementBrandBadge = ({ presetId = 'custom', name = '', color = '
     switch (presetId) {
       case 'whey':
       case 'albumina':
+      case 'caseina':
       case 'hipercalorico':
         // Pote / Scoop de proteína
         return (
