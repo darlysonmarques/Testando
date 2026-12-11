@@ -1492,7 +1492,7 @@ export default function TodayTab({ ctx }) {
                 onClick={() => setActiveTab('workout')}
                 className="px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-zinc-950 font-semibold text-xs flex items-center gap-1 transition"
               >
-                <span>Abrir</span>
+                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
                 <ChevronRight className="w-4 h-4 mr-0.5 shrink-0" />
               </button>
             </section>

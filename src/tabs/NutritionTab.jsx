@@ -1989,8 +1989,6 @@ export default function NutritionTab({ ctx }) {
               )}
             </section>
 
-              );
-            })()}
           </>
               </div>
             ) : (
