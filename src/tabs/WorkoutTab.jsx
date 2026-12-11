@@ -2,7 +2,9 @@ import { ChevronDown, Clock, Dumbbell, Flame, History, Layers, Pause, Pencil, Pl
 import { randSuffix } from '../ids.js';
 import { clampRange, getTodayKey } from '../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC, WORKOUT_ROUTINE_CATEGORIES } from '../data/constants.js';
-import { normalizeWorkoutRoutineCategory } from '../utils/workout.js';
+import { estimateOneRepMaxEpley, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
+import TrendChart from '../components/TrendChart.jsx';
+import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 
 export default function WorkoutTab({ ctx }) {
   const {
@@ -785,7 +787,15 @@ export default function WorkoutTab({ ctx }) {
                   const activeCalKey = /^\d{4}-\d{2}-\d{2}$/.test(historySelectedDateKey || '')
                     ? historySelectedDateKey
                     : getTodayKey();
-                  const [calY, calM] = activeCalKey.split('-').map((n) => parseInt(n, 10));
+                  const [showExercisePrCard, setShowExercisePrCard] = useState(false);
+  const [selectedPrExerciseKey, setSelectedPrExerciseKey] = useState('');
+  const [prChartMetric, setPrChartMetric] = useState('1rm');
+
+  useCollapseOnBackground(() => {
+    setShowExercisePrCard(false);
+  });
+
+  const [calY, calM] = activeCalKey.split('-').map((n) => parseInt(n, 10));
                   const safeY = Number.isFinite(calY) ? calY : 2026;
                   const safeM = Number.isFinite(calM) ? calM : 12;
                   const firstWeekday = new Date(safeY, safeM - 1, 1).getDay();
@@ -1183,6 +1193,192 @@ export default function WorkoutTab({ ctx }) {
                         </div>
                       )}
                     </div>
+                  );
+                })()}
+
+                {(() => {
+                  const histMap = state.exerciseHistory && typeof state.exerciseHistory === 'object'
+                    ? state.exerciseHistory
+                    : {};
+                  const exerciseKeys = Object.keys(histMap).filter((k) => {
+                    const item = histMap[k];
+                    const hasSessions = Array.isArray(item?.sessions) && item.sessions.length > 0;
+                    const hasSets = Array.isArray(item?.sets) && item.sets.length > 0;
+                    return hasSessions || hasSets || Number(item?.best1RM || item?.bestScore || 0) > 0;
+                  });
+
+                  if (exerciseKeys.length === 0) return null;
+
+                  const activeKey = exerciseKeys.includes(selectedPrExerciseKey)
+                    ? selectedPrExerciseKey
+                    : exerciseKeys[0];
+                  const activeEntry = histMap[activeKey] || {};
+                  const displayName = activeEntry.exerciseName || activeKey;
+
+                  let points = Array.isArray(activeEntry.sessions) ? [...activeEntry.sessions] : [];
+                  if (points.length === 0) {
+                    const logsArr = Array.isArray(state.workoutLogs) ? [...state.workoutLogs].reverse() : [];
+                    logsArr.forEach((wLog, idx) => {
+                      const exSum = (wLog.exerciseSummaries || []).find(
+                        (e) => String(e.name || '').toLowerCase() === activeKey && e.wasDone
+                      );
+                      if (exSum) {
+                        const fallback1rm = Number(activeEntry.best1RM || activeEntry.bestScore || 0) || null;
+                        const fallbackW = Number(activeEntry.bestWeight || 0) || null;
+                        points.push({
+                          id: `${wLog.id}-${idx}`,
+                          dateKey: wLog.id,
+                          label: `#${wLog.workoutNumber || idx + 1}`,
+                          weightKg: fallbackW,
+                          volumeKg: Number(wLog.totalVolumeKg || 0) || null,
+                          est1RM: fallback1rm,
+                          isPR: Boolean(exSum.isPR)
+                        });
+                      }
+                    });
+                  }
+
+                  const set1rmFallback = (() => {
+                    const setsArr = Array.isArray(activeEntry.sets) ? activeEntry.sets : [];
+                    let best = 0;
+                    setsArr.forEach((s) => {
+                      if (s.type !== 'AQ') {
+                        const v = estimateOneRepMaxEpley(s.weight, s.reps);
+                        if (v > best) best = v;
+                      }
+                    });
+                    return best;
+                  })();
+
+                  const pr1RM = Math.max(
+                    Number(activeEntry.best1RM || 0),
+                    Number(activeEntry.bestScore || 0),
+                    set1rmFallback,
+                    ...points.map((p) => Number(p.est1RM || 0))
+                  );
+                  const prWeight = Math.max(
+                    Number(activeEntry.bestWeight || 0),
+                    ...points.map((p) => Number(p.weightKg || 0))
+                  );
+
+                  const chartData = points.map((pt, i) => {
+                    let val = null;
+                    if (prChartMetric === '1rm') {
+                      val = pt.est1RM !== null && pt.est1RM !== undefined ? Number(pt.est1RM) : null;
+                    } else if (prChartMetric === 'weight') {
+                      val = pt.weightKg !== null && pt.weightKg !== undefined ? Number(pt.weightKg) : null;
+                    } else {
+                      val = pt.volumeKg !== null && pt.volumeKg !== undefined ? Number(pt.volumeKg) : null;
+                    }
+                    return {
+                      key: pt.id || `${activeKey}-${i}`,
+                      label: pt.label || `#${i + 1}`,
+                      value: val && val > 0 ? val : null
+                    };
+                  });
+
+                  const metricMeta =
+                    prChartMetric === '1rm'
+                      ? { label: '1RM estimado', color: '#34D399', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
+                      : prChartMetric === 'weight'
+                      ? { label: 'Carga máxima', color: '#38BDF8', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
+                      : { label: 'Volume total', color: '#A78BFA', fmt: (v) => `${Math.round(Number(v))} kg` };
+
+                  return (
+                    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                          <div className="min-w-0">
+                            <h3 className="text-xs font-bold text-zinc-100 truncate">Recordes (PR) e 1RM estimado</h3>
+                            <p className="text-[10px] text-zinc-400 truncate">
+                              {displayName} • 1RM {pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : '—'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowExercisePrCard((prev) => !prev)}
+                          className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                        >
+                          {showExercisePrCard ? 'Ocultar' : 'Abrir'}
+                        </button>
+                      </div>
+
+                      {showExercisePrCard && (
+                        <div className="space-y-3 pt-1 border-t border-zinc-800/80">
+                          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                            {exerciseKeys.map((k) => {
+                              const labelName = histMap[k]?.exerciseName || k;
+                              const isSel = k === activeKey;
+                              return (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  onClick={() => setSelectedPrExerciseKey(k)}
+                                  className={
+                                    'px-2.5 py-1 rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 border transition ' +
+                                    (isSel
+                                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  {labelName}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
+                            <div className="min-w-0">
+                              <span className="text-[10px] text-zinc-400 block">1RM estimado (PR)</span>
+                              <strong className="text-emerald-300 font-bold truncate block">
+                                {pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : 'Sem dados'}
+                              </strong>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] text-zinc-400 block">Maior carga</span>
+                              <strong className="text-sky-300 font-bold truncate block">
+                                {prWeight > 0 ? `${String(prWeight).replace('.', ',')} kg` : 'Sem dados'}
+                              </strong>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-1.5 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-1 text-[11px] font-semibold">
+                            {[
+                              { id: '1rm', label: '1RM' },
+                              { id: 'weight', label: 'Carga' },
+                              { id: 'volume', label: 'Volume' }
+                            ].map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => setPrChartMetric(m.id)}
+                                className={
+                                  'py-1.5 rounded-xl transition truncate ' +
+                                  (prChartMetric === m.id
+                                    ? 'bg-zinc-800 text-zinc-100 font-bold'
+                                    : 'text-zinc-400 hover:text-zinc-200')
+                                }
+                              >
+                                {m.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3">
+                            <TrendChart
+                              data={chartData}
+                              type="line"
+                              color={metricMeta.color}
+                              formatValue={metricMeta.fmt}
+                              ariaLabel={`Evolução de ${metricMeta.label} em ${displayName}`}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </section>
                   );
                 })()}
 
