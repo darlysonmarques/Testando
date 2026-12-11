@@ -136,6 +136,12 @@ export default function NutritionTab({ ctx }) {
     waterPercent
   } = ctx;
 
+  const [mealTimeDraft, setMealTimeDraft] = useState('12:00');
+  const mealReminderCfg = {
+    enabled: Boolean(state.mealReminder?.enabled),
+    times: Array.isArray(state.mealReminder?.times) ? state.mealReminder.times : []
+  };
+
   const todayKeySupp = getTodayKey();
   const supplementsList = Array.isArray(state.supplements) ? state.supplements : [];
   const activeSupplements = supplementsList.filter((s) => s.active !== false);
@@ -777,6 +783,143 @@ export default function NutritionTab({ ctx }) {
                                   );
                                 })}
                               </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Notificações do jejum + lembretes de refeição (notificações locais do Android) */}
+                      <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                          Notificações do jejum
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateFastingState({ notifyStart: jf.notifyStart === false })}
+                          className="w-full flex items-center justify-between gap-2.5 text-left"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-zinc-100 block">Avisar ao iniciar a janela</span>
+                            <span className="text-[10px] text-zinc-400 block leading-relaxed">Notificação no horário exato do agendamento automático</span>
+                          </div>
+                          <span
+                            className={
+                              'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                              (jf.notifyStart !== false
+                                ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                : 'bg-zinc-900 border-zinc-700 text-transparent')
+                            }
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateFastingState({ notifyEnd: jf.notifyEnd === false })}
+                          className="w-full flex items-center justify-between gap-2.5 text-left"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-zinc-100 block">Avisar ao concluir o jejum</span>
+                            <span className="text-[10px] text-zinc-400 block leading-relaxed">Notificação quando a meta de jejum for atingida</span>
+                          </div>
+                          <span
+                            className={
+                              'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                              (jf.notifyEnd !== false
+                                ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                : 'bg-zinc-900 border-zinc-700 text-transparent')
+                            }
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setState((prev) => ({ ...prev, mealReminder: { ...mealReminderCfg, enabled: !mealReminderCfg.enabled } }))}
+                          className="w-full flex items-center justify-between gap-2.5 text-left"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-zinc-100 block">Lembretes de refeição</span>
+                            <span className="text-[10px] text-zinc-400 block leading-relaxed">Avisa nos horários abaixo; pula horários em jejum ou com refeição já registrada</span>
+                          </div>
+                          <span
+                            className={
+                              'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                              (mealReminderCfg.enabled
+                                ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                : 'bg-zinc-900 border-zinc-700 text-transparent')
+                            }
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        </button>
+
+                        {mealReminderCfg.enabled && (
+                          <div className="pt-2 border-t border-zinc-800/80 space-y-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {mealReminderCfg.times.map((tStr) => (
+                                <span
+                                  key={'meal_rem_' + tStr}
+                                  className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-extrabold text-zinc-100 tabular-nums"
+                                >
+                                  {tStr}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setState((prev) => ({
+                                        ...prev,
+                                        mealReminder: {
+                                          ...mealReminderCfg,
+                                          times: mealReminderCfg.times.filter((x) => x !== tStr)
+                                        }
+                                      }))
+                                    }
+                                    aria-label={'Remover lembrete das ' + tStr}
+                                    className="p-0.5 rounded-md text-zinc-400 hover:text-rose-400"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                              {mealReminderCfg.times.length === 0 && (
+                                <span className="text-[10px] text-zinc-500">Nenhum horário definido.</span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="time"
+                                value={mealTimeDraft}
+                                onChange={(e) => setMealTimeDraft(e.target.value || '12:00')}
+                                className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!/^\d{1,2}:\d{2}$/.test(mealTimeDraft)) return;
+                                  if (mealReminderCfg.times.includes(mealTimeDraft)) {
+                                    triggerToast('Esse horário já existe');
+                                    return;
+                                  }
+                                  if (mealReminderCfg.times.length >= 12) {
+                                    triggerToast('Limite de 12 horários');
+                                    return;
+                                  }
+                                  setState((prev) => ({
+                                    ...prev,
+                                    mealReminder: {
+                                      ...mealReminderCfg,
+                                      times: [...mealReminderCfg.times, mealTimeDraft].sort()
+                                    }
+                                  }));
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold flex items-center gap-1"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Adicionar</span>
+                              </button>
                             </div>
                           </div>
                         )}

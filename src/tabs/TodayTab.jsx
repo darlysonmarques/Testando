@@ -1213,6 +1213,39 @@ export default function TodayTab({ ctx }) {
                             <p className="text-[10px] text-zinc-500 text-center">
                               Cria/atualiza o alarme de acordar ({targetWakeTime}) e o aviso 30 min antes de dormir ({subtractMinutesHHMM(targetBedtime, 30)}).
                             </p>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  sleepTracker: {
+                                    ...(prev.sleepTracker || {}),
+                                    bedPrepNotify: !(prev.sleepTracker && prev.sleepTracker.bedPrepNotify)
+                                  }
+                                }))
+                              }
+                              className="w-full flex items-center justify-between gap-2.5 text-left pt-1"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-zinc-100 block">
+                                  Notificação de preparação noturna
+                                </span>
+                                <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                                  Aviso às {subtractMinutesHHMM(targetBedtime, 30)} para desacelerar. Não duplica se o alarme sincronizado estiver ativo.
+                                </span>
+                              </div>
+                              <span
+                                className={
+                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                  (sleepData.bedPrepNotify
+                                    ? 'bg-violet-500 border-violet-400 text-zinc-950'
+                                    : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                }
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            </button>
                           </div>
                         </div>
                       )}
