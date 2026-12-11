@@ -216,7 +216,6 @@ export default function ProfileTab({ ctx }) {
                 className="bg-transparent text-center font-bold text-lg text-zinc-100 border-b border-transparent focus:border-emerald-500 focus:outline-none pb-1"
               />
               <span className="text-xs text-zinc-400 mt-1">
-                Nível {level} • {state.xp} XP acumulados
               </span>
 
               <div className="flex items-center gap-2 mt-4">

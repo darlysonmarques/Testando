@@ -2968,7 +2968,6 @@ export default function TodayTab({ ctx }) {
                       <div className="min-w-0 flex-1">
                         <h3 className="text-sm font-bold text-zinc-100">Nova tarefa</h3>
                         <span className="text-[11px] text-emerald-300 font-semibold block">
-                          +15 XP ao concluir
                         </span>
                       </div>
 
