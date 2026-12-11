@@ -953,23 +953,6 @@ export default function ProfileTab({ ctx }) {
                     </button>
                   </div>
                 </div>
-              </div>
-
-              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <label
-                      htmlFor="profile-water-goal-input"
-                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
-                    >
-                      <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                      <span>Meta Diária de Água</span>
-                    </label>
-                    <span className="text-[10px] text-zinc-500 block mt-0.5">
-                      {formatVolumeLabel(state.waterGoal)} • Meta diária
-                    </span>
-                  </div>
-
                   {(() => {
                     const wr = state.weightReminder7d || { enabled: false, nextReminderAt: null };
                     const wrEnabled = Boolean(wr.enabled);
@@ -1012,6 +995,23 @@ export default function ProfileTab({ ctx }) {
                       </button>
                     );
                   })()}
+              </div>
+
+              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <label
+                      htmlFor="profile-water-goal-input"
+                      className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
+                    >
+                      <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span>Meta Diária de Água</span>
+                    </label>
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">
+                      {formatVolumeLabel(state.waterGoal)} • Meta diária
+                    </span>
+                  </div>
+
 
                   <button
                     type="button"
