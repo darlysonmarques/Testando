@@ -52,7 +52,7 @@ export const SUPPLEMENT_CATEGORIES = [
   'Básicos',
   'Performance',
   'Saúde',
-  'Personalizada'
+  'Outro'
 ];
 
 export const SUPPLEMENT_CUSTOM_COLORS = [
@@ -68,7 +68,8 @@ export const SUPPLEMENT_PRESETS = [
   // Básicos
   { id: 'whey', name: 'Whey Protein', category: 'Básicos', color: '#F97316', defaultDose: '30g', defaultTime: 'Pós-treino' },
   { id: 'creatine', name: 'Creatina', category: 'Básicos', color: '#10B981', defaultDose: '5g', defaultTime: 'Diário' },
-  { id: 'albumina', name: 'Albumina / Caseína', category: 'Básicos', color: '#F59E0B', defaultDose: '30g', defaultTime: 'Noite' },
+  { id: 'albumina', name: 'Albumina', category: 'Básicos', color: '#F59E0B', defaultDose: '30g', defaultTime: 'Noite' },
+  { id: 'caseina', name: 'Caseína', category: 'Básicos', color: '#D97706', defaultDose: '30g', defaultTime: 'Noite' },
   { id: 'hipercalorico', name: 'Hipercalórico', category: 'Básicos', color: '#EF4444', defaultDose: '120g', defaultTime: 'Lanche' },
   // Performance
   { id: 'caffeine', name: 'Cafeína', category: 'Performance', color: '#F59E0B', defaultDose: '200mg', defaultTime: 'Pré-treino' },
