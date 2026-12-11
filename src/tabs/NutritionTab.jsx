@@ -406,6 +406,42 @@ export default function NutritionTab({ ctx }) {
                 );
               };
 
+              const autoStartVal = jf.autoStartTime || '20:00';
+              const autoEndVal = jf.autoEndTime || '12:00';
+              const activeAutoDays = Array.isArray(jf.autoDays)
+                ? jf.autoDays
+                : [1, 2, 3, 4, 5, 6, 0];
+
+              const computeEndFromStart = (startStr, hrs) => {
+                const m = String(startStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                if (!m) return '12:00';
+                const totalM = (Number(m[1]) * 60 + Number(m[2]) + hrs * 60) % 1440;
+                const hh = String(Math.floor(totalM / 60)).padStart(2, '0');
+                const mm = String(totalM % 60).padStart(2, '0');
+                return `${hh}:${mm}`;
+              };
+
+              const computeHoursBetween = (startStr, endStr) => {
+                const ms1 = String(startStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                const ms2 = String(endStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                if (!ms1 || !ms2) return fastHours;
+                const m1 = Number(ms1[1]) * 60 + Number(ms1[2]);
+                const m2 = Number(ms2[1]) * 60 + Number(ms2[2]);
+                let diff = m2 - m1;
+                if (diff <= 0) diff += 1440;
+                return clampRange(Math.round(diff / 60), 1, 23, fastHours);
+              };
+
+              const WEEK_ROW = [
+                { d: 1, label: 'Seg' },
+                { d: 2, label: 'Ter' },
+                { d: 3, label: 'Qua' },
+                { d: 4, label: 'Qui' },
+                { d: 5, label: 'Sex' },
+                { d: 6, label: 'Sáb' },
+                { d: 0, label: 'Dom' }
+              ];
+
               return (
                 <section
                   id="section-fasting"
@@ -478,370 +514,335 @@ export default function NutritionTab({ ctx }) {
                         </span>
                       </button>
 
-                          <div className="space-y-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                              Protocolo
-                            </span>
-                            <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                      <div className="space-y-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                          Protocolo
+                        </span>
+                        <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const patch = { protocol: '16:8' };
+                              if (isFastingActive && jf.startedAt) {
+                                patch.targetEndAt = Number(jf.startedAt) + 16 * 3600000;
+                              }
+                              updateFastingState(patch);
+                            }}
+                            className={
+                              'py-2 px-2 rounded-xl text-xs font-bold transition ' +
+                              (protocol === '16:8'
+                                ? 'bg-emerald-400 text-zinc-950'
+                                : 'text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            16:8 Padrão
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const hVal = clampRange(
+                                Number(fastingCustomHoursDraft || jf.customFastHours),
+                                1,
+                                23,
+                                16
+                              );
+                              setFastingCustomHoursDraft(String(hVal));
+                              const patch = { protocol: 'custom', customFastHours: hVal };
+                              if (isFastingActive && jf.startedAt) {
+                                patch.targetEndAt = Number(jf.startedAt) + hVal * 3600000;
+                              }
+                              updateFastingState(patch);
+                            }}
+                            className={
+                              'py-2 px-2 rounded-xl text-xs font-bold transition ' +
+                              (protocol === 'custom'
+                                ? 'bg-emerald-400 text-zinc-950'
+                                : 'text-zinc-400 hover:text-zinc-200')
+                            }
+                          >
+                            Personalizar
+                          </button>
+                        </div>
+
+                        {protocol === 'custom' && (
+                          <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="text-xs font-bold text-zinc-200 block truncate">
+                                Horas de jejum (1–23h)
+                              </span>
+                              <span className="text-[10px] text-zinc-400 tabular-nums">
+                                Janela alimentar automática: {eatHours}h
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const patch = { protocol: '16:8' };
+                                  const nextH = clampRange(fastHours - 1, 1, 23, 16);
+                                  setFastingCustomHoursDraft(String(nextH));
+                                  const patch = { customFastHours: nextH };
                                   if (isFastingActive && jf.startedAt) {
-                                    patch.targetEndAt = Number(jf.startedAt) + 16 * 3600000;
+                                    patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
                                   }
                                   updateFastingState(patch);
                                 }}
-                                className={
-                                  'py-2 px-2 rounded-xl text-xs font-bold transition ' +
-                                  (protocol === '16:8'
-                                    ? 'bg-emerald-400 text-zinc-950'
-                                    : 'text-zinc-400 hover:text-zinc-200')
-                                }
+                                className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
                               >
-                                16:8 Padrão
+                                <Minus className="w-3.5 h-3.5" />
                               </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const hVal = clampRange(
-                                    Number(fastingCustomHoursDraft || jf.customFastHours),
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={2}
+                                value={fastingCustomHoursDraft}
+                                onChange={(e) => {
+                                  const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                                  setFastingCustomHoursDraft(digits);
+                                  if (!digits) return;
+                                  const nextH = clampRange(Number(digits), 1, 23, 16);
+                                  const patch = { customFastHours: nextH };
+                                  if (isFastingActive && jf.startedAt) {
+                                    patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
+                                  }
+                                  updateFastingState(patch);
+                                }}
+                                onBlur={() => {
+                                  const validH = clampRange(
+                                    Number(fastingCustomHoursDraft),
                                     1,
                                     23,
                                     16
                                   );
-                                  setFastingCustomHoursDraft(String(hVal));
-                                  const patch = { protocol: 'custom', customFastHours: hVal };
+                                  setFastingCustomHoursDraft(String(validH));
+                                }}
+                                className="w-11 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-center text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextH = clampRange(fastHours + 1, 1, 23, 16);
+                                  setFastingCustomHoursDraft(String(nextH));
+                                  const patch = { customFastHours: nextH };
                                   if (isFastingActive && jf.startedAt) {
-                                    patch.targetEndAt = Number(jf.startedAt) + hVal * 3600000;
+                                    patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
                                   }
                                   updateFastingState(patch);
                                 }}
-                                className={
-                                  'py-2 px-2 rounded-xl text-xs font-bold transition ' +
-                                  (protocol === 'custom'
-                                    ? 'bg-emerald-400 text-zinc-950'
-                                    : 'text-zinc-400 hover:text-zinc-200')
-                                }
+                                className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
                               >
-                                Personalizar
+                                <Plus className="w-3.5 h-3.5" />
                               </button>
                             </div>
-
-                            {protocol === 'custom' && (
-                              <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2">
-                                <div className="min-w-0">
-                                  <span className="text-xs font-bold text-zinc-200 block truncate">
-                                    Horas de jejum (1–23h)
-                                  </span>
-                                  <span className="text-[10px] text-zinc-400 tabular-nums">
-                                    Janela alimentar automática: {eatHours}h
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextH = clampRange(fastHours - 1, 1, 23, 16);
-                                      setFastingCustomHoursDraft(String(nextH));
-                                      const patch = { customFastHours: nextH };
-                                      if (isFastingActive && jf.startedAt) {
-                                        patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
-                                      }
-                                      updateFastingState(patch);
-                                    }}
-                                    className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
-                                  >
-                                    <Minus className="w-3.5 h-3.5" />
-                                  </button>
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    maxLength={2}
-                                    value={fastingCustomHoursDraft}
-                                    onChange={(e) => {
-                                      const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
-                                      setFastingCustomHoursDraft(digits);
-                                      if (!digits) return;
-                                      const nextH = clampRange(Number(digits), 1, 23, 16);
-                                      const patch = { customFastHours: nextH };
-                                      if (isFastingActive && jf.startedAt) {
-                                        patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
-                                      }
-                                      updateFastingState(patch);
-                                    }}
-                                    onBlur={() => {
-                                      const validH = clampRange(
-                                        Number(fastingCustomHoursDraft),
-                                        1,
-                                        23,
-                                        16
-                                      );
-                                      setFastingCustomHoursDraft(String(validH));
-                                    }}
-                                    className="w-11 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-center text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextH = clampRange(fastHours + 1, 1, 23, 16);
-                                      setFastingCustomHoursDraft(String(nextH));
-                                      const patch = { customFastHours: nextH };
-                                      if (isFastingActive && jf.startedAt) {
-                                        patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
-                                      }
-                                      updateFastingState(patch);
-                                    }}
-                                    className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            )}
                           </div>
+                        )}
+                      </div>
 
-                          {/* Agendamento automático (Horário de início/fim + Seg a Dom) */}
-                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextAuto = !jf.autoEnabled;
-                                updateFastingState({
-                                  autoEnabled: nextAuto,
-                                  autoStartTime: jf.autoStartTime || '20:00',
-                                  autoEndTime: jf.autoEndTime || '12:00',
-                                  autoDays: Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0]
-                                });
-                              }}
-                              className="w-full flex items-center justify-between gap-2.5 text-left"
-                            >
-                              <div className="min-w-0">
-                                <span className="text-xs font-bold text-zinc-100 block">
-                                  Agendamento automático
-                                </span>
-                                <span className="text-[10px] text-zinc-400 block leading-relaxed">
-                                  Inicia e finaliza nos horários e dias escolhidos
-                                </span>
-                              </div>
-                              <span
-                                className={
-                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
-                                  (jf.autoEnabled
-                                    ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                                    : 'bg-zinc-900 border-zinc-700 text-transparent')
-                                }
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </span>
-                            </button>
-
-                            {jf.autoEnabled && (() => {
-                              const autoStartVal = jf.autoStartTime || '20:00';
-                              const autoEndVal = jf.autoEndTime || '12:00';
-                              const activeAutoDays = Array.isArray(jf.autoDays)
-                                ? jf.autoDays
-                                : [1, 2, 3, 4, 5, 6, 0];
-
-                              const computeEndFromStart = (startStr, hrs) => {
-                                const m = String(startStr || '').match(/^(\d{1,2}):(\d{2})$/);
-                                if (!m) return '12:00';
-                                const totalM = (Number(m[1]) * 60 + Number(m[2]) + hrs * 60) % 1440;
-                                const hh = String(Math.floor(totalM / 60)).padStart(2, '0');
-                                const mm = String(totalM % 60).padStart(2, '0');
-                                return `${hh}:${mm}`;
-                              };
-
-                              const computeHoursBetween = (startStr, endStr) => {
-                                const ms1 = String(startStr || '').match(/^(\d{1,2}):(\d{2})$/);
-                                const ms2 = String(endStr || '').match(/^(\d{1,2}):(\d{2})$/);
-                                if (!ms1 || !ms2) return fastHours;
-                                const m1 = Number(ms1[1]) * 60 + Number(ms1[2]);
-                                const m2 = Number(ms2[1]) * 60 + Number(ms2[2]);
-                                let diff = m2 - m1;
-                                if (diff <= 0) diff += 1440;
-                                return clampRange(Math.round(diff / 60), 1, 23, fastHours);
-                              };
-
-                              const WEEK_ROW = [
-                                { d: 1, label: 'Seg' },
-                                { d: 2, label: 'Ter' },
-                                { d: 3, label: 'Qua' },
-                                { d: 4, label: 'Qui' },
-                                { d: 5, label: 'Sex' },
-                                { d: 6, label: 'Sáb' },
-                                { d: 0, label: 'Dom' }
-                              ];
-
-                              return (
-                                <div className="pt-2 border-t border-zinc-800/80 space-y-2.5">
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
-                                      <span className="text-[10px] font-bold text-zinc-400 block">
-                                        Iniciar às
-                                      </span>
-                                      <input
-                                        type="time"
-                                        value={autoStartVal}
-                                        onChange={(e) => {
-                                          const nextStart = e.target.value || '20:00';
-                                          const nextEnd = computeEndFromStart(nextStart, fastHours);
-                                          updateFastingState({
-                                            autoStartTime: nextStart,
-                                            autoEndTime: nextEnd,
-                                            autoLastStartKey: '',
-                                            autoLastEndKey: ''
-                                          });
-                                        }}
-                                        className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
-                                      />
-                                    </label>
-
-                                    <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
-                                      <span className="text-[10px] font-bold text-zinc-400 block">
-                                        Finalizar às
-                                      </span>
-                                      <input
-                                        type="time"
-                                        value={autoEndVal}
-                                        onChange={(e) => {
-                                          const nextEnd = e.target.value || '12:00';
-                                          const derivedH = computeHoursBetween(autoStartVal, nextEnd);
-                                          setFastingCustomHoursDraft(String(derivedH));
-                                          updateFastingState({
-                                            autoEndTime: nextEnd,
-                                            protocol: derivedH === 16 ? '16:8' : 'custom',
-                                            customFastHours: derivedH,
-                                            autoLastStartKey: '',
-                                            autoLastEndKey: ''
-                                          });
-                                        }}
-                                        className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
-                                      />
-                                    </label>
-                                  </div>
-
-                                  <div className="space-y-1.5">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                                      Dias da semana
-                                    </span>
-                                    <div className="grid grid-cols-7 gap-1">
-                                      {WEEK_ROW.map((wd) => {
-                                        const active = activeAutoDays.includes(wd.d);
-                                        return (
-                                          <button
-                                            key={'jf_wd_' + wd.d}
-                                            type="button"
-                                            onClick={() => {
-                                              const nextDays = active
-                                                ? activeAutoDays.filter((x) => x !== wd.d)
-                                                : [...activeAutoDays, wd.d];
-                                              updateFastingState({ autoDays: nextDays });
-                                            }}
-                                            className={
-                                              'py-1.5 rounded-lg text-[10px] font-extrabold border text-center transition ' +
-                                              (active
-                                                ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
-                                                : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300')
-                                            }
-                                          >
-                                            {wd.label}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })()}
+                      {/* Agendamento automático (Horário de início/fim + Seg a Dom) */}
+                      <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextAuto = !jf.autoEnabled;
+                            updateFastingState({
+                              autoEnabled: nextAuto,
+                              autoStartTime: jf.autoStartTime || '20:00',
+                              autoEndTime: jf.autoEndTime || '12:00',
+                              autoDays: Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0]
+                            });
+                          }}
+                          className="w-full flex items-center justify-between gap-2.5 text-left"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-zinc-100 block">
+                              Agendamento automático
+                            </span>
+                            <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                              Inicia e finaliza nos horários e dias escolhidos
+                            </span>
                           </div>
+                          <span
+                            className={
+                              'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                              (jf.autoEnabled
+                                ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                : 'bg-zinc-900 border-zinc-700 text-transparent')
+                            }
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        </button>
 
-                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={
-                                  'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ' +
-                                  (isFastingActive
-                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                    : 'bg-orange-500/15 border-orange-500/40 text-orange-300')
-                                }
-                              >
-                                {isFastingActive
-                                  ? remainingMs === 0
-                                    ? 'Meta atingida'
-                                    : 'Em jejum'
-                                  : 'Janela de alimentação'}
-                              </span>
-                              <span className="text-[11px] font-bold text-zinc-400 tabular-nums">
-                                {doneLast7}/7 dias • {todayDone ? 'Hoje concluído' : 'Em aberto'}
-                              </span>
+                        {jf.autoEnabled && (
+                          <div className="pt-2 border-t border-zinc-800/80 space-y-2.5">
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                <span className="text-[10px] font-bold text-zinc-400 block">
+                                  Iniciar às
+                                </span>
+                                <input
+                                  type="time"
+                                  value={autoStartVal}
+                                  onChange={(e) => {
+                                    const nextStart = e.target.value || '20:00';
+                                    const nextEnd = computeEndFromStart(nextStart, fastHours);
+                                    updateFastingState({
+                                      autoStartTime: nextStart,
+                                      autoEndTime: nextEnd,
+                                      autoLastStartKey: '',
+                                      autoLastEndKey: ''
+                                    });
+                                  }}
+                                  className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                />
+                              </label>
+
+                              <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                                <span className="text-[10px] font-bold text-zinc-400 block">
+                                  Finalizar às
+                                </span>
+                                <input
+                                  type="time"
+                                  value={autoEndVal}
+                                  onChange={(e) => {
+                                    const nextEnd = e.target.value || '12:00';
+                                    const derivedH = computeHoursBetween(autoStartVal, nextEnd);
+                                    setFastingCustomHoursDraft(String(derivedH));
+                                    updateFastingState({
+                                      autoEndTime: nextEnd,
+                                      protocol: derivedH === 16 ? '16:8' : 'custom',
+                                      customFastHours: derivedH,
+                                      autoLastStartKey: '',
+                                      autoLastEndKey: ''
+                                    });
+                                  }}
+                                  className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                                />
+                              </label>
                             </div>
 
-                            {isFastingActive ? (
-                              <>
-                                <div className="grid grid-cols-2 gap-2 text-center tabular-nums">
-                                  <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
-                                    <span className="text-[10px] text-zinc-400 block">Decorrido</span>
-                                    <strong className="text-xs font-extrabold text-zinc-100">
-                                      {String(elH).padStart(2, '0')}h {String(elM).padStart(2, '0')}m
-                                    </strong>
-                                  </div>
-                                  <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
-                                    <span className="text-[10px] text-zinc-400 block">
-                                      Previsão ({formatFinishClock(jf.targetEndAt)})
-                                    </span>
-                                    <strong className="text-xs font-extrabold text-emerald-300">
-                                      {remainingMs === 0
-                                        ? 'Concluído'
-                                        : `${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m`}
-                                    </strong>
-                                  </div>
-                                </div>
-
-                                <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden">
-                                  <div
-                                    className="h-full bg-emerald-400 rounded-full transition-all"
-                                    style={{ width: `${progressPct}%` }}
-                                  />
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleFinishFast(true)}
-                                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap transition"
-                                  >
-                                    Concluir jejum
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleFinishFast(false)}
-                                    className="py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold text-xs whitespace-nowrap transition"
-                                  >
-                                    Encerrar
-                                  </button>
-                                </div>
-                              </>
-                            ) : (
-                              <>
-                                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                                  Protocolo <strong className="text-zinc-200">{fastHours}h</strong> de jejum por{' '}
-                                  <strong className="text-zinc-200">{eatHours}h</strong> de alimentação. Água e bebidas sem calorias continuam liberadas normalmente.
-                                </p>
-                                <button
-                                  type="button"
-                                  onClick={handleStartFast}
-                                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition"
-                                >
-                                  Iniciar jejum ({fastHours}h)
-                                </button>
-                              </>
-                            )}
+                            <div className="space-y-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Dias da semana
+                              </span>
+                              <div className="grid grid-cols-7 gap-1">
+                                {WEEK_ROW.map((wd) => {
+                                  const active = activeAutoDays.includes(wd.d);
+                                  return (
+                                    <button
+                                      key={'jf_wd_' + wd.d}
+                                      type="button"
+                                      onClick={() => {
+                                        const nextDays = active
+                                          ? activeAutoDays.filter((x) => x !== wd.d)
+                                          : [...activeAutoDays, wd.d];
+                                        updateFastingState({ autoDays: nextDays });
+                                      }}
+                                      className={
+                                        'py-1.5 rounded-lg text-[10px] font-extrabold border text-center transition ' +
+                                        (active
+                                          ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                          : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300')
+                                      }
+                                    >
+                                      {wd.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           </div>
+                        )}
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={
+                              'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ' +
+                              (isFastingActive
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : 'bg-orange-500/15 border-orange-500/40 text-orange-300')
+                            }
+                          >
+                            {isFastingActive
+                              ? remainingMs === 0
+                                ? 'Meta atingida'
+                                : 'Em jejum'
+                              : 'Janela de alimentação'}
+                          </span>
+                          <span className="text-[11px] font-bold text-zinc-400 tabular-nums">
+                            {doneLast7}/7 dias • {todayDone ? 'Hoje concluído' : 'Em aberto'}
+                          </span>
+                        </div>
+
+                        {isFastingActive ? (
+                          <div className="space-y-2.5">
+                            <div className="grid grid-cols-2 gap-2 text-center tabular-nums">
+                              <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                <span className="text-[10px] text-zinc-400 block">Decorrido</span>
+                                <strong className="text-xs font-extrabold text-zinc-100">
+                                  {String(elH).padStart(2, '0')}h {String(elM).padStart(2, '0')}m
+                                </strong>
+                              </div>
+                              <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80">
+                                <span className="text-[10px] text-zinc-400 block">
+                                  Previsão ({formatFinishClock(jf.targetEndAt)})
+                                </span>
+                                <strong className="text-xs font-extrabold text-emerald-300">
+                                  {remainingMs === 0
+                                    ? 'Concluído'
+                                    : `${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m`}
+                                </strong>
+                              </div>
+                            </div>
+
+                            <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden">
+                              <div
+                                className="h-full bg-emerald-400 rounded-full transition-all"
+                                style={{ width: `${progressPct}%` }}
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleFinishFast(true)}
+                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs whitespace-nowrap transition"
+                              >
+                                Concluir jejum
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleFinishFast(false)}
+                                className="py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold text-xs whitespace-nowrap transition"
+                              >
+                                Encerrar
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            <p className="text-[11px] text-zinc-400 leading-relaxed">
+                              Protocolo <strong className="text-zinc-200">{fastHours}h</strong> de jejum por{' '}
+                              <strong className="text-zinc-200">{eatHours}h</strong> de alimentação. Água e bebidas sem calorias continuam liberadas normalmente.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={handleStartFast}
+                              className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition"
+                            >
+                              Iniciar jejum ({fastHours}h)
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </section>
+              );
+            })()}
+
             {/* Balão recolhível de Suplementação (padrão estilo Assinaturas) */}
             <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
