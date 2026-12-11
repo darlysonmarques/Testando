@@ -846,33 +846,27 @@ export default function NutritionTab({ ctx }) {
             {/* Balão recolhível de Suplementação (padrão estilo Assinaturas) */}
             <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4" />
                   </div>
-                  <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
-                    {supplementsList.length === 0
-                      ? 'Nenhum suplemento cadastrado'
-                      : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${takenActiveCount}/${activeSupplements.length} tomados hoje`}
-                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
+                    <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                      {supplementsList.length === 0
+                        ? 'Nenhum suplemento cadastrado'
+                        : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${supplementsList.length} ${supplementsList.length === 1 ? 'cadastrado' : 'cadastrados'}`}
+                    </span>
+                  </div>
                 </div>
-
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowSupplementsCard((prev) => {
-                      const next = !prev;
-                      if (!next) setShowNewSupplementForm(false);
-                      return next;
-                    });
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 transition shrink-0"
+                  onClick={() => setShowSupplementsCard((prev) => !prev)}
+                  className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
                 >
-                  {showSupplementsCard ? 'Ocultar' : 'Expandir'}
+                  {showSupplementsCard ? 'Ocultar' : 'Abrir'}
                 </button>
               </div>
-
               {showSupplementsCard && (
                 <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

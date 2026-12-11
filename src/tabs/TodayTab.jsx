@@ -1974,7 +1974,7 @@ export default function TodayTab({ ctx }) {
                             onClick={() => setShowNewNoteCard((prev) => !prev)}
                             className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
                           >
-                            {showNewNoteCard ? 'Ocultar' : 'Expandir'}
+                            {showNewNoteCard ? 'Ocultar' : 'Abrir'}
                           </button>
                         </div>
 
@@ -2977,7 +2977,7 @@ export default function TodayTab({ ctx }) {
                         onClick={() => setShowNewTaskCard((prev) => !prev)}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
                       >
-                        {showNewTaskCard ? 'Ocultar' : 'Expandir'}
+                        {showNewTaskCard ? 'Ocultar' : 'Abrir'}
                       </button>
                     </div>
 
@@ -4010,7 +4010,7 @@ export default function TodayTab({ ctx }) {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
                       >
-                        {showSubscriptionsCard ? 'Ocultar' : 'Expandir'}
+                        {showSubscriptionsCard ? 'Ocultar' : 'Abrir'}
                       </button>
                     </div>
 
@@ -4323,7 +4323,7 @@ export default function TodayTab({ ctx }) {
                         onClick={() => setShowNewEntryCard((prev) => !prev)}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
                       >
-                        {showNewEntryCard ? 'Ocultar' : 'Expandir'}
+                        {showNewEntryCard ? 'Ocultar' : 'Abrir'}
                       </button>
                     </div>
 
