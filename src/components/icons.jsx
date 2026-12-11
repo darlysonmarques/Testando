@@ -205,6 +205,100 @@ export const SubscriptionBrandBadge = ({ presetId = 'custom', name = '', color =
   );
 };
 
+
+export const SupplementBrandBadge = ({ presetId = 'custom', name = '', color = '#10B981', size = 'md' }) => {
+  const dim = size === 'sm' ? 'w-7 h-7 rounded-xl' : 'w-9 h-9 rounded-2xl';
+  const iconCls = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
+  const accent = color || '#10B981';
+
+  const renderGlyph = () => {
+    switch (presetId) {
+      case 'whey':
+      case 'albumina':
+      case 'hipercalorico':
+        // Pote / Scoop de proteína
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="6" y="7" width="12" height="13" rx="2.5" />
+            <path d="M8 4h8v3H8z" />
+            <path d="M9.5 13.5h5" />
+          </svg>
+        );
+      case 'creatine':
+      case 'beta_alanine':
+      case 'glutamine':
+        // Scoop / Dosador
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 13h9a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" />
+            <path d="M13 13l7-4" />
+            <path d="M7 9.5c1-1 2.5-1 3.5 0" />
+          </svg>
+        );
+      case 'caffeine':
+      case 'preworkout':
+        // Raio de energia
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 3L5 14h6l-1 7 9-11h-6l0-7z" />
+          </svg>
+        );
+      case 'omega3':
+      case 'vitamin_d':
+        // Gota / Cápsula oleosa
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3.5c3.5 4.2 6 7.1 6 10.2a6 6 0 1 1-12 0c0-3.1 2.5-6 6-10.2z" />
+          </svg>
+        );
+      case 'multivitamin':
+      case 'magnesium':
+        // Cápsula / Comprimido
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="5" y="8" width="14" height="8" rx="4" transform="rotate(-35 12 12)" />
+            <path d="M9.5 9.5l5 5" />
+          </svg>
+        );
+      case 'electrolytes':
+        // Hidratação + pulso
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3.5c3.5 4.2 6 7.1 6 10.2a6 6 0 1 1-12 0c0-3.1 2.5-6 6-10.2z" />
+            <path d="M9.5 14h2l1-2 1 3.5 1-1.5h1" />
+          </svg>
+        );
+      case 'melatonin':
+        // Lua crescente
+        return (
+          <svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke={accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />
+          </svg>
+        );
+      default: {
+        const letter = (String(name || 'S').trim()[0] || 'S').toUpperCase();
+        return (
+          <span className="text-xs font-extrabold leading-none" style={{ color: accent }}>
+            {letter}
+          </span>
+        );
+      }
+    }
+  };
+
+  return (
+    <div
+      className={dim + ' border flex items-center justify-center shrink-0'}
+      style={{
+        backgroundColor: accent + '1C',
+        borderColor: accent + '4D'
+      }}
+    >
+      {renderGlyph()}
+    </div>
+  );
+};
+
 export const PriorityEmblemIcon = ({ priority = 'medium', size = 64 }) => {
   const palette = {
     high: {
