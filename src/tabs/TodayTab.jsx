@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import { AlarmClock, ArrowDownRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Flame, Footprints, HelpCircle, ListChecks, Mic, Minus, Moon, Pause, Pencil, Play, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, Wallet, X } from 'lucide-react';
@@ -5,9 +6,17 @@ import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SU
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '../components/icons.jsx';
 import { randSuffix } from '../ids.js';
+import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
+import { buildWeeklySummaryComparison } from '../utils/weeklySummary.js';
 
 export default function TodayTab({ ctx }) {
   const { CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
+
+  const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
+
+  useCollapseOnBackground(() => {
+    setShowWeeklySummaryCard(false);
+  });
 
   return (
 <div className="space-y-5">
@@ -2961,6 +2970,118 @@ export default function TodayTab({ ctx }) {
                       </div>
                     </section>
                   )}
+
+                  {/* Resumo semanal (recolhível) */}
+                  {(() => {
+                    const summary = buildWeeklySummaryComparison(state, new Date());
+                    const cur = summary.current;
+                    const prev = summary.previous;
+
+                    const fmtSignedDelta = (curVal, prevVal, unit = '', decimals = 0) => {
+                      if (curVal === null || curVal === undefined || prevVal === null || prevVal === undefined) {
+                        return null;
+                      }
+                      const diff = Number(curVal) - Number(prevVal);
+                      const rounded = decimals > 0 ? Number(diff.toFixed(decimals)) : Math.round(diff);
+                      if (Math.abs(rounded) < (decimals > 0 ? 0.1 : 1)) {
+                        return `0${unit ? ` ${unit}` : ''}`;
+                      }
+                      const sign = rounded > 0 ? '+' : '';
+                      const formattedNum = decimals > 0
+                        ? String(rounded.toFixed(decimals)).replace('.', ',')
+                        : rounded.toLocaleString('pt-BR');
+                      return `${sign}${formattedNum}${unit ? ` ${unit}` : ''}`;
+                    };
+
+                    const workoutsDelta = fmtSignedDelta(cur.workoutsCount, prev.workoutsCount, 'treinos');
+                    const calDelta = fmtSignedDelta(cur.avgCalories, prev.avgCalories, 'kcal');
+                    const waterDelta = fmtSignedDelta(
+                      cur.avgWaterMl !== null ? Math.round(cur.avgWaterMl) : null,
+                      prev.avgWaterMl !== null ? Math.round(prev.avgWaterMl) : null,
+                      'ml'
+                    );
+                    const sleepDelta = fmtSignedDelta(cur.avgSleepHours, prev.avgSleepHours, 'h', 1);
+                    const stepsDelta = fmtSignedDelta(cur.avgSteps, prev.avgSteps, 'passos');
+
+                    const rows = [
+                      {
+                        label: 'Treinos (força + cárdio)',
+                        value: `${cur.workoutsCount} (${cur.strengthSessions} força • ${cur.cardioSessions} cárdio)`,
+                        delta: workoutsDelta
+                      },
+                      {
+                        label: 'Média de calorias',
+                        value: cur.avgCalories !== null ? `${Math.round(cur.avgCalories).toLocaleString('pt-BR')} kcal/dia` : 'Sem registros',
+                        delta: calDelta
+                      },
+                      {
+                        label: 'Média de água',
+                        value: cur.avgWaterMl !== null ? `${Math.round(cur.avgWaterMl).toLocaleString('pt-BR')} ml/dia` : 'Sem registros',
+                        delta: waterDelta
+                      },
+                      {
+                        label: 'Média de sono',
+                        value: cur.avgSleepHours !== null ? `${String(cur.avgSleepHours.toFixed(1)).replace('.', ',')} h/noite` : 'Sem registros',
+                        delta: sleepDelta
+                      },
+                      {
+                        label: 'Média de passos',
+                        value: cur.avgSteps !== null ? `${Math.round(cur.avgSteps).toLocaleString('pt-BR')}/dia` : 'Sem registros',
+                        delta: stepsDelta
+                      },
+                      {
+                        label: 'Variação de peso (7d)',
+                        value: cur.weightDeltaKg !== null
+                          ? `${cur.weightDeltaKg > 0 ? '+' : ''}${String(cur.weightDeltaKg.toFixed(1)).replace('.', ',')} kg`
+                          : 'Sem variação registrada',
+                        delta: null
+                      }
+                    ];
+
+                    return (
+                      <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm font-bold text-zinc-100 truncate">Resumo semanal</h3>
+                            <span className="text-[11px] text-zinc-400 block truncate">
+                              {summary.isSunday ? `Fechamento de domingo • ${summary.periodLabel}` : summary.periodLabel}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowWeeklySummaryCard((prevOpen) => !prevOpen)}
+                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                          >
+                            {showWeeklySummaryCard ? 'Ocultar' : 'Abrir'}
+                          </button>
+                        </div>
+
+                        {showWeeklySummaryCard && (
+                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-2">
+                            {rows.map((r) => (
+                              <div
+                                key={r.label}
+                                className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-2 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-[11px] text-zinc-400 block truncate">{r.label}</span>
+                                  <strong className="text-xs font-bold text-zinc-100 tabular-nums block truncate">
+                                    {r.value}
+                                  </strong>
+                                </div>
+                                {r.delta && (
+                                  <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2 py-0.5 tabular-nums whitespace-nowrap shrink-0">
+                                    vs sem. ant.: {r.delta}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })()}
 
                   {/* Nova tarefa (recolhível) */}
                   <form onSubmit={handleAddTodo} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
