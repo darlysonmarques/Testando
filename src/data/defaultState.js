@@ -122,7 +122,13 @@ export const DEFAULT_STATE = {
     autoEndTime: '12:00',
     autoDays: [1, 2, 3, 4, 5, 6, 0],
     autoLastStartKey: '',
-    autoLastEndKey: ''
+    autoLastEndKey: '',
+    notifyStart: true,
+    notifyEnd: true
+  },
+  mealReminder: {
+    enabled: false,
+    times: ['08:00', '12:30', '19:30']
   },
   notificationsInbox: [],
   diaryEntries: [],
@@ -132,6 +138,8 @@ export const DEFAULT_STATE = {
     targetHours: 8,
     targetBedtime: '23:00',
     targetWakeTime: '07:00',
+    bedPrepNotify: false,
+    bedPrepMinutes: 30,
     logs: []
   },
   profile: {
