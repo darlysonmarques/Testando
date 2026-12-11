@@ -26,6 +26,7 @@ export default function ProfileTab({ ctx }) {
     handleSaveAvatarPhoto,
     handleSaveSchedule,
     handleToggleSecurityLock,
+    handleToggleWeightReminder7d,
     heightDraft,
     level,
     nightMode,
@@ -900,38 +901,52 @@ export default function ProfileTab({ ctx }) {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setState((prev) => {
-                          const nextW = clampWeightKg(prev.profile.weight - 0.1);
-                          const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
-                          const activePhase = prev.caloriePhase || 'maintenance';
-                          return {
-                            ...prev,
-                            profile: { ...prev.profile, weight: nextW },
-                            phaseCalorieTargets: nextTargets,
-                            calorieGoal: nextTargets[activePhase]
-                          };
-                        })
-                      }
+                        onClick={() =>
+                          setState((prev) => {
+                            const nextW = clampWeightKg(prev.profile.weight - 0.1);
+                            const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
+                            const activePhase = prev.caloriePhase || 'maintenance';
+                            const nowMs = Date.now();
+                            const wrCur = prev.weightReminder7d || { enabled: false };
+                            return {
+                              ...prev,
+                              profile: { ...prev.profile, weight: nextW },
+                              phaseCalorieTargets: nextTargets,
+                              calorieGoal: nextTargets[activePhase],
+                              weightReminder7d: {
+                                ...wrCur,
+                                lastUpdatedAt: nowMs,
+                                nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
+                              }
+                            };
+                          })
+                        }
                       className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setState((prev) => {
-                          const nextW = clampWeightKg(prev.profile.weight + 0.1);
-                          const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
-                          const activePhase = prev.caloriePhase || 'maintenance';
-                          return {
-                            ...prev,
-                            profile: { ...prev.profile, weight: nextW },
-                            phaseCalorieTargets: nextTargets,
-                            calorieGoal: nextTargets[activePhase]
-                          };
-                        })
-                      }
+                        onClick={() =>
+                          setState((prev) => {
+                            const nextW = clampWeightKg(prev.profile.weight + 0.1);
+                            const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
+                            const activePhase = prev.caloriePhase || 'maintenance';
+                            const nowMs = Date.now();
+                            const wrCur = prev.weightReminder7d || { enabled: false };
+                            return {
+                              ...prev,
+                              profile: { ...prev.profile, weight: nextW },
+                              phaseCalorieTargets: nextTargets,
+                              calorieGoal: nextTargets[activePhase],
+                              weightReminder7d: {
+                                ...wrCur,
+                                lastUpdatedAt: nowMs,
+                                nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
+                              }
+                            };
+                          })
+                        }
                       className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
                     >
                       <Plus className="w-4 h-4" />
@@ -954,6 +969,49 @@ export default function ProfileTab({ ctx }) {
                       {formatVolumeLabel(state.waterGoal)} • Meta diária
                     </span>
                   </div>
+
+                  {(() => {
+                    const wr = state.weightReminder7d || { enabled: false, nextReminderAt: null };
+                    const wrEnabled = Boolean(wr.enabled);
+                    const nextDaysLeft = wrEnabled && wr.nextReminderAt
+                      ? Math.max(0, Math.ceil((Number(wr.nextReminderAt) - Date.now()) / 86400000))
+                      : null;
+
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof handleToggleWeightReminder7d === 'function') {
+                            handleToggleWeightReminder7d(!wrEnabled);
+                          }
+                        }}
+                        className="w-full pt-2.5 border-t border-zinc-800/80 flex items-center justify-between gap-2.5 text-left transition"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-zinc-100 block">
+                            Notificação de peso a cada 7 dias
+                          </span>
+                          <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                            {wrEnabled
+                              ? nextDaysLeft !== null
+                                ? `Próximo lembrete em ${nextDaysLeft} ${nextDaysLeft === 1 ? 'dia' : 'dias'}`
+                                : 'Lembrete semanal ativo'
+                              : 'Envia uma notificação para atualizar o peso'}
+                          </span>
+                        </div>
+                        <span
+                          className={
+                            'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                            (wrEnabled
+                              ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                              : 'bg-zinc-900 border-zinc-700 text-transparent')
+                          }
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      </button>
+                    );
+                  })()}
 
                   <button
                     type="button"
