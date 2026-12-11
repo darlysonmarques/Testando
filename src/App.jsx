@@ -6659,10 +6659,23 @@ export default function App() {
     const cleanCarbs = Number.isFinite(Number(carbs)) ? Math.round(Number(carbs) * 10) / 10 : est.carbs;
     const cleanFat = Number.isFinite(Number(fat)) ? Math.round(Number(fat) * 10) / 10 : est.fat;
     const now = new Date();
+    const nowTs = now.getTime();
     const timeStr =
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    const jfCur = state.intermittentFasting || {};
+    const activeFastNow = Boolean(jfCur.isFasting && jfCur.startedAt);
+    const fastElapsedAtMealMs = activeFastNow
+      ? Math.max(0, nowTs - Number(jfCur.startedAt))
+      : 0;
+    const fastElapsedLabel = activeFastNow
+      ? `${String(Math.floor(fastElapsedAtMealMs / 3600000)).padStart(2, '0')}h ${String(
+          Math.floor((fastElapsedAtMealMs % 3600000) / 60000)
+        ).padStart(2, '0')}m`
+      : '';
+
     const newEntry = {
-      id: 'clog-' + Date.now() + '-' + randSuffix(6),
+      id: 'clog-' + nowTs + '-' + randSuffix(6),
       name: name || 'Refeição',
       kcal: amount,
       protein: cleanProtein,
@@ -6670,7 +6683,10 @@ export default function App() {
       fat: cleanFat,
       icon: icon || 'meal',
       color: color || '#FB923C',
-      time: timeStr
+      time: timeStr,
+      loggedAtTs: nowTs,
+      duringFasting: activeFastNow,
+      fastElapsedLabel
     };
 
     setState((prev) => {
@@ -6680,18 +6696,30 @@ export default function App() {
       if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
         awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
       }
+      const prevJf = prev.intermittentFasting || {};
+      const nextJf = prevJf.isFasting
+        ? {
+            ...prevJf,
+            lastMealWhileFasting: {
+              mealName: newEntry.name,
+              kcal: amount,
+              time: timeStr,
+              loggedAtTs: nowTs,
+              elapsedLabel: fastElapsedLabel,
+              dismissed: false
+            }
+          }
+        : prevJf;
       return {
         ...prev,
         calorieDate: getTodayKey(),
-        calorieLogs: [newEntry, ...prevLogs]
+        calorieLogs: [newEntry, ...prevLogs],
+        intermittentFasting: nextJf
       };
     });
 
-    if (
-      state.intermittentFasting?.isFasting &&
-      Number(state.intermittentFasting?.targetEndAt) > Date.now()
-    ) {
-      triggerToast('Refeição registrada • Jejum em andamento');
+    if (activeFastNow) {
+      triggerToast(`Refeição registrada em jejum (${fastElapsedLabel})`);
     }
   };
 
