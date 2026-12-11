@@ -297,6 +297,118 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
+{/* Resumo semanal (recolhível) */}
+                  {(() => {
+                    const summary = buildWeeklySummaryComparison(state, new Date());
+                    const cur = summary.current;
+                    const prev = summary.previous;
+
+                    const fmtSignedDelta = (curVal, prevVal, unit = '', decimals = 0) => {
+                      if (curVal === null || curVal === undefined || prevVal === null || prevVal === undefined) {
+                        return null;
+                      }
+                      const diff = Number(curVal) - Number(prevVal);
+                      const rounded = decimals > 0 ? Number(diff.toFixed(decimals)) : Math.round(diff);
+                      if (Math.abs(rounded) < (decimals > 0 ? 0.1 : 1)) {
+                        return `0${unit ? ` ${unit}` : ''}`;
+                      }
+                      const sign = rounded > 0 ? '+' : '';
+                      const formattedNum = decimals > 0
+                        ? String(rounded.toFixed(decimals)).replace('.', ',')
+                        : rounded.toLocaleString('pt-BR');
+                      return `${sign}${formattedNum}${unit ? ` ${unit}` : ''}`;
+                    };
+
+                    const workoutsDelta = fmtSignedDelta(cur.workoutsCount, prev.workoutsCount, 'treinos');
+                    const calDelta = fmtSignedDelta(cur.avgCalories, prev.avgCalories, 'kcal');
+                    const waterDelta = fmtSignedDelta(
+                      cur.avgWaterMl !== null ? Math.round(cur.avgWaterMl) : null,
+                      prev.avgWaterMl !== null ? Math.round(prev.avgWaterMl) : null,
+                      'ml'
+                    );
+                    const sleepDelta = fmtSignedDelta(cur.avgSleepHours, prev.avgSleepHours, 'h', 1);
+                    const stepsDelta = fmtSignedDelta(cur.avgSteps, prev.avgSteps, 'passos');
+
+                    const rows = [
+                      {
+                        label: 'Treinos (força + cárdio)',
+                        value: `${cur.workoutsCount} (${cur.strengthSessions} força • ${cur.cardioSessions} cárdio)`,
+                        delta: workoutsDelta
+                      },
+                      {
+                        label: 'Média de calorias',
+                        value: cur.avgCalories !== null ? `${Math.round(cur.avgCalories).toLocaleString('pt-BR')} kcal/dia` : 'Sem registros',
+                        delta: calDelta
+                      },
+                      {
+                        label: 'Média de água',
+                        value: cur.avgWaterMl !== null ? `${Math.round(cur.avgWaterMl).toLocaleString('pt-BR')} ml/dia` : 'Sem registros',
+                        delta: waterDelta
+                      },
+                      {
+                        label: 'Média de sono',
+                        value: cur.avgSleepHours !== null ? `${String(cur.avgSleepHours.toFixed(1)).replace('.', ',')} h/noite` : 'Sem registros',
+                        delta: sleepDelta
+                      },
+                      {
+                        label: 'Média de passos',
+                        value: cur.avgSteps !== null ? `${Math.round(cur.avgSteps).toLocaleString('pt-BR')}/dia` : 'Sem registros',
+                        delta: stepsDelta
+                      },
+                      {
+                        label: 'Variação de peso (7d)',
+                        value: cur.weightDeltaKg !== null
+                          ? `${cur.weightDeltaKg > 0 ? '+' : ''}${String(cur.weightDeltaKg.toFixed(1)).replace('.', ',')} kg`
+                          : 'Sem variação registrada',
+                        delta: null
+                      }
+                    ];
+
+                    return (
+                      <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm font-bold text-zinc-100 truncate">Resumo semanal</h3>
+                            <span className="text-[11px] text-zinc-400 block truncate">
+                              {summary.isSunday ? `Fechamento de domingo • ${summary.periodLabel}` : summary.periodLabel}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowWeeklySummaryCard((prevOpen) => !prevOpen)}
+                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                          >
+                            {showWeeklySummaryCard ? 'Ocultar' : 'Abrir'}
+                          </button>
+                        </div>
+
+                        {showWeeklySummaryCard && (
+                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-2">
+                            {rows.map((r) => (
+                              <div
+                                key={r.label}
+                                className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-2 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-[11px] text-zinc-400 block truncate">{r.label}</span>
+                                  <strong className="text-xs font-bold text-zinc-100 tabular-nums block truncate">
+                                    {r.value}
+                                  </strong>
+                                </div>
+                                {r.delta && (
+                                  <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2 py-0.5 tabular-nums whitespace-nowrap shrink-0">
+                                    vs sem. ant.: {r.delta}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })()}
+
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
             {(() => {
               const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
@@ -2970,118 +3082,6 @@ export default function TodayTab({ ctx }) {
                       </div>
                     </section>
                   )}
-
-                  {/* Resumo semanal (recolhível) */}
-                  {(() => {
-                    const summary = buildWeeklySummaryComparison(state, new Date());
-                    const cur = summary.current;
-                    const prev = summary.previous;
-
-                    const fmtSignedDelta = (curVal, prevVal, unit = '', decimals = 0) => {
-                      if (curVal === null || curVal === undefined || prevVal === null || prevVal === undefined) {
-                        return null;
-                      }
-                      const diff = Number(curVal) - Number(prevVal);
-                      const rounded = decimals > 0 ? Number(diff.toFixed(decimals)) : Math.round(diff);
-                      if (Math.abs(rounded) < (decimals > 0 ? 0.1 : 1)) {
-                        return `0${unit ? ` ${unit}` : ''}`;
-                      }
-                      const sign = rounded > 0 ? '+' : '';
-                      const formattedNum = decimals > 0
-                        ? String(rounded.toFixed(decimals)).replace('.', ',')
-                        : rounded.toLocaleString('pt-BR');
-                      return `${sign}${formattedNum}${unit ? ` ${unit}` : ''}`;
-                    };
-
-                    const workoutsDelta = fmtSignedDelta(cur.workoutsCount, prev.workoutsCount, 'treinos');
-                    const calDelta = fmtSignedDelta(cur.avgCalories, prev.avgCalories, 'kcal');
-                    const waterDelta = fmtSignedDelta(
-                      cur.avgWaterMl !== null ? Math.round(cur.avgWaterMl) : null,
-                      prev.avgWaterMl !== null ? Math.round(prev.avgWaterMl) : null,
-                      'ml'
-                    );
-                    const sleepDelta = fmtSignedDelta(cur.avgSleepHours, prev.avgSleepHours, 'h', 1);
-                    const stepsDelta = fmtSignedDelta(cur.avgSteps, prev.avgSteps, 'passos');
-
-                    const rows = [
-                      {
-                        label: 'Treinos (força + cárdio)',
-                        value: `${cur.workoutsCount} (${cur.strengthSessions} força • ${cur.cardioSessions} cárdio)`,
-                        delta: workoutsDelta
-                      },
-                      {
-                        label: 'Média de calorias',
-                        value: cur.avgCalories !== null ? `${Math.round(cur.avgCalories).toLocaleString('pt-BR')} kcal/dia` : 'Sem registros',
-                        delta: calDelta
-                      },
-                      {
-                        label: 'Média de água',
-                        value: cur.avgWaterMl !== null ? `${Math.round(cur.avgWaterMl).toLocaleString('pt-BR')} ml/dia` : 'Sem registros',
-                        delta: waterDelta
-                      },
-                      {
-                        label: 'Média de sono',
-                        value: cur.avgSleepHours !== null ? `${String(cur.avgSleepHours.toFixed(1)).replace('.', ',')} h/noite` : 'Sem registros',
-                        delta: sleepDelta
-                      },
-                      {
-                        label: 'Média de passos',
-                        value: cur.avgSteps !== null ? `${Math.round(cur.avgSteps).toLocaleString('pt-BR')}/dia` : 'Sem registros',
-                        delta: stepsDelta
-                      },
-                      {
-                        label: 'Variação de peso (7d)',
-                        value: cur.weightDeltaKg !== null
-                          ? `${cur.weightDeltaKg > 0 ? '+' : ''}${String(cur.weightDeltaKg.toFixed(1)).replace('.', ',')} kg`
-                          : 'Sem variação registrada',
-                        delta: null
-                      }
-                    ];
-
-                    return (
-                      <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-sm font-bold text-zinc-100 truncate">Resumo semanal</h3>
-                            <span className="text-[11px] text-zinc-400 block truncate">
-                              {summary.isSunday ? `Fechamento de domingo • ${summary.periodLabel}` : summary.periodLabel}
-                            </span>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => setShowWeeklySummaryCard((prevOpen) => !prevOpen)}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
-                          >
-                            {showWeeklySummaryCard ? 'Ocultar' : 'Abrir'}
-                          </button>
-                        </div>
-
-                        {showWeeklySummaryCard && (
-                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-2">
-                            {rows.map((r) => (
-                              <div
-                                key={r.label}
-                                className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-2 flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <span className="text-[11px] text-zinc-400 block truncate">{r.label}</span>
-                                  <strong className="text-xs font-bold text-zinc-100 tabular-nums block truncate">
-                                    {r.value}
-                                  </strong>
-                                </div>
-                                {r.delta && (
-                                  <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2 py-0.5 tabular-nums whitespace-nowrap shrink-0">
-                                    vs sem. ant.: {r.delta}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })()}
 
                   {/* Nova tarefa (recolhível) */}
                   <form onSubmit={handleAddTodo} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
