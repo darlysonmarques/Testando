@@ -1942,52 +1942,208 @@ export default function NutritionTab({ ctx }) {
               </div>
             </section>
 
-            <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-sm text-zinc-100">Refeições de hoje</h3>
-                <span className="text-[11px] text-zinc-400 tabular-nums">
-                  {todayCalorieLogs.length} {todayCalorieLogs.length === 1 ? 'registro' : 'registros'}
-                </span>
-              </div>
+            {(() => {
+              const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+              const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
+              const protocol = jf.protocol === 'custom' ? 'custom' : '16:8';
+              const fastHours = protocol === 'custom'
+                ? clampRange(Number(jf.customFastHours), 1, 23, 16)
+                : 16;
+              const eatHours = 24 - fastHours;
+              const remMs = isFastingActive ? Math.max(0, Number(jf.targetEndAt) - fastingNowMs) : 0;
+              const goalReached = isFastingActive && remMs === 0;
 
-              {todayCalorieLogs.length > 0 ? (
-                <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {todayCalorieLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{ backgroundColor: log.color }}
-                        />
-                        <MealIcon iconId={log.icon} className="w-4 h-4" color={log.color} />
-                        <div>
-                          <span className="text-xs font-semibold text-zinc-100 block">
-                            {log.name} • {formatKcalLabel(log.kcal)}
-                          </span>
-                          <span className="text-[10px] text-zinc-500 tabular-nums">{log.time}</span>
-                        </div>
+              let outsideWindowNow = false;
+              if (!isFastingActive && jf.enabled && jf.autoEnabled && jf.autoStartTime && jf.autoEndTime) {
+                const [sh, sm] = String(jf.autoStartTime).split(':').map(Number);
+                const [eh, em] = String(jf.autoEndTime).split(':').map(Number);
+                if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
+                  const d = new Date(fastingNowMs);
+                  const nowMin = d.getHours() * 60 + d.getMinutes();
+                  const startMin = sh * 60 + sm;
+                  const endMin = eh * 60 + em;
+                  const activeDays = Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0];
+                  const todayDay = d.getDay();
+                  const yestDay = (todayDay + 6) % 7;
+                  if (startMin < endMin) {
+                    outsideWindowNow = activeDays.includes(todayDay) && nowMin >= startMin && nowMin < endMin;
+                  } else if (startMin > endMin) {
+                    outsideWindowNow =
+                      (activeDays.includes(todayDay) && nowMin >= startMin) ||
+                      (activeDays.includes(yestDay) && nowMin < endMin);
+                  }
+                }
+              }
+
+              const fastingMealsCount = todayCalorieLogs.filter(
+                (item) => item.fastingWindowStatus === 'fasting' || item.fastingWindowStatus === 'outside_window'
+              ).length;
+
+              const handleQuickCloseFastFromMeals = () => {
+                const tk = getTodayKey();
+                const prevDates = Array.isArray(jf.completedDates) ? jf.completedDates : [];
+                const nextDates = goalReached
+                  ? Array.from(new Set([tk, ...prevDates])).slice(0, 180)
+                  : prevDates;
+                setState((prev) => {
+                  const cur = prev.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+                  return {
+                    ...prev,
+                    intermittentFasting: {
+                      ...cur,
+                      isFasting: false,
+                      startedAt: null,
+                      targetEndAt: null,
+                      completedDates: nextDates
+                    }
+                  };
+                });
+                triggerToast(
+                  goalReached
+                    ? 'Jejum concluído e janela alimentar aberta!'
+                    : 'Jejum encerrado • Janela alimentar aberta'
+                );
+              };
+
+              const handleQuickStartFastFromMeals = () => {
+                const nowTs = Date.now();
+                const endTs = nowTs + fastHours * 3600000;
+                setFastingNowMs(nowTs);
+                setState((prev) => {
+                  const cur = prev.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+                  return {
+                    ...prev,
+                    intermittentFasting: {
+                      ...cur,
+                      enabled: true,
+                      isFasting: true,
+                      startedAt: nowTs,
+                      targetEndAt: endTs
+                    }
+                  };
+                });
+                triggerToast(`Jejum ${fastHours}:${eatHours} iniciado após refeição`);
+              };
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h3 className="font-bold text-sm text-zinc-100">Refeições de hoje</h3>
+                      {fastingMealsCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-semibold text-amber-300 tabular-nums shrink-0">
+                          {fastingMealsCount} em jejum
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                      {todayCalorieLogs.length} {todayCalorieLogs.length === 1 ? 'registro' : 'registros'}
+                    </span>
+                  </div>
+
+                  {(isFastingActive || outsideWindowNow) && (
+                    <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-amber-200 truncate">
+                          {goalReached
+                            ? `Meta de jejum (${fastHours}h) concluída`
+                            : isFastingActive
+                            ? 'Janela de jejum ativa agora'
+                            : 'Fora da janela alimentar programada'}
+                        </p>
+                        <p className="text-[10px] text-amber-300/80 truncate">
+                          {isFastingActive
+                            ? 'Registrar refeição não bloqueia calorias, mas conta fora da janela.'
+                            : `Horário programado: ${jf.autoEndTime} às ${jf.autoStartTime}.`}
+                        </p>
                       </div>
+                      {isFastingActive && (
+                        <button
+                          type="button"
+                          onClick={handleQuickCloseFastFromMeals}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0 transition"
+                        >
+                          {goalReached ? 'Concluir jejum' : 'Abrir janela'}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
+                  {!isFastingActive && jf.enabled && todayCalorieLogs.length > 0 && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-emerald-300 truncate">
+                        Janela alimentar aberta • Última refeição às {todayCalorieLogs[0].time}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => removeCalorieLog(log.id)}
-                        className="text-zinc-600 hover:text-rose-400 p-1"
-                        title="Remover registro"
+                        onClick={handleQuickStartFastFromMeals}
+                        className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-[10px] font-bold text-emerald-200 whitespace-nowrap shrink-0 transition"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        Iniciar jejum
                       </button>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-zinc-500 py-2">
-                  Nenhuma refeição hoje. Registre um alimento acima ou toque em um atalho.
-                </p>
-              )}
-            </section>
+                  )}
+
+                  {todayCalorieLogs.length > 0 ? (
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {todayCalorieLogs.map((log) => {
+                        const isFastLog =
+                          log.fastingWindowStatus === 'fasting' ||
+                          log.fastingWindowStatus === 'outside_window';
+                        const isEatLog =
+                          log.fastingWindowStatus === 'eating_window' ||
+                          log.fastingWindowStatus === 'goal_reached';
+                        return (
+                          <div
+                            key={log.id}
+                            className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-3 h-3 rounded-full shrink-0"
+                                style={{ backgroundColor: log.color }}
+                              />
+                              <MealIcon iconId={log.icon} className="w-4 h-4 shrink-0" color={log.color} />
+                              <div className="min-w-0">
+                                <span className="text-xs font-semibold text-zinc-100 block truncate">
+                                  {log.name} • {formatKcalLabel(log.kcal)}
+                                </span>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <span className="text-[10px] text-zinc-500 tabular-nums">{log.time}</span>
+                                  {isFastLog && (
+                                    <span className="px-1.5 py-0.2 rounded-md bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold text-amber-300">
+                                      Em jejum
+                                    </span>
+                                  )}
+                                  {isEatLog && (
+                                    <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-semibold text-emerald-300">
+                                      Janela alimentar
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => removeCalorieLog(log.id)}
+                              className="text-zinc-600 hover:text-rose-400 p-1 shrink-0"
+                              title="Remover registro"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500 py-2">
+                      Nenhuma refeição hoje. Registre um alimento acima ou toque em um atalho.
+                    </p>
+                  )}
+                </section>
+              );
+            })()}
 
           </>
               </div>
