@@ -1,13 +1,10 @@
-// Aviso único de "o app foi para segundo plano" para componentes com estado local.
+// Aviso único de encerramento do app para componentes com estado local.
 // Os painéis com estado no App usam collapseAllExpandablePanels; os cards que guardam o
-// próprio estado (useState local) se inscrevem aqui para também recolher.
+// próprio estado (useState local) se inscrevem aqui para recolher apenas ao encerrar o app.
 import { useEffect, useRef } from 'react';
 
 const listeners = new Set();
 let attached = false;
-// Seletor de arquivos, câmera e folha de compartilhar são outras telas do Android: o app vai para
-// segundo plano enquanto elas estão abertas. Se os painéis recolhessem nesse momento, o <input type="file">
-// sairia da tela antes de o usuário escolher e a escolha se perderia (importar backup, foto do diário...).
 let suppressUntil = 0;
 
 export function suppressBackgroundCollapse(ms = 120000) {
@@ -28,7 +25,6 @@ function emit() {
 function attach() {
   if (attached || typeof document === 'undefined') return;
   attached = true;
-  // Toque em um seletor de arquivo (ou no <label> que o contém): protege os painéis enquanto ele estiver aberto
   document.addEventListener(
     'click',
     (e) => {
@@ -37,10 +33,12 @@ function attach() {
     },
     true
   );
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') emit();
+  // Não recolhe ao deixar o app em segundo plano (visibilitychange); recolhe apenas ao encerrar o app.
+  window.addEventListener('pagehide', (e) => {
+    if (e && e.persisted) return;
+    emit();
   });
-  window.addEventListener('pagehide', emit);
+  window.addEventListener('beforeunload', emit);
 }
 
 export function subscribeBackground(fn) {
@@ -51,7 +49,7 @@ export function subscribeBackground(fn) {
   };
 }
 
-// Executa `fn` sempre que o app for minimizado/fechado em segundo plano.
+// Executa `fn` apenas quando o app for encerrado.
 export function useCollapseOnBackground(fn) {
   const ref = useRef(fn);
   ref.current = fn;
