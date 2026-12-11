@@ -14,6 +14,13 @@ import { computeCalculatedPhaseTargets, estimateDrinkMetrics, estimateMacrosForE
 import { NativeAlarm } from './native.js';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate, getProductAlertInfo, getSelfCareRoutineNotifIds, normalizeSelfCarePeriod, normalizeSelfCareSteps, playSelfCareCompleteSound, playSelfCareStepSound } from './utils/selfcare.js';
 import { buildHydrationTriggerTimestamps, getNextAlarmOccurrence } from './utils/alarms.js';
+import {
+  NOTIF_CHANNELS,
+  buildFastingNotifications,
+  buildMealNotifications,
+  buildNightPrepNotifications,
+  syncNotificationGroup
+} from './utils/nativeSchedule.js';
 import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCategoryMeta, normalizeWorkoutRoutineCategory } from './utils/workout.js';
 import { FinanceCategoryIcon, PriorityEmblemIcon, renderSelfCareProductIcon } from './components/icons.jsx';
 import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
@@ -170,6 +177,13 @@ export default function App() {
             Array.isArray(parsed.mealPresets) && parsed.mealPresets.length > 0
               ? parsed.mealPresets
               : DEFAULT_MEAL_PRESETS,
+          mealReminder: {
+            ...DEFAULT_STATE.mealReminder,
+            ...(parsed.mealReminder && typeof parsed.mealReminder === 'object' ? parsed.mealReminder : {}),
+            times: Array.isArray(parsed.mealReminder?.times)
+              ? parsed.mealReminder.times.filter((t) => /^\d{1,2}:\d{2}$/.test(String(t))).slice(0, 12)
+              : DEFAULT_STATE.mealReminder.times
+          },
           hydrationReminder: {
             ...DEFAULT_STATE.hydrationReminder,
             ...(parsed.hydrationReminder || {}),
@@ -1421,6 +1435,75 @@ export default function App() {
     state.intermittentFasting?.autoEndTime,
     state.intermittentFasting?.autoDays
   ]);
+
+  // ------------------------------------------------------------
+  // Notificações locais inteligentes (Android): jejum, refeições e preparação noturna.
+  // O agendamento é reconstruído do estado a cada mudança relevante e ao voltar para o app,
+  // e só o que mudou é criado/trocado/cancelado (sem duplicar, sem ficar atrasado).
+  // ------------------------------------------------------------
+  const smartNotifSyncRef = useRef(() => Promise.resolve());
+  smartNotifSyncRef.current = async () => {
+    try {
+      if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+      const cur = latestStateRef.current;
+      const nowMs = Date.now();
+      const logs = Array.isArray(cur.calorieLogs) ? cur.calorieLogs : [];
+      const loggedMinutes = logs
+        .map((l) => {
+          const m = String(l && l.time ? l.time : '').match(/^(\d{1,2}):(\d{2})$/);
+          return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+        })
+        .filter((v) => v !== null);
+      await syncNotificationGroup(
+        LocalNotifications,
+        'fasting',
+        buildFastingNotifications(cur.intermittentFasting, nowMs)
+      );
+      await syncNotificationGroup(
+        LocalNotifications,
+        'meal',
+        buildMealNotifications(cur.mealReminder, cur.intermittentFasting, loggedMinutes, nowMs)
+      );
+      await syncNotificationGroup(
+        LocalNotifications,
+        'night',
+        buildNightPrepNotifications(cur.sleepTracker, cur.alarms, nowMs)
+      );
+    } catch (e) { logSoft('smart-notif-sync', e); }
+  };
+
+  const smartNotifKey = JSON.stringify({
+    jf: (() => {
+      const j = state.intermittentFasting || {};
+      return [j.enabled, j.isFasting, j.startedAt, j.targetEndAt, j.autoEnabled, j.autoStartTime, j.autoEndTime, j.autoDays, j.notifyStart, j.notifyEnd];
+    })(),
+    meal: state.mealReminder || null,
+    mealLogs: state.mealReminder && state.mealReminder.enabled
+      ? (Array.isArray(state.calorieLogs) ? state.calorieLogs : []).map((l) => l && l.time)
+      : null,
+    sleep: [state.sleepTracker?.bedPrepNotify, state.sleepTracker?.bedPrepMinutes, state.sleepTracker?.targetBedtime],
+    bedAlarm: (Array.isArray(state.alarms) ? state.alarms : []).some(
+      (a) => a && a.sleepSyncRole === 'bedtime' && a.enabled
+    )
+  });
+
+  useEffect(() => {
+    smartNotifSyncRef.current();
+  }, [smartNotifKey]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') smartNotifSyncRef.current();
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    const id = setInterval(() => smartNotifSyncRef.current(), 30 * 60 * 1000);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      clearInterval(id);
+    };
+  }, []);
 
   const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
     try {
@@ -6171,10 +6254,28 @@ export default function App() {
           visibility: 1,
           vibration: true
         });
+        await LocalNotifications.createChannel({
+          id: NOTIF_CHANNELS.fasting,
+          name: 'Jejum',
+          description: 'Início da janela e meta de jejum atingida',
+          importance: 4,
+          visibility: 1,
+          vibration: true
+        });
+        await LocalNotifications.createChannel({
+          id: NOTIF_CHANNELS.reminders,
+          name: 'Lembretes de refeição e rotina noturna',
+          description: 'Lembretes de refeição e aviso de preparação para dormir',
+          importance: 4,
+          visibility: 1,
+          vibration: true
+        });
         const perm = await LocalNotifications.checkPermissions();
         if (perm.display !== 'granted') {
           await LocalNotifications.requestPermissions();
         }
+        // Permissão recém-concedida: agenda agora o que estava aguardando
+        smartNotifSyncRef.current();
         await NativeAlarm.requestOverlayPermissionIfNeeded().catch(() => {});
       } catch (e) {
         console.error('Erro ao configurar notificações nativas:', e);
@@ -6189,8 +6290,20 @@ export default function App() {
 
     const actionListener = LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
       const notif = event.notification;
-      if (notif?.extra?.type === 'hydration') {
+      const notifType = notif?.extra?.type;
+      if (notifType === 'hydration') {
         openHydrationPopup(notif.extra?.time || '');
+      } else if (notifType === 'fasting') {
+        setActiveTab('nutrition');
+        setNutritionSubTab('calories');
+        setShowFastingPanel(true);
+      } else if (notifType === 'meal_reminder') {
+        setActiveTab('nutrition');
+        setNutritionSubTab('calories');
+      } else if (notifType === 'night_prep') {
+        setActiveTab('today');
+        setTodaySubTab('overview');
+        setShowSleepPanel(true);
       }
     });
 
