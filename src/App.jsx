@@ -6651,6 +6651,85 @@ export default function App() {
   
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
 
+  const getFastingMealContext = (jfObj, nowMs = Date.now()) => {
+    const jf = jfObj || {};
+    const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
+    const targetEndAt = Number(jf.targetEndAt) || 0;
+    const startedAt = Number(jf.startedAt) || 0;
+
+    if (isFastingActive) {
+      const remMs = Math.max(0, targetEndAt - nowMs);
+      const elMs = Math.max(0, nowMs - startedAt);
+      if (remMs > 0) {
+        return {
+          status: 'fasting',
+          elapsedMs: elMs,
+          remainingMs: remMs
+        };
+      }
+      return {
+        status: 'goal_reached',
+        elapsedMs: elMs,
+        remainingMs: 0
+      };
+    }
+
+    if (jf.enabled && jf.autoEnabled && jf.autoStartTime && jf.autoEndTime) {
+      const [sh, sm] = String(jf.autoStartTime).split(':').map(Number);
+      const [eh, em] = String(jf.autoEndTime).split(':').map(Number);
+      if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
+        const d = new Date(nowMs);
+        const nowMin = d.getHours() * 60 + d.getMinutes();
+        const startMin = sh * 60 + sm;
+        const endMin = eh * 60 + em;
+        const activeDays = Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0];
+        const todayDay = d.getDay();
+        const yestDay = (todayDay + 6) % 7;
+
+        let inScheduledFast = false;
+        if (startMin === endMin) {
+          inScheduledFast = false;
+        } else if (startMin < endMin) {
+          inScheduledFast = activeDays.includes(todayDay) && nowMin >= startMin && nowMin < endMin;
+        } else {
+          inScheduledFast =
+            (activeDays.includes(todayDay) && nowMin >= startMin) ||
+            (activeDays.includes(yestDay) && nowMin < endMin);
+        }
+
+        if (inScheduledFast) {
+          let remMin = endMin - nowMin;
+          if (remMin <= 0) remMin += 24 * 60;
+          return {
+            status: 'outside_window',
+            elapsedMs: 0,
+            remainingMs: remMin * 60000
+          };
+        }
+
+        return {
+          status: 'eating_window',
+          elapsedMs: 0,
+          remainingMs: 0
+        };
+      }
+    }
+
+    if (jf.enabled) {
+      return {
+        status: 'eating_window',
+        elapsedMs: 0,
+        remainingMs: 0
+      };
+    }
+
+    return {
+      status: 'none',
+      elapsedMs: 0,
+      remainingMs: 0
+    };
+  };
+
   const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
     const amount = Math.round(Number(kcal) || 0);
     if (amount <= 0) return;
@@ -6659,10 +6738,12 @@ export default function App() {
     const cleanCarbs = Number.isFinite(Number(carbs)) ? Math.round(Number(carbs) * 10) / 10 : est.carbs;
     const cleanFat = Number.isFinite(Number(fat)) ? Math.round(Number(fat) * 10) / 10 : est.fat;
     const now = new Date();
+    const nowMs = now.getTime();
     const timeStr =
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const fastingCtx = getFastingMealContext(state.intermittentFasting, nowMs);
     const newEntry = {
-      id: 'clog-' + Date.now() + '-' + randSuffix(6),
+      id: 'clog-' + nowMs + '-' + randSuffix(6),
       name: name || 'Refeição',
       kcal: amount,
       protein: cleanProtein,
@@ -6670,7 +6751,9 @@ export default function App() {
       fat: cleanFat,
       icon: icon || 'meal',
       color: color || '#FB923C',
-      time: timeStr
+      time: timeStr,
+      loggedAt: nowMs,
+      fastingWindowStatus: fastingCtx.status
     };
 
     setState((prev) => {
@@ -6687,11 +6770,19 @@ export default function App() {
       };
     });
 
-    if (
-      state.intermittentFasting?.isFasting &&
-      Number(state.intermittentFasting?.targetEndAt) > Date.now()
-    ) {
-      triggerToast('Refeição registrada • Jejum em andamento');
+    if (fastingCtx.status === 'fasting') {
+      const elH = Math.floor(fastingCtx.elapsedMs / 3600000);
+      const elM = Math.floor((fastingCtx.elapsedMs % 3600000) / 60000);
+      const remH = Math.floor(fastingCtx.remainingMs / 3600000);
+      const remM = Math.floor((fastingCtx.remainingMs % 3600000) / 60000);
+      const elTxt = elH > 0 ? `${elH}h${String(elM).padStart(2, '0')}` : `${elM}min`;
+      const remTxt = remH > 0 ? `${remH}h${String(remM).padStart(2, '0')}` : `${remM}min`;
+      triggerToast(`Refeição registrada em jejum (${elTxt} decorridos • faltam ${remTxt})`);
+    } else if (fastingCtx.status === 'outside_window') {
+      const remH = Math.floor(fastingCtx.remainingMs / 3600000);
+      const remM = Math.floor((fastingCtx.remainingMs % 3600000) / 60000);
+      const remTxt = remH > 0 ? `${remH}h${String(remM).padStart(2, '0')}` : `${remM}min`;
+      triggerToast(`Refeição fora da janela alimentar (janela abre em ${remTxt})`);
     }
   };
 
