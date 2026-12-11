@@ -59,3 +59,18 @@ export const getWorkoutRoutineCategoryMeta = (val) => {
     WORKOUT_ROUTINE_CATEGORIES.find((c) => c.id === norm) || WORKOUT_ROUTINE_CATEGORIES[0]
   );
 };
+
+export const estimateOneRepMaxEpley = (weight = 0, reps = 0) => {
+  const w = Math.max(0, Number(weight) || 0);
+  const r = Math.max(0, Math.round(Number(reps) || 0));
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return Math.round(w * 10) / 10;
+  const clampedReps = Math.min(r, 30);
+  return Math.round(w * (1 + clampedReps / 30) * 10) / 10;
+};
+
+export const computeSetVolumeKg = (weight = 0, reps = 0) => {
+  const w = Math.max(0, Number(weight) || 0);
+  const r = Math.max(0, Number(reps) || 0);
+  return Math.round(w * r * 10) / 10;
+};
