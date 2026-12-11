@@ -15,7 +15,7 @@ export default function CollapsibleHeader({ icon: Icon, title, summary, open, on
         aria-expanded={open}
         className="px-3 py-1 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition shrink-0"
       >
-        {open ? 'Ocultar' : 'Expandir'}
+        {open ? 'Ocultar' : 'Abrir'}
       </button>
     </div>
   );
