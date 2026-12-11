@@ -128,6 +128,11 @@ export const DEFAULT_STATE = {
   diaryEntries: [],
   dayTotals: {},
   weightLog: [],
+  weightReminder7d: {
+    enabled: false,
+    lastUpdatedAt: null,
+    nextReminderAt: null
+  },
   sleepTracker: {
     targetHours: 8,
     targetBedtime: '23:00',
