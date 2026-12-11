@@ -3738,14 +3738,13 @@ const TIMER_DONE_NOTIF_ID = 9203;
 
       return {
         ...prev,
-        xp: (Number(prev.xp) || 0) + xpEarned,
         alarms: updatedAlarms,
         todos: updatedList
       };
     });
 
-    if (xpEarned > 0) {
-      triggerToast(spawnedNext ? `+${xpEarned} XP • Próxima recorrência agendada` : `+${xpEarned} XP • Tarefa concluída`);
+    if (spawnedNext) {
+      triggerToast('Próxima recorrência agendada');
     }
   };
 
@@ -5686,20 +5685,9 @@ const TIMER_DONE_NOTIF_ID = 9203;
     triggerToast('Registro de sono removido');
   };
 
-  const addXp = (amount, reason) => {
-    setState((prev) => ({ ...prev, xp: prev.xp + amount }));
-    triggerToast('+' + amount + ' XP • ' + reason);
-  };
+  const addXp = (_amount, _reason) => {};
 
-  // Metas diárias (água, calorias, passos) rendem XP uma vez por dia. Também evita XP em dobro quando o
-  // React executa o updater do setState duas vezes (StrictMode) e o "farm" de apagar e refazer o registro.
-  const xpAwardedKeysRef = useRef(new Set());
-  const awardDailyXp = (kind, amount, reason) => {
-    const key = getTodayKey() + ':' + kind;
-    if (xpAwardedKeysRef.current.has(key)) return;
-    xpAwardedKeysRef.current.add(key);
-    setTimeout(() => addXp(amount, reason), 150);
-  };
+  const awardDailyXp = (_kind, _amount, _reason) => {};
 
   const openHydrationPopup = (timeLabel = '') => {
     const now = new Date();
