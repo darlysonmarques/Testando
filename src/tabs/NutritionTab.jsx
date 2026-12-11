@@ -478,7 +478,6 @@ export default function NutritionTab({ ctx }) {
                         </span>
                       </button>
 
-                        <>
                           <div className="space-y-2">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
                               Protocolo
@@ -840,7 +839,6 @@ export default function NutritionTab({ ctx }) {
                               </>
                             )}
                           </div>
-                        </>
                     </div>
                   )}
                 </section>
