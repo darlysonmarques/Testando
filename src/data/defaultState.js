@@ -102,6 +102,8 @@ export const DEFAULT_STATE = {
   },
   subscriptions: [],
   subscriptionsIncludeInMonth: true,
+  supplements: [],
+  supplementLogs: {},
   calendarEvents: [],
   selfCareItems: [],
   selfCareProducts: [],

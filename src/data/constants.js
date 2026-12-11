@@ -47,6 +47,43 @@ export const SUBSCRIPTION_PRESETS = [
   { id: 'meli', name: 'Mercado Livre (Meli+)', category: 'Dia a Dia', color: '#FACC15' }
 ];
 
+
+export const SUPPLEMENT_CATEGORIES = [
+  'Básicos',
+  'Performance',
+  'Saúde',
+  'Personalizada'
+];
+
+export const SUPPLEMENT_CUSTOM_COLORS = [
+  '#10B981',
+  '#38BDF8',
+  '#F59E0B',
+  '#8B5CF6',
+  '#EF4444',
+  '#EC4899'
+];
+
+export const SUPPLEMENT_PRESETS = [
+  // Básicos
+  { id: 'whey', name: 'Whey Protein', category: 'Básicos', color: '#F97316', defaultDose: '30g', defaultTime: 'Pós-treino' },
+  { id: 'creatine', name: 'Creatina', category: 'Básicos', color: '#10B981', defaultDose: '5g', defaultTime: 'Diário' },
+  { id: 'albumina', name: 'Albumina / Caseína', category: 'Básicos', color: '#F59E0B', defaultDose: '30g', defaultTime: 'Noite' },
+  { id: 'hipercalorico', name: 'Hipercalórico', category: 'Básicos', color: '#EF4444', defaultDose: '120g', defaultTime: 'Lanche' },
+  // Performance
+  { id: 'caffeine', name: 'Cafeína', category: 'Performance', color: '#F59E0B', defaultDose: '200mg', defaultTime: 'Pré-treino' },
+  { id: 'preworkout', name: 'Pré-treino', category: 'Performance', color: '#EF4444', defaultDose: '10g', defaultTime: 'Pré-treino' },
+  { id: 'beta_alanine', name: 'Beta-Alanina', category: 'Performance', color: '#EC4899', defaultDose: '3g', defaultTime: 'Pré-treino' },
+  { id: 'electrolytes', name: 'Eletrólitos', category: 'Performance', color: '#38BDF8', defaultDose: '1 sachê', defaultTime: 'Intra-treino' },
+  // Saúde
+  { id: 'omega3', name: 'Ômega-3', category: 'Saúde', color: '#38BDF8', defaultDose: '2 cáps', defaultTime: 'Almoço' },
+  { id: 'multivitamin', name: 'Multivitamínico', category: 'Saúde', color: '#10B981', defaultDose: '1 cáps', defaultTime: 'Manhã' },
+  { id: 'vitamin_d', name: 'Vitamina D3', category: 'Saúde', color: '#FACC15', defaultDose: '2000 UI', defaultTime: 'Manhã' },
+  { id: 'magnesium', name: 'Magnésio', category: 'Saúde', color: '#8B5CF6', defaultDose: '300mg', defaultTime: 'Noite' },
+  { id: 'glutamine', name: 'Glutamina', category: 'Saúde', color: '#06B6D4', defaultDose: '5g', defaultTime: 'Manhã' },
+  { id: 'melatonin', name: 'Melatonina', category: 'Saúde', color: '#6366F1', defaultDose: '0,21mg', defaultTime: 'Antes de dormir' }
+];
+
 export const STORAGE_KEY = 'apexpulse_v69_state';
 
 export const MIN_WATER_GOAL_ML = 250;
