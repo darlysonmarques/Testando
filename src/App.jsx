@@ -1104,7 +1104,8 @@ export default function App() {
 
   const STOPWATCH_NOTIF_ID = 9201;
   const TIMER_ACTIVE_NOTIF_ID = 9202;
-  const TIMER_DONE_NOTIF_ID = 9203;
+  const WEIGHT_REMINDER_7D_NOTIF_ID = 5105;
+const TIMER_DONE_NOTIF_ID = 9203;
 
   const formatCompactClock = (msVal) => {
     const totalSec = Math.max(0, Math.round(msVal / 1000));
@@ -1606,6 +1607,12 @@ export default function App() {
   }, [state.profile.weight]);
 
   useEffect(() => {
+    const wr = state.weightReminder7d || {};
+    syncWeightReminderNotification(Boolean(wr.enabled), wr.nextReminderAt);
+  }, [state.weightReminder7d?.enabled, state.weightReminder7d?.nextReminderAt]);
+
+
+  useEffect(() => {
     setWaterGoalDraft(String(state.waterGoal));
   }, [state.waterGoal]);
 
@@ -1733,18 +1740,79 @@ export default function App() {
       return;
     }
     const clamped = clampWeightKg(trimmed);
+    const nowMs = Date.now();
     setState((prev) => {
       const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: clamped });
       const activePhase = prev.caloriePhase || 'maintenance';
+      const wrCur = prev.weightReminder7d || { enabled: false };
       return {
         ...prev,
         profile: { ...prev.profile, weight: clamped },
         phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase]
+        calorieGoal: nextTargets[activePhase],
+        weightReminder7d: {
+          ...wrCur,
+          lastUpdatedAt: nowMs,
+          nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
+        }
       };
     });
     setWeightDraft(String(clamped));
   };
+
+  const syncWeightReminderNotification = async (enabled, nextReminderAtMs = null) => {
+    try {
+      if (!isNativeAndroid()) return;
+      await LocalNotifications.cancel({ notifications: [{ id: WEIGHT_REMINDER_7D_NOTIF_ID }] }).catch(() => {});
+      if (!enabled) return;
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') {
+        const req = await LocalNotifications.requestPermissions();
+        if (req.display !== 'granted') return;
+      }
+      const targetMs = Number(nextReminderAtMs) || (Date.now() + 7 * 86400000);
+      if (targetMs <= Date.now()) return;
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: WEIGHT_REMINDER_7D_NOTIF_ID,
+            title: 'Atualização de peso (7 dias)',
+            body: 'Hora de conferir e atualizar seu peso corporal no Perfil',
+            schedule: { at: new Date(targetMs), allowWhileIdle: true },
+            channelId: 'apexpulse_hydration',
+            extra: { type: 'weight_reminder_7d' }
+          }
+        ]
+      });
+    } catch (e) {
+      console.error('Erro ao agendar notificação de peso (7 dias):', e);
+    }
+  };
+
+  const handleToggleWeightReminder7d = async (nextEnabled) => {
+    const enabled = Boolean(nextEnabled);
+    const nowMs = Date.now();
+    const nextReminderAt = enabled ? nowMs + 7 * 86400000 : null;
+    setState((prev) => {
+      const cur = prev.weightReminder7d || {};
+      return {
+        ...prev,
+        weightReminder7d: {
+          ...cur,
+          enabled,
+          lastUpdatedAt: enabled ? (cur.lastUpdatedAt || nowMs) : cur.lastUpdatedAt || null,
+          nextReminderAt
+        }
+      };
+    });
+    await syncWeightReminderNotification(enabled, nextReminderAt);
+    triggerToast(
+      enabled
+        ? 'Notificação semanal de peso ativada (a cada 7 dias)'
+        : 'Notificação semanal de peso desativada'
+    );
+  };
+
 
   const updateActivityAndMetabolism = ({ workoutFreq, cardioFreq, metabolismRate }) => {
     setState((prev) => {
@@ -6191,6 +6259,9 @@ export default function App() {
       const notif = event.notification;
       if (notif?.extra?.type === 'hydration') {
         openHydrationPopup(notif.extra?.time || '');
+      } else if (notif?.extra?.type === 'weight_reminder_7d') {
+        setActiveTab('profile');
+        setShowBiometricsSection(true);
       }
     });
 
@@ -15555,7 +15626,8 @@ export default function App() {
 
         {activeTab === 'alarms' && <AlarmsTab ctx={{ alarmSubTab, cdCustomMin, cdCustomSec, cdDurationSec, cdEndsAt, cdRemainingMs, cdRunning, cdSoundEnabled, createNewAlarm, deleteAlarm, editAlarmDates, editAlarmLabel, editAlarmMode, editAlarmTime, editingAlarmId, formatBRL, getFinanceCategoriesList, getOrUnlockFxAudioCtx, newAlarmDates, newAlarmLabel, newAlarmMode, newAlarmRotative, newAlarmTime, newAlarmWeekA, newAlarmWeekB, redConflictCard, renderRedConflictCard, saveEditedAlarm, setActiveTab, setAlarmSubTab, setCdCustomMin, setCdCustomSec, setCdDurationSec, setCdEndsAt, setCdRemainingMs, setCdRunning, setCdSoundEnabled, setEditAlarmDates, setEditAlarmLabel, setEditAlarmMode, setEditAlarmTime, setEditingAlarmId, setFinanceMonthFilter, setNewAlarmDates, setNewAlarmLabel, setNewAlarmMode, setNewAlarmRotative, setNewAlarmTime, setNewAlarmWeekA, setNewAlarmWeekB, setRedConflictCard, setShowAddAlarm, setShowRotativeAlarmHelp, setState, setSwElapsedMs, setSwLaps, setSwRunning, setSwStartedAt, setTasksSectionMode, setTodaySubTab, showAddAlarm, showRotativeAlarmHelp, startEditingAlarm, startEditingFinanceEntry, startEditingTodo, state, swElapsedMs, swLaps, swRunning, swStartedAt, syncCountdownSystemNotifications, syncStopwatchSystemNotification, toggleAlarm, toggleAlarmDay, toggleAlarmRotativeDirect, toggleDateInList, triggerHaptic }} />}
 
-        {activeTab === 'profile' && <ProfileTab ctx={{ applyThemeChoice, autoResolvedMode, autoSchedule, birthDateTextDraft, bmi, bmiGuidance, calorieGoalDraft, calorieGoalSafe, fileInputRef, formatBytesReadable, getBmiLabel, handleAvatarUpload, handleChangeLockTimeout, handleOpenPermissionTarget, handleSaveAvatarPhoto, handleSaveSchedule, handleToggleSecurityLock, heightDraft, level, nightMode, permStatus, recalcAutomaticPhaseTargets, recommendedWater, refreshPermissionsStatus, refreshStorageUsage, refreshingPerms, renderPhaseTargetsAndActivityBlock, saveBirthDate, saveCalorieGoalDraft, saveHeightDraft, saveProfileGender, saveWaterGoalDraft, saveWeightDraft, scheduleDraft, setActiveGame, setAutoSchedule, setBirthDateTextDraft, setCalorieGoalDraft, setGamesOpen, setHeightDraft, setScheduleDraft, setShowAppSettingsPanel, setShowAvatarViewer, setShowBiometricsSection, setShowMacrosHelp, setShowPermissionsDrawer, setShowScheduleEditor, setState, setWaterGoalDraft, setWeightDraft, showAppSettingsPanel, showAvatarViewer, showBiometricsSection, showMacrosHelp, showPermissionsDrawer, showScheduleEditor, state, storageInfo, storageJustUpdated, themeMode, triggerToast, waterGoalDraft, weightDraft }} />}
+        {activeTab === 'profile' && <ProfileTab ctx={{ applyThemeChoice, autoResolvedMode, autoSchedule, birthDateTextDraft, bmi, bmiGuidance, calorieGoalDraft, calorieGoalSafe, fileInputRef, formatBytesReadable, getBmiLabel, handleAvatarUpload, handleChangeLockTimeout, handleOpenPermissionTarget, handleSaveAvatarPhoto, handleSaveSchedule, handleToggleSecurityLock,
+    handleToggleWeightReminder7d, heightDraft, level, nightMode, permStatus, recalcAutomaticPhaseTargets, recommendedWater, refreshPermissionsStatus, refreshStorageUsage, refreshingPerms, renderPhaseTargetsAndActivityBlock, saveBirthDate, saveCalorieGoalDraft, saveHeightDraft, saveProfileGender, saveWaterGoalDraft, saveWeightDraft, scheduleDraft, setActiveGame, setAutoSchedule, setBirthDateTextDraft, setCalorieGoalDraft, setGamesOpen, setHeightDraft, setScheduleDraft, setShowAppSettingsPanel, setShowAvatarViewer, setShowBiometricsSection, setShowMacrosHelp, setShowPermissionsDrawer, setShowScheduleEditor, setState, setWaterGoalDraft, setWeightDraft, showAppSettingsPanel, showAvatarViewer, showBiometricsSection, showMacrosHelp, showPermissionsDrawer, showScheduleEditor, state, storageInfo, storageJustUpdated, themeMode, triggerToast, waterGoalDraft, weightDraft }} />}
       </main>
 
       {/* Barra flutuante quando a sessão de treino está minimizada */}
