@@ -1,7 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { AppProvider } from './contexts/AppContext';
-import { useFastingModule } from './hooks/useFastingModule';
-import { useSleepModule } from './hooks/useSleepModule';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { logSoft } from './log.js';
@@ -264,17 +261,6 @@ export default function App() {
     return DEFAULT_STATE;
   });
 
-  const {
-    showFastingPanel,
-    setShowFastingPanel,
-    fastingCardRef,
-    fastingCustomHoursDraft,
-    setFastingCustomHoursDraft,
-    fastingNowMs,
-    setFastingNowMs,
-    formatFinishClock
-  } = useFastingModule({ state, setState });
-
   const [activeTab, setActiveTab] = useState('today');
   const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'cardio' | 'history'
   const [cardioTypeDraft, setCardioTypeDraft] = useState('Corrida');
@@ -396,7 +382,12 @@ export default function App() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [selfCareConsistencySelectedDay, setSelfCareConsistencySelectedDay] = useState(() => getTodayKey());
-
+  const [showFastingPanel, setShowFastingPanel] = useState(false);
+  const fastingCardRef = useRef(null);
+  const [fastingCustomHoursDraft, setFastingCustomHoursDraft] = useState(() =>
+    String(state.intermittentFasting?.customFastHours || 16)
+  );
+  const [fastingNowMs, setFastingNowMs] = useState(() => Date.now());
   const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
   const [selfCareStepsListDraft, setSelfCareStepsListDraft] = useState([]);
   const [selfCareCustomStepDraft, setSelfCareCustomStepDraft] = useState('');
@@ -1146,7 +1137,14 @@ export default function App() {
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   };
 
-
+  const formatFinishClock = (ts) => {
+    const d = new Date(ts);
+    return (
+      String(d.getHours()).padStart(2, '0') +
+      ':' +
+      String(d.getMinutes()).padStart(2, '0')
+    );
+  };
 
   const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0, lapsCount = swLaps.length) => {
     try {
@@ -1321,7 +1319,122 @@ export default function App() {
     syncSelfCareReminders();
   }, [state.selfCareItems, state.selfCareProducts, state.selfCareLogs]);
 
+  useEffect(() => {
+    const jfState = state.intermittentFasting;
+    if (!jfState?.enabled && !jfState?.isFasting && !jfState?.autoEnabled) return;
 
+    const parseHm = (str, fallbackH, fallbackM) => {
+      const m = String(str || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return { h: fallbackH, m: fallbackM };
+      return {
+        h: Math.max(0, Math.min(23, Number(m[1]))),
+        m: Math.max(0, Math.min(59, Number(m[2])))
+      };
+    };
+
+    const evaluateFastingSchedule = () => {
+      const nowMs = Date.now();
+      setFastingNowMs(nowMs);
+
+      setState((prev) => {
+        const cur = prev.intermittentFasting || DEFAULT_STATE.intermittentFasting;
+        if (!cur.autoEnabled) return prev;
+
+        const daysList = Array.isArray(cur.autoDays) ? cur.autoDays : [1, 2, 3, 4, 5, 6, 0];
+        const st = parseHm(cur.autoStartTime, 20, 0);
+        const en = parseHm(cur.autoEndTime, 12, 0);
+        const startMin = st.h * 60 + st.m;
+        const endMin = en.h * 60 + en.m;
+        if (startMin === endMin) return prev;
+
+        const nowDate = new Date(nowMs);
+        // Check yesterday (for overnight windows like 20:00 -> 12:00) and today
+        for (const dayOffset of [-1, 0]) {
+          const baseDay = new Date(
+            nowDate.getFullYear(),
+            nowDate.getMonth(),
+            nowDate.getDate() + dayOffset,
+            0,
+            0,
+            0,
+            0
+          );
+          if (!daysList.includes(baseDay.getDay())) continue;
+
+          const startTs = new Date(
+            baseDay.getFullYear(),
+            baseDay.getMonth(),
+            baseDay.getDate(),
+            st.h,
+            st.m,
+            0,
+            0
+          ).getTime();
+
+          const endDayOffset = endMin <= startMin ? 1 : 0;
+          const endTs = new Date(
+            baseDay.getFullYear(),
+            baseDay.getMonth(),
+            baseDay.getDate() + endDayOffset,
+            en.h,
+            en.m,
+            0,
+            0
+          ).getTime();
+
+          const windowKey = `${getTodayKey(baseDay)}_${String(st.h).padStart(2, '0')}:${String(st.m).padStart(2, '0')}`;
+
+          // 1. Inside scheduled window: auto-start if not yet started for this window
+          if (nowMs >= startTs && nowMs < endTs) {
+            if (!cur.isFasting && cur.autoLastStartKey !== windowKey) {
+              return {
+                ...prev,
+                intermittentFasting: {
+                  ...cur,
+                  isFasting: true,
+                  startedAt: startTs,
+                  targetEndAt: endTs,
+                  autoLastStartKey: windowKey
+                }
+              };
+            }
+          }
+
+          // 2. Window just ended: auto-complete if active for this scheduled window
+          if (nowMs >= endTs && nowMs - endTs <= 12 * 3600000) {
+            if (cur.isFasting && cur.autoLastStartKey === windowKey && cur.autoLastEndKey !== windowKey) {
+              const tk = getTodayKey(nowDate);
+              const existingDates = Array.isArray(cur.completedDates) ? cur.completedDates : [];
+              const nextDates = Array.from(new Set([tk, ...existingDates])).slice(0, 180);
+              return {
+                ...prev,
+                intermittentFasting: {
+                  ...cur,
+                  isFasting: false,
+                  startedAt: null,
+                  targetEndAt: null,
+                  completedDates: nextDates,
+                  autoLastEndKey: windowKey
+                }
+              };
+            }
+          }
+        }
+        return prev;
+      });
+    };
+
+    evaluateFastingSchedule();
+    const id = setInterval(evaluateFastingSchedule, 15000);
+    return () => clearInterval(id);
+  }, [
+    state.intermittentFasting?.enabled,
+    state.intermittentFasting?.isFasting,
+    state.intermittentFasting?.autoEnabled,
+    state.intermittentFasting?.autoStartTime,
+    state.intermittentFasting?.autoEndTime,
+    state.intermittentFasting?.autoDays
+  ]);
 
   // ------------------------------------------------------------
   // Notificações locais inteligentes (Android): jejum, refeições e preparação noturna.
@@ -15483,7 +15596,6 @@ export default function App() {
         </div>
       </header>
 
-      <AppProvider value={{ activeTab, setActiveTab, state, setState }}>
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && <TodayTab ctx={{ CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, selfCareCategoryFilter, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSelfCareManager, showSelfCarePanel, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent }} />}
 
@@ -15495,7 +15607,6 @@ export default function App() {
 
         {activeTab === 'profile' && <ProfileTab ctx={{ applyThemeChoice, autoResolvedMode, autoSchedule, birthDateTextDraft, bmi, bmiGuidance, calorieGoalDraft, calorieGoalSafe, fileInputRef, formatBytesReadable, getBmiLabel, handleAvatarUpload, handleChangeLockTimeout, handleOpenPermissionTarget, handleSaveAvatarPhoto, handleSaveSchedule, handleToggleSecurityLock, heightDraft, level, nightMode, permStatus, recalcAutomaticPhaseTargets, recommendedWater, refreshPermissionsStatus, refreshStorageUsage, refreshingPerms, renderPhaseTargetsAndActivityBlock, saveBirthDate, saveCalorieGoalDraft, saveHeightDraft, saveProfileGender, saveWaterGoalDraft, saveWeightDraft, scheduleDraft, setActiveGame, setAutoSchedule, setBirthDateTextDraft, setCalorieGoalDraft, setGamesOpen, setHeightDraft, setScheduleDraft, setShowAppSettingsPanel, setShowAvatarViewer, setShowBiometricsSection, setShowMacrosHelp, setShowPermissionsDrawer, setShowScheduleEditor, setState, setWaterGoalDraft, setWeightDraft, showAppSettingsPanel, showAvatarViewer, showBiometricsSection, showMacrosHelp, showPermissionsDrawer, showScheduleEditor, state, storageInfo, storageJustUpdated, themeMode, triggerToast, waterGoalDraft, weightDraft }} />}
       </main>
-      </AppProvider>
 
       {/* Barra flutuante quando a sessão de treino está minimizada */}
       {activeSession && activeSession.minimized && (
