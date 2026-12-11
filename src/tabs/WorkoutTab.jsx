@@ -2,8 +2,7 @@ import { ChevronDown, Clock, Dumbbell, Flame, History, Layers, Pause, Pencil, Pl
 import { randSuffix } from '../ids.js';
 import { clampRange, getTodayKey } from '../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC, WORKOUT_ROUTINE_CATEGORIES } from '../data/constants.js';
-import { getWorkoutLogDateKey, normalizeRoutineWeekDays, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
-import { DAYS_SHORT } from '../data/constants.js';
+import { normalizeWorkoutRoutineCategory } from '../utils/workout.js';
 
 export default function WorkoutTab({ ctx }) {
   const {
@@ -773,7 +772,7 @@ export default function WorkoutTab({ ctx }) {
 
                   const dayActivityMap = {};
                   allWLogs.forEach((w) => {
-                    const dk = getWorkoutLogDateKey(w) || getLogDateKey(w);
+                    const dk = getLogDateKey(w);
                     if (!dayActivityMap[dk]) dayActivityMap[dk] = { workouts: [], cardios: [] };
                     dayActivityMap[dk].workouts.push(w);
                   });
@@ -1804,45 +1803,6 @@ export default function WorkoutTab({ ctx }) {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 block">
-                    Dias da semana deste treino
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {DAYS_SHORT.map((dayLabel, dIdx) => {
-                      const planned = normalizeRoutineWeekDays(activeRoutine);
-                      const on = planned.includes(dIdx);
-                      return (
-                        <button
-                          key={dayLabel}
-                          type="button"
-                          onClick={() =>
-                            setState((prev) => ({
-                              ...prev,
-                              routines: (Array.isArray(prev.routines) ? prev.routines : []).map((r) => {
-                                if (!r || r.id !== activeRoutine.id) return r;
-                                const cur = normalizeRoutineWeekDays(r);
-                                const next = cur.includes(dIdx) ? cur.filter((n) => n !== dIdx) : [...cur, dIdx];
-                                return { ...r, weekDays: next.sort((a, b) => a - b) };
-                              })
-                            }))
-                          }
-                          className={'flex-1 py-1.5 rounded-lg border text-[10px] font-bold transition ' + (
-                            on
-                              ? 'bg-sky-400 text-zinc-950 border-sky-300'
-                              : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-sky-500/40'
-                          )}
-                        >
-                          {dayLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-[10px] text-zinc-500 leading-snug">
-                    Esses dias aparecem como treino planejado no calendário e contam como dia de treino nas metas.
-                  </p>
                 </div>
 
                 {showExercisePicker && (
