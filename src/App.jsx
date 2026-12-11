@@ -115,6 +115,11 @@ export default function App() {
           dayTotals: archiveDayTotals(parsed),
           weightLog: normalizeWeightLog(parsed.weightLog),
           subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
+          supplements: Array.isArray(parsed.supplements) ? parsed.supplements : [],
+          supplementLogs:
+            parsed.supplementLogs && typeof parsed.supplementLogs === 'object'
+              ? parsed.supplementLogs
+              : {},
           selfCareItems: Array.isArray(parsed.selfCareItems) ? parsed.selfCareItems : [],
           selfCareProducts: Array.isArray(parsed.selfCareProducts) ? parsed.selfCareProducts : [],
           selfCareLogs:
@@ -4607,7 +4612,7 @@ export default function App() {
     setCalendarOpen(false);
   }, []);
 
-  // A função acima existia mas nunca era chamada: agora recolhe tudo quando o app vai para segundo plano.
+  // Recolhe todos os painéis expansíveis apenas quando o app é encerrado.
   useEffect(() => subscribeBackground(collapseAllExpandablePanels), [collapseAllExpandablePanels]);
 
 
@@ -10644,8 +10649,8 @@ export default function App() {
                 <span className="text-[11px] text-zinc-400">reps</span>
               </div>
               <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-zinc-800/70">
-                <span className="text-[11px] text-zinc-400">Séries padrão:</span>
-                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                <span className="w-full text-[11px] text-zinc-400">Séries padrão:</span>
+                <label className="flex-1 min-w-0 flex items-center justify-center gap-1 text-[11px] text-zinc-300">
                   <span>AQ</span>
                   <input
                     type="number"
@@ -10653,10 +10658,10 @@ export default function App() {
                     max="6"
                     value={createExWarmup}
                     onChange={(e) => setCreateExWarmup(e.target.value)}
-                    className="w-12 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                    className="w-12 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
                   />
                 </label>
-                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                <label className="flex-1 min-w-0 flex items-center justify-center gap-1 text-[11px] text-zinc-300">
                   <span>SV</span>
                   <input
                     type="number"
@@ -10664,10 +10669,10 @@ export default function App() {
                     max="10"
                     value={createExWorking}
                     onChange={(e) => setCreateExWorking(e.target.value)}
-                    className="w-12 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                    className="w-12 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
                   />
                 </label>
-                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                <label className="flex-1 min-w-0 flex items-center justify-center gap-1 text-[11px] text-zinc-300">
                   <span>RIR</span>
                   <input
                     type="number"
@@ -10675,13 +10680,13 @@ export default function App() {
                     max="5"
                     value={createExRir}
                     onChange={(e) => setCreateExRir(e.target.value)}
-                    className="w-12 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                    className="w-12 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
                   />
                 </label>
                 <button
                   type="button"
                   onClick={createSavedExercise}
-                  className="ml-auto px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
+                  className="w-full px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition active:scale-95"
                 >
                   + Criar
                 </button>
@@ -10739,7 +10744,7 @@ export default function App() {
                             <span className="text-[11px] text-zinc-400">reps</span>
                           </div>
                           <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-zinc-800/80">
-                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                            <label className="flex-1 min-w-0 flex items-center justify-center gap-1 text-[11px] text-zinc-300">
                               <span>AQ</span>
                               <input
                                 type="number"
@@ -10747,10 +10752,10 @@ export default function App() {
                                 max="6"
                                 value={editSavedWarmup}
                                 onChange={(e) => setEditSavedWarmup(e.target.value)}
-                                className="w-11 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                                className="w-11 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
                               />
                             </label>
-                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                            <label className="flex-1 min-w-0 flex items-center justify-center gap-1 text-[11px] text-zinc-300">
                               <span>SV</span>
                               <input
                                 type="number"
@@ -10758,10 +10763,10 @@ export default function App() {
                                 max="10"
                                 value={editSavedWorking}
                                 onChange={(e) => setEditSavedWorking(e.target.value)}
-                                className="w-11 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                                className="w-11 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
                               />
                             </label>
-                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
+                            <label className="flex-1 min-w-0 flex items-center justify-center gap-1 text-[11px] text-zinc-300">
                               <span>RIR</span>
                               <input
                                 type="number"
@@ -10769,10 +10774,10 @@ export default function App() {
                                 max="5"
                                 value={editSavedRir}
                                 onChange={(e) => setEditSavedRir(e.target.value)}
-                                className="w-11 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
+                                className="w-11 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-xs text-center text-zinc-100"
                               />
                             </label>
-                            <div className="ml-auto flex items-center gap-1.5">
+                            <div className="w-full flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={cancelEditSavedExercise}
@@ -13246,7 +13251,7 @@ export default function App() {
                           )}
 
                           {selfCareFreqTypeDraft === 'cycle' && (
-                            <div className="grid grid-cols-3 gap-2 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5">
+                            <div className="grid grid-cols-2 gap-2 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5">
                               <div>
                                 <label className="text-[10px] text-zinc-400 block mb-1">Dias ON</label>
                                 <input
@@ -13273,48 +13278,58 @@ export default function App() {
                                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-zinc-100 tabular-nums"
                                 />
                               </div>
-                              <div>
+                              <div className="col-span-2">
                                 <label className="text-[10px] text-zinc-400 block mb-1">Início</label>
-                                <input
-                                  type="date"
-                                  value={selfCareCycleStartDraft}
-                                  onChange={(e) => setSelfCareCycleStartDraft(e.target.value)}
-                                  style={{ colorScheme: 'dark' }}
-                                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] font-bold text-zinc-100 tabular-nums"
-                                />
+                                <div className="relative flex items-center justify-between gap-2 w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                                  <span className={'text-xs font-bold tabular-nums ' + (selfCareCycleStartDraft ? 'text-zinc-100' : 'text-zinc-400')}>
+                                    {selfCareCycleStartDraft ? selfCareCycleStartDraft.split('-').reverse().join('/') : 'Selecionar data'}
+                                  </span>
+                                  <Calendar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                  <input
+                                    type="date"
+                                    value={selfCareCycleStartDraft}
+                                    onChange={(e) => setSelfCareCycleStartDraft(e.target.value)}
+                                    aria-label="Início do ciclo"
+                                    style={{ colorScheme: 'dark' }}
+                                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  />
+                                </div>
                               </div>
-                              <div className="col-span-3 pt-1.5 border-t border-zinc-800/70 flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] font-semibold text-zinc-400">Prévia:</span>
-                                {[0, 1, 2, 3].map((offset) => {
-                                  const d = new Date();
-                                  d.setDate(d.getDate() + offset);
-                                  const dk = getTodayKey(d);
-                                  const dayLabel =
-                                    offset === 0 ? 'Hoje' : offset === 1 ? 'Amanhã' : `+${offset}d`;
-                                  const sim = evaluateSelfCareItemForDate(
-                                    {
-                                      active: true,
-                                      freqType: 'cycle',
-                                      cycleOnDays: selfCareCycleOnDraft,
-                                      cycleOffDays: selfCareCycleOffDraft,
-                                      cycleStartDate: selfCareCycleStartDraft
-                                    },
-                                    dk
-                                  );
-                                  return (
-                                    <span
-                                      key={'mod_sim_' + offset}
-                                      className={
-                                        'px-2 py-0.5 rounded-md border text-[10px] font-bold tabular-nums ' +
-                                        (sim.isScheduled
-                                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                                          : 'bg-zinc-950 border-zinc-800 text-zinc-400')
-                                      }
-                                    >
-                                      {dayLabel}: {sim.isScheduled ? 'ON' : 'OFF'}
-                                    </span>
-                                  );
-                                })}
+                              <div className="col-span-2 pt-1.5 border-t border-zinc-800/70">
+                                <span className="text-[10px] font-semibold text-zinc-400 block mb-1.5">Prévia</span>
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  {[0, 1, 2, 3].map((offset) => {
+                                    const d = new Date();
+                                    d.setDate(d.getDate() + offset);
+                                    const dk = getTodayKey(d);
+                                    const dayLabel =
+                                      offset === 0 ? 'Hoje' : offset === 1 ? 'Amanhã' : `+${offset}d`;
+                                    const sim = evaluateSelfCareItemForDate(
+                                      {
+                                        active: true,
+                                        freqType: 'cycle',
+                                        cycleOnDays: selfCareCycleOnDraft,
+                                        cycleOffDays: selfCareCycleOffDraft,
+                                        cycleStartDate: selfCareCycleStartDraft
+                                      },
+                                      dk
+                                    );
+                                    return (
+                                      <div
+                                        key={'mod_sim_' + offset}
+                                        className={
+                                          'flex flex-col items-center justify-center py-1 rounded-lg border text-center whitespace-nowrap ' +
+                                          (sim.isScheduled
+                                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                            : 'bg-zinc-950 border-zinc-800 text-zinc-400')
+                                        }
+                                      >
+                                        <span className="text-[9px] font-semibold leading-tight opacity-80">{dayLabel}</span>
+                                        <span className="text-[11px] font-bold leading-tight tabular-nums">{sim.isScheduled ? 'ON' : 'OFF'}</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             </div>
                           )}
