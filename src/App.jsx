@@ -14,7 +14,7 @@ import { computeCalculatedPhaseTargets, estimateDrinkMetrics, estimateMacrosForE
 import { NativeAlarm } from './native.js';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate, getProductAlertInfo, getSelfCareRoutineNotifIds, normalizeSelfCarePeriod, normalizeSelfCareSteps, playSelfCareCompleteSound, playSelfCareStepSound } from './utils/selfcare.js';
 import { buildHydrationTriggerTimestamps, getNextAlarmOccurrence } from './utils/alarms.js';
-import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCategoryMeta, normalizeWorkoutRoutineCategory } from './utils/workout.js';
+import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCategoryMeta, computeSetVolumeKg, estimateOneRepMaxEpley, normalizeWorkoutRoutineCategory } from './utils/workout.js';
 import { FinanceCategoryIcon, PriorityEmblemIcon, renderSelfCareProductIcon } from './components/icons.jsx';
 import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
 import ProfileTab from './tabs/ProfileTab.jsx';
@@ -8295,14 +8295,23 @@ const TIMER_DONE_NOTIF_ID = 9203;
     });
   };
 
+  const sessionPrKeysRef = useRef(new Set());
+
   const toggleSessionSetDone = (exId, setId) => {
     setActiveSession((prev) => {
       if (!prev) return null;
       let triggeredRestSetId = prev.activeRestSetId;
-      let completedExerciseName = null;
+      let prToastPayload = null;
 
       const nextExercises = prev.exercises.map((ex) => {
         if (ex.id !== exId) return ex;
+        const histEntry = state.exerciseHistory?.[String(ex.name || '').toLowerCase()];
+        const histBest1RM = Math.max(
+          Number(histEntry?.best1RM || 0),
+          Number(histEntry?.bestScore || 0)
+        );
+        const histBestWeight = Number(histEntry?.bestWeight || 0);
+
         const updatedSets = ex.sets.map((s) => {
           if (s.id !== setId) return s;
           const nextDone = !s.done;
@@ -8310,19 +8319,35 @@ const TIMER_DONE_NOTIF_ID = 9203;
             playWorkoutSoundFx('set_done');
             triggeredRestSetId = setId;
             startRestCountdown(setId);
+
+            if (s.type !== 'AQ') {
+              const w = Math.max(0, Number(s.weight) || 0);
+              const r = Math.max(0, Number(s.reps) || 0);
+              const e1rm = estimateOneRepMaxEpley(w, r);
+              const isNew1RM = e1rm > 0 && histBest1RM > 0 && e1rm > histBest1RM;
+              const isNewWeight = w > 0 && histBestWeight > 0 && w > histBestWeight;
+              if (isNew1RM || isNewWeight) {
+                const prTag = `${prev.routineId || 'sess'}:${ex.name.toLowerCase()}:${w}x${r}:${e1rm}`;
+                if (!sessionPrKeysRef.current.has(prTag)) {
+                  sessionPrKeysRef.current.add(prTag);
+                  prToastPayload = isNew1RM
+                    ? `Novo PR! ${ex.name} • 1RM est. ${String(e1rm).replace('.', ',')} kg`
+                    : `Novo PR! ${ex.name} • ${String(w).replace('.', ',')} kg`;
+                }
+              }
+            }
           }
           return { ...s, done: nextDone };
         });
-        if (updatedSets.length > 0 && updatedSets.every((s) => s.done)) {
-          completedExerciseName = ex.name;
-        }
+
         return {
           ...ex,
           sets: updatedSets
         };
       });
 
-      if (completedExerciseName) {
+      if (prToastPayload) {
+        setTimeout(() => triggerToast(prToastPayload), 80);
       }
 
       return {
@@ -8442,36 +8467,63 @@ const TIMER_DONE_NOTIF_ID = 9203;
 
       let bestSet = null;
       let bestScore = -1;
+      let exBest1RM = 0;
+      let exBestWeight = 0;
+      let exVolumeKg = 0;
 
       if (wasDone) {
         doneSets.forEach((s) => {
           const w = Math.max(0, Number(s.weight) || 0);
           const r = Math.max(0, Number(s.reps) || 0);
-          totalVolumeKg += w * r;
-          const score = w * (1 + r / 30);
+          const vol = computeSetVolumeKg(w, r);
+          totalVolumeKg += vol;
+          exVolumeKg += vol;
+          if (w > exBestWeight) exBestWeight = w;
+          const est1rm = s.type !== 'AQ' ? estimateOneRepMaxEpley(w, r) : 0;
+          if (est1rm > exBest1RM) exBest1RM = est1rm;
+          const score = est1rm > 0 ? est1rm : w * (1 + Math.min(r, 30) / 30);
           if (score >= bestScore && (w > 0 || r > 0)) {
             bestScore = score;
-            bestSet = { weight: w, reps: r, rir: clampRirValue(s.rir) };
+            bestSet = { weight: w, reps: r, rir: clampRirValue(s.rir), est1rm };
           }
         });
       } else {
         skippedExercises.push(ex.name);
       }
 
-      const key = ex.name.toLowerCase();
-      const prevBestScore = Number(nextHistory[key]?.bestScore || 0);
+      const key = String(ex.name || '').toLowerCase();
+      const prevEntry = nextHistory[key] || {};
+      const prevBestScore = Math.max(Number(prevEntry.bestScore || 0), Number(prevEntry.best1RM || 0));
       const isPR = wasDone && bestScore > 0 && prevBestScore > 0 && bestScore > prevBestScore;
       if (isPR && bestSet) {
         prsCount += 1;
         prDetails.push({
           exerciseName: ex.name,
-          bestSetLabel: `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}`
+          bestSetLabel: `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`} • 1RM ${String(bestSet.est1rm || Math.round(bestScore * 10) / 10).replace('.', ',')} kg`
         });
       }
 
       if (wasDone) {
+        const prevSessions = Array.isArray(prevEntry.sessions) ? prevEntry.sessions : [];
+        const todayKeyNow = getTodayKey();
+        const shortDateNow = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        const sessionPoint = {
+          id: 'h-' + Date.now() + '-' + randSuffix(5),
+          dateKey: todayKeyNow,
+          label: shortDateNow,
+          weightKg: exBestWeight,
+          volumeKg: Math.round(exVolumeKg),
+          est1RM: Math.round((exBest1RM || bestScore) * 10) / 10,
+          isPR
+        };
+        const mergedSessions = [...prevSessions, sessionPoint].slice(-24);
         nextHistory[key] = {
-          bestScore: Math.max(prevBestScore, bestScore),
+          exerciseName: ex.name,
+          muscle: ex.muscle || prevEntry.muscle || 'Geral',
+          bestScore: Math.round(Math.max(prevBestScore, bestScore) * 10) / 10,
+          best1RM: Math.round(Math.max(Number(prevEntry.best1RM || 0), exBest1RM, bestScore) * 10) / 10,
+          bestWeight: Math.max(Number(prevEntry.bestWeight || 0), exBestWeight),
+          sessions: mergedSessions,
           sets: doneSets.map((s) => ({
             type: s.type,
             weight: Number(s.weight) || 0,
