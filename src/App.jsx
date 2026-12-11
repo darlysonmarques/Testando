@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { AppProvider } from './contexts/AppContext';
 import { useFastingModule } from './hooks/useFastingModule';
+import { useWaterModule } from './hooks/useWaterModule';
 import { useSleepModule } from './hooks/useSleepModule';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -275,6 +276,74 @@ export default function App() {
     formatFinishClock
   } = useFastingModule({ state, setState });
 
+  const {
+    waterGoalDraft,
+    setWaterGoalDraft,
+    saveWaterGoalDraft,
+    customIntervalDraft,
+    setCustomIntervalDraft,
+    saveCustomIntervalDraft,
+    customDrinkMlDraft,
+    setCustomDrinkMlDraft,
+    customDrinkName,
+    setCustomDrinkName,
+    customDrinkIcon,
+    setCustomDrinkIcon,
+    customDrinkColor,
+    setCustomDrinkColor,
+    todayLogs,
+    totalWaterMl,
+    waterPercent,
+    lastDrinkColor,
+    consumeDrink,
+    removeWaterLog,
+    createCustomDrinkPreset: createCustomDrinkPresetBase
+  } = useWaterModule({
+    state,
+    setState,
+    awardDailyXp: (category, amount, label) => awardDailyXp(category, amount, label)
+  });
+
+  const createCustomDrinkPreset = (rawMl = customDrinkMlDraft) =>
+    createCustomDrinkPresetBase(rawMl, setShowCustomDrinkForm);
+
+  const {
+    showSleepPanel,
+    setShowSleepPanel,
+    sleepSubTab,
+    setSleepSubTab,
+    sleepDateDraft,
+    setSleepDateDraft,
+    sleepBedTimeDraft,
+    setSleepBedTimeDraft,
+    sleepWakeTimeDraft,
+    setSleepWakeTimeDraft,
+    sleepQualityDraft,
+    setSleepQualityDraft,
+    sleepNoteDraft,
+    setSleepNoteDraft,
+    sleepHygieneDraft,
+    setSleepHygieneDraft,
+    showSleepLegend,
+    setShowSleepLegend,
+    sleepAlarmPickerOpen,
+    setSleepAlarmPickerOpen,
+    sleepCalendarMonth,
+    setSleepCalendarMonth,
+    sleepSelectedDateKey,
+    setSleepSelectedDateKey,
+    computeSleepMinutes,
+    formatSleepMinutes,
+    computeSleepScore,
+    subtractMinutesHHMM,
+    handleSyncSleepWithAlarms,
+    handleFillWakeTimeFromAlarm,
+    handleOpenSleepDayInCalendar,
+    handleEditSleepLog,
+    handleSaveSleepLog,
+    handleDeleteSleepLog
+  } = useSleepModule({ state, setState, triggerToast });
+
   const [activeTab, setActiveTab] = useState('today');
   const [workoutSubTab, setWorkoutSubTab] = useState('workout'); // 'workout' | 'cardio' | 'history'
   const [cardioTypeDraft, setCardioTypeDraft] = useState('Corrida');
@@ -312,12 +381,7 @@ export default function App() {
   );
   const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
   const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
-  const [waterGoalDraft, setWaterGoalDraft] = useState(() => String(state.waterGoal));
   const [calorieGoalDraft, setCalorieGoalDraft] = useState(() => String(state.calorieGoal));
-  const [customIntervalDraft, setCustomIntervalDraft] = useState(() =>
-    String(state.hydrationReminder.intervalMinutes)
-  );
-  const [customDrinkMlDraft, setCustomDrinkMlDraft] = useState('300');
   const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
   const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
@@ -890,9 +954,6 @@ export default function App() {
   };
 
   const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
-  const [customDrinkName, setCustomDrinkName] = useState('');
-  const [customDrinkIcon, setCustomDrinkIcon] = useState('water');
-  const [customDrinkColor, setCustomDrinkColor] = useState('#38BDF8');
 
   const [editingPresetId, setEditingPresetId] = useState(null);
   const [editPresetName, setEditPresetName] = useState('');
@@ -980,25 +1041,6 @@ export default function App() {
   const diaryVoiceTimerRef = useRef(null);
   const [editingDiaryId, setEditingDiaryId] = useState(null);
   const [diaryPhotoViewerSrc, setDiaryPhotoViewerSrc] = useState('');
-  const [showSleepPanel, setShowSleepPanel] = useState(false);
-  const [sleepSubTab, setSleepSubTab] = useState('overview'); // 'overview' | 'history' | 'stats' | 'goals'
-  const [sleepDateDraft, setSleepDateDraft] = useState(() => getTodayKey());
-  const [sleepBedTimeDraft, setSleepBedTimeDraft] = useState('23:00');
-  const [sleepWakeTimeDraft, setSleepWakeTimeDraft] = useState('07:00');
-  const [sleepQualityDraft, setSleepQualityDraft] = useState('boa'); // 'excelente' | 'boa' | 'regular' | 'ruim'
-  const [sleepNoteDraft, setSleepNoteDraft] = useState('');
-  const [sleepHygieneDraft, setSleepHygieneDraft] = useState({
-    idealBedtime: true,
-    wokeWithAlarm: true,
-    consistentSchedule: true
-  });
-  const [showSleepLegend, setShowSleepLegend] = useState(false);
-  const [sleepAlarmPickerOpen, setSleepAlarmPickerOpen] = useState(false);
-  const [sleepCalendarMonth, setSleepCalendarMonth] = useState(() => {
-    const d = new Date();
-    return { year: d.getFullYear(), month: d.getMonth() };
-  });
-  const [sleepSelectedDateKey, setSleepSelectedDateKey] = useState(() => getTodayKey());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
   const [activeGame, setActiveGame] = useState(null);
@@ -1576,10 +1618,6 @@ export default function App() {
   }, [state.profile.weight]);
 
   useEffect(() => {
-    setWaterGoalDraft(String(state.waterGoal));
-  }, [state.waterGoal]);
-
-  useEffect(() => {
     setCalorieGoalDraft(String(state.calorieGoal));
   }, [state.calorieGoal]);
 
@@ -1590,10 +1628,6 @@ export default function App() {
     setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
     setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
   }, [state.phaseCalorieTargets, editingPhaseTargets]);
-
-  useEffect(() => {
-    setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
-  }, [state.hydrationReminder.intervalMinutes]);
 
   const recalcAutomaticPhaseTargets = (prevState, nextParams = {}) => {
     const w = nextParams.weight ?? prevState.profile.weight;
@@ -1833,17 +1867,6 @@ export default function App() {
     setWaterGoalDraft(String(state.waterGoal));
   }, [state.waterGoal]);
 
-  const saveWaterGoalDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setWaterGoalDraft(String(state.waterGoal));
-      return;
-    }
-    const clamped = clampWaterGoal(trimmed);
-    setState((prev) => ({ ...prev, waterGoal: clamped }));
-    setWaterGoalDraft(String(clamped));
-  };
-
   const saveCalorieGoalDraft = (rawValue) => {
     const trimmed = String(rawValue ?? '').trim();
     if (!trimmed) {
@@ -1875,24 +1898,6 @@ export default function App() {
       calorieGoal: targetKcal
     }));
     setCalorieGoalDraft(String(targetKcal));
-  };
-
-  const saveCustomIntervalDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
-      return;
-    }
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const clamped = clampRange(parsed, MIN_REMINDER_MIN, MAX_REMINDER_MIN, MIN_REMINDER_MIN);
-    setState((prev) => ({
-      ...prev,
-      hydrationReminder: {
-        ...prev.hydrationReminder,
-        intervalMinutes: clamped
-      }
-    }));
-    setCustomIntervalDraft(String(clamped));
   };
 
   const saveCustomRestDraft = (rawValue) => {
@@ -5293,42 +5298,6 @@ export default function App() {
     triggerToast('Registro removido do diário');
   };
 
-  const computeSleepMinutes = (bedStr, wakeStr) => {
-    const mb = String(bedStr || '').match(/^(\d{1,2}):(\d{2})$/);
-    const mw = String(wakeStr || '').match(/^(\d{1,2}):(\d{2})$/);
-    if (!mb || !mw) return 480;
-    const bMin = Number(mb[1]) * 60 + Number(mb[2]);
-    const wMin = Number(mw[1]) * 60 + Number(mw[2]);
-    let diff = wMin - bMin;
-    if (diff <= 0) diff += 1440;
-    return Math.max(15, Math.min(1440, diff));
-  };
-
-  const formatSleepMinutes = (totalMin) => {
-    const m = Math.max(0, Math.round(Number(totalMin) || 0));
-    const h = Math.floor(m / 60);
-    const rem = m % 60;
-    return `${h}h${String(rem).padStart(2, '0')}m`;
-  };
-
-  const computeSleepScore = (log, targetMin = 480) => {
-    if (!log) return 0;
-    const safeTarget = Math.max(60, Number(targetMin) || 480);
-    const mins = Math.max(0, Number(log.durationMinutes || 0));
-    // 50% Duração vs. Meta
-    const durationPts = Math.min(50, Math.round((mins / safeTarget) * 50));
-    // 20% Qualidade registrada
-    const qualityMap = { excelente: 20, boa: 15, regular: 10, ruim: 4 };
-    const qualityPts = qualityMap[log.quality] ?? 15;
-    // 30% Resumo da noite (+10% cada item marcado)
-    const checks = log.hygieneChecks || {};
-    const hygienePts =
-      (checks.idealBedtime ? 10 : 0) +
-      (checks.wokeWithAlarm ? 10 : 0) +
-      (checks.consistentSchedule ? 10 : 0);
-    return Math.max(0, Math.min(100, durationPts + qualityPts + hygienePts));
-  };
-
   const computeNextStopAtMillis = (hhmm) => {
     const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
     if (!m) return 0;
@@ -5408,76 +5377,6 @@ export default function App() {
     }));
   };
 
-  const subtractMinutesHHMM = (hhmm, minusMin) => {
-    const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
-    if (!m) return '22:30';
-    const total = ((Number(m[1]) * 60 + Number(m[2]) - minusMin) % 1440 + 1440) % 1440;
-    return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
-  };
-
-  const handleSyncSleepWithAlarms = () => {
-    const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
-    const wakeTime = sleepData.targetWakeTime || '07:00';
-    const bedPrepTime = subtractMinutesHHMM(sleepData.targetBedtime || '23:00', 30);
-    setState((prev) => {
-      const existing = Array.isArray(prev.alarms) ? [...prev.alarms] : [];
-      const maxNotiId = existing.reduce((mx, a) => Math.max(mx, Number(a?.notiId) || 1000), 1000);
-      let nextNoti = maxNotiId + 1;
-
-      const upsertSleepAlarm = (role, label, timeStr) => {
-        const idx = existing.findIndex((a) => a && a.sleepSyncRole === role);
-        if (idx >= 0) {
-          existing[idx] = {
-            ...existing[idx],
-            label,
-            time: timeStr,
-            enabled: true
-          };
-        } else {
-          existing.push({
-            id: 'al_sleep_' + role,
-            notiId: nextNoti++,
-            label,
-            time: timeStr,
-            enabled: true,
-            scheduleMode: 'weekly',
-            rotative: false,
-            weekADays: [0, 1, 2, 3, 4, 5, 6],
-            weekBDays: [0, 1, 2, 3, 4, 5, 6],
-            specificDates: [],
-            xpReward: 50,
-            sleepSyncRole: role
-          });
-        }
-      };
-
-      upsertSleepAlarm('wake', 'Acordar (Sono)', wakeTime);
-      upsertSleepAlarm('bedtime', 'Preparar para dormir', bedPrepTime);
-      return {
-        ...prev,
-        alarms: existing
-      };
-    });
-    triggerToast(`Alarmes sincronizados: dormir ${bedPrepTime} e acordar ${wakeTime}`);
-  };
-
-  const handleFillWakeTimeFromAlarm = () => {
-    const list = (Array.isArray(state.alarms) ? state.alarms : []).filter(
-      (a) => a && !a.linkedTodoId && !a.linkedFinanceId && a.time
-    );
-    if (list.length === 0) {
-      triggerToast('Nenhum alarme configurado ainda');
-      return;
-    }
-    if (list.length === 1) {
-      setSleepWakeTimeDraft(list[0].time);
-      setSleepAlarmPickerOpen(false);
-      triggerToast(`Horário preenchido pelo alarme (${list[0].time})`);
-      return;
-    }
-    setSleepAlarmPickerOpen((prev) => !prev);
-  };
-
   const handleSendWorkoutToDiary = (celebration) => {
     if (!celebration) return;
     const todayK = getTodayKey();
@@ -5508,84 +5407,6 @@ export default function App() {
     setShowDiaryPanel(true);
     setPendingScrollTarget({ target: 'section-diary', ts: Date.now() });
     triggerToast('Resumo do treino carregado no diário');
-  };
-
-  const handleOpenSleepDayInCalendar = (dateKey) => {
-    const dk = dateKey || getTodayKey();
-    setSleepSelectedDateKey(dk);
-    const m = String(dk).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (m) {
-      setSleepCalendarMonth({ year: Number(m[1]), month: Number(m[2]) - 1 });
-    }
-    setSleepSubTab('history');
-  };
-
-  const handleEditSleepLog = (log) => {
-    if (!log) return;
-    setSleepDateDraft(log.dateKey || getTodayKey());
-    setSleepBedTimeDraft(log.bedTime || '23:00');
-    setSleepWakeTimeDraft(log.wakeTime || '07:00');
-    setSleepQualityDraft(log.quality || 'boa');
-    setSleepNoteDraft(log.note || '');
-    setSleepHygieneDraft({
-      idealBedtime: Boolean(log.hygieneChecks?.idealBedtime),
-      wokeWithAlarm: Boolean(log.hygieneChecks?.wokeWithAlarm),
-      consistentSchedule: Boolean(log.hygieneChecks?.consistentSchedule)
-    });
-    setSleepSubTab('overview');
-    triggerToast('Noite carregada para edição');
-  };
-
-  const handleSaveSleepLog = () => {
-    const dk = sleepDateDraft || getTodayKey();
-    const bed = sleepBedTimeDraft || '23:00';
-    const wake = sleepWakeTimeDraft || '07:00';
-    const durMin = computeSleepMinutes(bed, wake);
-    const nowTs = Date.now();
-    setState((prev) => {
-      const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
-      const existingLogs = Array.isArray(curSleep.logs) ? curSleep.logs : [];
-      const filtered = existingLogs.filter((l) => l.dateKey !== dk);
-      const newLog = {
-        id: 'sleep_' + nowTs,
-        dateKey: dk,
-        bedTime: bed,
-        wakeTime: wake,
-        durationMinutes: durMin,
-        quality: sleepQualityDraft || 'boa',
-        note: sleepNoteDraft.trim(),
-        hygieneChecks: { ...sleepHygieneDraft },
-        updatedAt: nowTs
-      };
-      return {
-        ...prev,
-        sleepTracker: {
-          ...curSleep,
-          logs: [newLog, ...filtered].slice(0, 180)
-        }
-      };
-    });
-    setSleepNoteDraft('');
-    setSleepSelectedDateKey(dk);
-    const dm = String(dk).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (dm) {
-      setSleepCalendarMonth({ year: Number(dm[1]), month: Number(dm[2]) - 1 });
-    }
-    triggerToast(`Sono registrado (${formatSleepMinutes(durMin)})`);
-  };
-
-  const handleDeleteSleepLog = (id) => {
-    setState((prev) => {
-      const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
-      return {
-        ...prev,
-        sleepTracker: {
-          ...curSleep,
-          logs: (Array.isArray(curSleep.logs) ? curSleep.logs : []).filter((l) => l.id !== id)
-        }
-      };
-    });
-    triggerToast('Registro de sono removido');
   };
 
   const addXp = (amount, reason) => {
@@ -6489,32 +6310,6 @@ export default function App() {
         waterLogs: [newEntry, ...prevLogs]
       };
     });
-  };
-
-  const removeWaterLog = (logId) => {
-    setState((prev) => ({
-      ...prev,
-      waterLogs: prev.waterLogs.filter((item) => item.id !== logId)
-    }));
-  };
-
-  const createCustomDrinkPreset = (rawMl = customDrinkMlDraft) => {
-    const trimmed = String(rawMl ?? '').trim();
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const ml = clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, 200);
-    const preset = {
-      id: 'pr-' + Date.now(),
-      name: customDrinkName.trim() || DRINK_ICONS.find((i) => i.id === customDrinkIcon)?.label || 'Bebida',
-      amountMl: ml,
-      icon: customDrinkIcon,
-      color: customDrinkColor,
-      favorite: false
-    };
-    setState((prev) => ({ ...prev, drinkPresets: [...prev.drinkPresets, preset] }));
-    setCustomDrinkName('');
-    setCustomDrinkMlDraft('300');
-    setShowCustomDrinkForm(false);
-    return preset;
   };
 
   const startEditingPreset = (preset) => {
@@ -15483,7 +15278,7 @@ export default function App() {
         </div>
       </header>
 
-      <AppProvider value={{ activeTab, setActiveTab, state, setState }}>
+      <AppProvider value={{ activeTab, setActiveTab, state, setState, triggerToast, waterGoalDraft, setWaterGoalDraft, saveWaterGoalDraft, todayLogs, totalWaterMl, waterPercent, lastDrinkColor, consumeDrink, removeWaterLog, showSleepPanel, setShowSleepPanel, sleepSubTab, setSleepSubTab, handleSaveSleepLog, handleDeleteSleepLog }}>
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && <TodayTab ctx={{ CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, selfCareCategoryFilter, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSelfCareManager, showSelfCarePanel, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent }} />}
 
