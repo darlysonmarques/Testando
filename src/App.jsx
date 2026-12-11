@@ -6171,14 +6171,6 @@ export default function App() {
           visibility: 1,
           vibration: true
         });
-        await LocalNotifications.createChannel({
-          id: 'apexpulse_fasting',
-          name: 'Jejum Intermitente',
-          description: 'Alertas nativos de conclusão e marcos do jejum intermitente',
-          importance: 4,
-          visibility: 1,
-          vibration: true
-        });
         const perm = await LocalNotifications.checkPermissions();
         if (perm.display !== 'granted') {
           await LocalNotifications.requestPermissions();
@@ -6199,10 +6191,6 @@ export default function App() {
       const notif = event.notification;
       if (notif?.extra?.type === 'hydration') {
         openHydrationPopup(notif.extra?.time || '');
-      } else if (notif?.extra?.type === 'fasting') {
-        setActiveTab('nutrition');
-        setNutritionSubTab('calories');
-        setShowFastingPanel(true);
       }
     });
 
@@ -6306,72 +6294,6 @@ export default function App() {
 
     syncHydrationNotifications();
   }, [state.hydrationReminder]);
-
-  useEffect(() => {
-    const syncFastingNativeNotifications = async () => {
-      try {
-        if (!isNativeAndroid()) return;
-        const FAST_HALF_NOTIF_ID = 7101;
-        const FAST_END_NOTIF_ID = 7102;
-        await LocalNotifications.cancel({
-          notifications: [{ id: FAST_HALF_NOTIF_ID }, { id: FAST_END_NOTIF_ID }]
-        }).catch(() => {});
-
-        const jf = state.intermittentFasting;
-        if (!jf || !jf.enabled || !jf.isFasting || !jf.targetEndAt) return;
-
-        const nowMs = Date.now();
-        const endAt = Number(jf.targetEndAt);
-        const startAt = Number(jf.startedAt) || 0;
-        if (!Number.isFinite(endAt) || endAt <= nowMs + 5000) return;
-
-        const perm = await LocalNotifications.checkPermissions();
-        if (perm.display !== 'granted') return;
-
-        const protocolLabel =
-          jf.protocol === 'custom'
-            ? `${jf.customFastHours || 16}:${Math.max(1, 24 - (Number(jf.customFastHours) || 16))}`
-            : jf.protocol || '16:8';
-
-        const notifications = [];
-        if (startAt > 0 && endAt > startAt) {
-          const halfAt = Math.round(startAt + (endAt - startAt) / 2);
-          if (halfAt > nowMs + 60000) {
-            notifications.push({
-              id: FAST_HALF_NOTIF_ID,
-              title: 'ApexPulse • Metade do jejum concluída',
-              body: `Você chegou a 50% do protocolo ${protocolLabel}. Mantenha a hidratação!`,
-              schedule: { at: new Date(halfAt), allowWhileIdle: true },
-              channelId: 'apexpulse_fasting',
-              extra: { type: 'fasting', stage: 'half' }
-            });
-          }
-        }
-
-        notifications.push({
-          id: FAST_END_NOTIF_ID,
-          title: 'ApexPulse • Jejum concluído!',
-          body: `Seu ciclo ${protocolLabel} terminou. Janela alimentar liberada.`,
-          schedule: { at: new Date(endAt), allowWhileIdle: true },
-          channelId: 'apexpulse_fasting',
-          extra: { type: 'fasting', stage: 'complete' }
-        });
-
-        await LocalNotifications.schedule({ notifications });
-      } catch (e) {
-        logSoft('fasting-notif-schedule', e);
-      }
-    };
-
-    syncFastingNativeNotifications();
-  }, [
-    state.intermittentFasting?.enabled,
-    state.intermittentFasting?.isFasting,
-    state.intermittentFasting?.startedAt,
-    state.intermittentFasting?.targetEndAt,
-    state.intermittentFasting?.protocol,
-    state.intermittentFasting?.customFastHours
-  ]);
 
   useEffect(() => {
     const syncNativeAlarms = async () => {
@@ -6737,23 +6659,10 @@ export default function App() {
     const cleanCarbs = Number.isFinite(Number(carbs)) ? Math.round(Number(carbs) * 10) / 10 : est.carbs;
     const cleanFat = Number.isFinite(Number(fat)) ? Math.round(Number(fat) * 10) / 10 : est.fat;
     const now = new Date();
-    const nowTs = now.getTime();
     const timeStr =
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-
-    const jfCur = state.intermittentFasting || {};
-    const activeFastNow = Boolean(jfCur.isFasting && jfCur.startedAt);
-    const fastElapsedAtMealMs = activeFastNow
-      ? Math.max(0, nowTs - Number(jfCur.startedAt))
-      : 0;
-    const fastElapsedLabel = activeFastNow
-      ? `${String(Math.floor(fastElapsedAtMealMs / 3600000)).padStart(2, '0')}h ${String(
-          Math.floor((fastElapsedAtMealMs % 3600000) / 60000)
-        ).padStart(2, '0')}m`
-      : '';
-
     const newEntry = {
-      id: 'clog-' + nowTs + '-' + randSuffix(6),
+      id: 'clog-' + Date.now() + '-' + randSuffix(6),
       name: name || 'Refeição',
       kcal: amount,
       protein: cleanProtein,
@@ -6761,10 +6670,7 @@ export default function App() {
       fat: cleanFat,
       icon: icon || 'meal',
       color: color || '#FB923C',
-      time: timeStr,
-      loggedAtTs: nowTs,
-      duringFasting: activeFastNow,
-      fastElapsedLabel
+      time: timeStr
     };
 
     setState((prev) => {
@@ -6774,30 +6680,18 @@ export default function App() {
       if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
         awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
       }
-      const prevJf = prev.intermittentFasting || {};
-      const nextJf = prevJf.isFasting
-        ? {
-            ...prevJf,
-            lastMealWhileFasting: {
-              mealName: newEntry.name,
-              kcal: amount,
-              time: timeStr,
-              loggedAtTs: nowTs,
-              elapsedLabel: fastElapsedLabel,
-              dismissed: false
-            }
-          }
-        : prevJf;
       return {
         ...prev,
         calorieDate: getTodayKey(),
-        calorieLogs: [newEntry, ...prevLogs],
-        intermittentFasting: nextJf
+        calorieLogs: [newEntry, ...prevLogs]
       };
     });
 
-    if (activeFastNow) {
-      triggerToast(`Refeição registrada em jejum (${fastElapsedLabel})`);
+    if (
+      state.intermittentFasting?.isFasting &&
+      Number(state.intermittentFasting?.targetEndAt) > Date.now()
+    ) {
+      triggerToast('Refeição registrada • Jejum em andamento');
     }
   };
 
