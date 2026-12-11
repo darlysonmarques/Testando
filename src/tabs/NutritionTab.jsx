@@ -144,7 +144,7 @@ export default function NutritionTab({ ctx }) {
     : [];
   const takenActiveCount = activeSupplements.filter((s) => todayTakenSuppIds.includes(s.id)).length;
 
-  const [showSupplementsCard, setShowSupplementsCard] = useState(true);
+  const [showSupplementsCard, setShowSupplementsCard] = useState(false);
   const [showNewSupplementForm, setShowNewSupplementForm] = useState(false);
   const [suppCategoryTab, setSuppCategoryTab] = useState('Básicos');
   const [suppPresetId, setSuppPresetId] = useState('whey');
@@ -180,7 +180,7 @@ export default function NutritionTab({ ctx }) {
 
     const newSupp = {
       id: 'supp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-      presetId: suppCategoryTab === 'Personalizada' ? 'custom' : suppPresetId,
+      presetId: suppCategoryTab === 'Outro' ? 'custom' : suppPresetId,
       name: cleanName,
       dose: cleanDose,
       schedule: cleanTime,
@@ -262,61 +262,48 @@ export default function NutritionTab({ ctx }) {
 
   return (
 <div className="space-y-5">
-            {/* Seletor rápido no topo para alternar entre Calorias, Água e Suplementos */}
+            {/* Seletor rápido no topo para alternar entre Calorias e Água */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
-              <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
+              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('calories')}
-                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap truncate transition ' + (
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
                     nutritionSubTab === 'calories'
                       ? 'bg-orange-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Utensils className="w-3.5 h-3.5 shrink-0" />
+                  <Utensils className="w-4 h-4" />
                   <span>Calorias</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('water')}
-                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap truncate transition ' + (
+                  className={'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ' + (
                     nutritionSubTab === 'water'
                       ? 'bg-sky-400 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   )}
                 >
-                  <Droplets className="w-3.5 h-3.5 shrink-0" />
+                  <Droplets className="w-4 h-4" />
                   <span>Água</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setNutritionSubTab('supplements')}
-                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap truncate transition ' + (
-                    nutritionSubTab === 'supplements'
-                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>Suplementos</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums">
+              <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('calories')}
-                  className={'px-2.5 py-2 rounded-xl border text-left transition min-w-0 ' + (
+                  className={'px-3 py-2 rounded-xl border text-left transition ' + (
                     nutritionSubTab === 'calories'
                       ? 'bg-orange-500/10 border-orange-500/35 text-orange-200'
                       : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
                   )}
                 >
-                  <span className="block text-[10px] text-zinc-400 truncate">Calorias hoje</span>
-                  <strong className="font-bold text-zinc-100 text-[11px] block truncate">
+                  <span className="block text-[10px] text-zinc-400">Calorias hoje</span>
+                  <strong className="font-bold text-zinc-100">
                     {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(calorieGoalSafe)}
                   </strong>
                 </button>
@@ -324,370 +311,354 @@ export default function NutritionTab({ ctx }) {
                 <button
                   type="button"
                   onClick={() => setNutritionSubTab('water')}
-                  className={'px-2.5 py-2 rounded-xl border text-left transition min-w-0 ' + (
+                  className={'px-3 py-2 rounded-xl border text-left transition ' + (
                     nutritionSubTab === 'water'
                       ? 'bg-sky-500/10 border-sky-500/35 text-sky-200'
                       : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
                   )}
                 >
-                  <span className="block text-[10px] text-zinc-400 truncate">Água hoje</span>
-                  <strong className="font-bold text-zinc-100 text-[11px] block truncate">
-                    {totalWaterMl} / {formatVolumeLabel(state.waterGoal)}
-                  </strong>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setNutritionSubTab('supplements')}
-                  className={'px-2.5 py-2 rounded-xl border text-left transition min-w-0 ' + (
-                    nutritionSubTab === 'supplements'
-                      ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
-                      : 'bg-zinc-950/70 border-zinc-800/70 text-zinc-400'
-                  )}
-                >
-                  <span className="block text-[10px] text-zinc-400 truncate">Suplementos</span>
-                  <strong className="font-bold text-zinc-100 text-[11px] block truncate">
-                    {activeSupplements.length === 0 ? '0 ativos' : `${takenActiveCount}/${activeSupplements.length} hoje`}
+                  <span className="block text-[10px] text-zinc-400">Água hoje</span>
+                  <strong className="font-bold text-zinc-100">
+                    {totalWaterMl} ml / {formatVolumeLabel(state.waterGoal)}
                   </strong>
                 </button>
               </div>
             </section>
 
-            {nutritionSubTab === 'supplements' ? (
-              <div className="space-y-4">
-                <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+            {/* Balão recolhível de Suplementação (padrão estilo Assinaturas) */}
+            <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
+                  </div>
+                  <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                    {supplementsList.length === 0
+                      ? 'Nenhum suplemento cadastrado'
+                      : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${takenActiveCount}/${activeSupplements.length} tomados hoje`}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSupplementsCard((prev) => {
+                      const next = !prev;
+                      if (!next) setShowNewSupplementForm(false);
+                      return next;
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 transition shrink-0"
+                >
+                  {showSupplementsCard ? 'Ocultar' : 'Expandir'}
+                </button>
+              </div>
+
+              {showSupplementsCard && (
+                <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
-                      </div>
-                      <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
-                        {supplementsList.length === 0
-                          ? 'Nenhum suplemento cadastrado'
-                          : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${takenActiveCount}/${activeSupplements.length} tomados hoje`}
-                      </span>
-                    </div>
+                    <span className="text-[11px] text-zinc-400">
+                      {activeSupplements.length > 0
+                        ? 'Toque no check para marcar a dose de hoje'
+                        : 'Escolha um template pronto ou crie o seu'}
+                    </span>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowSupplementsCard((prev) => {
-                          const next = !prev;
-                          if (!next) setShowNewSupplementForm(false);
-                          return next;
-                        });
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 transition shrink-0"
+                      onClick={() => setShowNewSupplementForm((prev) => !prev)}
+                      className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
+                        showNewSupplementForm
+                          ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
+                          : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
+                      )}
                     >
-                      {showSupplementsCard ? 'Ocultar' : 'Expandir'}
+                      {showNewSupplementForm && <X className="w-3.5 h-3.5" />}
+                      <span>{showNewSupplementForm ? 'Fechar' : 'Adicionar'}</span>
                     </button>
                   </div>
 
-                  {showSupplementsCard && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-zinc-400">
-                          {activeSupplements.length > 0
-                            ? 'Toque no check do item para marcar a dose de hoje'
-                            : 'Escolha um template pronto ou crie o seu'}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowNewSupplementForm((prev) => !prev)}
-                          className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
-                            showNewSupplementForm
-                              ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
-                              : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
-                          )}
-                        >
-                          {showNewSupplementForm && <X className="w-3.5 h-3.5" />}
-                          <span>{showNewSupplementForm ? 'Fechar' : 'Adicionar'}</span>
-                        </button>
+                  {showNewSupplementForm && (
+                    <form
+                      onSubmit={handleAddSupplement}
+                      className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        {SUPPLEMENT_CATEGORIES.map((cat) => {
+                          const activeCat = suppCategoryTab === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => {
+                                setSuppCategoryTab(cat);
+                                if (cat === 'Outro') {
+                                  setSuppPresetId('custom');
+                                  setSuppNameDraft('');
+                                  setSuppDoseDraft('');
+                                  setSuppTimeDraft('Diário');
+                                  setSuppColorDraft('#10B981');
+                                } else {
+                                  const firstInCat = SUPPLEMENT_PRESETS.find((p) => p.category === cat);
+                                  if (firstInCat) handleSelectSuppPreset(firstInCat);
+                                }
+                              }}
+                              className={'px-2 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
+                                activeCat
+                                  ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                                  : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                              )}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
                       </div>
 
-                      {showNewSupplementForm && (
-                        <form
-                          onSubmit={handleAddSupplement}
-                          className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
-                        >
-                          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                            {SUPPLEMENT_CATEGORIES.map((cat) => {
-                              const activeCat = suppCategoryTab === cat;
-                              return (
-                                <button
-                                  key={cat}
-                                  type="button"
-                                  onClick={() => {
-                                    setSuppCategoryTab(cat);
-                                    if (cat === 'Personalizada') {
-                                      setSuppPresetId('custom');
-                                      setSuppNameDraft('');
-                                      setSuppDoseDraft('');
-                                      setSuppTimeDraft('Diário');
-                                      setSuppColorDraft('#10B981');
-                                    } else {
-                                      const firstInCat = SUPPLEMENT_PRESETS.find((p) => p.category === cat);
-                                      if (firstInCat) handleSelectSuppPreset(firstInCat);
-                                    }
-                                  }}
-                                  className={'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
-                                    activeCat
-                                      ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                                  )}
-                                >
-                                  {cat}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {suppCategoryTab !== 'Personalizada' ? (
-                            <div className="grid grid-cols-2 gap-1.5">
-                              {SUPPLEMENT_PRESETS.filter((p) => p.category === suppCategoryTab).map((preset) => {
-                                const selected = suppPresetId === preset.id;
-                                return (
-                                  <button
-                                    key={preset.id}
-                                    type="button"
-                                    onClick={() => handleSelectSuppPreset(preset)}
-                                    className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
-                                      selected
-                                        ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
-                                        : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
-                                    )}
-                                  >
-                                    <SupplementBrandBadge
-                                      presetId={preset.id}
-                                      name={preset.name}
-                                      color={preset.color}
-                                      size="sm"
-                                    />
-                                    <span className="text-[11px] font-semibold truncate">{preset.name}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] text-zinc-400">Cor:</span>
-                              <div className="flex items-center gap-1.5">
-                                {SUPPLEMENT_CUSTOM_COLORS.map((hex) => (
-                                  <button
-                                    key={hex}
-                                    type="button"
-                                    onClick={() => setSuppColorDraft(hex)}
-                                    className={'w-5 h-5 rounded-full border-2 transition ' + (
-                                      suppColorDraft === hex ? 'border-white scale-110' : 'border-transparent opacity-75'
-                                    )}
-                                    style={{ backgroundColor: hex }}
-                                  />
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="grid grid-cols-12 gap-2">
-                            {suppCategoryTab === 'Personalizada' ? (
-                              <input
-                                type="text"
-                                value={suppNameDraft}
-                                maxLength={26}
-                                onChange={(e) => setSuppNameDraft(e.target.value.slice(0, 26))}
-                                placeholder="Suplemento"
-                                className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
-                                required
-                              />
-                            ) : (
-                              <div
-                                title="Nome do template"
-                                className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 truncate select-none flex items-center"
-                              >
-                                {suppNameDraft}
-                              </div>
-                            )}
-                            <input
-                              type="text"
-                              value={suppDoseDraft}
-                              maxLength={16}
-                              onChange={(e) => setSuppDoseDraft(e.target.value.slice(0, 16))}
-                              placeholder="Dose (ex: 5g)"
-                              className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                            />
-                            <input
-                              type="text"
-                              value={suppTimeDraft}
-                              maxLength={20}
-                              onChange={(e) => setSuppTimeDraft(e.target.value.slice(0, 20))}
-                              placeholder="Momento"
-                              className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
-                            />
-                          </div>
-
-                          <button
-                            type="submit"
-                            className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
-                          >
-                            Salvar suplemento
-                          </button>
-                        </form>
-                      )}
-
-                      {supplementsList.length > 0 && (
-                        <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
-                          {supplementsList.map((supp) => {
-                            const isActive = supp.active !== false;
-                            const isTakenToday = todayTakenSuppIds.includes(supp.id);
-                            const isEditingThis = editingSuppId === supp.id;
+                      {suppCategoryTab !== 'Outro' ? (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {SUPPLEMENT_PRESETS.filter((p) => p.category === suppCategoryTab).map((preset) => {
+                            const selected = suppPresetId === preset.id;
                             return (
-                              <div key={supp.id} className="px-3 py-2 space-y-2">
-                                <div
-                                  className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
-                                    isActive ? '' : 'opacity-55'
-                                  )}
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => isActive && handleToggleSupplementTakenToday(supp.id)}
-                                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
-                                  >
-                                    <SupplementBrandBadge
-                                      presetId={supp.presetId}
-                                      name={supp.name}
-                                      color={supp.color}
-                                      size="sm"
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                      <p className={'text-xs font-bold whitespace-nowrap truncate ' + (
-                                        isTakenToday && isActive ? 'text-emerald-300' : 'text-zinc-100'
-                                      )}>
-                                        {supp.name}
-                                      </p>
-                                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                        <span className="text-[11px] font-bold tabular-nums text-emerald-300/90">
-                                          {supp.dose || '1 dose'}
-                                        </span>
-                                        <span className="text-[10.5px] text-zinc-500">•</span>
-                                        <span className="text-[10.5px] text-zinc-400">
-                                          {supp.schedule || 'Diário'}
-                                        </span>
-                                        {!isActive && (
-                                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
-                                            Pausado
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </button>
-
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    {isActive && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleToggleSupplementTakenToday(supp.id)}
-                                        title={isTakenToday ? 'Desmarcar dose de hoje' : 'Marcar como tomado hoje'}
-                                        className={'p-1.5 rounded-lg border transition ' + (
-                                          isTakenToday
-                                            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                                            : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-emerald-300'
-                                        )}
-                                      >
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        isEditingThis
-                                          ? setEditingSuppId(null)
-                                          : handleStartEditSupplement(supp)
-                                      }
-                                      title="Editar dose e momento"
-                                      className={'p-1.5 rounded-lg border transition ' + (
-                                        isEditingThis
-                                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                          : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
-                                      )}
-                                    >
-                                      <Pencil className="w-3 h-3" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleSupplementActive(supp.id)}
-                                      title={isActive ? 'Pausar suplemento' : 'Reativar suplemento'}
-                                      className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
-                                    >
-                                      {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteSupplement(supp.id)}
-                                      title="Excluir suplemento"
-                                      className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {isEditingThis && (
-                                  <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                                    {supp.presetId === 'custom' && (
-                                      <input
-                                        type="text"
-                                        value={editSuppNameDraft}
-                                        maxLength={26}
-                                        onChange={(e) => setEditSuppNameDraft(e.target.value.slice(0, 26))}
-                                        placeholder="Nome do suplemento"
-                                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
-                                      />
-                                    )}
-                                    <div className="flex items-center gap-1.5">
-                                      <input
-                                        type="text"
-                                        value={editSuppDoseDraft}
-                                        maxLength={16}
-                                        onChange={(e) => setEditSuppDoseDraft(e.target.value.slice(0, 16))}
-                                        placeholder="Dose"
-                                        className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                      />
-                                      <input
-                                        type="text"
-                                        value={editSuppTimeDraft}
-                                        maxLength={20}
-                                        onChange={(e) => setEditSuppTimeDraft(e.target.value.slice(0, 20))}
-                                        placeholder="Momento"
-                                        className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSaveEditSupplement(supp.id)}
-                                        className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
-                                      >
-                                        Salvar
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setEditingSuppId(null)}
-                                        className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
-                                      >
-                                        <X className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => handleSelectSuppPreset(preset)}
+                                className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
+                                  selected
+                                    ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
+                                    : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
                                 )}
-                              </div>
+                              >
+                                <SupplementBrandBadge
+                                  presetId={preset.id}
+                                  name={preset.name}
+                                  color={preset.color}
+                                  size="sm"
+                                />
+                                <span className="text-[11px] font-semibold whitespace-nowrap truncate">{preset.name}</span>
+                              </button>
                             );
                           })}
                         </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-zinc-400">Cor:</span>
+                          <div className="flex items-center gap-1.5">
+                            {SUPPLEMENT_CUSTOM_COLORS.map((hex) => (
+                              <button
+                                key={hex}
+                                type="button"
+                                onClick={() => setSuppColorDraft(hex)}
+                                className={'w-5 h-5 rounded-full border-2 transition ' + (
+                                  suppColorDraft === hex ? 'border-white scale-110' : 'border-transparent opacity-75'
+                                )}
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
                       )}
+
+                      <div className="grid grid-cols-12 gap-1.5">
+                        {suppCategoryTab === 'Outro' ? (
+                          <input
+                            type="text"
+                            value={suppNameDraft}
+                            maxLength={24}
+                            onChange={(e) => setSuppNameDraft(e.target.value.slice(0, 24))}
+                            placeholder="Nome"
+                            className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                            required
+                          />
+                        ) : (
+                          <div
+                            title="Nome do template"
+                            className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 whitespace-nowrap truncate select-none flex items-center"
+                          >
+                            {suppNameDraft}
+                          </div>
+                        )}
+                        <input
+                          type="text"
+                          value={suppDoseDraft}
+                          maxLength={14}
+                          onChange={(e) => setSuppDoseDraft(e.target.value.slice(0, 14))}
+                          placeholder="Dose"
+                          className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                        />
+                        <input
+                          type="text"
+                          value={suppTimeDraft}
+                          maxLength={18}
+                          onChange={(e) => setSuppTimeDraft(e.target.value.slice(0, 18))}
+                          placeholder="Momento"
+                          className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
+                      >
+                        Salvar suplemento
+                      </button>
+                    </form>
+                  )}
+
+                  {supplementsList.length > 0 && (
+                    <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
+                      {supplementsList.map((supp) => {
+                        const isActive = supp.active !== false;
+                        const isTakenToday = todayTakenSuppIds.includes(supp.id);
+                        const isEditingThis = editingSuppId === supp.id;
+                        return (
+                          <div key={supp.id} className="px-3 py-2 space-y-2">
+                            <div
+                              className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
+                                isActive ? '' : 'opacity-55'
+                              )}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => isActive && handleToggleSupplementTakenToday(supp.id)}
+                                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                              >
+                                <SupplementBrandBadge
+                                  presetId={supp.presetId}
+                                  name={supp.name}
+                                  color={supp.color}
+                                  size="sm"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className={'text-xs font-bold whitespace-nowrap truncate ' + (
+                                    isTakenToday && isActive ? 'text-emerald-300' : 'text-zinc-100'
+                                  )}>
+                                    {supp.name}
+                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                    <span className="text-[11px] font-bold tabular-nums text-emerald-300/90">
+                                      {supp.dose || '1 dose'}
+                                    </span>
+                                    <span className="text-[10.5px] text-zinc-500">•</span>
+                                    <span className="text-[10.5px] text-zinc-400">
+                                      {supp.schedule || 'Diário'}
+                                    </span>
+                                    {!isActive && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
+                                        Pausado
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </button>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {isActive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleSupplementTakenToday(supp.id)}
+                                    title={isTakenToday ? 'Desmarcar dose de hoje' : 'Marcar como tomado hoje'}
+                                    className={'p-1.5 rounded-lg border transition ' + (
+                                      isTakenToday
+                                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                                        : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-emerald-300'
+                                    )}
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    isEditingThis
+                                      ? setEditingSuppId(null)
+                                      : handleStartEditSupplement(supp)
+                                  }
+                                  title="Editar dose e momento"
+                                  className={'p-1.5 rounded-lg border transition ' + (
+                                    isEditingThis
+                                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                      : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
+                                  )}
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSupplementActive(supp.id)}
+                                  title={isActive ? 'Pausar suplemento' : 'Reativar suplemento'}
+                                  className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
+                                >
+                                  {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSupplement(supp.id)}
+                                  title="Excluir suplemento"
+                                  className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {isEditingThis && (
+                              <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                                {supp.presetId === 'custom' && (
+                                  <input
+                                    type="text"
+                                    value={editSuppNameDraft}
+                                    maxLength={24}
+                                    onChange={(e) => setEditSuppNameDraft(e.target.value.slice(0, 24))}
+                                    placeholder="Nome"
+                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                )}
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    value={editSuppDoseDraft}
+                                    maxLength={14}
+                                    onChange={(e) => setEditSuppDoseDraft(e.target.value.slice(0, 14))}
+                                    placeholder="Dose"
+                                    className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editSuppTimeDraft}
+                                    maxLength={18}
+                                    onChange={(e) => setEditSuppTimeDraft(e.target.value.slice(0, 18))}
+                                    placeholder="Momento"
+                                    className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveEditSupplement(supp.id)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
+                                  >
+                                    Salvar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingSuppId(null)}
+                                    className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
-                </section>
-              </div>
-            ) : nutritionSubTab === 'calories' ? (
+                </div>
+              )}
+            </section>
+
+            {nutritionSubTab === 'calories' ? (
               <div className="space-y-5">
 <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
