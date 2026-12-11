@@ -375,15 +375,42 @@ export default function NutritionTab({ ctx }) {
                 });
               };
 
-              const handleStartFast = () => {
-                const nowTs = Date.now();
-                const endTs = nowTs + fastHours * 3600000;
-                setFastingNowMs(nowTs);
+              const latestMealEntry = todayCalorieLogs.length > 0 ? todayCalorieLogs[0] : null;
+              const parseTodayTimeToMs = (timeStr) => {
+                const m = String(timeStr || '').match(/^(\d{1,2}):(\d{2})$/);
+                if (!m) return null;
+                const d = new Date();
+                d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+                let ts = d.getTime();
+                if (ts > Date.now() + 60000) ts -= 86400000;
+                return ts;
+              };
+              const lastMealStartTs = latestMealEntry
+                ? Number(latestMealEntry.loggedAtTs) || parseTodayTimeToMs(latestMealEntry.time)
+                : null;
+              const lastMealAgoMs =
+                !isFastingActive && lastMealStartTs && lastMealStartTs <= fastingNowMs
+                  ? Math.max(0, fastingNowMs - lastMealStartTs)
+                  : null;
+              const lastMealAgoLabel =
+                lastMealAgoMs !== null
+                  ? `${String(Math.floor(lastMealAgoMs / 3600000)).padStart(2, '0')}h ${String(
+                      Math.floor((lastMealAgoMs % 3600000) / 60000)
+                    ).padStart(2, '0')}m`
+                  : '';
+
+              const handleStartFast = (customStartTs = null) => {
+                const baseTs = Number.isFinite(Number(customStartTs)) && Number(customStartTs) > 0
+                  ? Math.min(Date.now(), Number(customStartTs))
+                  : Date.now();
+                const endTs = baseTs + fastHours * 3600000;
+                setFastingNowMs(Date.now());
                 updateFastingState({
                   enabled: true,
                   isFasting: true,
-                  startedAt: nowTs,
-                  targetEndAt: endTs
+                  startedAt: baseTs,
+                  targetEndAt: endTs,
+                  lastMealWhileFasting: null
                 });
                 triggerToast(`Jejum ${fastHours}:${eatHours} iniciado`);
               };
@@ -827,13 +854,30 @@ export default function NutritionTab({ ctx }) {
                               Protocolo <strong className="text-zinc-200">{fastHours}h</strong> de jejum por{' '}
                               <strong className="text-zinc-200">{eatHours}h</strong> de alimentação. Água e bebidas sem calorias continuam liberadas normalmente.
                             </p>
+                            {latestMealEntry && lastMealStartTs && (
+                              <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800/80 flex items-center justify-between gap-2 text-[11px]">
+                                <span className="text-zinc-400 truncate">
+                                  Última refeição: <strong className="text-zinc-200 tabular-nums">{latestMealEntry.time}</strong>
+                                  {lastMealAgoLabel ? ` • há ${lastMealAgoLabel}` : ''}
+                                </span>
+                              </div>
+                            )}
                             <button
                               type="button"
-                              onClick={handleStartFast}
+                              onClick={() => handleStartFast()}
                               className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition"
                             >
                               Iniciar jejum ({fastHours}h)
                             </button>
+                            {latestMealEntry && lastMealStartTs && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartFast(lastMealStartTs)}
+                                className="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/35 text-emerald-300 font-bold text-xs transition tabular-nums"
+                              >
+                                Iniciar desde última refeição ({latestMealEntry.time})
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1950,31 +1994,80 @@ export default function NutritionTab({ ctx }) {
                 </span>
               </div>
 
+              {isFastingActive &&
+                jf.lastMealWhileFasting &&
+                !jf.lastMealWhileFasting.dismissed && (
+                  <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-2">
+                    <div className="text-[11px] text-amber-200 leading-snug">
+                      Refeição registrada durante o jejum (
+                      <strong className="tabular-nums">{jf.lastMealWhileFasting.time}</strong>). Deseja encerrar o jejum para abrir a janela alimentar?
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateFastingState({
+                            isFasting: false,
+                            startedAt: null,
+                            targetEndAt: null,
+                            lastMealWhileFasting: null
+                          });
+                          triggerToast('Jejum encerrado • Janela alimentar aberta');
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] transition"
+                      >
+                        Encerrar jejum
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateFastingState({
+                            lastMealWhileFasting: {
+                              ...jf.lastMealWhileFasting,
+                              dismissed: true
+                            }
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold text-[11px] transition"
+                      >
+                        Manter jejum
+                      </button>
+                    </div>
+                  </div>
+                )}
+
               {todayCalorieLogs.length > 0 ? (
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {todayCalorieLogs.map((log) => (
                     <div
                       key={log.id}
-                      className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between"
+                      className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span
                           className="w-3 h-3 rounded-full shrink-0"
                           style={{ backgroundColor: log.color }}
                         />
-                        <MealIcon iconId={log.icon} className="w-4 h-4" color={log.color} />
-                        <div>
-                          <span className="text-xs font-semibold text-zinc-100 block">
+                        <MealIcon iconId={log.icon} className="w-4 h-4 shrink-0" color={log.color} />
+                        <div className="min-w-0">
+                          <span className="text-xs font-semibold text-zinc-100 block truncate">
                             {log.name} • {formatKcalLabel(log.kcal)}
                           </span>
-                          <span className="text-[10px] text-zinc-500 tabular-nums">{log.time}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <span className="text-[10px] text-zinc-500 tabular-nums">{log.time}</span>
+                            {log.duringFasting && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 tabular-nums">
+                                Em jejum{log.fastElapsedLabel ? ` • ${log.fastElapsedLabel}` : ''}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => removeCalorieLog(log.id)}
-                        className="text-zinc-600 hover:text-rose-400 p-1"
+                        className="text-zinc-600 hover:text-rose-400 p-1 shrink-0"
                         title="Remover registro"
                       >
                         <Trash2 className="w-4 h-4" />
