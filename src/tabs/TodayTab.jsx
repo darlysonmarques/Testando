@@ -8,11 +8,18 @@ import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '.
 import { randSuffix } from '../ids.js';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
+import { buildGlobalTimelineEvents, TIMELINE_CATEGORIES } from '../utils/globalTimeline.js';
 
 export default function TodayTab({ ctx }) {
-  const { CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
+  const { CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent  handleOpenTimelineTarget } = ctx;
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
+  const [showTodayTimelineCard, setShowTodayTimelineCard] = useState(false);
+  const [tlCategory, setTlCategory] = useState('all');
+  const [tlQuery, setTlQuery] = useState('');
+  const [tlRangeMode, setTlRangeMode] = useState('day'); // 'day' | '7d' | '30d'
+  const [tlSelectedDate, setTlSelectedDate] = useState(() => getTodayKey());
+  const [tlExpandedId, setTlExpandedId] = useState(null);
 
   useCollapseOnBackground(() => {
     setShowWeeklySummaryCard(false);
@@ -303,6 +310,86 @@ export default function TodayTab({ ctx }) {
               open={showWeeklySummaryCard}
               onToggle={() => setShowWeeklySummaryCard((prevOpen) => !prevOpen)}
             />
+
+            {/* Linha do Tempo Global — card compacto na aba Hoje */}
+            <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-zinc-100 truncate">Linha do Tempo Global</h3>
+                  <span className="text-[11px] text-zinc-400 block truncate">
+                    {todayRecentEvents.length > 0
+                      ? `${todayRecentEvents.length} registro(s) recente(s) hoje`
+                      : 'Sem acontecimentos registrados hoje'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowTodayTimelineCard((prev) => !prev)}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition"
+                  >
+                    {showTodayTimelineCard ? 'Ocultar' : 'Recentes'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDiaryPanel(true);
+                      setDiarySubTab('timeline');
+                      setTlSelectedDate(getTodayKey());
+                      if (typeof handleOpenTimelineTarget === 'function') {
+                        handleOpenTimelineTarget({ tab: 'today', scrollTarget: 'section-diary' });
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold text-sky-300 transition"
+                  >
+                    Histórico completo
+                  </button>
+                </div>
+              </div>
+
+              {showTodayTimelineCard && (
+                <div className="pt-2.5 border-t border-zinc-800/80 space-y-2">
+                  {todayRecentEvents.length === 0 ? (
+                    <p className="text-xs text-zinc-400 py-1">
+                      Nenhum acontecimento registrado na data de hoje ainda.
+                    </p>
+                  ) : (
+                    todayRecentEvents.map((ev) => (
+                      <div
+                        key={'today_tl_' + ev.id}
+                        className="p-2.5 rounded-2xl bg-zinc-950/85 border border-zinc-800 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-bold text-emerald-400 tabular-nums">
+                              {ev.timeLabel || 'Dia'}
+                            </span>
+                            <span className="text-[10px] font-semibold text-sky-300">
+                              {ev.categoryLabel}
+                            </span>
+                          </div>
+                          <p className="text-xs font-bold text-zinc-100 truncate">{ev.title}</p>
+                          {ev.subtitle && (
+                            <p className="text-[11px] text-zinc-400 truncate">{ev.subtitle}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof handleOpenTimelineTarget === 'function') {
+                              handleOpenTimelineTarget(ev.target);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-100 shrink-0 transition"
+                        >
+                          Abrir
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </section>
 
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
             {(() => {
@@ -2229,6 +2316,33 @@ export default function TodayTab({ ctx }) {
                 return Number(b.sortTs || 0) - Number(a.sortTs || 0);
               });
 
+              const globalTimelineAll = buildGlobalTimelineEvents(state);
+              const activeDaySet = new Set(globalTimelineAll.map((ev) => ev.dateKey));
+              const tlSearchNorm = String(tlQuery || '').trim().toLowerCase();
+              const tlRangeFiltered = globalTimelineAll.filter((ev) => {
+                if (tlCategory !== 'all' && ev.category !== tlCategory) return false;
+                if (tlSearchNorm && !ev.searchText.includes(tlSearchNorm)) return false;
+                if (tlRangeMode === 'day') {
+                  return ev.dateKey === tlSelectedDate;
+                }
+                const daysWindow = tlRangeMode === '30d' ? 30 : 7;
+                const refNow = new Date();
+                const minD = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate() - (daysWindow - 1));
+                const minKey = getTodayKey(minD);
+                const maxKey = getTodayKey(refNow);
+                return ev.dateKey >= minKey && ev.dateKey <= maxKey;
+              });
+              const tlGroupedByDay = Object.entries(
+                tlRangeFiltered.reduce((acc, ev) => {
+                  if (!acc[ev.dateKey]) acc[ev.dateKey] = [];
+                  acc[ev.dateKey].push(ev);
+                  return acc;
+                }, {})
+              );
+              const todayRecentEvents = globalTimelineAll
+                .filter((ev) => ev.dateKey === getTodayKey())
+                .slice(0, 4);
+
               // Retrospective stats
               const nowObj = new Date();
               const todayStr = getTodayKey(nowObj);
@@ -2758,75 +2872,172 @@ export default function TodayTab({ ctx }) {
                       )}
 
                       {diarySubTab === 'timeline' && (
-                        <div className="space-y-2 pl-2 border-l-2 border-amber-500/35">
-                          {unifiedTimeline.length === 0 ? (
-                            <p className="text-xs text-zinc-500 py-3 pl-2">
-                              Sua linha do tempo aparecerá aqui conforme você registrar dias, fotos, marcos e treinos.
-                            </p>
-                          ) : (
-                            unifiedTimeline.slice(0, 25).map((item) => (
-                              <div
-                                key={item.id}
-                                className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-1"
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+                              <div>
+                                <span className="text-[10px] text-zinc-400 block">Data selecionada</span>
+                                <span className="text-xs font-bold text-zinc-100 tabular-nums">
+                                  {formatDatePt(tlSelectedDate)}
+                                  {activeDaySet.has(tlSelectedDate) ? ' • Com registros' : ''}
+                                </span>
+                              </div>
+                              <input
+                                type="date"
+                                value={tlSelectedDate}
+                                onChange={(e) => {
+                                  if (e.target.value) setTlSelectedDate(e.target.value);
+                                }}
+                                className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-1 bg-zinc-950/90 border border-zinc-800 rounded-2xl p-1">
+                              {[
+                                { id: 'day', label: 'Dia' },
+                                { id: '7d', label: '7 dias' },
+                                { id: '30d', label: '30 dias' }
+                              ].map((rm) => (
+                                <button
+                                  key={'tl_rm_' + rm.id}
+                                  type="button"
+                                  onClick={() => setTlRangeMode(rm.id)}
+                                  className={
+                                    'py-1.5 px-2 rounded-xl text-[11px] font-bold transition ' +
+                                    (tlRangeMode === rm.id
+                                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                      : 'text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  {rm.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <input
+                            type="text"
+                            value={tlQuery}
+                            onChange={(e) => setTlQuery(e.target.value)}
+                            placeholder="Buscar acontecimento, treino, refeição, tarefa..."
+                            className="w-full bg-zinc-950/90 border border-zinc-800 rounded-2xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-sky-500/50"
+                          />
+
+                          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                            {TIMELINE_CATEGORIES.map((cat) => (
+                              <button
+                                key={'tl_cat_' + cat.id}
+                                type="button"
+                                onClick={() => setTlCategory(cat.id)}
+                                className={
+                                  'px-2.5 py-1 rounded-xl text-[11px] font-semibold whitespace-nowrap border transition ' +
+                                  (tlCategory === cat.id
+                                    ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                                    : 'bg-zinc-950/80 text-zinc-400 border-zinc-800 hover:text-zinc-200')
+                                }
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                                    {item.badge}
-                                  </span>
-                                  <span className="text-[10px] text-zinc-400 tabular-nums">
-                                    {formatDatePt(item.dateKey)}
-                                  </span>
-                                </div>
-                                <p className="text-xs font-bold text-zinc-100">{item.title}</p>
-                                {item.text && (
-                                  <p className="text-[11px] text-zinc-400 line-clamp-2">{item.text}</p>
-                                )}
-                                {Array.isArray(item.audioAttachments) && item.audioAttachments.length > 0 && (
-                                  <div className="space-y-1 mt-1">
-                                    {item.audioAttachments.map((att, aIdx) => {
-                                      const tlPlayKey = 'diary_tl_' + item.id + '_' + aIdx;
+                                {cat.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {tlGroupedByDay.length === 0 ? (
+                            <div className="p-4 rounded-2xl bg-zinc-950/80 border border-zinc-800 text-center space-y-1">
+                              <p className="text-xs font-semibold text-zinc-300">
+                                Nenhum acontecimento encontrado
+                              </p>
+                              <p className="text-[11px] text-zinc-500">
+                                Ajuste a data, o período, a categoria ou o termo de busca.
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              {tlGroupedByDay.map(([dk, dayEvents]) => (
+                                <div key={'tl_day_' + dk} className="space-y-1.5">
+                                  <div className="flex items-center justify-between px-1">
+                                    <span className="text-[11px] font-extrabold text-emerald-400 tabular-nums">
+                                      {formatDatePt(dk)}
+                                    </span>
+                                    <span className="text-[10px] text-zinc-400 tabular-nums">
+                                      {dayEvents.length} {dayEvents.length === 1 ? 'evento' : 'eventos'}
+                                    </span>
+                                  </div>
+                                  <div className="space-y-1.5 pl-2 border-l-2 border-zinc-800">
+                                    {dayEvents.map((ev) => {
+                                      const isExpanded = tlExpandedId === ev.id;
                                       return (
                                         <div
-                                          key={tlPlayKey}
-                                          className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2"
+                                          key={ev.id}
+                                          className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-1.5"
                                         >
-                                          <div className="flex items-center gap-1.5 min-w-0">
-                                            <Mic className="w-3 h-3 text-rose-400 shrink-0" />
-                                            <span className="text-[11px] font-bold text-zinc-200 truncate">
-                                              {att.title || 'Áudio'}
-                                            </span>
-                                            <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
-                                              ({formatDurationMMSS(att.durationSec)})
-                                            </span>
+                                          <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                              {ev.timeLabel && (
+                                                <span className="text-[10px] font-bold text-sky-300 tabular-nums shrink-0">
+                                                  {ev.timeLabel}
+                                                </span>
+                                              )}
+                                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 truncate">
+                                                {ev.badge}
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <button
+                                                type="button"
+                                                onClick={() => setTlExpandedId(isExpanded ? null : ev.id)}
+                                                className="px-2 py-0.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-300 transition"
+                                              >
+                                                {isExpanded ? 'Menos' : 'Detalhes'}
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  if (typeof handleOpenTimelineTarget === 'function') {
+                                                    handleOpenTimelineTarget(ev.target);
+                                                  }
+                                                }}
+                                                className="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10px] font-semibold text-emerald-300 transition"
+                                              >
+                                                Origem
+                                              </button>
+                                            </div>
                                           </div>
-                                          <button
-                                            type="button"
-                                            onClick={() => handlePlayDiaryAudio(att, tlPlayKey)}
-                                            className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 shrink-0"
-                                          >
-                                            {playingRecId === tlPlayKey ? 'Pausar' : 'Ouvir'}
-                                          </button>
+
+                                          <p className="text-xs font-bold text-zinc-100">{ev.title}</p>
+                                          {ev.subtitle && (
+                                            <p className="text-[11px] text-zinc-400">{ev.subtitle}</p>
+                                          )}
+
+                                          {isExpanded && ev.details && ev.details.length > 0 && (
+                                            <div className="pt-1.5 mt-1 border-t border-zinc-800/80 space-y-1">
+                                              {ev.details.map((det, dIdx) => (
+                                                <p key={ev.id + '_det_' + dIdx} className="text-[11px] text-zinc-300">
+                                                  {det}
+                                                </p>
+                                              ))}
+                                            </div>
+                                          )}
+
+                                          {ev.photoDataUrl && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setDiaryPhotoViewerSrc(ev.photoDataUrl)}
+                                              className="block w-full rounded-xl overflow-hidden border border-zinc-800 mt-1"
+                                            >
+                                              <img
+                                                src={ev.photoDataUrl}
+                                                alt={ev.title}
+                                                className="w-full max-h-32 object-cover"
+                                              />
+                                            </button>
+                                          )}
                                         </div>
                                       );
                                     })}
                                   </div>
-                                )}
-
-                                {item.photoDataUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDiaryPhotoViewerSrc(item.photoDataUrl)}
-                                    className="block w-full rounded-xl overflow-hidden border border-zinc-800 mt-1"
-                                  >
-                                    <img
-                                      src={item.photoDataUrl}
-                                      alt={item.title}
-                                      className="w-full max-h-32 object-cover"
-                                    />
-                                  </button>
-                                )}
-                              </div>
-                            ))
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
                       )}
