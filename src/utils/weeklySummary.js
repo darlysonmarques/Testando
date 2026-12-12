@@ -62,6 +62,7 @@ const summarizePeriod = (state, dateKeys) => {
   let strengthSessions = 0;
   let cardioSessions = 0;
   let strengthVolumeKg = 0;
+  let cardioMinutes = 0;
 
   workoutLogs.forEach((w) => {
     const dk = extractDateKeyFromWorkoutLog(w);
@@ -75,6 +76,7 @@ const summarizePeriod = (state, dateKeys) => {
     const dk = extractDateKeyFromCardioLog(c);
     if (dk && keySet.has(dk)) {
       cardioSessions += 1;
+      cardioMinutes += Math.max(0, Number(c.durationMin) || 0);
     }
   });
 
@@ -102,19 +104,31 @@ const summarizePeriod = (state, dateKeys) => {
     if (mins > 0) sleepHoursVals.push(mins / 60);
   });
 
-  // Weight delta within period (last recorded kg minus first recorded kg in period)
-  const periodWeights = weightLog
-    .filter((entry) => entry && typeof entry.dateKey === 'string' && keySet.has(entry.dateKey))
-    .map((entry) => ({
-      dateKey: entry.dateKey,
-      kg: Number(entry.kg ?? entry.weight)
-    }))
-    .filter((entry) => Number.isFinite(entry.kg) && entry.kg > 0)
+  // Variação de peso: último registro do período menos o ponto de partida.
+  // O histórico de peso grava a data em `date` (aceita `dateKey` de versões antigas).
+  // O ponto de partida é o último registro ANTES do período (até 14 dias atrás), para que
+  // uma única pesagem na semana já mostre a variação; sem isso, usa o primeiro do período.
+  const weightKey = (entry) => (typeof entry?.date === 'string' ? entry.date : entry?.dateKey);
+  const weightEntries = weightLog
+    .map((entry) => ({ dateKey: weightKey(entry), kg: Number(entry?.kg ?? entry?.weight) }))
+    .filter((entry) => typeof entry.dateKey === 'string' && Number.isFinite(entry.kg) && entry.kg > 0)
     .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
+  const firstKey = dateKeys[0];
+  const periodWeights = weightEntries.filter((entry) => keySet.has(entry.dateKey));
+  let baselineKg = null;
+  if (periodWeights.length > 0) {
+    const before = weightEntries.filter((entry) => entry.dateKey < firstKey);
+    const lastBefore = before[before.length - 1];
+    const startDate = parseLocalDateKey(firstKey);
+    const beforeDate = lastBefore ? parseLocalDateKey(lastBefore.dateKey) : null;
+    const gapDays = startDate && beforeDate ? Math.round((startDate - beforeDate) / 86400000) : Infinity;
+    baselineKg = lastBefore && gapDays <= 14 ? lastBefore.kg : periodWeights[0].kg;
+  }
+  const lastKg = periodWeights.length ? periodWeights[periodWeights.length - 1].kg : null;
   const weightDeltaKg =
-    periodWeights.length >= 2
-      ? Math.round((periodWeights[periodWeights.length - 1].kg - periodWeights[0].kg) * 10) / 10
+    lastKg !== null && baselineKg !== null && (periodWeights.length >= 2 || baselineKg !== lastKg)
+      ? Math.round((lastKg - baselineKg) * 10) / 10
       : null;
 
   return {
@@ -122,6 +136,11 @@ const summarizePeriod = (state, dateKeys) => {
     strengthSessions,
     cardioSessions,
     strengthVolumeKg: Math.round(strengthVolumeKg),
+    cardioMinutes: Math.round(cardioMinutes),
+    daysWithCalories: calorieVals.length,
+    daysWithWater: waterVals.length,
+    daysWithSteps: stepVals.length,
+    daysWithSleep: sleepHoursVals.length,
     avgCalories: averageOfNumbers(calorieVals),
     avgWaterMl: averageOfNumbers(waterVals),
     avgSteps: averageOfNumbers(stepVals),
