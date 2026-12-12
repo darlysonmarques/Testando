@@ -9,12 +9,14 @@ import { randSuffix } from '../ids.js';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
+import GlobalTimelineFullView from '../components/GlobalTimelineFullView.jsx';
 
 export default function TodayTab({ ctx }) {
   const { CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
   const [showGlobalTimelineCard, setShowGlobalTimelineCard] = useState(false);
+  const [timelineSelectedDateKey, setTimelineSelectedDateKey] = useState(() => getTodayKey());
 
   useCollapseOnBackground(() => {
     setShowWeeklySummaryCard(false);
@@ -313,9 +315,15 @@ export default function TodayTab({ ctx }) {
               open={showGlobalTimelineCard}
               onToggle={() => setShowGlobalTimelineCard((prevOpen) => !prevOpen)}
               onOpenFullTimeline={() => {
-                if (typeof setDiarySubTab === 'function') setDiarySubTab('today');
+                setTimelineSelectedDateKey(getTodayKey());
+                if (typeof setDiarySubTab === 'function') setDiarySubTab('timeline');
                 if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
                 if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
+                setTimeout(() => {
+                  try {
+                    document.getElementById('section-diary')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  } catch {}
+                }, 90);
               }}
               onNavigateEvent={(ev) => {
                 if (!ev) return;
@@ -2795,77 +2803,24 @@ export default function TodayTab({ ctx }) {
                       )}
 
                       {diarySubTab === 'timeline' && (
-                        <div className="space-y-2 pl-2 border-l-2 border-amber-500/35">
-                          {unifiedTimeline.length === 0 ? (
-                            <p className="text-xs text-zinc-500 py-3 pl-2">
-                              Sua linha do tempo aparecerá aqui conforme você registrar dias, fotos, marcos e treinos.
-                            </p>
-                          ) : (
-                            unifiedTimeline.slice(0, 25).map((item) => (
-                              <div
-                                key={item.id}
-                                className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-1"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                                    {item.badge}
-                                  </span>
-                                  <span className="text-[10px] text-zinc-400 tabular-nums">
-                                    {formatDatePt(item.dateKey)}
-                                  </span>
-                                </div>
-                                <p className="text-xs font-bold text-zinc-100">{item.title}</p>
-                                {item.text && (
-                                  <p className="text-[11px] text-zinc-400 line-clamp-2">{item.text}</p>
-                                )}
-                                {Array.isArray(item.audioAttachments) && item.audioAttachments.length > 0 && (
-                                  <div className="space-y-1 mt-1">
-                                    {item.audioAttachments.map((att, aIdx) => {
-                                      const tlPlayKey = 'diary_tl_' + item.id + '_' + aIdx;
-                                      return (
-                                        <div
-                                          key={tlPlayKey}
-                                          className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2"
-                                        >
-                                          <div className="flex items-center gap-1.5 min-w-0">
-                                            <Mic className="w-3 h-3 text-rose-400 shrink-0" />
-                                            <span className="text-[11px] font-bold text-zinc-200 truncate">
-                                              {att.title || 'Áudio'}
-                                            </span>
-                                            <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
-                                              ({formatDurationMMSS(att.durationSec)})
-                                            </span>
-                                          </div>
-                                          <button
-                                            type="button"
-                                            onClick={() => handlePlayDiaryAudio(att, tlPlayKey)}
-                                            className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 shrink-0"
-                                          >
-                                            {playingRecId === tlPlayKey ? 'Pausar' : 'Ouvir'}
-                                          </button>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-
-                                {item.photoDataUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDiaryPhotoViewerSrc(item.photoDataUrl)}
-                                    className="block w-full rounded-xl overflow-hidden border border-zinc-800 mt-1"
-                                  >
-                                    <img
-                                      src={item.photoDataUrl}
-                                      alt={item.title}
-                                      className="w-full max-h-32 object-cover"
-                                    />
-                                  </button>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
+                        <GlobalTimelineFullView
+                          state={state}
+                          selectedDateKey={timelineSelectedDateKey}
+                          onSelectDateKey={setTimelineSelectedDateKey}
+                          onPlayDiaryAudio={handlePlayDiaryAudio}
+                          playingRecId={playingRecId}
+                          onOpenPhoto={(src) => setDiaryPhotoViewerSrc(src)}
+                          formatDurationMMSS={formatDurationMMSS}
+                          onNavigateEvent={(ev) => {
+                            if (!ev) return;
+                            const payload = ev.nav || ev;
+                            if (typeof handleOpenGlobalSearchResult === 'function') {
+                              handleOpenGlobalSearchResult(payload);
+                              return;
+                            }
+                            if (payload.targetTab && typeof setActiveTab === 'function') setActiveTab(payload.targetTab);
+                          }}
+                        />
                       )}
 
                       {diarySubTab === 'retrospective' && (
