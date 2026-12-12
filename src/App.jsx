@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { buildOccurrenceId, findMatchingFinanceEntry } from './utils/subscriptions.js';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { logSoft } from './log.js';
@@ -743,6 +744,94 @@ export default function App() {
       ...prev,
       subscriptionsIncludeInMonth: !prev.subscriptionsIncludeInMonth
     }));
+  };
+
+  const handleMarkSubscriptionPaid = (subId, periodKey, dueDate, linkFinanceEntry = true) => {
+    const cleanPeriod = String(periodKey || '').trim();
+    const occId = buildOccurrenceId(subId, cleanPeriod);
+    if (!subId || !cleanPeriod || !occId) return;
+
+    const todayStr = getTodayKey();
+    const isValidIso = typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dueDate);
+    const entryDate = isValidIso ? dueDate : `${cleanPeriod}-01`;
+
+    setState((prev) => {
+      const subs = Array.isArray(prev.subscriptions) ? prev.subscriptions : [];
+      const sub = subs.find((s) => s.id === subId);
+      if (!sub) return prev;
+
+      const amt = Math.max(0, Number(sub.amount) || 0);
+      const prevPayments =
+        prev.subscriptionPayments && typeof prev.subscriptionPayments === 'object'
+          ? prev.subscriptionPayments
+          : {};
+      const alreadyPaid = Boolean(prevPayments[occId]?.paid);
+
+      const nextPayments = {
+        ...prevPayments,
+        [occId]: alreadyPaid
+          ? { paid: false, periodKey: cleanPeriod, subscriptionId: subId, updatedAt: todayStr }
+          : {
+              paid: true,
+              periodKey: cleanPeriod,
+              subscriptionId: subId,
+              dueDate: entryDate,
+              paidDate: todayStr,
+              amount: amt
+            }
+      };
+
+      const fin = prev.finances && typeof prev.finances === 'object'
+        ? prev.finances
+        : { totalBalance: 0, entries: [] };
+      const entries = Array.isArray(fin.entries) ? fin.entries : [];
+
+      let nextEntries = entries;
+      if (!alreadyPaid && linkFinanceEntry && amt > 0) {
+        const existing = findMatchingFinanceEntry(entries, sub, occId, cleanPeriod);
+        if (existing) {
+          nextEntries = entries.map((it) =>
+            it.id === existing.id
+              ? {
+                  ...it,
+                  paid: true,
+                  subscriptionId: it.subscriptionId || subId,
+                  occurrenceId: it.occurrenceId || occId
+                }
+              : it
+          );
+        } else {
+          const newEntry = {
+            id: 'fin_sub_' + occId.replace(/[^a-zA-Z0-9_-]/g, '_'),
+            kind: 'expense',
+            title: sub.name,
+            amount: amt,
+            date: entryDate,
+            dueDate: entryDate,
+            monthKey: cleanPeriod,
+            expenseType: 'assinaturas',
+            priority: 'medium',
+            paid: true,
+            subscriptionId: subId,
+            occurrenceId: occId
+          };
+          nextEntries = [newEntry, ...entries];
+        }
+      } else if (alreadyPaid) {
+        nextEntries = entries.map((it) =>
+          it.occurrenceId === occId ? { ...it, paid: false } : it
+        );
+      }
+
+      return {
+        ...prev,
+        subscriptionPayments: nextPayments,
+        finances: {
+          ...fin,
+          entries: nextEntries
+        }
+      };
+    });
   };
 
   const [themeMode, setThemeMode] = useState(() => {
@@ -15659,7 +15748,8 @@ const TIMER_DONE_NOTIF_ID = 9203;
 
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && <TodayTab ctx={{
-            handleOpenGlobalSearchResult, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, selfCareCategoryFilter, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSelfCareManager, showSelfCarePanel, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent }} />}
+            handleOpenGlobalSearchResult, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
+      handleMarkSubscriptionPaid, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, selfCareCategoryFilter, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSelfCareManager, showSelfCarePanel, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent }} />}
 
         {activeTab === 'nutrition' && <NutritionTab ctx={{ addCustomReminderTime, adjustMealPresetDirect, adjustPresetAmountDirect, baseCalorieGoalSafe, bmi, bmiGuidance, calcKcalFromGrams, calorieGoalSafe, caloriePercent, calorieRingSegments, consumeCalories, consumeDrink, createCustomDrinkPreset, createCustomMealPreset, customDrinkColor, customDrinkIcon, customDrinkMlDraft, customDrinkName, customIntervalDraft, customMealColor, customMealGramsDraft, customMealIcon, customMealInputMode, customMealKcal100Draft, customMealKcalDraft, customMealName, deleteMealPreset, deletePreset, editMealColor, editMealIcon, editMealKcalDraft, editMealName, editPresetColor, editPresetIcon, editPresetMlDraft, editPresetName, editingMealPresetId, editingPresetId, fastingCardRef, fastingCustomHoursDraft, fastingNowMs, formatFinishClock, handleQuickFoodSubmit, lastDrinkColor, lastMealColor, newReminderTime, nutritionSubTab, onlyFavoriteMeals, onlyFavorites, quickFoodGramsDraft, quickFoodKcal100Draft, quickFoodKcalDraft, quickFoodMode, quickFoodName, reminderSummaryText, removeCalorieLog, removeCustomReminderTime, removeWaterLog, renderPhaseTargetsAndActivityBlock, ringCircumference, ringRadius, ringSegments, sanitizeIntMax, saveCustomIntervalDraft, saveEditedMealPreset, saveEditedPreset, setCustomDrinkColor, setCustomDrinkIcon, setCustomDrinkMlDraft, setCustomDrinkName, setCustomIntervalDraft, setCustomMealColor, setCustomMealGramsDraft, setCustomMealIcon, setCustomMealInputMode, setCustomMealKcal100Draft, setCustomMealKcalDraft, setCustomMealName, setEditMealColor, setEditMealIcon, setEditMealKcalDraft, setEditMealName, setEditPresetColor, setEditPresetIcon, setEditPresetMlDraft, setEditPresetName, setEditingMealPresetId, setEditingPresetId, setFastingCustomHoursDraft, setFastingNowMs, setFoodSearchOpen, setNewReminderTime, setNutritionSubTab, setOnlyFavoriteMeals, setOnlyFavorites, setQuickFoodGramsDraft, setQuickFoodKcal100Draft, setQuickFoodKcalDraft, setQuickFoodMode, setQuickFoodName, setShowCustomDrinkForm, setShowCustomMealForm, setShowFastingPanel, setShowReminderConfig, setState, showCustomDrinkForm, showCustomMealForm, showFastingPanel, showReminderConfig, startEditingMealPreset, startEditingPreset, state, todayCalorieLogs, todayCardioBurnKcal, todayLogs, todayStepsBonusKcal, toggleFavoriteMealPreset, toggleFavoritePreset, totalCaloriesToday, totalWaterMl, triggerHaptic, triggerToast, visibleMealPresets, visiblePresets, waterPercent }} />}
 
