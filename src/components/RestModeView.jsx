@@ -1,11 +1,11 @@
 import {
   AlarmClock,
-  Moon,
   Volume2,
   Sparkles,
   BellOff,
   CheckCircle2,
-  ShieldCheck
+  ShieldCheck,
+  ChevronDown
 } from 'lucide-react';
 
 const AMBIENT_SOUND_CHOICES = [
@@ -17,6 +17,7 @@ const AMBIENT_SOUND_CHOICES = [
 ];
 
 const AUTO_STOP_PRESETS = [15, 30, 45, 60, 90];
+const BEDTIME_WARNING_PRESETS = [10, 15, 20, 30];
 
 export default function RestModeView({
   state,
@@ -89,7 +90,7 @@ export default function RestModeView({
               type="time"
               value={summary.wakeTime}
               onChange={(e) => onUpdateConfig({ wakeTime: e.target.value })}
-              className="h-9 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 text-xs font-bold text-zinc-100 tabular-nums outline-none focus:border-emerald-500/50"
+              className="h-9 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 pr-3 text-xs font-bold text-zinc-100 tabular-nums outline-none focus:border-emerald-500/50"
             />
           </div>
 
@@ -99,7 +100,7 @@ export default function RestModeView({
               type="button"
               onClick={() => onUpdateConfig({ alarmSyncEnabled: !summary.alarmSyncEnabled })}
               className={
-                'h-9 w-full rounded-lg border text-xs font-bold transition truncate px-2 ' +
+                'h-9 w-full rounded-lg border text-xs font-bold transition truncate px-2.5 ' +
                 (summary.alarmSyncEnabled
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                   : 'bg-zinc-950 border-zinc-800 text-zinc-400')
@@ -113,41 +114,69 @@ export default function RestModeView({
         {summary.alarmSyncEnabled && alarms.length > 0 && (
           <div className="space-y-1 min-w-0">
             <span className="text-[10px] font-semibold text-zinc-400 block">Alarme alvo</span>
-            <select
-              value={summary.linkedAlarm?.id || ''}
-              onChange={(e) => onUpdateConfig({ linkedAlarmId: e.target.value })}
-              className="h-9 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 text-xs text-zinc-100 outline-none"
-            >
-              {alarms.map((al) => (
-                <option key={al.id} value={al.id}>
-                  {al.label || 'Alarme'} ({al.time || '07:00'})
-                </option>
-              ))}
-            </select>
+            <div className="relative min-w-0">
+              <select
+                value={summary.linkedAlarm?.id || ''}
+                onChange={(e) => onUpdateConfig({ linkedAlarmId: e.target.value })}
+                className="appearance-none h-9 w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-3 pr-9 text-xs text-zinc-100 outline-none truncate"
+              >
+                {alarms.map((al) => (
+                  <option key={al.id} value={al.id}>
+                    {al.label || 'Alarme'} ({al.time || '07:00'})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
         )}
 
-        <div className="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between gap-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <strong className="text-xs font-semibold text-zinc-100 block truncate">
-              Aviso de horário de dormir
-            </strong>
-            <span className="text-[10px] text-zinc-400 block truncate tabular-nums">
-              Alvo {summary.targetBedtime} • {summary.bedtimeWarningMinutes} min antes
-            </span>
+        <div className="pt-2.5 border-t border-zinc-800/80 space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0 flex-1">
+              <strong className="text-xs font-semibold text-zinc-100 block truncate">
+                Aviso de horário de dormir
+              </strong>
+              <span className="text-[10px] text-zinc-400 block truncate tabular-nums">
+                Alvo {summary.targetBedtime} • {summary.bedtimeWarningMinutes} min antes
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ bedtimeWarningEnabled: !summary.bedtimeWarningEnabled })}
+              className={
+                'h-8 px-3 rounded-xl border text-[11px] font-bold transition shrink-0 whitespace-nowrap ' +
+                (summary.bedtimeWarningEnabled
+                  ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+              }
+            >
+              {summary.bedtimeWarningEnabled ? 'Ativo' : 'Desligado'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onUpdateConfig({ bedtimeWarningEnabled: !summary.bedtimeWarningEnabled })}
-            className={
-              'h-8 px-3 rounded-xl border text-[11px] font-bold transition shrink-0 whitespace-nowrap ' +
-              (summary.bedtimeWarningEnabled
-                ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                : 'bg-zinc-900 border-zinc-800 text-zinc-400')
-            }
-          >
-            {summary.bedtimeWarningEnabled ? 'Ativo' : 'Desligado'}
-          </button>
+
+          {summary.bedtimeWarningEnabled && (
+            <div className="grid grid-cols-4 gap-1.5">
+              {BEDTIME_WARNING_PRESETS.map((mins) => {
+                const active = summary.bedtimeWarningMinutes === mins;
+                return (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => onUpdateConfig({ bedtimeWarningMinutes: mins })}
+                    className={
+                      'h-7 rounded-lg border text-[10px] font-bold tabular-nums transition whitespace-nowrap ' +
+                      (active
+                        ? 'bg-sky-400 text-zinc-950 border-sky-300'
+                        : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                    }
+                  >
+                    {mins} min
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -165,16 +194,18 @@ export default function RestModeView({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {AMBIENT_SOUND_CHOICES.map((ch) => {
+        <div className="grid grid-cols-2 gap-2">
+          {AMBIENT_SOUND_CHOICES.map((ch, idx) => {
             const active = summary.ambientSoundId === ch.id;
+            const isLastOdd = idx === AMBIENT_SOUND_CHOICES.length - 1;
             return (
               <button
                 key={ch.id}
                 type="button"
                 onClick={() => onUpdateConfig({ ambientSoundId: ch.id, activateAmbientSound: true })}
                 className={
-                  'h-9 px-2.5 rounded-xl border text-[11px] font-bold transition truncate ' +
+                  (isLastOdd ? 'col-span-2 ' : '') +
+                  'h-9 px-3 rounded-xl border text-[11px] font-bold transition truncate ' +
                   (active
                     ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
                     : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-200')
@@ -242,18 +273,21 @@ export default function RestModeView({
             Nenhuma rotina cadastrada. Adicione rotinas na aba de autocuidado.
           </p>
         ) : (
-          <select
-            value={summary.selectedNightRoutine?.id || ''}
-            onChange={(e) => onUpdateConfig({ nightSelfCareId: e.target.value })}
-            className="h-9 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 text-xs text-zinc-100 outline-none"
-          >
-            <option value="">Selecionar rotina noturna</option>
-            {nightRoutines.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title || item.name || 'Rotina'}
-              </option>
-            ))}
-          </select>
+          <div className="relative min-w-0">
+            <select
+              value={summary.selectedNightRoutine?.id || ''}
+              onChange={(e) => onUpdateConfig({ nightSelfCareId: e.target.value })}
+              className="appearance-none h-9 w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-3 pr-9 text-xs text-zinc-100 outline-none truncate"
+            >
+              <option value="">Selecionar rotina noturna</option>
+              {nightRoutines.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title || item.name || 'Rotina'}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+          </div>
         )}
       </section>
 
