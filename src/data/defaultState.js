@@ -139,6 +139,22 @@ export const DEFAULT_STATE = {
     targetWakeTime: '07:00',
     logs: []
   },
+  restMode: {
+    enabled: false,
+    wakeTime: '07:00',
+    alarmSyncEnabled: true,
+    linkedAlarmId: 'al-1',
+    bedtimeWarningEnabled: true,
+    bedtimeWarningMinutes: 20,
+    ambientSoundId: 'white',
+    ambientVolumeLevel: 2,
+    autoStopEnabled: true,
+    autoStopMinutes: 45,
+    autoStopTime: '',
+    nightSelfCareId: '',
+    silentRemindersEnabled: true,
+    dndRequested: false
+  },
   profile: {
     name: 'Atleta',
     age: 21,
