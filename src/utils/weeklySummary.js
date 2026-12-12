@@ -78,6 +78,20 @@ const averageOfNumbers = (arr) => {
   return valid.reduce((acc, v) => acc + v, 0) / valid.length;
 };
 
+const computeMaxConsecutiveDays = (orderedDateKeys, activeKeySet) => {
+  let best = 0;
+  let cur = 0;
+  for (let i = 0; i < orderedDateKeys.length; i += 1) {
+    if (activeKeySet.has(orderedDateKeys[i])) {
+      cur += 1;
+      if (cur > best) best = cur;
+    } else {
+      cur = 0;
+    }
+  }
+  return best;
+};
+
 const computeDeltaMeta = (curVal, prevVal, higherIsBetter = true) => {
   if (typeof curVal !== 'number' || !Number.isFinite(curVal)) {
     return { diff: null, pct: null, direction: 'none', favorable: null };
@@ -113,11 +127,13 @@ const summarizePeriod = (state, dateKeys) => {
   let strengthVolumeKg = 0;
   let cardioMinutes = 0;
   let maxSingleWorkoutVolumeKg = 0;
+  const activeDaySet = new Set();
 
   workoutLogs.forEach((w) => {
     const dk = extractDateKeyFromWorkoutLog(w);
     if (dk && keySet.has(dk)) {
       strengthSessions += 1;
+      activeDaySet.add(dk);
       const vol = Math.max(0, Number(w.totalVolumeKg) || 0);
       strengthVolumeKg += vol;
       if (vol > maxSingleWorkoutVolumeKg) maxSingleWorkoutVolumeKg = vol;
@@ -128,6 +144,7 @@ const summarizePeriod = (state, dateKeys) => {
     const dk = extractDateKeyFromCardioLog(c);
     if (dk && keySet.has(dk)) {
       cardioSessions += 1;
+      activeDaySet.add(dk);
       cardioMinutes += Math.max(0, Number(c.durationMin) || 0);
     }
   });
@@ -137,40 +154,39 @@ const summarizePeriod = (state, dateKeys) => {
   const stepVals = [];
   const sleepHoursVals = [];
   let maxDaySteps = 0;
-  let activeDaysCount = 0;
 
   dateKeys.forEach((dk) => {
     const dtEntry = dayTotals[dk];
-    let hasDaySignal = false;
     if (dtEntry && typeof dtEntry === 'object') {
       const kcal = Number(dtEntry.kcal || dtEntry.calories || 0);
       if (kcal > 0) {
         calorieVals.push(kcal);
-        hasDaySignal = true;
+        activeDaySet.add(dk);
       }
       const water = Number(dtEntry.waterMl || 0);
       if (water > 0) {
         waterVals.push(water);
-        hasDaySignal = true;
+        activeDaySet.add(dk);
       }
     }
     const stEntry = stepsHistory[dk];
     const stVal = typeof stEntry === 'number' ? stEntry : Number(stEntry?.steps || 0);
     if (stVal > 0) {
       stepVals.push(stVal);
-      hasDaySignal = true;
+      activeDaySet.add(dk);
       if (stVal > maxDaySteps) maxDaySteps = stVal;
     }
-    if (hasDaySignal) activeDaysCount += 1;
   });
 
   sleepLogs.forEach((sl) => {
     if (!sl || !sl.dateKey || !keySet.has(sl.dateKey)) return;
     const mins = Number(sl.durationMinutes || 0);
-    if (mins > 0) sleepHoursVals.push(mins / 60);
+    if (mins > 0) {
+      sleepHoursVals.push(mins / 60);
+      activeDaySet.add(sl.dateKey);
+    }
   });
 
-  // Autocuidado concluído no período
   let selfCareCompletions = 0;
   let daysWithSelfCare = 0;
   dateKeys.forEach((dk) => {
@@ -178,20 +194,20 @@ const summarizePeriod = (state, dateKeys) => {
     if (doneArr.length > 0) {
       selfCareCompletions += doneArr.length;
       daysWithSelfCare += 1;
+      activeDaySet.add(dk);
     }
   });
 
-  // Tarefas concluídas no período
   let tasksCompleted = 0;
   todos.forEach((td) => {
     if (!td || !td.completed) return;
     const doneDk = extractDateKeyFromAny(td, '');
     if (doneDk && keySet.has(doneDk)) {
       tasksCompleted += 1;
+      activeDaySet.add(doneDk);
     }
   });
 
-  // Receitas e despesas financeiras no período
   let financeIncome = 0;
   let financeExpense = 0;
   let financeCount = 0;
@@ -209,7 +225,6 @@ const summarizePeriod = (state, dateKeys) => {
     }
   });
 
-  // Peso corporal no período
   const weightKey = (entry) => (typeof entry?.date === 'string' ? entry.date : entry?.dateKey);
   const weightEntries = weightLog
     .map((entry) => ({ dateKey: weightKey(entry), kg: Number(entry?.kg ?? entry?.weight) }))
@@ -235,10 +250,12 @@ const summarizePeriod = (state, dateKeys) => {
 
   const totalSteps = stepVals.reduce((acc, v) => acc + v, 0);
   const estimatedDistanceKm = totalSteps > 0 ? Math.round(((totalSteps * 0.72) / 1000) * 10) / 10 : null;
+  const bestStreakDays = computeMaxConsecutiveDays(dateKeys, activeDaySet);
 
   return {
     daysCount: dateKeys.length,
-    activeDaysCount,
+    activeDaysCount: activeDaySet.size,
+    bestStreakDays,
     workoutsCount: strengthSessions + cardioSessions,
     strengthSessions,
     cardioSessions,
@@ -304,7 +321,6 @@ export const buildSmartSummaryByMode = (state, mode = '7d', nowDate = new Date()
   const current = summarizePeriod(state, currentKeys);
   const previous = summarizePeriod(state, previousKeys);
 
-  // Indicadores disponíveis (só inclui os que têm algum registro no período atual ou anterior)
   const indicators = [];
 
   if (current.workoutsCount > 0 || previous.workoutsCount > 0) {
@@ -521,36 +537,43 @@ export const buildSmartSummaryByMode = (state, mode = '7d', nowDate = new Date()
   if (current.workoutsCount > 0) {
     highlights.push({
       id: 'hl-workouts',
-      label: 'Treinos no período',
+      label: 'Quantidade de treinos',
       value: `${current.workoutsCount} ${current.workoutsCount === 1 ? 'sessão' : 'sessões'}`
     });
   }
   if (current.maxSingleWorkoutVolumeKg > 0) {
     highlights.push({
       id: 'hl-vol',
-      label: 'Maior volume em sessão',
+      label: 'Maior volume de treino',
       value: `${Math.round(current.maxSingleWorkoutVolumeKg).toLocaleString('pt-BR')} kg`
     });
   }
   if (current.maxDaySteps > 0) {
     highlights.push({
       id: 'hl-steps',
-      label: 'Melhor marca diária de passos',
+      label: 'Melhor marca de atividade',
       value: `${Math.round(current.maxDaySteps).toLocaleString('pt-BR')} passos`
     });
   }
   if (current.estimatedDistanceKm !== null && current.estimatedDistanceKm > 0) {
     highlights.push({
       id: 'hl-dist',
-      label: 'Distância estimada de passos',
+      label: 'Distância estimada no período',
       value: `${String(current.estimatedDistanceKm).replace('.', ',')} km`
+    });
+  }
+  if (current.bestStreakDays > 0) {
+    highlights.push({
+      id: 'hl-period-streak',
+      label: 'Melhor sequência no período',
+      value: `${current.bestStreakDays} ${current.bestStreakDays === 1 ? 'dia' : 'dias'}`
     });
   }
   const streakVal = Number(state?.streak || 0);
   if (streakVal > 0) {
     highlights.push({
       id: 'hl-streak',
-      label: 'Sequência atual registrada',
+      label: 'Sequência geral registrada',
       value: `${streakVal} ${streakVal === 1 ? 'dia' : 'dias'}`
     });
   }
@@ -558,19 +581,19 @@ export const buildSmartSummaryByMode = (state, mode = '7d', nowDate = new Date()
   if (diaryCount > 0) {
     highlights.push({
       id: 'hl-diary',
-      label: 'Registros no diário',
-      value: `${diaryCount} ${diaryCount === 1 ? 'marco' : 'marcos'}`
+      label: 'Marcos no diário',
+      value: `${diaryCount} ${diaryCount === 1 ? 'registro' : 'registros'}`
     });
   }
 
   // Tendências / evolução factuais a partir das comparações calculadas
   const trends = indicators
     .filter((ind) => ind.delta && (ind.delta.direction === 'up' || ind.delta.direction === 'down'))
-    .slice(0, 6)
     .map((ind) => {
-      const pctText = typeof ind.delta.pct === 'number' && ind.delta.pct !== 0
-        ? ` (${ind.delta.pct > 0 ? '+' : ''}${String(ind.delta.pct).replace('.', ',')}%)`
-        : '';
+      const pctText =
+        typeof ind.delta.pct === 'number' && ind.delta.pct !== 0
+          ? ` (${ind.delta.pct > 0 ? '+' : ''}${String(ind.delta.pct).replace('.', ',')}%)`
+          : '';
       return {
         id: 'tr-' + ind.id,
         label: ind.label,
@@ -598,7 +621,6 @@ export const buildSmartSummaryByMode = (state, mode = '7d', nowDate = new Date()
   };
 };
 
-// Mantém compatibilidade com chamadas legadas que esperam { current, previous, isSunday, periodLabel }
 export const buildWeeklySummaryComparison = (state, nowDate = new Date()) => {
   return buildSmartSummaryByMode(state, '7d', nowDate);
 };
