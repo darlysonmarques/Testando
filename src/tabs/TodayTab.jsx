@@ -1274,7 +1274,7 @@ export default function TodayTab({ ctx }) {
                   <button
                     type="button"
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition"
+                    className="px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition"
                   >
                     {showAmbientPanel ? 'Ocultar' : 'Ajustar'}
                   </button>
@@ -1476,7 +1476,7 @@ export default function TodayTab({ ctx }) {
                         } catch {}
                       }, 80);
                     }}
-                    className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs whitespace-nowrap shrink-0 transition"
+                    className="px-4 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-100 font-semibold text-xs whitespace-nowrap shrink-0 transition"
                   >
                     Abrir
                   </button>
@@ -2990,7 +2990,7 @@ export default function TodayTab({ ctx }) {
                       <button
                         type="button"
                         onClick={() => setShowNewTaskCard((prev) => !prev)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
                       >
                         {showNewTaskCard ? 'Ocultar' : 'Abrir'}
                       </button>
