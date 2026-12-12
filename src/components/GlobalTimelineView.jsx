@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
+  Calendar as CalendarIcon,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Droplet,
   Dumbbell,
@@ -15,7 +18,7 @@ import {
   Wallet,
   X
 } from 'lucide-react';
-import { getTodayKey } from '../utils/dates.js';
+import { formatIsoDateKey, getTodayKey, parseLocalDateKey } from '../utils/dates.js';
 import { addDays } from '../utils/history.js';
 import { buildGlobalTimelineEvents, TIMELINE_CATEGORY_META } from '../utils/globalTimeline.js';
 
@@ -55,12 +58,19 @@ const PERIOD_OPTIONS = [
   { id: 'all', label: 'Tudo' }
 ];
 
+const WEEKDAYS_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
 const normalizeStr = (v) =>
   String(v || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
+
+const parseYearMonth = (dateKey) => {
+  const dt = parseLocalDateKey(dateKey) || new Date();
+  return { year: dt.getFullYear(), month: dt.getMonth() };
+};
 
 export default function GlobalTimelineView({
   state,
@@ -74,14 +84,22 @@ export default function GlobalTimelineView({
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedId, setExpandedId] = useState(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const activeDateKey = externalDateKey || internalDateKey || todayKey;
+  const initialYm = parseYearMonth(activeDateKey);
+  const [calYear, setCalYear] = useState(initialYm.year);
+  const [calMonth, setCalMonth] = useState(initialYm.month);
+
   const setActiveDateKey = (dk) => {
     if (!dk) return;
     setInternalDateKey(dk);
     if (typeof externalSetDateKey === 'function') {
       externalSetDateKey(dk);
     }
+    const ym = parseYearMonth(dk);
+    setCalYear(ym.year);
+    setCalMonth(ym.month);
   };
 
   const timeline = useMemo(
@@ -105,6 +123,55 @@ export default function GlobalTimelineView({
       todayKey
     ]
   );
+
+  // Mapa de dias ativos considerando apenas o filtro de categoria (sem inventar dados)
+  const activeDayCounts = useMemo(() => {
+    const map = new Map();
+    (timeline.groups || []).forEach((grp) => {
+      if (!grp || !grp.dateKey) return;
+      const count = (grp.items || []).filter(
+        (ev) => ev && (categoryFilter === 'all' || ev.category === categoryFilter)
+      ).length;
+      if (count > 0) {
+        map.set(grp.dateKey, count);
+      }
+    });
+    return map;
+  }, [timeline.groups, categoryFilter]);
+
+  const calendarCells = useMemo(() => {
+    const firstOfMonth = new Date(calYear, calMonth, 1);
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    // Segunda = 0 ... Domingo = 6
+    const startOffset = (firstOfMonth.getDay() + 6) % 7;
+    const cells = [];
+    for (let i = 0; i < startOffset; i += 1) {
+      cells.push({ type: 'pad', key: `pad-${i}` });
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const dk = formatIsoDateKey(calYear, calMonth, day);
+      cells.push({
+        type: 'day',
+        key: dk,
+        day,
+        dateKey: dk,
+        count: activeDayCounts.get(dk) || 0
+      });
+    }
+    return cells;
+  }, [calYear, calMonth, activeDayCounts]);
+
+  const monthLabel = useMemo(() => {
+    const dt = new Date(calYear, calMonth, 1);
+    const raw = dt.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, [calYear, calMonth]);
+
+  const shiftMonth = (delta) => {
+    const dt = new Date(calYear, calMonth + delta, 1);
+    setCalYear(dt.getFullYear());
+    setCalMonth(dt.getMonth());
+  };
 
   const filteredGroups = useMemo(() => {
     const q = normalizeStr(searchQuery);
@@ -144,9 +211,9 @@ export default function GlobalTimelineView({
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 min-w-0">
       {/* Seletor de período e data */}
-      <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-2.5 space-y-2.5">
+      <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-2.5 space-y-2.5 min-w-0">
         <div className="grid grid-cols-4 gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800/80">
           {PERIOD_OPTIONS.map((opt) => {
             const active = periodMode === opt.id;
@@ -169,35 +236,146 @@ export default function GlobalTimelineView({
         </div>
 
         {periodMode === 'day' && (
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveDateKey(addDays(activeDateKey, -1))}
-              className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
-            >
-              Anterior
-            </button>
-            <span className="text-xs font-bold text-zinc-100 tabular-nums truncate text-center">
-              {activeDateKey === todayKey ? `Hoje • ${activeDateKey}` : activeDateKey}
-            </span>
-            <div className="flex items-center gap-1.5 shrink-0">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveDateKey(addDays(activeDateKey, -1))}
+                aria-label="Dia anterior"
+                className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 transition shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCalendarOpen((v) => !v)}
+                aria-expanded={calendarOpen}
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center gap-1.5 text-xs font-bold text-zinc-100 tabular-nums transition"
+              >
+                <CalendarIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="truncate">
+                  {activeDateKey === todayKey ? `Hoje • ${activeDateKey}` : activeDateKey}
+                </span>
+              </button>
+
               {activeDateKey !== todayKey && (
                 <button
                   type="button"
                   onClick={() => setActiveDateKey(todayKey)}
-                  className="px-2 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 transition"
+                  className="px-2 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 transition shrink-0"
                 >
                   Hoje
                 </button>
               )}
+
               <button
                 type="button"
                 onClick={() => setActiveDateKey(addDays(activeDateKey, 1))}
-                className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                aria-label="Próximo dia"
+                className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 transition shrink-0"
               >
-                Próximo
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
+
+            {calendarOpen && (
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(-1)}
+                    aria-label="Mês anterior"
+                    className="p-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition shrink-0"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-xs font-bold text-zinc-100 truncate">
+                    {monthLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(1)}
+                    aria-label="Próximo mês"
+                    className="p-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition shrink-0"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {WEEKDAYS_SHORT.map((wd) => (
+                    <span key={wd} className="text-[10px] font-semibold text-zinc-500 py-0.5">
+                      {wd}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {calendarCells.map((cell) => {
+                    if (cell.type === 'pad') {
+                      return <div key={cell.key} className="h-8" />;
+                    }
+                    const isSelected = cell.dateKey === activeDateKey;
+                    const isToday = cell.dateKey === todayKey;
+                    const hasActivity = cell.count > 0;
+
+                    return (
+                      <button
+                        key={cell.key}
+                        type="button"
+                        onClick={() => {
+                          setActiveDateKey(cell.dateKey);
+                          setCalendarOpen(false);
+                        }}
+                        title={
+                          hasActivity
+                            ? `${cell.dateKey} • ${cell.count} ${cell.count === 1 ? 'registro' : 'registros'}`
+                            : `${cell.dateKey} • Sem registros`
+                        }
+                        className={
+                          'h-8 rounded-xl flex flex-col items-center justify-center relative text-[11px] font-bold tabular-nums transition border ' +
+                          (isSelected
+                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                            : isToday
+                            ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+                            : hasActivity
+                            ? 'bg-zinc-950 text-zinc-100 border-zinc-800 hover:bg-zinc-800'
+                            : 'bg-zinc-950/50 text-zinc-500 border-transparent hover:border-zinc-800')
+                        }
+                      >
+                        <span>{cell.day}</span>
+                        {hasActivity && (
+                          <span
+                            className={
+                              'w-1 h-1 rounded-full mt-0.5 ' +
+                              (isSelected ? 'bg-zinc-950' : 'bg-emerald-400')
+                            }
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/80 text-[10px] text-zinc-400">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                    <span>Dia com registros</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDateKey(todayKey);
+                      setCalendarOpen(false);
+                    }}
+                    className="text-sky-300 hover:underline font-semibold"
+                  >
+                    Ir para hoje
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -258,7 +436,7 @@ export default function GlobalTimelineView({
               setCategoryFilter('all');
               setSearchQuery('');
             }}
-            className="text-sky-300 hover:underline font-semibold"
+            className="text-sky-300 hover:underline font-semibold shrink-0"
           >
             Limpar filtros
           </button>
@@ -274,9 +452,9 @@ export default function GlobalTimelineView({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 min-w-0">
           {filteredGroups.map((grp) => (
-            <div key={grp.dateKey} className="space-y-1.5">
+            <div key={grp.dateKey} className="space-y-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2 px-1">
                 <span className="text-[11px] font-bold text-zinc-300 capitalize truncate">
                   {grp.dayLabel}
@@ -286,7 +464,7 @@ export default function GlobalTimelineView({
                 </span>
               </div>
 
-              <div className="space-y-1.5 pl-2 border-l-2 border-zinc-800">
+              <div className="space-y-1.5 pl-2 border-l-2 border-zinc-800 min-w-0">
                 {grp.items.map((ev) => {
                   const Icon = CATEGORY_ICONS[ev.category] || Clock;
                   const catMeta = TIMELINE_CATEGORY_META[ev.category];
@@ -295,7 +473,7 @@ export default function GlobalTimelineView({
                   return (
                     <div
                       key={ev.id}
-                      className="bg-zinc-950/90 border border-zinc-800/90 rounded-2xl px-3 py-2 space-y-1.5"
+                      className="bg-zinc-950/90 border border-zinc-800/90 rounded-2xl px-3 py-2 space-y-1.5 min-w-0"
                     >
                       <button
                         type="button"
