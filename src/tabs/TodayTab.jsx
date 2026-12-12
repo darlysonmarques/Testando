@@ -319,19 +319,24 @@ export default function TodayTab({ ctx }) {
               }}
               onNavigateEvent={(ev) => {
                 if (!ev) return;
-                if (ev.targetTab && typeof setActiveTab === 'function') setActiveTab(ev.targetTab);
-                if (ev.targetSubTab === 'diary') {
+                const payload = ev.nav || ev;
+                if (typeof handleOpenGlobalSearchResult === 'function') {
+                  handleOpenGlobalSearchResult(payload);
+                  return;
+                }
+                if (payload.targetTab && typeof setActiveTab === 'function') setActiveTab(payload.targetTab);
+                if (payload.targetWorkoutSubTab && typeof setWorkoutSubTab === 'function') {
+                  setWorkoutSubTab(payload.targetWorkoutSubTab);
+                }
+                if (payload.targetNutritionSubTab && typeof setNutritionSubTab === 'function') {
+                  setNutritionSubTab(payload.targetNutritionSubTab);
+                }
+                if (payload.targetTodaySubTab && typeof setTodaySubTab === 'function') {
+                  setTodaySubTab(payload.targetTodaySubTab);
+                }
+                if (payload.openDiary) {
                   if (typeof setDiarySubTab === 'function') setDiarySubTab('today');
                   if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
-                  if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
-                } else if (ev.targetSubTab === 'notes') {
-                  if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
-                } else if (ev.targetSubTab === 'tasks') {
-                  if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
-                } else if (ev.targetSubTab === 'finance') {
-                  if (typeof setTodaySubTab === 'function') setTodaySubTab('finance');
-                } else if (ev.targetSubTab === 'water' || ev.targetSubTab === 'calories') {
-                  if (typeof setNutritionSubTab === 'function') setNutritionSubTab(ev.targetSubTab);
                 }
               }}
             />
