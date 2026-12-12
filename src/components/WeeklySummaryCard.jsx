@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
+  Award,
   BarChart3,
   CheckSquare,
   ChevronDown,
@@ -14,6 +15,8 @@ import {
   Moon,
   Scale,
   Sparkles,
+  TrendingDown,
+  TrendingUp,
   Wallet
 } from 'lucide-react';
 import { getTodayKey } from '../utils/dates.js';
@@ -62,6 +65,77 @@ const formatDiffBadge = (ind) => {
     icon
   };
 };
+
+function ComparativeBars({ indicators }) {
+  const chartable = useMemo(
+    () =>
+      (indicators || [])
+        .filter(
+          (ind) =>
+            typeof ind.currentValue === 'number' &&
+            Number.isFinite(ind.currentValue) &&
+            ind.currentValue > 0 &&
+            ind.id !== 'weight'
+        )
+        .slice(0, 5),
+    [indicators]
+  );
+
+  if (chartable.length === 0) return null;
+
+  return (
+    <div className="bg-zinc-950/85 border border-zinc-800/85 rounded-2xl p-3 space-y-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-zinc-200 truncate">Comparativo visual</span>
+        <div className="flex items-center gap-3 text-[10px] text-zinc-400 shrink-0">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-sm bg-emerald-400 inline-block" />
+            <span>Atual</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-sm bg-sky-400/70 inline-block" />
+            <span>Anterior</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {chartable.map((ind) => {
+          const cur = Math.max(0, Number(ind.currentValue) || 0);
+          const prev = Math.max(0, Number(ind.previousValue) || 0);
+          const maxVal = Math.max(cur, prev, 1);
+          const curPct = Math.min(100, Math.round((cur / maxVal) * 100));
+          const prevPct = Math.min(100, Math.round((prev / maxVal) * 100));
+
+          return (
+            <div key={ind.id} className="space-y-1 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-400 tabular-nums">
+                <span className="truncate text-zinc-300">{ind.label}</span>
+                <span className="shrink-0">
+                  {ind.formattedCurrent} • Ant: {ind.formattedPrevious}
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="h-1.5 w-full rounded-full bg-zinc-900 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+                    style={{ width: `${curPct}%` }}
+                  />
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-zinc-900 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-sky-400/70 transition-all duration-300"
+                    style={{ width: `${prevPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function WeeklySummaryCard({ state, open, onToggle }) {
   const [periodMode, setPeriodMode] = useState('7d');
@@ -152,87 +226,147 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
               </p>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              {summary.indicators.map((ind) => {
-                const Icon = CATEGORY_ICONS[ind.category] || Activity;
-                const badge = formatDiffBadge(ind);
-                const BadgeIcon = badge?.icon || Minus;
-                const isExpanded = expandedId === ind.id;
+            <div className="space-y-2.5 min-w-0">
+              {/* Indicadores comparativos expansíveis */}
+              <div className="space-y-1.5">
+                {summary.indicators.map((ind) => {
+                  const Icon = CATEGORY_ICONS[ind.category] || Activity;
+                  const badge = formatDiffBadge(ind);
+                  const BadgeIcon = badge?.icon || Minus;
+                  const isExpanded = expandedId === ind.id;
 
-                const badgeClass =
-                  badge?.tone === 'emerald'
-                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                    : badge?.tone === 'sky'
-                      ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-300';
+                  const badgeClass =
+                    badge?.tone === 'emerald'
+                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                      : badge?.tone === 'sky'
+                        ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-300';
 
-                return (
-                  <div
-                    key={ind.id}
-                    className="bg-zinc-950/85 border border-zinc-800/85 rounded-2xl px-3 py-2 space-y-1.5 min-w-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setExpandedId((cur) => (cur === ind.id ? null : ind.id))}
-                      aria-expanded={isExpanded}
-                      className="w-full flex items-center gap-2.5 text-left min-w-0"
+                  return (
+                    <div
+                      key={ind.id}
+                      className="bg-zinc-950/85 border border-zinc-800/85 rounded-2xl px-3 py-2 space-y-1.5 min-w-0"
                     >
-                      <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center shrink-0">
-                        <Icon className="w-4 h-4" strokeWidth={1.9} />
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId((cur) => (cur === ind.id ? null : ind.id))}
+                        aria-expanded={isExpanded}
+                        className="w-full flex items-center gap-2.5 text-left min-w-0"
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4" strokeWidth={1.9} />
+                        </div>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-zinc-400 truncate">{ind.label}</span>
-                          {badge && (
-                            <span
-                              className={
-                                'px-1.5 py-0.5 rounded-md border text-[10px] font-bold tabular-nums inline-flex items-center gap-0.5 shrink-0 ' +
-                                badgeClass
-                              }
-                            >
-                              <BadgeIcon className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{badge.text}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-zinc-400 truncate">{ind.label}</span>
+                            {badge && (
+                              <span
+                                className={
+                                  'px-1.5 py-0.5 rounded-md border text-[10px] font-bold tabular-nums inline-flex items-center gap-0.5 shrink-0 ' +
+                                  badgeClass
+                                }
+                              >
+                                <BadgeIcon className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{badge.text}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                            <strong className="text-xs font-bold text-zinc-100 tabular-nums truncate">
+                              {ind.formattedCurrent}
+                            </strong>
+                            <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
+                              Ant: {ind.formattedPrevious}
                             </span>
+                          </div>
+                        </div>
+
+                        <ChevronDown
+                          className={
+                            'w-3.5 h-3.5 text-zinc-500 shrink-0 transition-transform ' +
+                            (isExpanded ? 'rotate-180' : '')
+                          }
+                        />
+                      </button>
+
+                      {isExpanded && (
+                        <div className="pt-1.5 border-t border-zinc-800/70 space-y-1 text-[11px] text-zinc-400">
+                          {ind.details && ind.details.length > 0 ? (
+                            ind.details.map((line, i) => (
+                              <p key={i} className="tabular-nums break-words">
+                                {line}
+                              </p>
+                            ))
+                          ) : (
+                            <p className="tabular-nums">
+                              Atual: {ind.formattedCurrent} • Anterior: {ind.formattedPrevious}
+                            </p>
                           )}
                         </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
-                        <div className="flex items-baseline justify-between gap-2 mt-0.5">
-                          <strong className="text-xs font-bold text-zinc-100 tabular-nums truncate">
-                            {ind.formattedCurrent}
-                          </strong>
-                          <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
-                            Ant: {ind.formattedPrevious}
-                          </span>
-                        </div>
-                      </div>
+              {/* Gráfico comparativo minimalista */}
+              <ComparativeBars indicators={summary.indicators} />
 
-                      <ChevronDown
-                        className={
-                          'w-3.5 h-3.5 text-zinc-500 shrink-0 transition-transform ' +
-                          (isExpanded ? 'rotate-180' : '')
-                        }
-                      />
-                    </button>
-
-                    {isExpanded && (
-                      <div className="pt-1.5 border-t border-zinc-800/70 space-y-1 text-[11px] text-zinc-400">
-                        {ind.details && ind.details.length > 0 ? (
-                          ind.details.map((line, i) => (
-                            <p key={i} className="tabular-nums break-words">
-                              {line}
-                            </p>
-                          ))
-                        ) : (
-                          <p className="tabular-nums">
-                            Atual: {ind.formattedCurrent} • Anterior: {ind.formattedPrevious}
+              {/* Análise de evolução / tendências baseada exclusivamente nos dados registrados */}
+              {summary.trends && summary.trends.length > 0 && (
+                <div className="bg-zinc-950/85 border border-zinc-800/85 rounded-2xl p-3 space-y-2 min-w-0">
+                  <span className="text-[11px] font-bold text-zinc-200 block">
+                    Análise de evolução
+                  </span>
+                  <div className="space-y-1.5">
+                    {summary.trends.map((tr) => {
+                      const TrendIcon = tr.direction === 'up' ? TrendingUp : TrendingDown;
+                      const iconColor = tr.favorable ? 'text-emerald-400' : 'text-sky-400';
+                      return (
+                        <div
+                          key={tr.id}
+                          className="flex items-start gap-2 text-[11px] text-zinc-300 min-w-0"
+                        >
+                          <TrendIcon className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${iconColor}`} />
+                          <p className="min-w-0 flex-1 break-words">
+                            <strong className="font-semibold text-zinc-100">{tr.label}:</strong>{' '}
+                            <span className="text-zinc-400">{tr.summary}</span>
                           </p>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                </div>
+              )}
+
+              {/* Recordes e destaques */}
+              {summary.highlights && summary.highlights.length > 0 && (
+                <div className="bg-zinc-950/85 border border-zinc-800/85 rounded-2xl p-3 space-y-2 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="text-[11px] font-bold text-zinc-200 truncate">
+                      Recordes e destaques
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {summary.highlights.map((hl) => (
+                      <div
+                        key={hl.id}
+                        className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 min-w-0"
+                      >
+                        <span className="text-[10px] text-zinc-400 block truncate">
+                          {hl.label}
+                        </span>
+                        <strong className="text-xs font-bold text-zinc-100 tabular-nums block truncate">
+                          {hl.value}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
