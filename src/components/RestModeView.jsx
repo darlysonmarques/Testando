@@ -31,9 +31,9 @@ export default function RestModeView({
 
   return (
     <div className="space-y-3 min-w-0">
-      {/* Cabeçalho único de estado */}
+      {/* Cabeçalho compacto de estado */}
       <section className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 min-w-0">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center gap-2">
             <span
               className={
@@ -41,20 +41,20 @@ export default function RestModeView({
                 (summary.enabled ? 'bg-emerald-400' : 'bg-zinc-500')
               }
             />
-            <span className="text-xs font-extrabold text-zinc-100 truncate tabular-nums">
-              {summary.enabled ? 'Ativo' : 'Inativo'} • Acordar {summary.wakeTime} • Dormir {summary.targetBedtime}
+            <span className="text-xs font-extrabold text-zinc-100">
+              {summary.enabled ? 'Ativo' : 'Inativo'}
             </span>
           </div>
-          <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-            Despertar, áudio e lembretes integrados sem duplicar dados.
-          </p>
+          <div className="text-[11px] text-zinc-400 tabular-nums leading-snug">
+            Acordar {summary.wakeTime} • Dormir {summary.targetBedtime}
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => onToggleActive()}
           className={
-            'px-3.5 py-2 rounded-xl text-xs font-extrabold transition shrink-0 ' +
+            'px-3.5 py-2 rounded-xl text-xs font-extrabold transition shrink-0 whitespace-nowrap ' +
             (summary.enabled
               ? 'bg-sky-400 text-zinc-950 hover:bg-sky-300'
               : 'bg-emerald-400 text-zinc-950 hover:bg-emerald-300')
