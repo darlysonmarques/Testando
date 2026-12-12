@@ -11,17 +11,21 @@ const daysLabel = (n) => (n > 0 ? `${n}/7 dias` : null);
 
 function SummaryRow({ icon: Icon, label, value, hint, empty }) {
   return (
-    <div className="bg-zinc-950/70 border border-zinc-800/70 rounded-2xl px-3 py-2.5 flex items-center gap-3">
-      <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-        <Icon className="w-[18px] h-[18px]" strokeWidth={2} />
+    <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-2 flex items-center gap-2.5">
+      <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center shrink-0">
+        <Icon className="w-4 h-4" strokeWidth={1.9} />
       </div>
       <div className="min-w-0 flex-1">
         <span className="text-[11px] text-zinc-400 block truncate">{label}</span>
-        <strong className={`text-sm font-bold tabular-nums block truncate ${empty ? 'text-zinc-300' : 'text-zinc-100'}`}>
+        <strong className={`text-xs font-bold tabular-nums block truncate ${empty ? 'text-zinc-400' : 'text-zinc-100'}`}>
           {value}
         </strong>
       </div>
-      {hint && <span className="text-[10px] text-zinc-500 tabular-nums whitespace-nowrap shrink-0">{hint}</span>}
+      {hint && (
+        <span className="text-[10px] text-zinc-500 tabular-nums whitespace-nowrap shrink-0">
+          {hint}
+        </span>
+      )}
     </div>
   );
 }
@@ -53,7 +57,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
       icon: Dumbbell,
       label: 'Treinos (força + cárdio)',
       value: `${cur.workoutsCount} (${cur.strengthSessions} força • ${cur.cardioSessions} cárdio)`,
-      hint: cur.strengthVolumeKg > 0 ? `${fmtInt(cur.strengthVolumeKg)} kg de volume` : null
+      hint: cur.strengthVolumeKg > 0 ? `${fmtInt(cur.strengthVolumeKg)} kg vol.` : null
     },
     {
       key: 'kcal',
@@ -99,37 +103,32 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
   const ToggleIcon = open ? ChevronUp : ChevronDown;
 
   return (
-    <section className="relative overflow-hidden bg-zinc-900/80 border border-emerald-500/20 rounded-3xl p-4 space-y-3">
-      {/* Faixa diagonal decorativa no canto superior direito */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 h-24 w-3/4 bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-transparent"
-        style={{ clipPath: 'polygon(38% 0, 100% 0, 100% 100%, 0 100%)' }}
-      />
-
-      <div className="relative flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0">
-          <BarChart3 className="w-5 h-5" strokeWidth={2.2} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-base font-bold text-zinc-100 truncate">Resumo semanal</h3>
-          <span className="text-xs text-zinc-400 block truncate">
-            {summary.isSunday ? `Fechamento de domingo • ${periodText}` : periodText}
-          </span>
+    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-9 h-9 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-emerald-300 flex items-center justify-center shrink-0">
+            <BarChart3 className="w-4 h-4" strokeWidth={2} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold text-zinc-100 truncate">Resumo semanal</h3>
+            <span className="text-[11px] text-zinc-400 block truncate">
+              {summary.isSunday ? `Fechamento de domingo • ${periodText}` : periodText}
+            </span>
+          </div>
         </div>
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="inline-flex items-center gap-1 pl-3 pr-2.5 py-1.5 rounded-full bg-emerald-500/5 hover:bg-emerald-500/15 border border-emerald-500/30 text-xs font-semibold text-emerald-300 transition shrink-0"
+          className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0 inline-flex items-center gap-1"
         >
           <span>{open ? 'Ocultar' : 'Abrir'}</span>
-          <ToggleIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+          <ToggleIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
         </button>
       </div>
 
       {open && (
-        <div className="relative space-y-2">
+        <div className="pt-2.5 border-t border-zinc-800/80 space-y-2">
           {rows.map(({ key, ...row }) => (
             <SummaryRow key={key} {...row} />
           ))}
