@@ -13,7 +13,7 @@ export default function CollapsibleHeader({ icon: Icon, title, summary, open, on
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="px-3 py-1 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition shrink-0"
+        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
       >
         {open ? 'Ocultar' : 'Abrir'}
       </button>
