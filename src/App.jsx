@@ -7879,7 +7879,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
   }, [globalSearchItems, globalSearchQuery, globalSearchCategory]);
 
 
-  const handleOpenTimelineTarget = React.useCallback((target) => {
+  const handleOpenTimelineTarget = (target) => {
     if (!target || typeof target !== 'object') return;
     try {
       if (target.tab) setActiveTab(target.tab);
@@ -7908,21 +7908,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
     } catch {
       // ignore navigation fallback errors
     }
-  }, [
-    setActiveTab,
-    setWorkoutSubTab,
-    setNutritionSubTab,
-    setTodaySubTab,
-    setTasksSectionMode,
-    setFinanceMonthFilter,
-    setDiarySubTab,
-    setShowDiaryPanel,
-    setShowSleepPanel,
-    handleOpenSleepDayInCalendar,
-    setSelfCareModuleOpen,
-    setStepsModuleOpen,
-    setPendingScrollTarget
-  ]);
+  };
 
   const handleOpenGlobalSearchResult = (item) => {
     if (!item) return;
