@@ -338,7 +338,7 @@ export default function TodayTab({ ctx }) {
                   onClick={() => setOpenRestModeScreen((prev) => !prev)}
                   className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
                 >
-                  {openRestModeScreen ? 'Fechar tela' : 'Abrir tela'}
+                  {openRestModeScreen ? 'Fechar' : 'Abrir'}
                 </button>
               </div>
 
