@@ -90,6 +90,25 @@ export const TIMELINE_CATEGORY_META = {
   notes: { id: 'notes', label: 'Notas & Áudio', accent: 'zinc' }
 };
 
+
+const buildEventNav = ({
+  targetTab = 'today',
+  targetWorkoutSubTab = '',
+  targetNutritionSubTab = '',
+  targetTodaySubTab = '',
+  openDiary = false,
+  openSleepDateKey = '',
+  scrollTarget = 'TOP'
+}) => ({
+  targetTab,
+  targetWorkoutSubTab,
+  targetNutritionSubTab,
+  targetTodaySubTab,
+  openDiary,
+  openSleepDateKey,
+  scrollTarget: scrollTarget || 'TOP'
+});
+
 export function buildGlobalTimelineEvents(state, options = {}) {
   const safeState = state && typeof state === 'object' ? state : {};
   const todayKey = options.todayKey || getTodayKey();
@@ -102,8 +121,25 @@ export function buildGlobalTimelineEvents(state, options = {}) {
     seenIds.add(ev.id);
     const timeHm = normalizeTimeHm(ev.time, ev.timestamp);
     const sortTs = buildSortScore(ev.dateKey, timeHm, ev.timestamp);
+    const nav = buildEventNav({
+      targetTab: ev.targetTab || 'today',
+      targetWorkoutSubTab: ev.targetSubTab === 'history' ? 'history' : (ev.targetWorkoutSubTab || ''),
+      targetNutritionSubTab:
+        ev.targetSubTab === 'water' || ev.targetSubTab === 'calories'
+          ? ev.targetSubTab
+          : (ev.targetNutritionSubTab || ''),
+      targetTodaySubTab:
+        ev.targetSubTab === 'tasks' || ev.targetSubTab === 'finance' || ev.targetSubTab === 'notes' || ev.targetSubTab === 'audio'
+          ? ev.targetSubTab
+          : (ev.targetTodaySubTab || ''),
+      openDiary: Boolean(ev.openDiary || ev.targetSubTab === 'diary'),
+      openSleepDateKey: ev.category === 'sleep' ? (ev.dateKey || '') : (ev.openSleepDateKey || ''),
+      scrollTarget: ev.scrollTarget || (ev.category === 'sleep' ? 'section-sleep' : 'TOP')
+    });
     events.push({
       ...ev,
+      ...nav,
+      nav,
       time: timeHm,
       sortTs
     });
