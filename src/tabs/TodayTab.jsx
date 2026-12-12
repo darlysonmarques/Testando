@@ -10,9 +10,11 @@ import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
+import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 
 export default function TodayTab({ ctx }) {
-  const { CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
+  const { CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
+    handleMarkSubscriptionPaid, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
   const [showGlobalTimelineCard, setShowGlobalTimelineCard] = useState(false);
@@ -3991,329 +3993,372 @@ export default function TodayTab({ ctx }) {
                   })()}
 
                   {/* Assinaturas recorrentes (card recolhível) */}
-                  <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <Repeat className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <h3 className="font-semibold text-sm text-zinc-100 truncate">Assinaturas</h3>
-                        </div>
-                        <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
-                          {subscriptionsList.length === 0
-                            ? 'Nenhuma assinatura cadastrada'
-                            : `${activeSubscriptions.length} ${activeSubscriptions.length === 1 ? 'ativa' : 'ativas'} • ${formatBRL(totalSubscriptionsMonth)}/mês`}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowSubscriptionsCard((prev) => {
-                            const next = !prev;
-                            if (!next) setShowNewSubscriptionForm(false);
-                            return next;
-                          });
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
-                      >
-                        {showSubscriptionsCard ? 'Ocultar' : 'Abrir'}
-                      </button>
-                    </div>
-
-                    {showSubscriptionsCard && (
-                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={handleToggleIncludeSubsInMonth}
-                            className={'px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5 ' + (
-                              includeSubsInMonth
-                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                : 'bg-zinc-950/90 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                            )}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            <span>{includeSubsInMonth ? 'Somando nas despesas do mês' : 'Somar nas despesas do mês'}</span>
-                          </button>
+                  {(() => {
+                    const subsOverview = buildSubscriptionsOverview(state, todayKeyNow, 5);
+                    return (
+                      <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <Repeat className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <h3 className="font-semibold text-sm text-zinc-100 truncate">Assinaturas</h3>
+                            </div>
+                            <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                              {subscriptionsList.length === 0
+                                ? 'Nenhuma assinatura cadastrada'
+                                : `${activeSubscriptions.length} ${activeSubscriptions.length === 1 ? 'ativa' : 'ativas'} • ${formatBRL(totalSubscriptionsMonth)}/mês • Acum. ${subsOverview.year}: ${formatBRL(subsOverview.annualPaidTotal)}`}
+                            </span>
+                          </div>
 
                           <button
                             type="button"
-                            onClick={() => setShowNewSubscriptionForm((prev) => !prev)}
-                            className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
-                              showNewSubscriptionForm
-                                ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
-                                : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
-                            )}
+                            onClick={() => {
+                              setShowSubscriptionsCard((prev) => {
+                                const next = !prev;
+                                if (!next) setShowNewSubscriptionForm(false);
+                                return next;
+                              });
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
                           >
-                            {showNewSubscriptionForm && <X className="w-3.5 h-3.5" />}
-                            <span>{showNewSubscriptionForm ? 'Fechar' : 'Adicionar'}</span>
+                            {showSubscriptionsCard ? 'Ocultar' : 'Abrir'}
                           </button>
                         </div>
 
-                        {showNewSubscriptionForm && (
-                          <form
-                            onSubmit={handleAddSubscription}
-                            className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
-                          >
-                            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                              {SUBSCRIPTION_CATEGORIES.map((cat) => {
-                                const activeCat = subCategoryTab === cat;
-                                return (
-                                  <button
-                                    key={cat}
-                                    type="button"
-                                    onClick={() => {
-                                      setSubCategoryTab(cat);
-                                      if (cat === 'Personalizada') {
-                                        setSubPresetId('custom');
-                                        setSubNameDraft('');
-                                        setSubColorDraft('#10B981');
-                                      } else {
-                                        const firstInCat = SUBSCRIPTION_PRESETS.find((p) => p.category === cat);
-                                        if (firstInCat) handleSelectSubPreset(firstInCat);
-                                      }
-                                    }}
-                                    className={'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
-                                      activeCat
-                                        ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                                    )}
-                                  >
-                                    {cat}
-                                  </button>
-                                );
-                              })}
+                        {showSubscriptionsCard && (
+                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 min-w-0">
+                                <span className="text-[10px] text-zinc-400 block truncate">
+                                  Acumulado anual ({subsOverview.year})
+                                </span>
+                                <strong className="text-xs font-bold text-emerald-300 tabular-nums block truncate">
+                                  {formatBRL(subsOverview.annualPaidTotal)}
+                                </strong>
+                              </div>
+                              <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 min-w-0">
+                                <span className="text-[10px] text-zinc-400 block truncate">
+                                  Projeção anual (ativas)
+                                </span>
+                                <strong className="text-xs font-bold text-sky-300 tabular-nums block truncate">
+                                  {formatBRL(subsOverview.annualProjectedTotal)}
+                                </strong>
+                              </div>
                             </div>
 
-                            {subCategoryTab !== 'Personalizada' ? (
-                              <div className="grid grid-cols-2 gap-1.5">
-                                {SUBSCRIPTION_PRESETS.filter((p) => p.category === subCategoryTab).map((preset) => {
-                                  const selected = subPresetId === preset.id;
-                                  return (
-                                    <button
-                                      key={preset.id}
-                                      type="button"
-                                      onClick={() => handleSelectSubPreset(preset)}
-                                      className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
-                                        selected
-                                          ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
-                                          : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
-                                      )}
+                            {subsOverview.reminders.length > 0 && (
+                              <div className="bg-sky-500/10 border border-sky-500/30 rounded-2xl px-3 py-2 space-y-1 min-w-0">
+                                <span className="text-[11px] font-bold text-sky-300 block">
+                                  Lembretes de renovação
+                                </span>
+                                <div className="space-y-1">
+                                  {subsOverview.reminders.map((rem) => (
+                                    <div
+                                      key={rem.id}
+                                      className="flex items-center justify-between gap-2 text-[11px] text-zinc-200 tabular-nums"
                                     >
-                                      <SubscriptionBrandBadge
-                                        presetId={preset.id}
-                                        name={preset.name}
-                                        color={preset.color}
-                                        size="sm"
-                                      />
-                                      <span className="text-[11px] font-semibold truncate">{preset.name}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="text-[11px] text-zinc-400">Cor:</span>
-                                <div className="flex items-center gap-1.5">
-                                  {SUBSCRIPTION_CUSTOM_COLORS.map((hex) => (
-                                    <button
-                                      key={hex}
-                                      type="button"
-                                      onClick={() => setSubColorDraft(hex)}
-                                      className={'w-5 h-5 rounded-full border-2 transition ' + (
-                                        subColorDraft === hex ? 'border-white scale-110' : 'border-transparent opacity-75'
-                                      )}
-                                      style={{ backgroundColor: hex }}
-                                    />
+                                      <span className="truncate font-semibold">{rem.name}</span>
+                                      <span className="text-sky-300 shrink-0">
+                                        {rem.cycle.reminderLabel} ({rem.cycle.nextDueDate})
+                                      </span>
+                                    </div>
                                   ))}
                                 </div>
                               </div>
                             )}
 
-                            <div className="grid grid-cols-12 gap-2">
-                              {subCategoryTab === 'Personalizada' ? (
-                                <input
-                                  type="text"
-                                  value={subNameDraft}
-                                  maxLength={20}
-                                  onChange={(e) => setSubNameDraft(e.target.value.slice(0, 20))}
-                                  placeholder="Serviço"
-                                  className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
-                                  required
-                                />
-                              ) : (
-                                <div
-                                  title="Nome fixo do template"
-                                  className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 truncate select-none flex items-center"
-                                >
-                                  {subNameDraft}
-                                </div>
-                              )}
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                value={subAmountDraft}
-                                maxLength={6}
-                                onChange={(e) => setSubAmountDraft(sanitizeMoneyInput(e.target.value, 3))}
-                                placeholder="R$ 0,00"
-                                className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                required
-                              />
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                maxLength={2}
-                                value={subDayDraft}
-                                onChange={(e) => setSubDayDraft(sanitizeDayOfMonth(e.target.value))}
-                                placeholder="Dia"
-                                title="Dia do vencimento"
-                                className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                              />
+                            <div className="flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={handleToggleIncludeSubsInMonth}
+                                className={'px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5 ' + (
+                                  includeSubsInMonth
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                    : 'bg-zinc-950/90 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                                )}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>{includeSubsInMonth ? 'Somando nas despesas do mês' : 'Somar nas despesas do mês'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setShowNewSubscriptionForm((prev) => !prev)}
+                                className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
+                                  showNewSubscriptionForm
+                                    ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
+                                    : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
+                                )}
+                              >
+                                {showNewSubscriptionForm && <X className="w-3.5 h-3.5" />}
+                                <span>{showNewSubscriptionForm ? 'Fechar' : 'Adicionar'}</span>
+                              </button>
                             </div>
 
-                            <button
-                              type="submit"
-                              className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
-                            >
-                              Salvar assinatura
-                            </button>
-                          </form>
-                        )}
-
-                        {subscriptionsList.length > 0 && (
-                          <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
-                            {subscriptionsList.map((sub) => {
-                              const isActive = sub.active !== false;
-                              const isEditingThis = editingSubId === sub.id;
-                              return (
-                                <div key={sub.id} className="px-3 py-2 space-y-2">
-                                  <div
-                                    className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
-                                      isActive ? '' : 'opacity-55'
-                                    )}
-                                  >
-                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                      <SubscriptionBrandBadge
-                                        presetId={sub.presetId}
-                                        name={sub.name}
-                                        color={sub.color}
-                                        size="sm"
-                                      />
-                                      <div className="min-w-0 flex-1">
-                                        <p className="text-xs font-bold text-zinc-100 whitespace-nowrap truncate">
-                                          {sub.name}
-                                        </p>
-                                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                          <span className="text-[11px] font-bold tabular-nums text-emerald-300/90">
-                                            {formatBRL(Math.min(MAX_SUBSCRIPTION_AMOUNT, Number(sub.amount) || 0))}
-                                          </span>
-                                          <span className="text-[10.5px] text-zinc-500">•</span>
-                                          <span className="text-[10.5px] text-zinc-400 tabular-nums">
-                                            Dia {String(sub.billingDay || 10).padStart(2, '0')}
-                                          </span>
-                                          {!isActive && (
-                                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
-                                              Pausada
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-1 shrink-0">
+                            {showNewSubscriptionForm && (
+                              <form
+                                onSubmit={handleAddSubscription}
+                                className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
+                              >
+                                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                                  {SUBSCRIPTION_CATEGORIES.map((cat) => {
+                                    const activeCat = subCategoryTab === cat;
+                                    return (
                                       <button
+                                        key={cat}
                                         type="button"
-                                        onClick={() =>
-                                          isEditingThis
-                                            ? setEditingSubId(null)
-                                            : handleStartEditSubscription(sub)
-                                        }
-                                        title="Editar valor e dia"
-                                        className={'p-1.5 rounded-lg border transition ' + (
-                                          isEditingThis
-                                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                            : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
+                                        onClick={() => {
+                                          setSubCategoryTab(cat);
+                                          if (cat === 'Personalizada') {
+                                            setSubPresetId('custom');
+                                            setSubNameDraft('');
+                                            setSubColorDraft('#10B981');
+                                          } else {
+                                            const firstInCat = SUBSCRIPTION_PRESETS.find((p) => p.category === cat);
+                                            if (firstInCat) handleSelectSubPreset(firstInCat);
+                                          }
+                                        }}
+                                        className={'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
+                                          activeCat
+                                            ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                                            : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
                                         )}
                                       >
-                                        <Pencil className="w-3 h-3" />
+                                        {cat}
                                       </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleToggleSubscriptionActive(sub.id)}
-                                        title={isActive ? 'Pausar assinatura' : 'Reativar assinatura'}
-                                        className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
-                                      >
-                                        {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteSubscription(sub.id)}
-                                        title="Excluir assinatura"
-                                        className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
-                                      >
-                                        <Trash2 className="w-3 h-3" />
-                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {subCategoryTab !== 'Personalizada' ? (
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    {SUBSCRIPTION_PRESETS.filter((p) => p.category === subCategoryTab).map((preset) => {
+                                      const selected = subPresetId === preset.id;
+                                      return (
+                                        <button
+                                          key={preset.id}
+                                          type="button"
+                                          onClick={() => handleSelectSubPreset(preset)}
+                                          className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
+                                            selected
+                                              ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
+                                              : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
+                                          )}
+                                        >
+                                          <SubscriptionBrandBadge
+                                            presetId={preset.id}
+                                            name={preset.name}
+                                            color={preset.color}
+                                            size="sm"
+                                          />
+                                          <span className="text-[11px] font-semibold truncate">{preset.name}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[11px] text-zinc-400">Cor:</span>
+                                    <div className="flex items-center gap-1.5">
+                                      {SUBSCRIPTION_CUSTOM_COLORS.map((hex) => (
+                                        <button
+                                          key={hex}
+                                          type="button"
+                                          onClick={() => setSubColorDraft(hex)}
+                                          className={'w-5 h-5 rounded-full border transition ' + (
+                                            subColorDraft === hex ? 'border-white scale-110' : 'border-zinc-700'
+                                          )}
+                                          style={{ backgroundColor: hex }}
+                                          aria-label={`Cor ${hex}`}
+                                        />
+                                      ))}
                                     </div>
                                   </div>
+                                )}
 
-                                  {isEditingThis && (
-                                    <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                                      {sub.presetId === 'custom' && (
-                                        <input
-                                          type="text"
-                                          value={editSubNameDraft}
-                                          maxLength={20}
-                                          onChange={(e) => setEditSubNameDraft(e.target.value.slice(0, 20))}
-                                          placeholder="Nome da assinatura"
-                                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
-                                        />
-                                      )}
-                                      <div className="flex items-center gap-1.5">
-                                        <input
-                                          type="text"
-                                          inputMode="decimal"
-                                          value={editSubAmountDraft}
-                                          maxLength={6}
-                                          onChange={(e) => setEditSubAmountDraft(sanitizeMoneyInput(e.target.value, 3))}
-                                          placeholder="Valor (R$)"
-                                          className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                        />
-                                        <input
-                                          type="text"
-                                          inputMode="numeric"
-                                          maxLength={2}
-                                          value={editSubDayDraft}
-                                          onChange={(e) => setEditSubDayDraft(sanitizeDayOfMonth(e.target.value))}
-                                          placeholder="Dia"
-                                          title="Dia do vencimento"
-                                          className="w-16 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-center text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() => handleSaveEditSubscription(sub.id)}
-                                          className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
-                                        >
-                                          Salvar
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditingSubId(null)}
-                                          className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
-                                          title="Cancelar edição"
-                                        >
-                                          <X className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  )}
+                                <div className="grid grid-cols-3 gap-2">
+                                  <input
+                                    type="text"
+                                    value={subNameDraft}
+                                    onChange={(e) => setSubNameDraft(e.target.value)}
+                                    placeholder="Nome"
+                                    maxLength={20}
+                                    className="col-span-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/50"
+                                  />
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={subAmountDraft}
+                                    onChange={(e) => setSubAmountDraft(e.target.value)}
+                                    placeholder="Valor (R$)"
+                                    className="col-span-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/50 tabular-nums"
+                                  />
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={31}
+                                    value={subDayDraft}
+                                    onChange={(e) => setSubDayDraft(e.target.value)}
+                                    placeholder="Dia (10)"
+                                    className="col-span-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/50 tabular-nums"
+                                  />
                                 </div>
-                              );
-                            })}
+
+                                <button
+                                  type="submit"
+                                  className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
+                                >
+                                  Salvar assinatura
+                                </button>
+                              </form>
+                            )}
+
+                            {subsOverview.items.length > 0 && (
+                              <div className="space-y-1.5">
+                                {subsOverview.items.map((sub) => {
+                                  const isEditing = editingSubId === sub.id;
+                                  const isPaused = sub.active === false;
+                                  const isPaidNext = Boolean(sub.cycle?.isPaidForNextPeriod);
+
+                                  return (
+                                    <div
+                                      key={sub.id}
+                                      className={'bg-zinc-950/90 border border-zinc-800/85 rounded-2xl px-3 py-2 space-y-2 min-w-0 ' + (
+                                        isPaused ? 'opacity-60' : ''
+                                      )}
+                                    >
+                                      {isEditing ? (
+                                        <div className="space-y-2">
+                                          <div className="grid grid-cols-3 gap-1.5">
+                                            {sub.presetId === 'custom' && (
+                                              <input
+                                                type="text"
+                                                value={editSubNameDraft}
+                                                onChange={(e) => setEditSubNameDraft(e.target.value)}
+                                                maxLength={20}
+                                                className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100"
+                                              />
+                                            )}
+                                            <input
+                                              type="text"
+                                              inputMode="decimal"
+                                              value={editSubAmountDraft}
+                                              onChange={(e) => setEditSubAmountDraft(e.target.value)}
+                                              className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100 tabular-nums"
+                                            />
+                                            <input
+                                              type="number"
+                                              min={1}
+                                              max={31}
+                                              value={editSubDayDraft}
+                                              onChange={(e) => setEditSubDayDraft(e.target.value)}
+                                              className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100 tabular-nums"
+                                            />
+                                          </div>
+                                          <div className="flex items-center justify-end gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => setEditingSubId(null)}
+                                              className="px-2.5 py-1 rounded-lg bg-zinc-900 text-[11px] text-zinc-400"
+                                            >
+                                              Cancelar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleSaveEditSubscription(sub.id)}
+                                              className="px-2.5 py-1 rounded-lg bg-emerald-400 text-zinc-950 text-[11px] font-bold"
+                                            >
+                                              Salvar
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <div className="space-y-1.5 min-w-0">
+                                          <div className="flex items-center justify-between gap-2 min-w-0">
+                                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                              <SubscriptionBrandBadge
+                                                presetId={sub.presetId}
+                                                name={sub.name}
+                                                color={sub.color}
+                                                size="sm"
+                                              />
+                                              <div className="min-w-0 flex-1">
+                                                <strong className="text-xs font-bold text-zinc-100 block truncate">
+                                                  {sub.name}
+                                                </strong>
+                                                <span className="text-[10px] text-zinc-400 tabular-nums block truncate">
+                                                  {formatBRL(sub.amount)}/mês • Próx: {sub.cycle.nextDueDate} ({sub.cycle.reminderLabel})
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <button
+                                                type="button"
+                                                onClick={() => handleStartEditSubscription(sub)}
+                                                aria-label={`Editar ${sub.name}`}
+                                                className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                                              >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleToggleSubscriptionActive(sub.id)}
+                                                aria-label={isPaused ? `Ativar ${sub.name}` : `Pausar ${sub.name}`}
+                                                className="px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-300 transition"
+                                              >
+                                                {isPaused ? 'Ativar' : 'Pausar'}
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleDeleteSubscription(sub.id)}
+                                                aria-label={`Excluir ${sub.name}`}
+                                                className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-rose-300 transition"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                          </div>
+
+                                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/60 text-[10px] tabular-nums">
+                                            <span className="text-zinc-500 truncate">
+                                              Ciclo: {sub.cycle.nextPeriodKey}
+                                              {sub.cycle.linkedEntryId ? ' • Vinculada às finanças' : ''}
+                                            </span>
+                                            {typeof handleMarkSubscriptionPaid === 'function' && !isPaused && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleMarkSubscriptionPaid(
+                                                    sub.id,
+                                                    sub.cycle.nextPeriodKey,
+                                                    sub.cycle.nextDueDate,
+                                                    true
+                                                  )
+                                                }
+                                                className={
+                                                  'px-2 py-1 rounded-lg border font-bold transition shrink-0 ' +
+                                                  (isPaidNext
+                                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                                    : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200')
+                                                }
+                                              >
+                                                {isPaidNext ? 'Cobrança paga' : 'Marcar como paga'}
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         )}
-                      </div>
-                    )}
-                  </section>
+                      </section>
+                    );
+                  })()}
 
                   {/* Novo lançamento (recolhível) */}
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
