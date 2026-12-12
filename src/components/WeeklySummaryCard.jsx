@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BarChart3, ChevronDown, ChevronUp, Droplet, Dumbbell, Flame, Footprints, Minus, Moon, TrendingDown, TrendingUp } from 'lucide-react';
+import { BarChart3, Droplet, Dumbbell, Flame, Footprints, Minus, Moon, TrendingDown, TrendingUp } from 'lucide-react';
 import { getTodayKey } from '../utils/dates.js';
 import { buildWeeklySummaryComparison } from '../utils/weeklySummary.js';
 
@@ -100,13 +100,11 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
     }
   ];
 
-  const ToggleIcon = open ? ChevronUp : ChevronDown;
-
   return (
     <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-emerald-300 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-zinc-200 flex items-center justify-center shrink-0">
             <BarChart3 className="w-4 h-4" strokeWidth={2} />
           </div>
           <div className="min-w-0 flex-1">
@@ -120,10 +118,9 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0 inline-flex items-center gap-1"
+          className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
         >
-          <span>{open ? 'Ocultar' : 'Abrir'}</span>
-          <ToggleIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
+          {open ? 'Ocultar' : 'Abrir'}
         </button>
       </div>
 
