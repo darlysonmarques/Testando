@@ -328,8 +328,8 @@ export default function TodayTab({ ctx }) {
                     <h3 className="text-sm font-bold text-zinc-100 truncate">Modo Descanso</h3>
                     <span className="text-[11px] text-zinc-400 block truncate tabular-nums">
                       {restModeSummary?.enabled
-                        ? `Ativo • Acordar às ${restModeSummary.wakeTime}`
-                        : `Acordar às ${restModeSummary?.wakeTime || '07:00'} • Som e rotina noturna`}
+                        ? `Ativo • Acordar ${restModeSummary.wakeTime}`
+                        : `Acordar ${restModeSummary?.wakeTime || '07:00'} • Descanso`}
                     </span>
                   </div>
                 </div>
