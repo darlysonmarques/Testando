@@ -514,9 +514,13 @@ export default function TodayTab({ ctx }) {
                 <button
                   type="button"
                   onClick={() => setOpenRestModeScreen((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                  className={'px-3 py-1.5 rounded-xl border text-xs font-semibold transition shrink-0 ' + (
+                    openRestModeScreen
+                      ? 'bg-zinc-950/90 hover:bg-zinc-800/90 border-zinc-800 text-zinc-200'
+                      : 'bg-zinc-950/90 hover:bg-zinc-800/90 border-zinc-800 text-zinc-200'
+                  )}
                 >
-                  {openRestModeScreen ? 'Fechar' : 'Abrir'}
+                  {openRestModeScreen ? 'Ocultar' : 'Abrir'}
                 </button>
               </div>
 
@@ -1505,7 +1509,7 @@ export default function TodayTab({ ctx }) {
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
                     className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                   >
-                    {showAmbientPanel ? 'Ocultar' : 'Ajustar'}
+                    {showAmbientPanel ? 'Ocultar' : 'Abrir'}
                   </button>
                 </div>
               </div>
