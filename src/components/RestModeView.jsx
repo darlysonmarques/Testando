@@ -9,11 +9,9 @@ import {
 } from 'lucide-react';
 
 const AMBIENT_SOUND_CHOICES = [
-  { id: 'white', label: 'Ruído branco' },
-  { id: 'rain', label: 'Chuva suave' },
-  { id: 'ocean', label: 'Ondas do mar' },
-  { id: 'brown', label: 'Ruído marrom' },
-  { id: 'night', label: 'Noite calma' }
+  { id: 'white', label: 'Ruído Branco' },
+  { id: 'pink', label: 'Ruído Rosa' },
+  { id: 'brown', label: 'Ruído Marrom' }
 ];
 
 const AUTO_STOP_PRESETS = [15, 30, 45, 60, 90];
@@ -90,7 +88,7 @@ export default function RestModeView({
               type="time"
               value={summary.wakeTime}
               onChange={(e) => onUpdateConfig({ wakeTime: e.target.value })}
-              className="h-9 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 pr-3 text-xs font-bold text-zinc-100 tabular-nums outline-none focus:border-emerald-500/50"
+              className="h-9 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 text-xs font-bold text-zinc-100 tabular-nums outline-none focus:border-emerald-500/50"
             />
           </div>
 
@@ -194,18 +192,16 @@ export default function RestModeView({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {AMBIENT_SOUND_CHOICES.map((ch, idx) => {
+        <div className="grid grid-cols-3 gap-2">
+          {AMBIENT_SOUND_CHOICES.map((ch) => {
             const active = summary.ambientSoundId === ch.id;
-            const isLastOdd = idx === AMBIENT_SOUND_CHOICES.length - 1;
             return (
               <button
                 key={ch.id}
                 type="button"
                 onClick={() => onUpdateConfig({ ambientSoundId: ch.id, activateAmbientSound: true })}
                 className={
-                  (isLastOdd ? 'col-span-2 ' : '') +
-                  'h-9 px-3 rounded-xl border text-[11px] font-bold transition truncate ' +
+                  'h-9 px-2.5 rounded-xl border text-[11px] font-bold transition truncate ' +
                   (active
                     ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
                     : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-200')
