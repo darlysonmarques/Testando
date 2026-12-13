@@ -9,6 +9,8 @@ import { randSuffix, uniqueNotiId } from './ids.js';
 import { addWeightEntry, archiveDayTotals, normalizeWeightLog, pruneDayTotals, summarizeCalorieLogs, summarizeWaterLogs, upsertDayTotals } from './utils/history.js';
 import { quarantineCorruptState, loadAudioMap, applyAudioMap, scheduleSave, serializeState, compressImageToDataUrl } from './storage.js';
 import { Droplets, SlidersHorizontal, Pencil, HelpCircle, Calendar, Sparkles, BellRing, Check, VolumeX, Volume2, X, ChevronDown, ChevronLeft, ChevronRight, Trash2, Dumbbell, Search, ArrowLeft, Footprints, Trophy, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play, Share2, ShieldCheck, Flame, Utensils, AlarmClock, BookOpen, Pause, RotateCcw, Scale, Star, User } from 'lucide-react';
+import { useStopwatchTick } from './hooks/useStopwatchTick.js';
+import { useCountdownTick } from './hooks/useCountdownTick.js';
 import DiaryPhotoModal from './components/DiaryPhotoModal.jsx';
 import NotificationsCenterModal from './components/NotificationsCenterModal.jsx';
 import GlobalSearchModal from './components/GlobalSearchModal.jsx';
@@ -1806,40 +1808,21 @@ const TIMER_DONE_NOTIF_ID = 9203;
     };
   }, []);
 
-  useEffect(() => {
-    if (!swRunning || !swStartedAt) return;
-    const id = setInterval(() => {
-      setSwElapsedMs(Date.now() - swStartedAt);
-    }, 45);
-    return () => clearInterval(id);
-  }, [swRunning, swStartedAt]);
+  useStopwatchTick({ swRunning, swStartedAt, setSwElapsedMs });
 
-  useEffect(() => {
-    if (!cdRunning || !cdEndsAt) return;
-    const id = setInterval(() => {
-      const rem = cdEndsAt - Date.now();
-      if (rem <= 0) {
-        setCdRemainingMs(0);
-        setCdRunning(false);
-        setCdEndsAt(null);
-        try {
-          LocalNotifications.cancel({ notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }] });
-        } catch (e) { logSoft('timer-active-cancel', e); }
-        if (cdSoundEnabled) {
-          playWorkoutSoundFx('timer_end');
-        }
-        try {
-          if (typeof navigator !== 'undefined' && navigator.vibrate) {
-            navigator.vibrate([300, 150, 300, 150, 400]);
-          }
-        } catch {}
-        triggerToast('Temporizador concluído!');
-      } else {
-        setCdRemainingMs(rem);
-      }
-    }, 100);
-    return () => clearInterval(id);
-  }, [cdRunning, cdEndsAt, cdSoundEnabled]);
+  useCountdownTick({
+    cdRunning,
+    cdEndsAt,
+    cdSoundEnabled,
+    setCdRemainingMs,
+    setCdRunning,
+    setCdEndsAt,
+    LocalNotifications,
+    TIMER_ACTIVE_NOTIF_ID,
+    logSoft,
+    playWorkoutSoundFx,
+    triggerToast
+  });
   const [newAlarmLabel, setNewAlarmLabel] = useState('');
   const [newAlarmTime, setNewAlarmTime] = useState('07:00');
   const [newAlarmMode, setNewAlarmMode] = useState('weekly');
@@ -5878,21 +5861,57 @@ const TIMER_DONE_NOTIF_ID = 9203;
     triggerToast('Noite carregada para edição');
   };
 
-  const { handleSaveSleepLog, handleDeleteSleepLog } = useSleep({
-    setState,
-    sleepDateDraft,
-    sleepBedTimeDraft,
-    sleepWakeTimeDraft,
-    sleepQualityDraft,
-    sleepNoteDraft,
-    sleepHygieneDraft,
-    setSleepNoteDraft,
-    setSleepSelectedDateKey,
-    setSleepCalendarMonth,
-    computeSleepMinutes,
-    formatSleepMinutes,
-    triggerToast
-  });
+  const handleSaveSleepLog = () => {
+    const dk = sleepDateDraft || getTodayKey();
+    const bed = sleepBedTimeDraft || '23:00';
+    const wake = sleepWakeTimeDraft || '07:00';
+    const durMin = computeSleepMinutes(bed, wake);
+    const nowTs = Date.now();
+    setState((prev) => {
+      const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
+      const existingLogs = Array.isArray(curSleep.logs) ? curSleep.logs : [];
+      const filtered = existingLogs.filter((l) => l.dateKey !== dk);
+      const newLog = {
+        id: 'sleep_' + nowTs,
+        dateKey: dk,
+        bedTime: bed,
+        wakeTime: wake,
+        durationMinutes: durMin,
+        quality: sleepQualityDraft || 'boa',
+        note: sleepNoteDraft.trim(),
+        hygieneChecks: { ...sleepHygieneDraft },
+        updatedAt: nowTs
+      };
+      return {
+        ...prev,
+        sleepTracker: {
+          ...curSleep,
+          logs: [newLog, ...filtered].slice(0, 180)
+        }
+      };
+    });
+    setSleepNoteDraft('');
+    setSleepSelectedDateKey(dk);
+    const dm = String(dk).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dm) {
+      setSleepCalendarMonth({ year: Number(dm[1]), month: Number(dm[2]) - 1 });
+    }
+    triggerToast(`Sono registrado (${formatSleepMinutes(durMin)})`);
+  };
+
+  const handleDeleteSleepLog = (id) => {
+    setState((prev) => {
+      const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
+      return {
+        ...prev,
+        sleepTracker: {
+          ...curSleep,
+          logs: (Array.isArray(curSleep.logs) ? curSleep.logs : []).filter((l) => l.id !== id)
+        }
+      };
+    });
+    triggerToast('Registro de sono removido');
+  };
 
   const addXp = (_amount, _reason) => {};
 
@@ -6719,14 +6738,52 @@ const TIMER_DONE_NOTIF_ID = 9203;
     return { text: 'Obesidade', color: 'text-rose-400' };
   };
 
-  const {
-    todayLogs,
-    totalWaterMl,
-    waterPercent,
-    lastDrinkColor,
-    consumeDrink,
-    removeWaterLog
-  } = useWater({ state, setState, awardDailyXp });
+  // Hidratação
+  const todayLogs = state.waterDate === getTodayKey() ? state.waterLogs : [];
+  const totalWaterMl = todayLogs.reduce((acc, item) => acc + (Number(item.amountMl) || 0), 0);
+  const waterPercent = Math.min(100, Math.round((totalWaterMl / Math.max(1, state.waterGoal)) * 100));
+  const lastDrinkColor = todayLogs.length > 0 ? todayLogs[0].color : '#38BDF8';
+
+  const consumeDrink = ({ name, amountMl, icon, color, sugarG, liquidKcal, caffeineMg }) => {
+    const ml = Number(amountMl) || 0;
+    if (ml <= 0) return;
+    const metrics = estimateDrinkMetrics({ name, amountMl: ml, icon, sugarG, liquidKcal, caffeineMg });
+    const now = new Date();
+    const timeStr =
+      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const newEntry = {
+      id: 'wlog-' + Date.now() + '-' + randSuffix(6),
+      name: name || 'Bebida',
+      amountMl: ml,
+      sugarG: metrics.sugarG,
+      liquidKcal: metrics.liquidKcal,
+      caffeineMg: metrics.caffeineMg,
+      icon: icon || 'water',
+      color: color || '#38BDF8',
+      time: timeStr
+    };
+
+    setState((prev) => {
+      const prevLogs = prev.waterDate === getTodayKey() ? prev.waterLogs : [];
+      const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.amountMl) || 0), 0);
+      const nextSum = prevSum + ml;
+      if (prevSum < prev.waterGoal && nextSum >= prev.waterGoal) {
+        awardDailyXp('water', 100, 'Meta de hidratação atingida!');
+      }
+      return {
+        ...prev,
+        waterDate: getTodayKey(),
+        waterLogs: [newEntry, ...prevLogs]
+      };
+    });
+  };
+
+  const removeWaterLog = (logId) => {
+    setState((prev) => ({
+      ...prev,
+      waterLogs: prev.waterLogs.filter((item) => item.id !== logId)
+    }));
+  };
 
   const createCustomDrinkPreset = (rawMl = customDrinkMlDraft) => {
     const trimmed = String(rawMl ?? '').trim();
@@ -6880,6 +6937,85 @@ const TIMER_DONE_NOTIF_ID = 9203;
   const caloriePercent = Math.min(100, Math.round((totalCaloriesToday / calorieGoalSafe) * 100));
   
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
+
+  const getFastingMealContext = (jfObj, nowMs = Date.now()) => {
+    const jf = jfObj || {};
+    const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
+    const targetEndAt = Number(jf.targetEndAt) || 0;
+    const startedAt = Number(jf.startedAt) || 0;
+
+    if (isFastingActive) {
+      const remMs = Math.max(0, targetEndAt - nowMs);
+      const elMs = Math.max(0, nowMs - startedAt);
+      if (remMs > 0) {
+        return {
+          status: 'fasting',
+          elapsedMs: elMs,
+          remainingMs: remMs
+        };
+      }
+      return {
+        status: 'goal_reached',
+        elapsedMs: elMs,
+        remainingMs: 0
+      };
+    }
+
+    if (jf.enabled && jf.autoEnabled && jf.autoStartTime && jf.autoEndTime) {
+      const [sh, sm] = String(jf.autoStartTime).split(':').map(Number);
+      const [eh, em] = String(jf.autoEndTime).split(':').map(Number);
+      if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
+        const d = new Date(nowMs);
+        const nowMin = d.getHours() * 60 + d.getMinutes();
+        const startMin = sh * 60 + sm;
+        const endMin = eh * 60 + em;
+        const activeDays = Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0];
+        const todayDay = d.getDay();
+        const yestDay = (todayDay + 6) % 7;
+
+        let inScheduledFast = false;
+        if (startMin === endMin) {
+          inScheduledFast = false;
+        } else if (startMin < endMin) {
+          inScheduledFast = activeDays.includes(todayDay) && nowMin >= startMin && nowMin < endMin;
+        } else {
+          inScheduledFast =
+            (activeDays.includes(todayDay) && nowMin >= startMin) ||
+            (activeDays.includes(yestDay) && nowMin < endMin);
+        }
+
+        if (inScheduledFast) {
+          let remMin = endMin - nowMin;
+          if (remMin <= 0) remMin += 24 * 60;
+          return {
+            status: 'outside_window',
+            elapsedMs: 0,
+            remainingMs: remMin * 60000
+          };
+        }
+
+        return {
+          status: 'eating_window',
+          elapsedMs: 0,
+          remainingMs: 0
+        };
+      }
+    }
+
+    if (jf.enabled) {
+      return {
+        status: 'eating_window',
+        elapsedMs: 0,
+        remainingMs: 0
+      };
+    }
+
+    return {
+      status: 'none',
+      elapsedMs: 0,
+      remainingMs: 0
+    };
+  };
 
   const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
     const amount = Math.round(Number(kcal) || 0);
@@ -15185,7 +15321,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
         sharingWorkoutId={sharingWorkoutId}
         onShareAnimatedVideo={handleShareAnimatedWorkoutVideo}
         onShareWorkoutImage={handleShareWorkoutLog}
-        formatDurationSummary={formatDurationSummary}
         onClose={() => setWorkoutSharePreviewLog(null)}
       />
 
