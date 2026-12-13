@@ -8,6 +8,8 @@ import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '.
 import { randSuffix } from '../ids.js';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
+import { evaluateDailyReadiness } from '../utils/readiness.js';
+import { computeCostPerWorkout } from '../utils/workout.js';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
 import RestModeView from '../components/RestModeView.jsx';
@@ -465,30 +467,58 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            <section className="bg-zinc-900/55 border border-dashed border-zinc-700/80 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('workout')}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
-              >
-                <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
-                <span className="text-sm font-semibold text-zinc-100 truncate">
-                  {state.workoutCompletedToday
-                    ? 'Treino concluído'
-                    : activeRoutine
-                    ? activeRoutine.name
-                    : 'Sem treino criado'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('workout')}
-                className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
-              >
-                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
-                <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
-              </button>
-            </section>
+            {(() => {
+              const readiness = evaluateDailyReadiness(state);
+              const costInfo = computeCostPerWorkout(state.subscriptions, state.workoutLogs, 30);
+              const badgeCls =
+                readiness.badgeTone === 'emerald'
+                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                  : readiness.badgeTone === 'amber'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                  : readiness.badgeTone === 'rose'
+                  ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
+                  : 'bg-zinc-800/80 border-zinc-700/80 text-zinc-300';
+
+              return (
+                <section className="bg-zinc-900/55 border border-dashed border-zinc-700/80 rounded-3xl px-4 py-3 space-y-2 min-w-0">
+                  <div className="flex items-center justify-between gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('workout')}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                    >
+                      <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
+                      <span className="text-sm font-semibold text-zinc-100 truncate">
+                        {state.workoutCompletedToday
+                          ? 'Treino concluído'
+                          : activeRoutine
+                          ? activeRoutine.name
+                          : 'Sem treino criado'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('workout')}
+                      className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
+                    >
+                      <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+                    <span className={'px-2.5 py-0.5 rounded-full border font-semibold truncate ' + badgeCls}>
+                      Prontidão: {readiness.label}
+                    </span>
+                    {costInfo.costPerWorkout !== null && (
+                      <span className="text-zinc-400 tabular-nums shrink-0 truncate">
+                        {costInfo.label}
+                      </span>
+                    )}
+                  </div>
+                </section>
+              );
+            })()}
 
               </>
             )}

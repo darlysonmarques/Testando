@@ -3,7 +3,7 @@ import { ChevronDown, Clock, Dumbbell, Flame, History, Layers, Pause, Pencil, Pl
 import { randSuffix } from '../ids.js';
 import { clampRange, getTodayKey } from '../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC, WORKOUT_ROUTINE_CATEGORIES } from '../data/constants.js';
-import { estimateOneRepMaxEpley, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
+import { estimateOneRepMaxEpley, evaluateExerciseProgression, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
 import TrendChart from '../components/TrendChart.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 
@@ -1330,6 +1330,22 @@ export default function WorkoutTab({ ctx }) {
                               );
                             })}
                           </div>
+
+                          {(() => {
+                            const prog = evaluateExerciseProgression(activeEntry, state.workoutLogs);
+                            return (
+                              <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-[11px] flex items-center justify-between gap-2 min-w-0">
+                                <span className="text-zinc-300 font-medium truncate">
+                                  {prog.progressionNote}
+                                </span>
+                                {prog.deloadSuggested && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-semibold shrink-0">
+                                    Deload
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           <div className="grid grid-cols-2 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
                             <div className="min-w-0">
