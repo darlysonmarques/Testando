@@ -3,7 +3,7 @@ import { formatIsoDateKey, parseLocalDateKey } from './dates.js';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
-const clampDayToMonth = (year, monthIndex, billingDay) => {
+export const clampDayToMonth = (year, monthIndex, billingDay) => {
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const safeDay = Math.min(Math.max(1, Number(billingDay) || 10), daysInMonth);
   return formatIsoDateKey(year, monthIndex, safeDay);
