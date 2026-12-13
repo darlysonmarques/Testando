@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Clock, Droplet, Dumbbell, Flame, Footprints, Moon, NotebookPen, Sparkles, Wallet, CheckSquare, Timer } from 'lucide-react';
+import { Clock, Droplet, Dumbbell, Flame, Footprints, Moon, NotebookPen, Sparkles, Wallet, CheckSquare, Timer, ChevronRight } from 'lucide-react';
 import { getTodayKey } from '../utils/dates.js';
 import { buildGlobalTimelineEvents, TIMELINE_CATEGORY_META } from '../utils/globalTimeline.js';
 
@@ -47,36 +47,42 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
   const totalToday = timeline.todayEvents.length;
 
   return (
-    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-10 h-10 rounded-2xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" strokeWidth={2} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-zinc-100 truncate">Linha do tempo</h3>
-            <span className="text-[11px] text-zinc-400 block truncate tabular-nums">
-              {totalToday > 0
-                ? `${totalToday} ${totalToday === 1 ? 'registro hoje' : 'registros hoje'}`
-                : 'Sem registros hoje'}
-            </span>
-          </div>
-        </div>
+    <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-full px-4 py-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+        >
+          <Clock className="w-4 h-4 text-cyan-400 shrink-0" strokeWidth={2} />
+          <span className="text-sm font-semibold text-zinc-100 truncate">Linha do tempo</span>
+        </button>
 
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+          className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition shrink-0 whitespace-nowrap tabular-nums"
         >
-          {open ? 'Ocultar' : 'Abrir'}
+          <span>
+            {open
+              ? 'Ocultar'
+              : totalToday > 0
+              ? `${totalToday} ${totalToday === 1 ? 'registro hoje' : 'registros hoje'}`
+              : 'Sem registros hoje'}
+          </span>
+          <ChevronRight
+            className={'w-3.5 h-3.5 text-zinc-500 transition-transform ' + (open ? 'rotate-90' : '')}
+            strokeWidth={2}
+          />
         </button>
       </div>
 
       {open && (
-        <div className="pt-2.5 border-t border-zinc-800/80 space-y-2">
+        <div className="mt-2.5 pt-2.5 border-t border-zinc-800/80 space-y-2">
           {recentItems.length === 0 ? (
-            <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-3 text-center">
+            <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-2.5 text-center">
               <p className="text-xs text-zinc-400">Nenhum acontecimento registrado hoje ainda.</p>
             </div>
           ) : (
@@ -125,7 +131,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
                           <button
                             type="button"
                             onClick={() => onNavigateEvent(ev)}
-                            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-100 shrink-0 transition"
+                            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-200 shrink-0 transition"
                           >
                             Ir
                           </button>
@@ -146,7 +152,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
               <button
                 type="button"
                 onClick={onOpenFullTimeline}
-                className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-100 transition shrink-0"
+                className="px-3 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-200 transition shrink-0"
               >
                 Histórico completo
               </button>
