@@ -29,7 +29,7 @@ export const INITIAL_PHASE_TARGETS = computeCalculatedPhaseTargets({
 
 export const DEFAULT_STATE = {
   xp: 420,
-  streak: 5,
+  streak: 0,
   waterGoal: 2380,
   waterDate: getTodayKey(),
   waterLogs: [],
