@@ -344,8 +344,8 @@ export default function ProfileTab({ ctx }) {
 
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0">
-                      <Moon className="w-4 h-4 text-indigo-300" />
+                    <div className="w-10 h-10 rounded-2xl bg-indigo-500/15 border border-indigo-500/35 flex items-center justify-center shrink-0">
+                      <Moon className="w-5 h-5 text-indigo-300" />
                     </div>
                     <div>
                       <span className="text-xs font-bold text-zinc-100 block">
@@ -514,8 +514,8 @@ export default function ProfileTab({ ctx }) {
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                        <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                      <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-5 h-5 text-emerald-300" />
                       </div>
                       <div>
                         <span className="text-xs font-bold text-zinc-100 block">

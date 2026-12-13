@@ -1670,8 +1670,10 @@ export default function WorkoutTab({ ctx }) {
 
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Layers className="w-4 h-4 text-violet-400 shrink-0" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-violet-500/15 border border-violet-500/35 flex items-center justify-center shrink-0">
+                    <Layers className="w-5 h-5 text-violet-300" />
+                  </div>
                   <h2 className="font-bold text-sm text-zinc-100 whitespace-nowrap">Treinos</h2>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
