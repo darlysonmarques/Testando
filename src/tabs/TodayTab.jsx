@@ -321,8 +321,8 @@ export default function TodayTab({ ctx }) {
             <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2.5 min-w-0">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-9 h-9 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-sky-300 flex items-center justify-center shrink-0">
-                    <Moon className="w-4 h-4" />
+                  <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/35 text-sky-300 flex items-center justify-center shrink-0">
+                    <Moon className="w-5 h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-bold text-zinc-100 truncate">Modo Descanso</h3>
@@ -1330,10 +1330,10 @@ export default function TodayTab({ ctx }) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={
-                    'w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition ' +
+                    'w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 transition ' +
                     (state.ambientSound.enabled
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                      : 'bg-zinc-950 border-zinc-800 text-zinc-400')
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-blue-500/15 border-blue-500/35 text-blue-300')
                   }>
                     <Volume2 className="w-5 h-5" />
                   </div>
