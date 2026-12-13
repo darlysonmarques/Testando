@@ -1,0 +1,113 @@
+{
+  "format": "apexpulse-backup-v1",
+  "exportedAt": "2026-12-13T16:00:00.000Z",
+  "appVersion": "1.18.0",
+  "state": {
+    "xp": 420,
+    "streak": 5,
+    "waterGoal": 2380,
+    "waterDate": "2026-12-13",
+    "waterLogs": [
+      {
+        "id": "w-1765620000000-abc",
+        "ml": 400,
+        "drinkName": "Água",
+        "time": "08:00"
+      }
+    ],
+    "calorieGoal": 2450,
+    "caloriePhase": "bulking",
+    "calorieDate": "2026-12-13",
+    "calorieLogs": [
+      {
+        "id": "c-1765623600000-def",
+        "name": "Arroz + Frango",
+        "kcal": 620,
+        "grams": 350,
+        "time": "12:30"
+      }
+    ],
+    "weightLog": [
+      {
+        "id": "wt-1",
+        "dateKey": "2026-12-01",
+        "weight": 66.0
+      },
+      {
+        "id": "wt-14",
+        "dateKey": "2026-12-13",
+        "weight": 66.4
+      }
+    ],
+    "sleepTracker": {
+      "targetHours": 8,
+      "targetBedtime": "23:00",
+      "targetWakeTime": "07:00",
+      "logs": [
+        {
+          "id": "sl-1",
+          "dateKey": "2026-12-12",
+          "hours": 7.5
+        }
+      ]
+    },
+    "workoutLogs": [
+      {
+        "id": "wlog-1765550000000-1",
+        "dateKey": "2026-12-12",
+        "workoutNumber": 1,
+        "name": "Full Body A",
+        "totalVolumeKg": 6400,
+        "exerciseSummaries": []
+      }
+    ],
+    "supplements": [
+      {
+        "id": "sup-1",
+        "name": "Creatina",
+        "schedule": "13:00",
+        "active": true,
+        "stockDoses": 30
+      }
+    ],
+    "supplementLogs": {
+      "2026-12-13": [
+        "sup-1"
+      ]
+    },
+    "intermittentFasting": {
+      "enabled": true,
+      "protocol": "16:8",
+      "customFastHours": 16,
+      "isFasting": false,
+      "startedAt": null,
+      "targetEndAt": null,
+      "completedDates": [],
+      "autoEnabled": true,
+      "autoStartTime": "20:00",
+      "autoEndTime": "12:00",
+      "autoDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        0
+      ],
+      "autoLastStartKey": "",
+      "autoLastEndKey": ""
+    },
+    "profile": {
+      "name": "Atleta",
+      "age": 21,
+      "birthDate": "",
+      "birthDateUserSet": false,
+      "gender": "male",
+      "height": 170,
+      "weight": 66.4,
+      "avatarUrl": "",
+      "avatarGradient": "from-emerald-500 to-teal-700"
+    }
+  }
+}
