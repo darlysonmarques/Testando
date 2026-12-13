@@ -465,14 +465,14 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            <section className="bg-zinc-950/80 border border-dashed border-zinc-800 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
+            <section className="bg-zinc-900/55 border border-dashed border-zinc-700/80 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setActiveTab('workout')}
                 className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
               >
                 <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
-                <span className="text-sm font-semibold text-zinc-200 truncate">
+                <span className="text-sm font-semibold text-zinc-100 truncate">
                   {state.workoutCompletedToday
                     ? 'Treino concluído'
                     : activeRoutine
