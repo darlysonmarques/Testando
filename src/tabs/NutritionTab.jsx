@@ -6,6 +6,7 @@ import { estimateDrinkMetrics, estimateMacrosForEntry, getBmiMacroTargets } from
 import { DRINK_COLOR_PALETTE, DRINK_ICONS, MAX_DRINK_ML, MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_DRINK_ML, MIN_MEAL_KCAL, REMINDER_FIXED_INTERVALS, SUPPLEMENT_CATEGORIES, SUPPLEMENT_CUSTOM_COLORS, SUPPLEMENT_PRESETS } from '../data/constants.js';
 import { DrinkIcon, MealIcon, SupplementBrandBadge } from '../components/icons.jsx';
 import { DEFAULT_STATE } from '../data/defaultState.js';
+import { evaluateAdaptiveTdee, evaluateFastingSupplementWorkout, evaluateSupplementStock } from '../utils/nutritionInsights.js';
 
 export default function NutritionTab({ ctx }) {
   const {
@@ -1243,6 +1244,42 @@ export default function NutritionTab({ ctx }) {
                 )}
               </div>
             </section>
+
+            {(() => {
+              const tdeeInfo = evaluateAdaptiveTdee(state);
+              const fswInfo = evaluateFastingSupplementWorkout(state, fastingNowMs);
+              const stockInfo = evaluateSupplementStock(state, fastingNowMs);
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-3.5 space-y-2 text-[11px] min-w-0">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="font-semibold text-zinc-200 truncate">TDEE adaptativo</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-zinc-950/90 border border-zinc-800 text-zinc-300 font-semibold shrink-0">
+                      {tdeeInfo.label}
+                    </span>
+                  </div>
+                  <p className="text-zinc-400 leading-relaxed">{tdeeInfo.summary}</p>
+
+                  {fswInfo.conflicts.length > 0 && (
+                    <div className="pt-1 border-t border-zinc-800/70 text-amber-300">
+                      Jejum × Suplemento: possível quebra de janela em {fswInfo.conflicts.join(', ')}.
+                    </div>
+                  )}
+
+                  {fswInfo.trainedInFasting && (
+                    <div className="pt-1 border-t border-zinc-800/70 text-emerald-300">
+                      Treino registrado em janela de jejum hoje.
+                    </div>
+                  )}
+
+                  {stockInfo.hasRestockAlert && (
+                    <div className="pt-1 border-t border-zinc-800/70 text-amber-300">
+                      Reposição de suplementos: {stockInfo.restockAlerts.map((r) => `${r.name} (${r.label})`).join(' • ')}.
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             {(() => {
               const macroTargets = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
