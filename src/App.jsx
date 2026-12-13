@@ -20,6 +20,10 @@ import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCatego
 import { FinanceCategoryIcon, PriorityEmblemIcon, renderSelfCareProductIcon } from './components/icons.jsx';
 import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
 import ProfileTab from './tabs/ProfileTab.jsx';
+import { useAlarmBeep } from './hooks/useAlarmBeep.js';
+import { useFxAudio } from './hooks/useFxAudio.js';
+import { useAmbientSound } from './hooks/useAmbientSound.js';
+import { useClockTimers } from './hooks/useClockTimers.js';
 import { formatBytesReadable, formatCompactClock, formatDurationCompact, formatDurationMMSS, formatDurationSummary, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, normalizeSearchText } from './utils/formatters.js';
 import { MAX_FINANCE_BALANCE, MAX_FINANCE_ENTRY_AMOUNT, MAX_SUBSCRIPTION_AMOUNT, clampRirValue, sanitizeDayOfMonth, sanitizeDecimalMax, sanitizeIntMax, sanitizeMoneyInput } from './utils/sanitizers.js';
 import { computeNextStopAtMillis, computeSleepMinutes, computeSleepScore, getNowTimeHHMM, getTomorrowKey, isMinutesInRange, parseTimeToMinutes, subtractMinutesHHMM, toggleDateInList } from './utils/timeMath.js';
@@ -1312,75 +1316,6 @@ export default function App() {
 
   const [showAddAlarm, setShowAddAlarm] = useState(false);
   const [alarmSubTab, setAlarmSubTab] = useState('alarms');
-  // Stopwatch state
-  const [swRunning, setSwRunning] = useState(false);
-  const [swElapsedMs, setSwElapsedMs] = useState(0);
-  const [swStartedAt, setSwStartedAt] = useState(null);
-  const [swLaps, setSwLaps] = useState([]);
-  // Countdown timer state (persists last chosen duration)
-  const initialSavedCdSec = (() => {
-    try {
-      const raw = localStorage.getItem('apexpulse_cd_duration_sec');
-      const parsed = Number(raw);
-      if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 7200) {
-        return Math.round(parsed);
-      }
-    } catch {}
-    return 300;
-  })();
-  const [cdDurationSec, setCdDurationSec] = useState(initialSavedCdSec);
-  const [cdRemainingMs, setCdRemainingMs] = useState(initialSavedCdSec * 1000);
-  const [cdRunning, setCdRunning] = useState(false);
-  const [cdEndsAt, setCdEndsAt] = useState(null);
-  const [cdCustomMin, setCdCustomMin] = useState(String(Math.floor(initialSavedCdSec / 60)));
-  const [cdCustomSec, setCdCustomSec] = useState(String(initialSavedCdSec % 60));
-  const [cdSoundEnabled, setCdSoundEnabled] = useState(() => {
-    try {
-      const saved = localStorage.getItem('apexpulse_cd_sound_enabled');
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
-
-  const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0, lapsCount = swLaps.length) => {
-    try {
-      if (NativeAlarm && typeof NativeAlarm.syncStopwatchLive === 'function') {
-        NativeAlarm.syncStopwatchLive({
-          running: Boolean(running),
-          elapsedMs: Math.max(0, Math.round(Number(elapsedMsNow) || 0)),
-          laps: Math.max(0, Math.round(Number(lapsCount) || 0))
-        }).catch(() => {});
-        LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] }).catch(() => {});
-        return;
-      }
-    } catch (e) { logSoft('stopwatch-live-sync', e); }
-    try {
-      await LocalNotifications.cancel({ notifications: [{ id: STOPWATCH_NOTIF_ID }] });
-    } catch (e) { logSoft('stopwatch-notif-cancel', e); }
-    if (!running) return;
-    try {
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm?.display !== 'granted') {
-        await LocalNotifications.requestPermissions();
-      }
-      const elapsedStr = formatCompactClock(elapsedMsNow);
-      const lapsSuffix = lapsCount > 0 ? ` • ${lapsCount} ${lapsCount === 1 ? 'volta' : 'voltas'}` : '';
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: STOPWATCH_NOTIF_ID,
-            title: `Cronômetro em execução`,
-            body: `Tempo decorrido: ${elapsedStr}${lapsSuffix}`,
-            schedule: { at: new Date(Date.now() + 250) },
-            ongoing: true,
-            autoCancel: false,
-            extra: { type: 'stopwatch_active' }
-          }
-        ]
-      });
-    } catch (e) { logSoft('stopwatch-notif-schedule', e); }
-  };
 
   useEffect(() => {
     const syncBirthdayNotification = async () => {
@@ -1633,145 +1568,6 @@ export default function App() {
     state.intermittentFasting?.autoDays
   ]);
 
-  const syncCountdownSystemNotifications = async (running, endsAtTs = null, remainingMsNow = cdRemainingMs, durationSecNow = cdDurationSec) => {
-    try {
-      if (NativeAlarm && typeof NativeAlarm.syncCountdownLive === 'function') {
-        NativeAlarm.syncCountdownLive({
-          running: Boolean(running),
-          endWallMs: running && endsAtTs ? Math.round(Number(endsAtTs)) : 0,
-          remainingMs: Math.max(0, Math.round(Number(remainingMsNow) || 0)),
-          durationMs: Math.max(1000, Math.round((Number(durationSecNow) || 300) * 1000))
-        }).catch(() => {});
-        LocalNotifications.cancel({
-          notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
-        }).catch(() => {});
-        return;
-      }
-    } catch (e) { logSoft('countdown-live-sync', e); }
-    try {
-      await LocalNotifications.cancel({
-        notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }, { id: TIMER_DONE_NOTIF_ID }]
-      });
-    } catch (e) { logSoft('timer-notif-cancel', e); }
-    if (!running || !endsAtTs || endsAtTs <= Date.now()) return;
-    try {
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm?.display !== 'granted') {
-        await LocalNotifications.requestPermissions();
-      }
-      const remMs = Math.max(0, endsAtTs - Date.now());
-      const remStr = formatCompactClock(remMs);
-      const finishStr = formatFinishClock(endsAtTs);
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: TIMER_ACTIVE_NOTIF_ID,
-            title: `Timer em execução`,
-            body: `Restam ${remStr} • Termina às ${finishStr}`,
-            schedule: { at: new Date(Date.now() + 250) },
-            ongoing: true,
-            autoCancel: false,
-            extra: { type: 'timer_active' }
-          },
-          {
-            id: TIMER_DONE_NOTIF_ID,
-            title: 'Timer concluído',
-            body: `O temporizador encerrado às ${finishStr} chegou ao fim.`,
-            schedule: { at: new Date(endsAtTs), allowWhileIdle: true },
-            extra: { type: 'timer_done' }
-          }
-        ]
-      });
-    } catch (e) { logSoft('timer-done-schedule', e); }
-  };
-
-  useEffect(() => {
-    let listenerHandle = null;
-    (async () => {
-      try {
-        if (NativeAlarm && typeof NativeAlarm.addListener === 'function') {
-          listenerHandle = await NativeAlarm.addListener('clockTimerAction', (info) => {
-            if (!info) return;
-            const nextSwRunning = Boolean(info.swRunning);
-            const nextSwElapsed = Number(info.swElapsedMs) || 0;
-            setSwRunning(nextSwRunning);
-            setSwElapsedMs(nextSwElapsed);
-            setSwStartedAt(nextSwRunning ? Date.now() - nextSwElapsed : null);
-            if (!nextSwRunning && nextSwElapsed === 0) {
-              setSwLaps([]);
-            }
-
-            const nextCdRunning = Boolean(info.cdRunning);
-            const nextCdRem = Number(info.cdRemainingMs) || 0;
-            const nextCdEnd = Number(info.cdEndWall) || 0;
-            const rawNativeDurMs = Number(info.cdDurationMs) || 0;
-            let savedLocalDurSec = 0;
-            try {
-              const rawSaved = localStorage.getItem('apexpulse_cd_duration_sec');
-              const parsedSaved = Number(rawSaved);
-              if (Number.isFinite(parsedSaved) && parsedSaved >= 5 && parsedSaved <= 7200) {
-                savedLocalDurSec = Math.round(parsedSaved);
-              }
-            } catch {}
-            const nextCdDurSec =
-              !nextCdRunning && rawNativeDurMs === 300000 && savedLocalDurSec > 0
-                ? savedLocalDurSec
-                : rawNativeDurMs >= 5000
-                ? Math.max(5, Math.round(rawNativeDurMs / 1000))
-                : savedLocalDurSec || 300;
-            setCdDurationSec(nextCdDurSec);
-            setCdCustomMin(String(Math.floor(nextCdDurSec / 60)));
-            setCdCustomSec(String(nextCdDurSec % 60));
-            setCdRemainingMs(!nextCdRunning && nextCdRem === 300000 && savedLocalDurSec > 0 ? savedLocalDurSec * 1000 : nextCdRem);
-            setCdRunning(nextCdRunning);
-            setCdEndsAt(nextCdRunning && nextCdEnd > 0 ? nextCdEnd : null);
-          });
-        }
-      } catch {}
-    })();
-    return () => {
-      try {
-        if (listenerHandle && typeof listenerHandle.remove === 'function') {
-          listenerHandle.remove();
-        }
-      } catch {}
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!swRunning || !swStartedAt) return;
-    const id = setInterval(() => {
-      setSwElapsedMs(Date.now() - swStartedAt);
-    }, 45);
-    return () => clearInterval(id);
-  }, [swRunning, swStartedAt]);
-
-  useEffect(() => {
-    if (!cdRunning || !cdEndsAt) return;
-    const id = setInterval(() => {
-      const rem = cdEndsAt - Date.now();
-      if (rem <= 0) {
-        setCdRemainingMs(0);
-        setCdRunning(false);
-        setCdEndsAt(null);
-        try {
-          LocalNotifications.cancel({ notifications: [{ id: TIMER_ACTIVE_NOTIF_ID }] });
-        } catch (e) { logSoft('timer-active-cancel', e); }
-        if (cdSoundEnabled) {
-          playWorkoutSoundFx('timer_end');
-        }
-        try {
-          if (typeof navigator !== 'undefined' && navigator.vibrate) {
-            navigator.vibrate([300, 150, 300, 150, 400]);
-          }
-        } catch {}
-        triggerToast('Temporizador concluído!');
-      } else {
-        setCdRemainingMs(rem);
-      }
-    }, 100);
-    return () => clearInterval(id);
-  }, [cdRunning, cdEndsAt, cdSoundEnabled]);
   const [newAlarmLabel, setNewAlarmLabel] = useState('');
   const [newAlarmTime, setNewAlarmTime] = useState('07:00');
   const [newAlarmMode, setNewAlarmMode] = useState('weekly');
@@ -1788,15 +1584,10 @@ export default function App() {
   const [editAlarmDates, setEditAlarmDates] = useState([]);
 
   const fileInputRef = useRef(null);
-  const audioCtxRef = useRef(null);
-  const alarmIntervalRef = useRef(null);
+  const { alarmIntervalRef, stopWebAudioLoop, playBeepPattern } = useAlarmBeep();
+
   const lastAccelPeakRef = useRef(0);
   const lastHydrationPopupKeyRef = useRef('');
-
-  const ambientCtxRef = useRef(null);
-  const ambientGainRef = useRef(null);
-  const ambientNotifWasShownRef = useRef(false);
-  const ambientNodeRef = useRef(null);
 
   useEffect(() => {
     setAgeDraft(String(state.profile.age));
@@ -2153,136 +1944,6 @@ export default function App() {
     setCustomRestSecDraft(String(clamped));
     addRestPreset(clamped);
   };
-
-  const stopAmbientSoundEngine = () => {
-    if (ambientNodeRef.current) {
-      try {
-        ambientNodeRef.current.disconnect();
-      } catch (e) {}
-      ambientNodeRef.current = null;
-    }
-    if (ambientCtxRef.current) {
-      try {
-        ambientCtxRef.current.close();
-      } catch (e) {}
-      ambientCtxRef.current = null;
-    }
-    ambientGainRef.current = null;
-  };
-
-  const ambientInitialMountRef = useRef(true);
-
-  useEffect(() => {
-    const { enabled, soundId, volumeLevel } = state.ambientSound || {};
-    const cleanVol = clampRange(Number(volumeLevel) || 2, 1, 5, 2);
-
-    if (isNativeAndroid()) {
-      if (!ambientInitialMountRef.current || enabled) {
-        NativeAlarm.syncAmbientSound({
-          enabled: Boolean(enabled),
-          soundId: soundId || 'white',
-          volumeLevel: cleanVol,
-          keepPausedNotification: Boolean(enabled)
-        }).catch(() => {});
-      }
-      ambientInitialMountRef.current = false;
-      if (enabled) {
-        ambientNotifWasShownRef.current = true;
-      }
-    }
-
-    if (!enabled) {
-      stopAmbientSoundEngine();
-      return;
-    }
-
-    stopAmbientSoundEngine();
-
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      ambientCtxRef.current = ctx;
-
-      const bufferSeconds = 4;
-      const sampleRate = ctx.sampleRate;
-      const length = sampleRate * bufferSeconds;
-      const buffer = ctx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-
-      if (soundId === 'pink') {
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < length; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + white * 0.0555179;
-          b1 = 0.99332 * b1 + white * 0.0750759;
-          b2 = 0.96900 * b2 + white * 0.1538520;
-          b3 = 0.86650 * b3 + white * 0.3104856;
-          b4 = 0.55000 * b4 + white * 0.5329522;
-          b5 = -0.7616 * b5 - white * 0.0168980;
-          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
-          b6 = white * 0.115926;
-        }
-      } else if (soundId === 'brown') {
-        let lastOut = 0.0;
-        for (let i = 0; i < length; i++) {
-          const white = Math.random() * 2 - 1;
-          data[i] = (lastOut + 0.02 * white) / 1.02;
-          lastOut = data[i];
-          data[i] *= 2.4;
-        }
-      } else if (soundId === 'rain') {
-        let smooth = 0;
-        for (let i = 0; i < length; i++) {
-          const white = Math.random() * 2 - 1;
-          const drop = Math.random() > 0.9965 ? (Math.random() * 2 - 1) * 0.7 : 0;
-          smooth = 0.72 * smooth + 0.28 * white;
-          data[i] = (smooth * 0.45 + drop) * 0.45;
-        }
-      } else {
-        for (let i = 0; i < length; i++) {
-          data[i] = (Math.random() * 2 - 1) * 0.18;
-        }
-      }
-
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-
-      const filter = ctx.createBiquadFilter();
-      if (soundId === 'rain') {
-        filter.type = 'bandpass';
-        filter.frequency.value = 1400;
-        filter.Q.value = 0.65;
-      } else if (soundId === 'brown') {
-        filter.type = 'lowpass';
-        filter.frequency.value = 420;
-      } else if (soundId === 'pink') {
-        filter.type = 'lowpass';
-        filter.frequency.value = 1800;
-      } else {
-        filter.type = 'lowpass';
-        filter.frequency.value = 3200;
-      }
-
-      const levelClamped = clampRange(Number(volumeLevel) || 2, 1, 5, 2);
-      const relaxedGains = [0.012, 0.025, 0.042, 0.065, 0.09];
-      const gainNode = ctx.createGain();
-      gainNode.gain.setValueAtTime(relaxedGains[levelClamped - 1], ctx.currentTime);
-
-      source.connect(filter);
-      filter.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      source.start();
-
-      ambientNodeRef.current = source;
-      ambientGainRef.current = gainNode;
-    } catch (e) {}
-
-    return () => {
-      stopAmbientSoundEngine();
-    };
-  }, [state.ambientSound?.enabled, state.ambientSound?.soundId, state.ambientSound?.volumeLevel]);
 
   useEffect(() => {
     if (!isNativeAndroid()) return;
@@ -4333,19 +3994,6 @@ export default function App() {
     };
   }, []);
 
-  const stopWebAudioLoop = () => {
-    if (alarmIntervalRef.current) {
-      clearInterval(alarmIntervalRef.current);
-      alarmIntervalRef.current = null;
-    }
-    if (audioCtxRef.current) {
-      try {
-        audioCtxRef.current.close();
-      } catch (e) {}
-      audioCtxRef.current = null;
-    }
-  };
-
   const dismissAlarmCompletely = async () => {
     stopWebAudioLoop();
     setSoundMuted(false);
@@ -4366,39 +4014,6 @@ export default function App() {
       stopWebAudioLoop();
     } else {
       playBeepPattern();
-    }
-  };
-
-  const playBeepPattern = () => {
-    stopWebAudioLoop();
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      const ctx = new AudioContextClass();
-      audioCtxRef.current = ctx;
-
-      const triggerChime = () => {
-        if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') return;
-        const now = audioCtxRef.current.currentTime;
-        [880, 1174.66].forEach((freq, idx) => {
-          const osc = audioCtxRef.current.createOscillator();
-          const gain = audioCtxRef.current.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.25, now + idx * 0.16 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.28);
-          osc.connect(gain);
-          gain.connect(audioCtxRef.current.destination);
-          osc.start(now + idx * 0.16);
-          osc.stop(now + idx * 0.16 + 0.3);
-        });
-      };
-
-      triggerChime();
-      alarmIntervalRef.current = setInterval(triggerChime, 950);
-    } catch (e) {
-      console.error('Erro ao reproduzir áudio do alarme:', e);
     }
   };
 
@@ -4539,6 +4154,8 @@ export default function App() {
       recordAppNotification(msg);
     }
   };
+
+  const { ambientNotifWasShownRef, handleSetAmbientStopTime, handleToggleAmbientWithTimer } = useAmbientSound({ setState, state, triggerToast });
 
   const handleDiaryPhotoSelect = (file) => {
     if (!file) return;
@@ -4901,71 +4518,6 @@ export default function App() {
     }, Math.min(msLeft, 2147483647));
     return () => window.clearTimeout(timerId);
   }, [state?.restMode?.enabled, state?.restMode?.autoStopEnabled, state?.ambientSound?.stopAtMillis, state?.ambientSound?.enabled]);
-
-  useEffect(() => {
-    const amb = state.ambientSound || {};
-    if (!amb.enabled || !amb.stopAtMillis) return;
-    const checkStop = () => {
-      if (Date.now() >= Number(amb.stopAtMillis)) {
-        ambientNotifWasShownRef.current = false;
-        setState((prev) => ({
-          ...prev,
-          ambientSound: {
-            ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
-            enabled: false,
-            stopAtMillis: 0
-          }
-        }));
-        triggerToast('Som ambiente desligado no horário programado');
-      }
-    };
-    checkStop();
-    const iv = setInterval(checkStop, 10000);
-    return () => clearInterval(iv);
-  }, [state.ambientSound?.enabled, state.ambientSound?.stopAtMillis]);
-
-  const handleSetAmbientStopTime = (hhmm) => {
-    const clean = String(hhmm || '').trim();
-    if (!clean) {
-      setState((prev) => ({
-        ...prev,
-        ambientSound: {
-          ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
-          stopTime: '',
-          stopAtMillis: 0
-        }
-      }));
-      return;
-    }
-    const stopMs = computeNextStopAtMillis(clean);
-    setState((prev) => ({
-      ...prev,
-      ambientSound: {
-        ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
-        stopTime: clean,
-        stopAtMillis: prev.ambientSound?.enabled ? stopMs : 0
-      }
-    }));
-  };
-
-  const handleToggleAmbientWithTimer = (forceEnable = null) => {
-    const cur = state.ambientSound || DEFAULT_STATE.ambientSound;
-    const nextEnabled = forceEnable !== null ? Boolean(forceEnable) : !cur.enabled;
-    if (!nextEnabled) {
-      ambientNotifWasShownRef.current = false;
-    } else {
-      ambientNotifWasShownRef.current = true;
-    }
-    const nextStopMs = nextEnabled && cur.stopTime ? computeNextStopAtMillis(cur.stopTime) : 0;
-    setState((prev) => ({
-      ...prev,
-      ambientSound: {
-        ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
-        enabled: nextEnabled,
-        stopAtMillis: nextStopMs
-      }
-    }));
-  };
 
   const handleSyncSleepWithAlarms = () => {
     const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
@@ -7422,92 +6974,9 @@ export default function App() {
     };
   }, []);
 
-  const fxAudioCtxRef = useRef(null);
+  const { getOrUnlockFxAudioCtx, playWorkoutSoundFx } = useFxAudio();
 
-  const getOrUnlockFxAudioCtx = () => {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!fxAudioCtxRef.current || fxAudioCtxRef.current.state === 'closed') {
-        fxAudioCtxRef.current = new AudioCtx();
-      }
-      if (fxAudioCtxRef.current.state === 'suspended') {
-        fxAudioCtxRef.current.resume().catch(() => {});
-      }
-      return fxAudioCtxRef.current;
-    } catch {
-      return null;
-    }
-  };
-
-  const playWorkoutSoundFx = (type) => {
-    try {
-      const ctx = getOrUnlockFxAudioCtx();
-      if (!ctx) return;
-
-      const renderNotes = () => {
-        const now = ctx.currentTime + 0.01;
-        const scheduleTone = (freq, startOffset, duration, gainPeak = 0.18, wave = 'triangle') => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = wave;
-          osc.frequency.setValueAtTime(freq, now + startOffset);
-          gain.gain.setValueAtTime(0.0001, now + startOffset);
-          gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.018);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + startOffset);
-          osc.stop(now + startOffset + duration + 0.03);
-        };
-
-        if (type === 'start') {
-          // Arranque firme de início de treino (dupla ascendente com harmônico)
-          scheduleTone(523.25, 0.0, 0.16, 0.18, 'triangle');
-          scheduleTone(783.99, 0.12, 0.26, 0.21, 'triangle');
-          scheduleTone(1046.5, 0.12, 0.24, 0.09, 'sine');
-        } else if (type === 'set_done') {
-          // Confirmação curta e limpa ao marcar série como concluída
-          scheduleTone(659.25, 0.0, 0.075, 0.14, 'triangle');
-          scheduleTone(987.77, 0.055, 0.11, 0.16, 'sine');
-        } else if (type === 'rest_tick') {
-          // Pulso curto de contagem regressiva (3, 2, 1) no fim do descanso
-          scheduleTone(740.0, 0.0, 0.09, 0.16, 'sine');
-        } else if (type === 'rest_tick_last') {
-          // Pulso levemente mais firme no "1" antes de ir para a próxima série
-          scheduleTone(880.0, 0.0, 0.11, 0.19, 'triangle');
-        } else if (type === 'cancel') {
-          // Tom curto descendente ao encerrar/descartar sessão
-          scheduleTone(587.33, 0.0, 0.13, 0.14, 'triangle');
-          scheduleTone(440.0, 0.11, 0.18, 0.14, 'triangle');
-        } else if (type === 'rest_end') {
-          // Som distinto estilo Strong para iniciar a próxima série/exercício
-          scheduleTone(1046.5, 0.0, 0.14, 0.2, 'triangle');
-          scheduleTone(1318.51, 0.13, 0.26, 0.23, 'triangle');
-          scheduleTone(1567.98, 0.13, 0.24, 0.09, 'sine');
-        } else if (type === 'timer_end') {
-          // Toque digital rítmico de 3 pulsos duplos para o Temporizador
-          [0.0, 0.36, 0.72].forEach((offset) => {
-            scheduleTone(987.77, offset, 0.1, 0.2, 'sine');
-            scheduleTone(1318.51, offset + 0.12, 0.14, 0.22, 'triangle');
-          });
-        } else if (type === 'complete') {
-          // Fanfarra de conquista ao encerrar/concluir o treino
-          scheduleTone(523.25, 0.0, 0.16, 0.18, 'triangle');
-          scheduleTone(659.25, 0.12, 0.16, 0.18, 'triangle');
-          scheduleTone(783.99, 0.24, 0.18, 0.2, 'triangle');
-          scheduleTone(1046.5, 0.38, 0.44, 0.24, 'triangle');
-          scheduleTone(1318.51, 0.38, 0.44, 0.1, 'sine');
-        }
-      };
-
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(renderNotes).catch(() => {});
-      } else {
-        renderNotes();
-      }
-    } catch {}
-  };
+  const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
 
   const startActiveWorkoutSession = (routine) => {
     if (!routine) return;
