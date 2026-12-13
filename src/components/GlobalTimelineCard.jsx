@@ -47,7 +47,12 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
   const totalToday = timeline.todayEvents.length;
 
   return (
-    <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-full px-4 py-2.5 min-w-0">
+    <section
+      className={
+        'bg-zinc-900/75 border border-zinc-800/80 px-4 py-2.5 min-w-0 transition-all ' +
+        (open ? 'rounded-3xl' : 'rounded-full')
+      }
+    >
       <div className="flex items-center justify-between gap-3 min-w-0">
         <button
           type="button"
