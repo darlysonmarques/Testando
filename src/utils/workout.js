@@ -74,3 +74,174 @@ export const computeSetVolumeKg = (weight = 0, reps = 0) => {
   const r = Math.max(0, Number(reps) || 0);
   return Math.round(w * r * 10) / 10;
 };
+
+const roundToStep = (val, step = 1) => {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.round(n / step) * step;
+};
+
+/**
+ * Sugere próxima carga, identifica se houve PR recente e avalia necessidade de deload
+ * usando estimativa de 1RM (Epley) e histórico de sessões/volume.
+ */
+export const evaluateExerciseProgression = (entry = {}, workoutLogs = []) => {
+  const sessions = Array.isArray(entry?.sessions) ? entry.sessions : [];
+  const sets = Array.isArray(entry?.sets) ? entry.sets : [];
+
+  const workingWeights = sets
+    .filter((s) => s && s.type !== 'AQ' && Number(s.weight) > 0)
+    .map((s) => Number(s.weight));
+
+  const sessionWeights = sessions
+    .map((s) => Number(s?.weightKg ?? s?.weight ?? 0))
+    .filter((w) => Number.isFinite(w) && w > 0);
+
+  const lastWeight =
+    sessionWeights.length > 0
+      ? sessionWeights[sessionWeights.length - 1]
+      : workingWeights.length > 0
+      ? workingWeights[workingWeights.length - 1]
+      : 0;
+
+  const best1RM = Math.max(
+    Number(entry?.best1RM || 0),
+    Number(entry?.bestScore || 0),
+    ...sessions.map((s) => Number(s?.est1RM || 0)),
+    ...sets
+      .filter((s) => s && s.type !== 'AQ')
+      .map((s) => estimateOneRepMaxEpley(s?.weight, s?.reps))
+  );
+
+  const recentSession1RMs = sessions
+    .slice(-4)
+    .map((s) => Number(s?.est1RM || 0))
+    .filter((v) => v > 0);
+
+  const hasRecentPR =
+    sessions.some((s) => Boolean(s?.isPR)) ||
+    (recentSession1RMs.length >= 2 &&
+      best1RM > 0 &&
+      recentSession1RMs[recentSession1RMs.length - 1] >= best1RM);
+
+  // Avalia estagnação de volume nas últimas 3 sessões ou logs de treino
+  const recentVolumes =
+    sessions.length >= 3
+      ? sessions.slice(-3).map((s) => Number(s?.volumeKg || 0)).filter((v) => v > 0)
+      : Array.isArray(workoutLogs)
+      ? workoutLogs
+          .slice(0, 3)
+          .map((w) => Number(w?.totalVolumeKg || 0))
+          .filter((v) => v > 0)
+      : [];
+
+  let deloadSuggested = false;
+  if (recentVolumes.length >= 3) {
+    const maxV = Math.max(...recentVolumes);
+    const minV = Math.min(...recentVolumes);
+    const spreadRatio = maxV > 0 ? (maxV - minV) / maxV : 0;
+    if (spreadRatio <= 0.03) {
+      deloadSuggested = true;
+    }
+  }
+
+  let suggestedWeightKg = null;
+  let progressionNote = 'Registe mais sessões para calcular progressão.';
+
+  if (lastWeight > 0) {
+    if (deloadSuggested) {
+      suggestedWeightKg = Math.max(1, roundToStep(lastWeight * 0.9, 1));
+      progressionNote = 'Volume estável em 3 sessões • Considere deload (-10%)';
+    } else {
+      const step = lastWeight >= 40 ? 2 : 1;
+      suggestedWeightKg = roundToStep(lastWeight + step, step);
+      progressionNote = hasRecentPR
+        ? `PR recente • Próxima meta: ${String(suggestedWeightKg).replace('.', ',')} kg`
+        : `Próxima carga sugerida: ${String(suggestedWeightKg).replace('.', ',')} kg`;
+    }
+  }
+
+  return {
+    lastWeightKg: lastWeight > 0 ? lastWeight : null,
+    suggestedWeightKg,
+    best1RM: best1RM > 0 ? best1RM : null,
+    hasRecentPR,
+    deloadSuggested,
+    progressionNote
+  };
+};
+
+/**
+ * Calcula o custo médio por treino a partir de assinaturas ativas ligadas a academia/treino
+ * e da quantidade de treinos registados no período.
+ */
+export const computeCostPerWorkout = (subscriptions = [], workoutLogs = [], periodDays = 30) => {
+  const subs = Array.isArray(subscriptions) ? subscriptions : [];
+  const logs = Array.isArray(workoutLogs) ? workoutLogs : [];
+
+  const gymSubs = subs.filter((s) => {
+    if (!s || s.active === false) return false;
+    const text = `${s.name || ''} ${s.category || ''} ${s.notes || ''}`.toLowerCase();
+    return (
+      text.includes('academia') ||
+      text.includes('gym') ||
+      text.includes('treino') ||
+      text.includes('box') ||
+      text.includes('musculacao') ||
+      text.includes('musculação')
+    );
+  });
+
+  const activePool = gymSubs.length > 0 ? gymSubs : subs.filter((s) => s && s.active !== false);
+
+  const monthlyCost = activePool.reduce((sum, sub) => {
+    const amt = Math.max(0, Number(sub?.amount) || 0);
+    const cycle = String(sub?.billingCycle || sub?.cycle || 'monthly').toLowerCase();
+    if (cycle.includes('week') || cycle.includes('seman')) return sum + amt * 4;
+    if (cycle.includes('year') || cycle.includes('anu')) return sum / 12;
+    if (cycle.includes('quart') || cycle.includes('trim')) return sum / 3;
+    return sum + amt;
+  }, 0);
+
+  const safePeriodDays = Math.max(7, Number(periodDays) || 30);
+  const cutoffMs = Date.now() - safePeriodDays * 86400000;
+
+  const recentWorkoutsCount = logs.filter((w) => {
+    if (!w || typeof w !== 'object') return false;
+    const rawTs = w.completedAt ?? w.finishedAt ?? w.timestamp ?? w.createdAt;
+    if (typeof rawTs === 'number' && Number.isFinite(rawTs) && rawTs > 0) {
+      return rawTs >= cutoffMs;
+    }
+    return true;
+  }).length;
+
+  if (monthlyCost <= 0) {
+    return {
+      hasSubscription: false,
+      monthlyCost: 0,
+      workoutsCount: recentWorkoutsCount,
+      costPerWorkout: null,
+      label: 'Sem assinatura vinculada'
+    };
+  }
+
+  const periodCost = monthlyCost * (safePeriodDays / 30);
+  if (recentWorkoutsCount <= 0) {
+    return {
+      hasSubscription: true,
+      monthlyCost: Math.round(monthlyCost * 100) / 100,
+      workoutsCount: 0,
+      costPerWorkout: null,
+      label: 'Sem treinos no período'
+    };
+  }
+
+  const costPerWorkout = Math.round((periodCost / recentWorkoutsCount) * 100) / 100;
+  return {
+    hasSubscription: true,
+    monthlyCost: Math.round(monthlyCost * 100) / 100,
+    workoutsCount: recentWorkoutsCount,
+    costPerWorkout,
+    label: `R$ ${costPerWorkout.toFixed(2).replace('.', ',')} / treino`
+  };
+};
