@@ -15185,6 +15185,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
         sharingWorkoutId={sharingWorkoutId}
         onShareAnimatedVideo={handleShareAnimatedWorkoutVideo}
         onShareWorkoutImage={handleShareWorkoutLog}
+        formatDurationSummary={formatDurationSummary}
         onClose={() => setWorkoutSharePreviewLog(null)}
       />
 
