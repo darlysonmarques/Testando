@@ -1,0 +1,528 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { triggerHaptic } from '../utils/device.js';
+import { clampRange, getTodayKey } from '../utils/dates.js';
+import { MAX_REST_SEC, MIN_REST_SEC } from '../data/constants.js';
+import { clampRirValue } from '../utils/sanitizers.js';
+import { computeSetVolumeKg, estimateOneRepMaxEpley, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
+import { randSuffix } from '../ids.js';
+
+/**
+ * Treino ativo (estilo Strong): sessão, séries, RIR, PRs, descanso entre séries, cancelar e concluir.
+ */
+export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast }) {
+  // 'all' | 'workout' | 'cardio'
+  const [activeSession, setActiveSession] = useState(null);
+
+  const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
+
+  const [showSessionSetLegend, setShowSessionSetLegend] = useState(false);
+
+  const sessionSetSwipeRef = React.useRef({ setId: null, startX: 0, startY: 0 });
+
+  // { [setId]: string }
+  const [inlineRestEditingSetId, setInlineRestEditingSetId] = useState(null);
+
+  const [inlineRestDraft, setInlineRestDraft] = useState('90');
+
+  useEffect(() => {
+    if (!activeSession) return;
+    const timer = setInterval(() => {
+      setActiveSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              elapsedSeconds: Math.max(0, Math.floor((Date.now() - prev.startedAt) / 1000))
+            }
+          : null
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [Boolean(activeSession)]);
+
+  const [restSeconds, setRestSeconds] = useState(() => state.restDefaultSeconds);
+
+  const [restDuration, setRestDuration] = useState(() => state.restDefaultSeconds);
+
+  const [restActive, setRestActive] = useState(false);
+
+  const [showRestEditor, setShowRestEditor] = useState(false);
+
+  useEffect(() => {
+    if (!restActive) return;
+    if (restSeconds <= 0) {
+      setRestActive(false);
+      playWorkoutSoundFx('rest_end');
+      triggerHaptic([220, 120, 260]);
+      triggerToast('Descanso concluído! Próxima série.');
+      return;
+    }
+    const timer = setInterval(() => {
+      setRestSeconds((prev) => {
+        const nextVal = prev - 1;
+        if (nextVal <= 0) {
+          setRestActive(false);
+          playWorkoutSoundFx('rest_end');
+          triggerToast('Descanso concluído! Próxima série.');
+          return 0;
+        }
+        if (restDuration >= 4 && (nextVal === 3 || nextVal === 2)) {
+          playWorkoutSoundFx('rest_tick');
+        } else if (restDuration >= 4 && nextVal === 1) {
+          playWorkoutSoundFx('rest_tick_last');
+        }
+        return nextVal;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [restActive, restSeconds]);
+
+  const addRestPreset = (secValue) => {
+    const clean = clampRange(Number(secValue), MIN_REST_SEC, MAX_REST_SEC, 60);
+    setState((prev) => {
+      if (prev.restPresets.includes(clean)) return prev;
+      return {
+        ...prev,
+        restPresets: [...prev.restPresets, clean].sort((a, b) => a - b)
+      };
+    });
+    setRestDuration(clean);
+    setRestSeconds(clean);
+  };
+
+  const removeRestPreset = (secValue) => {
+    setState((prev) => {
+      if (prev.restPresets.length <= 1) return prev;
+      const nextList = prev.restPresets.filter((s) => s !== secValue);
+      return {
+        ...prev,
+        restPresets: nextList,
+        restDefaultSeconds:
+          prev.restDefaultSeconds === secValue ? nextList[0] : prev.restDefaultSeconds
+      };
+    });
+  };
+
+  const [, setActiveRestAnchorId] = useState(null);
+
+  const startRestCountdown = (anchorId = null, customDuration = null) => {
+    const targetRest = clampRange(
+      Number(customDuration ?? state.restDefaultSeconds ?? restDuration ?? 90),
+      MIN_REST_SEC,
+      MAX_REST_SEC,
+      90
+    );
+    if (anchorId) setActiveRestAnchorId(anchorId);
+    setRestDuration(targetRest);
+    setRestSeconds(targetRest);
+    setRestActive(true);
+  };
+
+  const skipRestCountdown = (fallbackDuration = null) => {
+    const restoreSec = clampRange(
+      Number(fallbackDuration ?? restDuration ?? state.restDefaultSeconds ?? 90),
+      MIN_REST_SEC,
+      MAX_REST_SEC,
+      90
+    );
+    setRestActive(false);
+    setRestSeconds(restoreSec);
+    setActiveRestAnchorId(null);
+    setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: null } : null));
+    triggerToast('Descanso pulado');
+  };
+
+  const commitSessionRirDraft = (exId, setId, fallbackVal) => {
+    const hasDraft = Object.prototype.hasOwnProperty.call(rirDrafts, setId);
+    const raw = hasDraft ? rirDrafts[setId] : String(fallbackVal ?? 0);
+    const finalVal = clampRirValue(raw);
+    updateSessionSetField(exId, setId, 'rir', finalVal);
+    setRirDrafts((prev) => {
+      const next = { ...prev };
+      delete next[setId];
+      return next;
+    });
+  };
+
+  const startActiveWorkoutSession = (routine) => {
+    if (!routine) return;
+    if (activeSession && activeSession.routineId === routine.id) {
+      setActiveSession((prev) => (prev ? { ...prev, minimized: false } : null));
+      return;
+    }
+    const clonedExercises = routine.exercises.map((ex) => {
+      const historyEntry = state.exerciseHistory?.[ex.name.toLowerCase()];
+      const prevSets = Array.isArray(historyEntry?.sets) ? historyEntry.sets : [];
+      return {
+        ...ex,
+        sets: ex.sets.map((s, idx) => {
+          const prevSet = prevSets[idx] || prevSets[prevSets.length - 1] || null;
+          return {
+            ...s,
+            done: false,
+            previousLabel: prevSet
+              ? `${prevSet.weight} kg × ${prevSet.reps}${Number(prevSet.rir) === 0 ? ' [F]' : ''}`
+              : '—'
+          };
+        })
+      };
+    });
+
+    setActiveSession({
+      routineId: routine.id,
+      routineName: routine.name,
+      routineFocus: routine.focus || 'Treino Completo',
+      routineCategory: normalizeWorkoutRoutineCategory(routine.category),
+      startedAt: Date.now(),
+      elapsedSeconds: 0,
+      minimized: false,
+      activeRestSetId: null,
+      exercises: clonedExercises
+    });
+    playWorkoutSoundFx('start');
+  };
+
+  const updateSessionSetField = (exId, setId, field, value) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) =>
+          ex.id === exId
+            ? {
+                ...ex,
+                sets: ex.sets.map((s) =>
+                  s.id === setId ? { ...s, [field]: value === '' ? '' : Number(value) || 0 } : s
+                )
+              }
+            : ex
+        )
+      };
+    });
+  };
+
+  const sessionPrKeysRef = useRef(new Set());
+
+  const toggleSessionSetDone = (exId, setId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      let triggeredRestSetId = prev.activeRestSetId;
+      let prToastPayload = null;
+
+      const nextExercises = prev.exercises.map((ex) => {
+        if (ex.id !== exId) return ex;
+        const histEntry = state.exerciseHistory?.[String(ex.name || '').toLowerCase()];
+        const histBest1RM = Math.max(
+          Number(histEntry?.best1RM || 0),
+          Number(histEntry?.bestScore || 0)
+        );
+        const histBestWeight = Number(histEntry?.bestWeight || 0);
+
+        const updatedSets = ex.sets.map((s) => {
+          if (s.id !== setId) return s;
+          const nextDone = !s.done;
+          if (nextDone) {
+            playWorkoutSoundFx('set_done');
+            triggeredRestSetId = setId;
+            startRestCountdown(setId);
+
+            if (s.type !== 'AQ') {
+              const w = Math.max(0, Number(s.weight) || 0);
+              const r = Math.max(0, Number(s.reps) || 0);
+              const e1rm = estimateOneRepMaxEpley(w, r);
+              const isNew1RM = e1rm > 0 && histBest1RM > 0 && e1rm > histBest1RM;
+              const isNewWeight = w > 0 && histBestWeight > 0 && w > histBestWeight;
+              if (isNew1RM || isNewWeight) {
+                const prTag = `${prev.routineId || 'sess'}:${ex.name.toLowerCase()}:${w}x${r}:${e1rm}`;
+                if (!sessionPrKeysRef.current.has(prTag)) {
+                  sessionPrKeysRef.current.add(prTag);
+                  prToastPayload = isNew1RM
+                    ? `Novo PR! ${ex.name} • 1RM est. ${String(e1rm).replace('.', ',')} kg`
+                    : `Novo PR! ${ex.name} • ${String(w).replace('.', ',')} kg`;
+                }
+              }
+            }
+          }
+          return { ...s, done: nextDone };
+        });
+
+        return {
+          ...ex,
+          sets: updatedSets
+        };
+      });
+
+      if (prToastPayload) {
+        setTimeout(() => triggerToast(prToastPayload), 80);
+      }
+
+      return {
+        ...prev,
+        activeRestSetId: triggeredRestSetId,
+        exercises: nextExercises
+      };
+    });
+  };
+
+  const addSetToSessionExercise = (exId, type = 'SV') => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) => {
+          if (ex.id !== exId) return ex;
+          const lastSet = ex.sets[ex.sets.length - 1];
+          return {
+            ...ex,
+            sets: [
+              ...ex.sets,
+              {
+                id: 'ss-' + Date.now() + '-' + randSuffix(6),
+                type,
+                weight: lastSet ? Number(lastSet.weight) || 0 : 20,
+                reps: lastSet ? Number(lastSet.reps) || 0 : 10,
+                rir: type === 'AQ' ? 3 : 0,
+                done: false,
+                previousLabel: lastSet?.previousLabel || '—'
+              }
+            ]
+          };
+        })
+      };
+    });
+  };
+
+  const cycleSessionSetType = (exId, setId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((ex) => {
+          if (ex.id !== exId) return ex;
+          return {
+            ...ex,
+            sets: ex.sets.map((s) => {
+              if (s.id !== setId) return s;
+              const isCurAQ = s.type === 'AQ';
+              const isCurF = !isCurAQ && (s.type === 'F' || Number(s.rir) === 0);
+              if (isCurAQ) {
+                // AQ -> SV
+                const nextRir = Number(s.rir) === 0 ? 2 : (Number(s.rir) || 2);
+                return { ...s, type: 'SV', rir: nextRir };
+              }
+              if (!isCurF) {
+                // SV -> F
+                return { ...s, type: 'F', rir: 0 };
+              }
+              // F -> AQ
+              const nextRir = Number(s.rir) === 0 ? 3 : (Number(s.rir) || 3);
+              return { ...s, type: 'AQ', rir: nextRir };
+            })
+          };
+        })
+      };
+    });
+  };
+
+  const removeSetFromSessionExercise = (exId, setId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      const nextRestAnchor = prev.activeRestSetId === setId ? null : prev.activeRestSetId;
+      return {
+        ...prev,
+        activeRestSetId: nextRestAnchor,
+        exercises: prev.exercises.map((ex) =>
+          ex.id === exId
+            ? { ...ex, sets: ex.sets.filter((s) => s.id !== setId) }
+            : ex
+        )
+      };
+    });
+    setSwipedSessionSetId((prev) => (prev === setId ? null : prev));
+    setRirDrafts((prev) => {
+      if (!Object.prototype.hasOwnProperty.call(prev, setId)) return prev;
+      const next = { ...prev };
+      delete next[setId];
+      return next;
+    });
+  };
+
+  const cancelActiveWorkoutSession = () => {
+    playWorkoutSoundFx('cancel');
+    setShowSessionSetLegend(false);
+    setActiveSession(null);
+    triggerToast('Treino descartado');
+  };
+
+  const completeActiveWorkoutSession = () => {
+    if (!activeSession) return;
+    const elapsedSeconds = Math.max(1, Math.floor((Date.now() - activeSession.startedAt) / 1000));
+    let totalVolumeKg = 0;
+    let prsCount = 0;
+    const exerciseSummaries = [];
+    const skippedExercises = [];
+    const prDetails = [];
+    const nextHistory = { ...(state.exerciseHistory || {}) };
+
+    activeSession.exercises.forEach((ex) => {
+      const doneSets = ex.sets.filter((s) => s.done);
+      const wasDone = doneSets.length > 0;
+      const consideredSets = wasDone ? doneSets : ex.sets;
+      const validSets = consideredSets.filter((s) => s.type !== 'AQ');
+      const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
+
+      let bestSet = null;
+      let bestScore = -1;
+      let exBest1RM = 0;
+      let exBestWeight = 0;
+      let exVolumeKg = 0;
+
+      if (wasDone) {
+        doneSets.forEach((s) => {
+          const w = Math.max(0, Number(s.weight) || 0);
+          const r = Math.max(0, Number(s.reps) || 0);
+          const vol = computeSetVolumeKg(w, r);
+          totalVolumeKg += vol;
+          exVolumeKg += vol;
+          if (w > exBestWeight) exBestWeight = w;
+          const est1rm = s.type !== 'AQ' ? estimateOneRepMaxEpley(w, r) : 0;
+          if (est1rm > exBest1RM) exBest1RM = est1rm;
+          const score = est1rm > 0 ? est1rm : w * (1 + Math.min(r, 30) / 30);
+          if (score >= bestScore && (w > 0 || r > 0)) {
+            bestScore = score;
+            bestSet = { weight: w, reps: r, rir: clampRirValue(s.rir), est1rm };
+          }
+        });
+      } else {
+        skippedExercises.push(ex.name);
+      }
+
+      const key = String(ex.name || '').toLowerCase();
+      const prevEntry = nextHistory[key] || {};
+      const prevBestScore = Math.max(Number(prevEntry.bestScore || 0), Number(prevEntry.best1RM || 0));
+      const isPR = wasDone && bestScore > 0 && prevBestScore > 0 && bestScore > prevBestScore;
+      if (isPR && bestSet) {
+        prsCount += 1;
+        prDetails.push({
+          exerciseName: ex.name,
+          bestSetLabel: `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`} • 1RM ${String(bestSet.est1rm || Math.round(bestScore * 10) / 10).replace('.', ',')} kg`
+        });
+      }
+
+      if (wasDone) {
+        const prevSessions = Array.isArray(prevEntry.sessions) ? prevEntry.sessions : [];
+        const todayKeyNow = getTodayKey();
+        const shortDateNow = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        const sessionPoint = {
+          id: 'h-' + Date.now() + '-' + randSuffix(5),
+          dateKey: todayKeyNow,
+          label: shortDateNow,
+          weightKg: exBestWeight,
+          volumeKg: Math.round(exVolumeKg),
+          est1RM: Math.round((exBest1RM || bestScore) * 10) / 10,
+          isPR
+        };
+        const mergedSessions = [...prevSessions, sessionPoint].slice(-24);
+        nextHistory[key] = {
+          exerciseName: ex.name,
+          muscle: ex.muscle || prevEntry.muscle || 'Geral',
+          bestScore: Math.round(Math.max(prevBestScore, bestScore) * 10) / 10,
+          best1RM: Math.round(Math.max(Number(prevEntry.best1RM || 0), exBest1RM, bestScore) * 10) / 10,
+          bestWeight: Math.max(Number(prevEntry.bestWeight || 0), exBestWeight),
+          sessions: mergedSessions,
+          sets: doneSets.map((s) => ({
+            type: s.type,
+            weight: Number(s.weight) || 0,
+            reps: Number(s.reps) || 0,
+            rir: clampRirValue(s.rir)
+          }))
+        };
+      }
+
+      exerciseSummaries.push({
+        id: ex.id,
+        name: ex.name,
+        wasDone,
+        setsCount: wasDone ? setsForSummary.length : 0,
+        plannedSetsCount: ex.sets.length,
+        bestSetLabel: bestSet
+          ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}`
+          : wasDone
+          ? 'Concluído'
+          : 'Não feito',
+        isPR
+      });
+    });
+
+    const nextWorkoutNumber = (Number(state.workoutCount) || 0) + 1;
+    const earnedXp = !state.workoutCompletedToday ? 200 : 50;
+    const now = new Date();
+    const dateLabel = now.toLocaleDateString('pt-BR', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    }) + ' às ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    const logEntry = {
+      id: 'wlog-' + Date.now(),
+      workoutNumber: nextWorkoutNumber,
+      routineName: activeSession.routineName,
+      routineFocus: activeSession.routineFocus,
+      dateLabel,
+      elapsedSeconds,
+      totalVolumeKg: Math.round(totalVolumeKg),
+      prsCount,
+      prDetails,
+      skippedExercises,
+      exerciseSummaries
+    };
+
+    setState((prev) => ({
+      ...prev,
+      workoutCompletedToday: true,
+      workoutCount: nextWorkoutNumber,
+      exerciseHistory: nextHistory,
+      workoutLogs: [logEntry, ...(prev.workoutLogs || []).slice(0, 49)],
+      routines: prev.routines.map((rt) =>
+        rt.id === activeSession.routineId
+          ? {
+              ...rt,
+              exercises: rt.exercises.map((origEx) => {
+                const sessEx = activeSession.exercises.find((x) => x.id === origEx.id);
+                if (!sessEx) return origEx;
+                return {
+                  ...origEx,
+                  sets: sessEx.sets.map(({ previousLabel, ...rest }) => ({
+                    ...rest,
+                    weight: Number(rest.weight) || 0,
+                    reps: Number(rest.reps) || 0,
+                    rir: clampRirValue(rest.rir)
+                  }))
+                };
+              })
+            }
+          : rt
+      ),
+      streak: !prev.workoutCompletedToday ? prev.streak + 1 : prev.streak,
+      xp: prev.xp + earnedXp
+    }));
+
+    setRestActive(false);
+    playWorkoutSoundFx('complete');
+    setWorkoutCelebration({
+      workoutNumber: nextWorkoutNumber,
+      routineName: activeSession.routineName,
+      dateLabel,
+      elapsedSeconds,
+      totalVolumeKg: Math.round(totalVolumeKg),
+      prsCount,
+      prDetails,
+      skippedExercises,
+      xpEarned: earnedXp,
+      exerciseSummaries
+    });
+    setActiveSession(null);
+  };
+
+  return { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession };
+}
