@@ -26,6 +26,7 @@ import { NativeAlarm } from './native.js';
 
 import ProfileTab from './tabs/ProfileTab.jsx';
 import { useFinance } from './hooks/useFinance.js';
+import { useBillReminders, BILL_REMINDER_CHANNEL_ID } from './hooks/useBillReminders.js';
 import { useTodos } from './hooks/useTodos.js';
 import { useSelfCare } from './hooks/useSelfCare.js';
 import { useAlarms } from './hooks/useAlarms.js';
@@ -1098,6 +1099,8 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   const { hydrationPopup, setHydrationPopup, openHydrationPopup, snoozeHydrationReminder } = useHydrationReminders({ setState, state, triggerToast });
 
+  useBillReminders({ state });
+
   const { ambientNotifWasShownRef, handleSetAmbientStopTime, handleToggleAmbientWithTimer } = useAmbientSound({ setState, state, triggerToast });
 
   useEffect(() => {
@@ -1166,6 +1169,14 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
           visibility: 1,
           vibration: true
         });
+        await LocalNotifications.createChannel({
+          id: BILL_REMINDER_CHANNEL_ID,
+          name: 'Contas e assinaturas',
+          description: 'Aviso no dia anterior ao vencimento de contas e assinaturas',
+          importance: 4,
+          visibility: 1,
+          vibration: true
+        });
         const perm = await LocalNotifications.checkPermissions();
         if (perm.display !== 'granted') {
           await LocalNotifications.requestPermissions();
@@ -1189,6 +1200,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       } else if (notif?.extra?.type === 'weight_reminder_7d') {
         setActiveTab('profile');
         setShowBiometricsSection(true);
+      } else if (notif?.extra?.type === 'bill_reminder') {
+        setActiveTab('today');
+        setTodaySubTab('finance');
       }
     });
 
