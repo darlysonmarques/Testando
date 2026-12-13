@@ -20,6 +20,17 @@ import { buildDefaultSetsFromConfig, createExerciseItem, getWorkoutRoutineCatego
 import { FinanceCategoryIcon, PriorityEmblemIcon, renderSelfCareProductIcon } from './components/icons.jsx';
 import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
 import ProfileTab from './tabs/ProfileTab.jsx';
+import { formatBytesReadable, formatCompactClock, formatDurationCompact, formatDurationMMSS, formatDurationSummary, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, normalizeSearchText } from './utils/formatters.js';
+import { MAX_FINANCE_BALANCE, MAX_FINANCE_ENTRY_AMOUNT, MAX_SUBSCRIPTION_AMOUNT, clampRirValue, sanitizeDayOfMonth, sanitizeDecimalMax, sanitizeIntMax, sanitizeMoneyInput } from './utils/sanitizers.js';
+import { computeNextStopAtMillis, computeSleepMinutes, computeSleepScore, getNowTimeHHMM, getTomorrowKey, isMinutesInRange, parseTimeToMinutes, subtractMinutesHHMM, toggleDateInList } from './utils/timeMath.js';
+import { CUSTOM_CATEGORY_PALETTE, FINANCE_EXPENSE_TYPES, FINANCE_PRIORITIES, getFinanceAlarmTriggerDateKey, getFinanceCategoriesList, getFinanceNextTriggerMillis } from './utils/financeHelpers.js';
+import { TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, buildLinkedAlarmForTodo, getNextRecurringDateKey, isTodoOverdue } from './utils/todoHelpers.js';
+import { drawWorkoutShareFrame } from './utils/workoutShareCanvas.js';
+import { BASELINE_DAILY_STEPS, CARDIO_MODALITIES, DEFAULT_MUSCLE_GROUPS, estimateCardioCalories } from './utils/cardioHelpers.js';
+import { calcKcalFromGrams, getBmiLabel, getFastingMealContext, recalcAutomaticPhaseTargets, ringRadius } from './utils/nutritionCalc.js';
+import { getEntryAudioList, isNativeAndroid, requestDeviceAuth, triggerHaptic } from './utils/device.js';
+import { STOPWATCH_NOTIF_ID, TIMER_ACTIVE_NOTIF_ID, TIMER_DONE_NOTIF_ID, inferNotificationMeta, syncWeightReminderNotification } from './utils/notificationHelpers.js';
+import { renderRedConflictCard } from './components/RedConflictCard.jsx';
 import AlarmsTab from './tabs/AlarmsTab.jsx';
 import WorkoutTab from './tabs/WorkoutTab.jsx';
 import NutritionTab from './tabs/NutritionTab.jsx';
@@ -422,13 +433,6 @@ export default function App() {
   });
   const [storageJustUpdated, setStorageJustUpdated] = useState(false);
 
-  const formatBytesReadable = (bytesVal) => {
-    const n = Math.max(0, Number(bytesVal) || 0);
-    if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace('.', ',')} KB`;
-    return `${(n / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
-  };
-
   const refreshStorageUsage = async (showFeedback = false) => {
     let webBytes = 0;
     try {
@@ -703,7 +707,6 @@ export default function App() {
   const [editSubAmountDraft, setEditSubAmountDraft] = useState('');
   const [editSubDayDraft, setEditSubDayDraft] = useState('');
   const [financeQuickListKind, setFinanceQuickListKind] = useState(null);
-  
 
   const handleStartEditSubscription = (sub) => {
     setEditingSubId(sub.id);
@@ -1082,27 +1085,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, [Boolean(activeSession)]);
 
-  const parseTimeToMinutes = (hhmm, fallbackMin) => {
-    if (typeof hhmm !== 'string') return fallbackMin;
-    const parts = hhmm.split(':');
-    if (parts.length !== 2) return fallbackMin;
-    const h = Number(parts[0]);
-    const m = Number(parts[1]);
-    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
-      return fallbackMin;
-    }
-    return h * 60 + m;
-  };
-
-  const isMinutesInRange = (currentMin, startMin, endMin) => {
-    if (startMin === endMin) return true;
-    if (startMin < endMin) {
-      return currentMin >= startMin && currentMin < endMin;
-    }
-    // Intervalo atravessando meia-noite (ex.: 18:00 às 06:00)
-    return currentMin >= startMin || currentMin < endMin;
-  };
-
   const softStartMin = parseTimeToMinutes(autoSchedule.softStart, 6 * 60);
   const softEndMin = parseTimeToMinutes(autoSchedule.softEnd, 18 * 60);
   const oledStartMin = parseTimeToMinutes(autoSchedule.oledStart, 18 * 60);
@@ -1306,19 +1288,6 @@ export default function App() {
   const [customExMuscle, setCustomExMuscle] = useState('');
   const [customExMuscleCustomMode, setCustomExMuscleCustomMode] = useState(false);
 
-  const DEFAULT_MUSCLE_GROUPS = [
-    'Peito',
-    'Costas',
-    'Pernas',
-    'Ombros',
-    'Bíceps',
-    'Tríceps',
-    'Abdômen',
-    'Glúteos',
-    'Panturrilha',
-    'Antebraço'
-  ];
-
   const getAvailableMuscleGroups = () => {
     const seen = new Set();
     const result = [];
@@ -1373,37 +1342,6 @@ export default function App() {
       return true;
     }
   });
-
-  const STOPWATCH_NOTIF_ID = 9201;
-  const TIMER_ACTIVE_NOTIF_ID = 9202;
-  const WEIGHT_REMINDER_7D_NOTIF_ID = 5105;
-const TIMER_DONE_NOTIF_ID = 9203;
-
-  const formatCompactClock = (msVal) => {
-    const totalSec = Math.max(0, Math.round(msVal / 1000));
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    if (h > 0) {
-      return (
-        String(h).padStart(2, '0') +
-        ':' +
-        String(m).padStart(2, '0') +
-        ':' +
-        String(s).padStart(2, '0')
-      );
-    }
-    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-  };
-
-  const formatFinishClock = (ts) => {
-    const d = new Date(ts);
-    return (
-      String(d.getHours()).padStart(2, '0') +
-      ':' +
-      String(d.getMinutes()).padStart(2, '0')
-    );
-  };
 
   const syncStopwatchSystemNotification = async (running, elapsedMsNow = 0, lapsCount = swLaps.length) => {
     try {
@@ -1883,7 +1821,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     syncWeightReminderNotification(Boolean(wr.enabled), wr.nextReminderAt);
   }, [state.weightReminder7d?.enabled, state.weightReminder7d?.nextReminderAt]);
 
-
   useEffect(() => {
     setWaterGoalDraft(String(state.waterGoal));
   }, [state.waterGoal]);
@@ -1903,33 +1840,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
   useEffect(() => {
     setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
   }, [state.hydrationReminder.intervalMinutes]);
-
-  const recalcAutomaticPhaseTargets = (prevState, nextParams = {}) => {
-    const w = nextParams.weight ?? prevState.profile.weight;
-    const h = nextParams.height ?? prevState.profile.height;
-    const a = nextParams.age ?? prevState.profile.age;
-    const g = nextParams.gender ?? prevState.profile.gender ?? 'male';
-    const wf = nextParams.workoutFreq ?? prevState.workoutFreq;
-    const cf = nextParams.cardioFreq ?? prevState.cardioFreq;
-    const mr = nextParams.metabolismRate ?? prevState.metabolismRate;
-
-    const auto = computeCalculatedPhaseTargets({
-      weightKg: w,
-      heightCm: h,
-      age: a,
-      gender: g,
-      workoutFreq: wf,
-      cardioFreq: cf,
-      metabolismRate: mr
-    });
-
-    const ov = prevState.customPhaseOverrides || {};
-    return {
-      cutting: ov.cutting ? prevState.phaseCalorieTargets.cutting : auto.cutting,
-      maintenance: ov.maintenance ? prevState.phaseCalorieTargets.maintenance : auto.maintenance,
-      bulking: ov.bulking ? prevState.phaseCalorieTargets.bulking : auto.bulking
-    };
-  };
 
   const saveBirthDate = (rawDateStr) => {
     const clean = String(rawDateStr ?? '').trim();
@@ -2032,35 +1942,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     setWeightDraft(String(clamped));
   };
 
-  const syncWeightReminderNotification = async (enabled, nextReminderAtMs = null) => {
-    try {
-      if (!isNativeAndroid()) return;
-      await LocalNotifications.cancel({ notifications: [{ id: WEIGHT_REMINDER_7D_NOTIF_ID }] }).catch(() => {});
-      if (!enabled) return;
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm.display !== 'granted') {
-        const req = await LocalNotifications.requestPermissions();
-        if (req.display !== 'granted') return;
-      }
-      const targetMs = Number(nextReminderAtMs) || (Date.now() + 7 * 86400000);
-      if (targetMs <= Date.now()) return;
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: WEIGHT_REMINDER_7D_NOTIF_ID,
-            title: 'Atualização de peso (7 dias)',
-            body: 'Hora de conferir e atualizar seu peso corporal no Perfil',
-            schedule: { at: new Date(targetMs), allowWhileIdle: true },
-            channelId: 'apexpulse_hydration',
-            extra: { type: 'weight_reminder_7d' }
-          }
-        ]
-      });
-    } catch (e) {
-      console.error('Erro ao agendar notificação de peso (7 dias):', e);
-    }
-  };
-
   const handleToggleWeightReminder7d = async (nextEnabled) => {
     const enabled = Boolean(nextEnabled);
     const nowMs = Date.now();
@@ -2084,7 +1965,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
         : 'Notificação semanal de peso desativada'
     );
   };
-
 
   const updateActivityAndMetabolism = ({ workoutFreq, cardioFreq, metabolismRate }) => {
     setState((prev) => {
@@ -2473,7 +2353,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
           };
           setPermStatus(next);
           if (showFeedback) {
-            
+
           }
           return next;
         }
@@ -2493,274 +2373,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
       }
     }
     return null;
-  };
-
-  const drawRoundedRectCanvas = (ctx, x, y, w, h, r) => {
-    const radius = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + radius, y);
-    ctx.arcTo(x + w, y, x + w, y + h, radius);
-    ctx.arcTo(x + w, y + h, x, y + h, radius);
-    ctx.arcTo(x, y + h, x, y, radius);
-    ctx.arcTo(x, y, x + w, y, radius);
-    ctx.closePath();
-  };
-
-  const truncateCanvasText = (ctx, text, maxWidth) => {
-    const raw = String(text || '');
-    if (ctx.measureText(raw).width <= maxWidth) return raw;
-    let trimmed = raw;
-    while (trimmed.length > 1 && ctx.measureText(trimmed + '…').width > maxWidth) {
-      trimmed = trimmed.slice(0, -1);
-    }
-    return trimmed + '…';
-  };
-
-    const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 1, cachedBackdrop = null) => {
-    const p = Math.max(0, Math.min(1, Number(progress)));
-    const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
-
-    const doneExercises = Array.isArray(log.exerciseSummaries)
-      ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
-      : [];
-    const visibleRows = doneExercises.slice(0, 8);
-    const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
-
-    const cardBaseH = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
-    const height = Math.max(1080, Math.min(1620, cardBaseH));
-    const offsetY = canvasHeight > height ? Math.round((canvasHeight - height) / 2) : 0;
-
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.clearRect(0, 0, width, canvasHeight);
-
-    if (cachedBackdrop) {
-      ctx.drawImage(cachedBackdrop, 0, 0);
-    } else {
-      const bgGrad = ctx.createLinearGradient(0, 0, width, canvasHeight);
-      bgGrad.addColorStop(0, '#07090B');
-      bgGrad.addColorStop(0.5, '#0D1318');
-      bgGrad.addColorStop(1, '#07090B');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, canvasHeight);
-    }
-
-    const glowPhase = 0.78 + 0.22 * Math.sin(p * Math.PI * 2);
-    const glow = ctx.createRadialGradient(Math.round(width * 0.8), offsetY + 120, 20, Math.round(width * 0.8), offsetY + 120, 560);
-    glow.addColorStop(0, `rgba(52, 211, 153, ${(0.20 * glowPhase).toFixed(3)})`);
-    glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, canvasHeight);
-
-    if (offsetY > 0) {
-      const bottomY = Math.round(canvasHeight - offsetY * 0.55);
-      const bottomGlow = ctx.createRadialGradient(Math.round(width * 0.22), bottomY, 20, Math.round(width * 0.22), bottomY, 520);
-      bottomGlow.addColorStop(0, `rgba(16, 185, 129, ${(0.12 * glowPhase).toFixed(3)})`);
-      bottomGlow.addColorStop(1, 'rgba(16, 185, 129, 0)');
-      ctx.fillStyle = bottomGlow;
-      ctx.fillRect(0, 0, width, canvasHeight);
-    }
-
-    const frameP = easeOut(p / 0.22);
-    ctx.save();
-    ctx.globalAlpha = frameP;
-    ctx.translate(0, Math.round(offsetY + (1 - frameP) * 26));
-
-    drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
-    ctx.fillStyle = 'rgba(24, 24, 27, 0.84)';
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = 'rgba(63, 63, 70, 0.88)';
-    ctx.stroke();
-
-    drawRoundedRectCanvas(ctx, 88, 92, 230, 50, 25);
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
-    ctx.stroke();
-
-    ctx.fillStyle = '#34D399';
-    ctx.font = '800 22px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`TREINO #${log.workoutNumber || 1}`, 203, 125);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#A1A1AA';
-    ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-    ctx.fillText('APEXPULSE', width - 88, 125);
-
-    const titleP = easeOut((p - 0.08) / 0.22);
-    ctx.save();
-    ctx.globalAlpha = frameP * titleP;
-    ctx.translate(0, Math.round((1 - titleP) * 16));
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#F4F4F5';
-    ctx.font = '800 54px system-ui, -apple-system, sans-serif';
-    const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino concluído', width - 176);
-    ctx.fillText(titleLine, 88, 215);
-
-    ctx.fillStyle = '#A1A1AA';
-    ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-    const dateText = truncateCanvasText(ctx, log.dateLabel || '', width - 176);
-    ctx.fillText(dateText, 88, 260);
-    ctx.restore();
-
-    const cardTop = 305;
-    const cardGap = 20;
-    const cardW = Math.round((width - 176 - cardGap * 2) / 3);
-    const cardH = 148;
-    const countP = easeOut((p - 0.18) / 0.38);
-
-    const targetSec = Math.max(0, Number(log.elapsedSeconds) || 0);
-    const animSec = Math.round(targetSec * countP);
-    const targetVol = Math.max(0, Number(log.totalVolumeKg) || 0);
-    const animVol = Math.round(targetVol * countP);
-    const targetPrs = Math.max(0, Number(log.prsCount) || 0);
-    const animPrs = Math.round(targetPrs * countP);
-
-    const metrics = [
-      {
-        label: 'DURAÇÃO',
-        value: formatDurationSummary(p >= 0.99 ? targetSec : animSec),
-        accent: '#F4F4F5'
-      },
-      {
-        label: 'VOLUME TOTAL',
-        value: `${p >= 0.99 ? targetVol : animVol} kg`,
-        accent: '#34D399'
-      },
-      {
-        label: 'RECORDES',
-        value: `${p >= 0.99 ? targetPrs : animPrs} PR${(p >= 0.99 ? targetPrs : animPrs) === 1 ? '' : 's'}`,
-        accent: targetPrs > 0 ? '#FBBF24' : '#E4E4E7'
-      }
-    ];
-
-    metrics.forEach((m, idx) => {
-      const cardReveal = easeOut((p - (0.16 + idx * 0.05)) / 0.24);
-      ctx.save();
-      ctx.globalAlpha = frameP * cardReveal;
-      ctx.translate(0, Math.round((1 - cardReveal) * 18));
-
-      const cx = 88 + idx * (cardW + cardGap);
-      drawRoundedRectCanvas(ctx, cx, cardTop, cardW, cardH, 28);
-      ctx.fillStyle = '#09090B';
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#27272A';
-      ctx.stroke();
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#71717A';
-      ctx.font = '700 19px system-ui, -apple-system, sans-serif';
-      ctx.fillText(m.label, cx + 24, cardTop + 48);
-
-      ctx.fillStyle = m.accent;
-      ctx.font = '800 34px system-ui, -apple-system, sans-serif';
-      ctx.fillText(truncateCanvasText(ctx, m.value, cardW - 44), cx + 24, cardTop + 105);
-      ctx.restore();
-    });
-
-    const listHeaderP = easeOut((p - 0.34) / 0.16);
-    const listStartY = 515;
-    ctx.save();
-    ctx.globalAlpha = frameP * listHeaderP;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#71717A';
-    ctx.font = '800 20px system-ui, -apple-system, sans-serif';
-    ctx.fillText('RESUMO DOS EXERCÍCIOS', 88, listStartY);
-
-    ctx.strokeStyle = '#27272A';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(88, listStartY + 18);
-    ctx.lineTo(Math.round(88 + (width - 176) * listHeaderP), listStartY + 18);
-    ctx.stroke();
-    ctx.restore();
-
-    let rowY = listStartY + 72;
-    if (visibleRows.length === 0) {
-      ctx.save();
-      ctx.globalAlpha = frameP * listHeaderP;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#A1A1AA';
-      ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-      ctx.fillText(truncateCanvasText(ctx, 'Sessão registrada no histórico.', width - 176), 88, rowY);
-      ctx.restore();
-    } else {
-      visibleRows.forEach((ex, i) => {
-        const rowStart = 0.40 + i * 0.055;
-        const rowP = easeOut((p - rowStart) / 0.18);
-        ctx.save();
-        ctx.globalAlpha = frameP * rowP;
-        ctx.translate(Math.round((1 - rowP) * -22), 0);
-
-        if (i > 0) {
-          ctx.strokeStyle = 'rgba(39, 39, 42, 0.7)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(88, rowY - 44);
-          ctx.lineTo(width - 88, rowY - 44);
-          ctx.stroke();
-        }
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#34D399';
-        ctx.font = '800 25px system-ui, -apple-system, sans-serif';
-        const setsPrefix = `${ex.setsCount || 1}× `;
-        ctx.fillText(setsPrefix, 88, rowY);
-        const prefixW = ctx.measureText(setsPrefix).width;
-
-        ctx.fillStyle = '#E4E4E7';
-        ctx.font = '600 26px system-ui, -apple-system, sans-serif';
-        const exName = truncateCanvasText(ctx, ex.name || 'Exercício', 520 - prefixW);
-        ctx.fillText(exName, Math.round(88 + prefixW), rowY);
-
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#F4F4F5';
-        ctx.font = '700 25px system-ui, -apple-system, sans-serif';
-        const bestTxt = truncateCanvasText(ctx, ex.bestSetLabel || '', 340);
-        ctx.fillText(bestTxt, width - 88, rowY);
-
-        ctx.restore();
-        rowY += 76;
-      });
-
-      if (extraCount > 0) {
-        const extraP = easeOut((p - 0.78) / 0.16);
-        ctx.save();
-        ctx.globalAlpha = frameP * extraP;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#A1A1AA';
-        ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-        ctx.fillText(`+ ${extraCount} exercício(s) concluído(s)`, 88, rowY - 12);
-        ctx.restore();
-      }
-    }
-
-    const footerP = easeOut((p - 0.25) / 0.25);
-    ctx.save();
-    ctx.globalAlpha = frameP * footerP;
-    ctx.strokeStyle = '#27272A';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(88, height - 132);
-    ctx.lineTo(width - 88, height - 132);
-    ctx.stroke();
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#34D399';
-    ctx.font = '800 24px system-ui, -apple-system, sans-serif';
-    ctx.fillText('ApexPulse', 88, height - 84);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#71717A';
-    ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Treino concluído • RIR / Heavy Duty', width - 88, height - 84);
-    ctx.restore();
-
-    ctx.restore();
   };
 
   const openWorkoutShareModal = (log) => {
@@ -2989,82 +2601,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }
   };
 
-  const FINANCE_EXPENSE_TYPES = [
-    { id: 'essencial', label: 'Essencial', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30', dot: '#38BDF8' },
-    { id: 'rotina', label: 'Lazer', badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30', dot: '#E879F9' },
-    { id: 'objetivo', label: 'Projetos', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' }
-  ];
-
-  const CUSTOM_CATEGORY_PALETTE = [
-    { id: 'cyan', label: 'Ciano', badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30', dot: '#22D3EE' },
-    { id: 'violet', label: 'Violeta', badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30', dot: '#A78BFA' },
-    { id: 'amber', label: 'Âmbar', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', dot: '#FBBF24' },
-    { id: 'emerald', label: 'Verde', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: '#34D399' },
-    { id: 'pink', label: 'Rosa', badge: 'bg-pink-500/15 text-pink-300 border-pink-500/30', dot: '#F472B6' },
-    { id: 'indigo', label: 'Índigo', badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30', dot: '#818CF8' }
-  ];
-
-  const getFinanceCategoriesList = (finObj) => {
-    const customList = Array.isArray(finObj?.customCategories) ? finObj.customCategories : [];
-    const mappedCustom = customList
-      .filter((c) => c && c.id && c.label)
-      .map((c) => {
-        const pal = CUSTOM_CATEGORY_PALETTE.find((p) => p.id === c.colorId) || CUSTOM_CATEGORY_PALETTE[0];
-        return {
-          id: String(c.id),
-          label: String(c.label).trim().slice(0, 22),
-          badge: pal.badge,
-          dot: c.dot || pal.dot,
-          isCustom: true
-        };
-      });
-    return [...FINANCE_EXPENSE_TYPES, ...mappedCustom];
-  };
-
-  const FINANCE_PRIORITIES = [
-    { id: 'high', label: 'Alta', hint: 'Urgente / Não pode faltar', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30', bar: '#FB7185' },
-    { id: 'medium', label: 'Média', hint: 'Planejada / Ajustável', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: '#FBBF24' },
-    { id: 'low', label: 'Baixa', hint: 'Opcional / Pode esperar', badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40', bar: '#A1A1AA' }
-  ];
-
-  const getFinanceNextTriggerMillis = (item, nowMillis = Date.now()) => {
-    if (!item || item.kind !== 'expense' || !item.alarmEnabled || item.paid) return null;
-    const targetTime = /^\d{2}:\d{2}$/.test(item.alarmTime || '') ? item.alarmTime : '09:00';
-    const [hh, mm] = targetTime.split(':').map(Number);
-    const now = new Date(nowMillis);
-
-    let baseDate = null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate || '')) {
-      const [y, m, d] = item.dueDate.split('-').map(Number);
-      baseDate = new Date(y, m - 1, d, hh, mm, 0, 0);
-      if (item.alarmAdvance === '1_day_before') {
-        baseDate.setDate(baseDate.getDate() - 1);
-      }
-      if (baseDate.getTime() <= nowMillis && item.recurring) {
-        while (baseDate.getTime() <= nowMillis) {
-          baseDate.setMonth(baseDate.getMonth() + 1);
-        }
-      }
-      return baseDate.getTime() > nowMillis ? baseDate.getTime() : null;
-    }
-
-    const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
-    if (candidate.getTime() <= nowMillis) {
-      candidate.setDate(candidate.getDate() + 1);
-    }
-    return candidate.getTime();
-  };
-
-  const formatFinanceMonthLabel = (ym) => {
-    const clean = String(ym || getTodayKey().slice(0, 7));
-    const [yStr, mStr] = clean.split('-');
-    const year = Number(yStr) || new Date().getFullYear();
-    const monthIdx = Math.max(0, Math.min(11, (Number(mStr) || 1) - 1));
-    const monthName = MONTHS_PT[monthIdx] || 'Mês';
-    const currentYear = new Date().getFullYear();
-    return year === currentYear ? monthName : `${monthName.slice(0, 3)}/${String(year).slice(-2)}`;
-  };
-
   const shiftFinanceMonth = (delta) => {
     const clean = String(financeMonthFilter || getTodayKey().slice(0, 7));
     const [yStr, mStr] = clean.split('-');
@@ -3079,59 +2615,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   };
 
-  const MAX_FINANCE_BALANCE = 999999.99;
-  const MAX_FINANCE_ENTRY_AMOUNT = 999999.99;
-  const MAX_SUBSCRIPTION_AMOUNT = 999.99;
   const financeBalanceCommitLockRef = useRef(false);
-
-  const sanitizeIntMax = (raw, maxVal, maxLen = 4) => {
-    const digits = String(raw ?? '').replace(/[^0-9]/g, '').slice(0, maxLen);
-    if (!digits) return '';
-    const num = parseInt(digits, 10);
-    if (!Number.isFinite(num)) return '';
-    return num > maxVal ? String(maxVal) : digits;
-  };
-
-  const sanitizeDecimalMax = (raw, maxVal = 300, maxIntDigits = 3, maxDecDigits = 1) => {
-    const str = String(raw ?? '').replace(/[^0-9.,]/g, '');
-    const sepMatch = str.match(/[.,]/);
-    let result = '';
-    if (!sepMatch) {
-      result = str.slice(0, maxIntDigits);
-    } else {
-      const idx = sepMatch.index;
-      const sep = sepMatch[0];
-      const intPart = str.slice(0, idx).replace(/[^0-9]/g, '').slice(0, maxIntDigits);
-      const decPart = str.slice(idx + 1).replace(/[^0-9]/g, '').slice(0, maxDecDigits);
-      result = `${intPart}${sep}${decPart}`;
-    }
-    const parsed = parseFloat(result.replace(',', '.'));
-    if (Number.isFinite(parsed) && parsed > maxVal) {
-      return String(maxVal);
-    }
-    return result;
-  };
-
-  const sanitizeDayOfMonth = (raw) => {
-    const digits = String(raw ?? '').replace(/[^0-9]/g, '').slice(0, 2);
-    if (!digits) return '';
-    const num = parseInt(digits, 10);
-    if (!Number.isFinite(num) || num <= 0) return '';
-    return num > 31 ? '31' : String(num);
-  };
-
-  const sanitizeMoneyInput = (raw, maxIntDigits = 6) => {
-    const str = String(raw ?? '').replace(/[^0-9.,]/g, '');
-    const sepMatch = str.match(/[.,]/);
-    if (!sepMatch) {
-      return str.slice(0, maxIntDigits);
-    }
-    const idx = sepMatch.index;
-    const sep = sepMatch[0];
-    const intPart = str.slice(0, idx).replace(/[^0-9]/g, '').slice(0, maxIntDigits);
-    const decPart = str.slice(idx + 1).replace(/[^0-9]/g, '').slice(0, 2);
-    return `${intPart}${sep}${decPart}`;
-  };
 
   const handleUpdateFinanceTotal = (rawVal) => {
     if (financeBalanceCommitLockRef.current) return;
@@ -3599,66 +3083,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }));
   };
 
-  const TODO_AREAS = [
-    { id: 'estudos', label: 'Estudos', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-    { id: 'treino', label: 'Treino', badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
-    { id: 'pessoal', label: 'Pessoal', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-    { id: 'projetos', label: 'Projetos', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }
-  ];
-
-  const TODO_PRIORITIES = [
-    { id: 'high', label: 'Alta', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-    { id: 'medium', label: 'Média', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-    { id: 'low', label: 'Baixa', badge: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40' }
-  ];
-
-  const TODO_REPEAT_OPTIONS = [
-    { id: 'none', label: 'Não repetir' },
-    { id: 'daily', label: 'Diária' },
-    { id: 'weekdays', label: 'Seg–Sex' },
-    { id: 'weekly', label: 'Semanal' }
-  ];
-
-  const getTomorrowKey = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return getTodayKey(d);
-  };
-
-  const getNowTimeHHMM = () => {
-    const d = new Date();
-    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  };
-
-  const isTodoOverdue = (t) => {
-    if (!t || t.completed) return false;
-    const todayKey = getTodayKey();
-    const nowTime = getNowTimeHHMM();
-    if (t.dueDate && t.dueDate < todayKey) return true;
-    if (t.dueDate === todayKey && t.dueTime && /^\d{2}:\d{2}$/.test(t.dueTime)) {
-      return t.dueTime < nowTime;
-    }
-    return false;
-  };
-
-  const formatTodoWhatToDo = (title, subtasks = [], areaId = '') => {
-    const cleanTitle = String(title || 'Tarefa').trim();
-    return cleanTitle || 'Tarefa';
-  };
-
-  const getFinanceAlarmTriggerDateKey = (finEntry, fallbackDateKey = null) => {
-    if (!finEntry) return fallbackDateKey || getTodayKey();
-    const rawDue = /^\d{4}-\d{2}-\d{2}$/.test(finEntry.dueDate || '')
-      ? finEntry.dueDate
-      : (fallbackDateKey || getTodayKey());
-    const [y, m, d] = rawDue.split('-').map(Number);
-    const dt = new Date(y, (m || 1) - 1, d || 1);
-    if (finEntry.alarmAdvance === '1_day_before') {
-      dt.setDate(dt.getDate() - 1);
-    }
-    return getTodayKey(dt);
-  };
-
   const findAlarmSlotConflict = ({
     dateKey,
     timeHHMM,
@@ -3742,103 +3166,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }
 
     return null;
-  };
-
-
-  const renderRedConflictCard = (conflictObj, onClose, extraAction = null) => {
-    if (!conflictObj) return null;
-    const rawOrigin = conflictObj.originLabel || (
-      conflictObj.source === 'finance'
-        ? 'Finanças'
-        : conflictObj.source === 'task'
-          ? 'Tarefas'
-          : 'aba Alarmes'
-    );
-    const whereText = rawOrigin === 'aba Alarmes'
-      ? 'na aba Alarmes'
-      : `em ${rawOrigin}`;
-    return (
-      <section className="bg-rose-950/50 border border-rose-500/45 rounded-3xl p-4 space-y-3">
-        <div className="space-y-1">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 block">
-            Horário bloqueado por conflito
-          </span>
-          <p className="text-xs text-zinc-100 leading-relaxed">
-            Já existe um alarme às <strong className="tabular-nums text-rose-200">{conflictObj.timeHHMM}</strong>
-            {conflictObj.dateKey ? (
-              <>
-                {' '}no dia <strong className="tabular-nums text-rose-200">{conflictObj.dateKey.split('-').reverse().join('/')}</strong>
-              </>
-            ) : null}{' '}
-            <strong>{whereText}</strong> ({conflictObj.name}). Para evitar conflitos e toques simultâneos, o alarme neste horário está bloqueado.
-          </p>
-        </div>
-        <div className={extraAction ? 'grid grid-cols-2 gap-2 text-xs font-bold' : 'flex justify-end text-xs font-bold'}>
-          {extraAction}
-          <button
-            type="button"
-            onClick={onClose}
-            className="py-2 px-3.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition"
-          >
-            Ajustar horário
-          </button>
-        </div>
-      </section>
-    );
-  };
-
-  
-
-  const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A' }) => {
-    const targetDate = todoObj.dueDate || getTodayKey();
-    const [y, m, d] = targetDate.split('-').map(Number);
-    const dt = new Date(y, (m || 1) - 1, d || 1);
-    const dayIdx = dt.getDay();
-    const existing = existingAlarms.find((a) => a.linkedTodoId === todoObj.id);
-    const labelText = formatTodoWhatToDo(todoObj.title, todoObj.subtasks, todoObj.area);
-    const cleanSubs = Array.isArray(todoObj.subtasks)
-      ? todoObj.subtasks.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) }))
-      : [];
-
-    return {
-      id: existing?.id || ('al_todo_' + todoObj.id),
-      notiId: existing?.notiId || uniqueNotiId((existingAlarms || []).map((a) => a.notiId), 5000, 9000),
-      linkedTodoId: todoObj.id,
-      isTaskAlarm: true,
-      taskPriority: todoObj.priority || 'medium',
-      taskSubtasks: cleanSubs,
-      label: labelText,
-      time: todoObj.dueTime,
-      enabled: true,
-      scheduleMode: 'calendar',
-      rotative: false,
-      weekADays: [dayIdx],
-      weekBDays: [dayIdx],
-      specificDates: [targetDate],
-      xpReward: 15
-    };
-  };
-
-  const getNextRecurringDateKey = (baseDateKey, repeatMode) => {
-    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseDateKey || ''))
-      ? new Date(Number(baseDateKey.slice(0, 4)), Number(baseDateKey.slice(5, 7)) - 1, Number(baseDateKey.slice(8, 10)))
-      : new Date();
-    if (repeatMode === 'daily') {
-      base.setDate(base.getDate() + 1);
-      return getTodayKey(base);
-    }
-    if (repeatMode === 'weekdays') {
-      base.setDate(base.getDate() + 1);
-      while (base.getDay() === 0 || base.getDay() === 6) {
-        base.setDate(base.getDate() + 1);
-      }
-      return getTodayKey(base);
-    }
-    if (repeatMode === 'weekly') {
-      base.setDate(base.getDate() + 7);
-      return getTodayKey(base);
-    }
-    return '';
   };
 
   const handleAddDraftSubtask = () => {
@@ -4348,21 +3675,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }));
   };
 
-  const formatNoteDate = (ts) => {
-    if (!ts) return '';
-    const d = new Date(ts);
-    if (Number.isNaN(d.getTime())) return '';
-    return (
-      String(d.getDate()).padStart(2, '0') +
-      '/' +
-      String(d.getMonth() + 1).padStart(2, '0') +
-      ' ' +
-      String(d.getHours()).padStart(2, '0') +
-      ':' +
-      String(d.getMinutes()).padStart(2, '0')
-    );
-  };
-
   const startEditingNote = (n) => {
     if (!n) return;
     setEditingNoteId(n.id);
@@ -4492,13 +3804,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }, 1000);
     return () => clearInterval(id);
   }, [isRecordingVoice, isPausedVoice]);
-
-  const formatDurationMMSS = (totalSec = 0) => {
-    const sec = Math.max(0, Number(totalSec) || 0);
-    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-    const ss = String(sec % 60).padStart(2, '0');
-    return `${mm}:${ss}`;
-  };
 
   const voiceStartingRef = React.useRef(false);
 
@@ -4823,19 +4128,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     setTasksSectionMode('tasks');
   };
 
-  const requestDeviceAuth = async (reasonText = 'Desbloquear ApexPulse') => {
-    if (!isNativeAndroid()) return true;
-    try {
-      if (typeof NativeAlarm.authenticateDevice === 'function') {
-        const res = await NativeAlarm.authenticateDevice({ reason: reasonText });
-        return Boolean(res && res.authenticated);
-      }
-      return true;
-    } catch (e) {
-      return false;
-    }
-  };
-
   useEffect(() => {
     const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
     if (lockCfg.enabled) {
@@ -4954,10 +4246,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
   // Recolhe todos os painéis expansíveis apenas quando o app é encerrado.
   useEffect(() => subscribeBackground(collapseAllExpandablePanels), [collapseAllExpandablePanels]);
 
-
-
-
-
   useEffect(() => {
     if (!appLocked) return;
     let cancelled = false;
@@ -5045,14 +4333,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     };
   }, []);
 
-  const isNativeAndroid = () => {
-    try {
-      return Boolean(window.Capacitor && window.Capacitor.isNativePlatform?.());
-    } catch {
-      return false;
-    }
-  };
-
   const stopWebAudioLoop = () => {
     if (alarmIntervalRef.current) {
       clearInterval(alarmIntervalRef.current);
@@ -5120,56 +4400,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     } catch (e) {
       console.error('Erro ao reproduzir áudio do alarme:', e);
     }
-  };
-
-  const inferNotificationMeta = (msgText) => {
-    const low = String(msgText || '').toLowerCase();
-    if (low.includes('alarme') || low.includes('despertador') || low.includes('soneca')) {
-      return { category: 'alarm', label: 'Alarmes', targetTab: 'alarms', targetRoute: 'alarms' };
-    }
-    if (low.includes('jejum')) {
-      return { category: 'fasting', label: 'Jejum', targetTab: 'nutrition', targetRoute: 'fasting' };
-    }
-    if (low.includes('água') || low.includes('hidrat') || low.includes('bebida')) {
-      return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition', targetRoute: 'water' };
-    }
-    if (low.includes('refeição') || low.includes('alimento') || low.includes('kcal') || low.includes('caloria') || low.includes('macro') || low.includes('dieta')) {
-      return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition', targetRoute: 'calories' };
-    }
-    if (low.includes('treino') || low.includes('descanso') || low.includes('série') || low.includes('exercício') || low.includes('carga') || low.includes('rir')) {
-      return { category: 'workout', label: 'Treino', targetTab: 'workout', targetRoute: 'workout' };
-    }
-    if (low.includes('sono') || low.includes('noite') || low.includes('dormi') || low.includes('acord')) {
-      return { category: 'today', label: 'Sono', targetTab: 'today', targetRoute: 'sleep' };
-    }
-    if (low.includes('diário') || low.includes('marco importante')) {
-      return { category: 'today', label: 'Diário', targetTab: 'today', targetRoute: 'diary' };
-    }
-    if (low.includes('áudio') || low.includes('gravação') || low.includes('microfone')) {
-      return { category: 'today', label: 'Áudio', targetTab: 'today', targetRoute: 'audio' };
-    }
-    if (low.includes('nota')) {
-      return { category: 'today', label: 'Notas', targetTab: 'today', targetRoute: 'notes' };
-    }
-    if (low.includes('tarefa')) {
-      return { category: 'today', label: 'Tarefas', targetTab: 'today', targetRoute: 'tasks' };
-    }
-    if (low.includes('finanç') || low.includes('despesa') || low.includes('receita') || low.includes('assinatura') || low.includes('gasto') || low.includes('transação')) {
-      return { category: 'today', label: 'Finanças', targetTab: 'today', targetRoute: 'finance' };
-    }
-    if (low.includes('autocuidado') || low.includes('skincare') || low.includes('capilar') || low.includes('rotina') || low.includes('produto')) {
-      return { category: 'today', label: 'Autocuidado', targetTab: 'today', targetRoute: 'selfcare' };
-    }
-    if (low.includes('passo')) {
-      return { category: 'today', label: 'Passos', targetTab: 'today', targetRoute: 'steps' };
-    }
-    if (low.includes('som ambiente') || low.includes('ruído')) {
-      return { category: 'today', label: 'Som Ambiente', targetTab: 'today', targetRoute: 'ambient' };
-    }
-    if (low.includes('perfil') || low.includes('backup') || low.includes('permiss') || low.includes('avatar') || low.includes('peso') || low.includes('altura')) {
-      return { category: 'system', label: 'Perfil', targetTab: 'profile', targetRoute: 'profile' };
-    }
-    return { category: 'system', label: 'Sistema', targetTab: 'today', targetRoute: 'today' };
   };
 
   const handleOpenNotificationItem = (item) => {
@@ -5302,14 +4532,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     });
   };
 
-  const triggerHaptic = (pattern = 22) => {
-    try {
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(pattern);
-      }
-    } catch (e) {}
-  };
-
   const triggerToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2800);
@@ -5351,17 +4573,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
       img.src = typeof reader.result === 'string' ? reader.result : '';
     };
     reader.readAsDataURL(file);
-  };
-
-  const getEntryAudioList = (entry) => {
-    if (!entry) return [];
-    if (Array.isArray(entry.audioAttachments) && entry.audioAttachments.length > 0) {
-      return entry.audioAttachments;
-    }
-    if (entry.audioAttachment) {
-      return [entry.audioAttachment];
-    }
-    return [];
   };
 
   const handlePlayDiaryAudio = (audioObj, playerKey) => {
@@ -5662,56 +4873,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     triggerToast('Registro removido do diário');
   };
 
-  const computeSleepMinutes = (bedStr, wakeStr) => {
-    const mb = String(bedStr || '').match(/^(\d{1,2}):(\d{2})$/);
-    const mw = String(wakeStr || '').match(/^(\d{1,2}):(\d{2})$/);
-    if (!mb || !mw) return 480;
-    const bMin = Number(mb[1]) * 60 + Number(mb[2]);
-    const wMin = Number(mw[1]) * 60 + Number(mw[2]);
-    let diff = wMin - bMin;
-    if (diff <= 0) diff += 1440;
-    return Math.max(15, Math.min(1440, diff));
-  };
-
-  const formatSleepMinutes = (totalMin) => {
-    const m = Math.max(0, Math.round(Number(totalMin) || 0));
-    const h = Math.floor(m / 60);
-    const rem = m % 60;
-    return `${h}h${String(rem).padStart(2, '0')}m`;
-  };
-
-  const computeSleepScore = (log, targetMin = 480) => {
-    if (!log) return 0;
-    const safeTarget = Math.max(60, Number(targetMin) || 480);
-    const mins = Math.max(0, Number(log.durationMinutes || 0));
-    // 50% Duração vs. Meta
-    const durationPts = Math.min(50, Math.round((mins / safeTarget) * 50));
-    // 20% Qualidade registrada
-    const qualityMap = { excelente: 20, boa: 15, regular: 10, ruim: 4 };
-    const qualityPts = qualityMap[log.quality] ?? 15;
-    // 30% Resumo da noite (+10% cada item marcado)
-    const checks = log.hygieneChecks || {};
-    const hygienePts =
-      (checks.idealBedtime ? 10 : 0) +
-      (checks.wokeWithAlarm ? 10 : 0) +
-      (checks.consistentSchedule ? 10 : 0);
-    return Math.max(0, Math.min(100, durationPts + qualityPts + hygienePts));
-  };
-
-  const computeNextStopAtMillis = (hhmm) => {
-    const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
-    if (!m) return 0;
-    const h = Number(m[1]);
-    const min = Number(m[2]);
-    if (h < 0 || h > 23 || min < 0 || min > 59) return 0;
-    const now = new Date();
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, min, 0, 0);
-    if (target.getTime() <= now.getTime() + 15000) {
-      target.setDate(target.getDate() + 1);
-    }
-    return target.getTime();
-  };
-
   useEffect(() => {
     if (!state?.restMode?.enabled || !state?.restMode?.autoStopEnabled) return undefined;
     const stopAt = Number(state?.ambientSound?.stopAtMillis || 0);
@@ -5804,13 +4965,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
         stopAtMillis: nextStopMs
       }
     }));
-  };
-
-  const subtractMinutesHHMM = (hhmm, minusMin) => {
-    const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
-    if (!m) return '22:30';
-    const total = ((Number(m[1]) * 60 + Number(m[2]) - minusMin) % 1440 + 1440) % 1440;
-    return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
   };
 
   const handleSyncSleepWithAlarms = () => {
@@ -6792,8 +5946,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     return () => clearInterval(timer);
   }, [restActive, restSeconds]);
 
-
-
   const level = Math.floor(state.xp / 500) + 1;
   const xpInCurrentLevel = state.xp % 500;
   const levelProgress = Math.min(100, (xpInCurrentLevel / 500) * 100);
@@ -6802,14 +5954,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
   const recommendedWater = clampWaterGoal(Math.round((state.profile.weight || 70) * 35));
   const bmiGuidance = getBmiCalorieGuidance(bmi, state.calorieGoal, state.phaseCalorieTargets);
-
-  const getBmiLabel = (val) => {
-    const n = parseFloat(val);
-    if (n < 18.5) return { text: 'Abaixo do peso', color: 'text-sky-400' };
-    if (n < 25) return { text: 'Peso ideal', color: 'text-emerald-400' };
-    if (n < 30) return { text: 'Sobrepeso', color: 'text-amber-400' };
-    return { text: 'Obesidade', color: 'text-rose-400' };
-  };
 
   // Hidratação
   const todayLogs = state.waterDate === getTodayKey() ? state.waterLogs : [];
@@ -6946,37 +6090,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }));
   };
 
-  // Cárdio (8 modalidades)
-  const CARDIO_MODALITIES = [
-    { id: 'Corrida', label: 'Corrida', hasDistance: true, met: { Leve: 7.0, Moderado: 9.8, Intenso: 11.8 } },
-    { id: 'Ciclismo', label: 'Ciclismo', hasDistance: true, met: { Leve: 5.8, Moderado: 8.0, Intenso: 10.5 } },
-    { id: 'Bicicleta ergométrica', label: 'Bicicleta ergométrica', hasDistance: true, met: { Leve: 5.0, Moderado: 7.2, Intenso: 9.5 } },
-    { id: 'Esteira', label: 'Esteira', hasDistance: true, met: { Leve: 6.5, Moderado: 9.0, Intenso: 11.2 } },
-    { id: 'Pular corda', label: 'Pular corda', hasDistance: false, met: { Leve: 8.0, Moderado: 10.5, Intenso: 12.5 } },
-    { id: 'HIIT', label: 'HIIT', hasDistance: false, met: { Leve: 7.5, Moderado: 10.0, Intenso: 12.8 } },
-    { id: 'Natação', label: 'Natação', hasDistance: true, met: { Leve: 6.0, Moderado: 8.3, Intenso: 10.2 } },
-    { id: 'Futebol', label: 'Futebol', hasDistance: false, met: { Leve: 6.5, Moderado: 8.8, Intenso: 10.8 } }
-  ];
-
-  const estimateCardioCalories = ({ modalityId, intensity, durationMin, distanceKm = 0, weightKg }) => {
-    const mod = CARDIO_MODALITIES.find((m) => m.id === modalityId) || CARDIO_MODALITIES[0];
-    let metVal = (mod.met && mod.met[intensity]) || 8.0;
-    const w = Math.max(35, Math.min(220, parseFloat(weightKg) || 70));
-    const mins = Math.max(0, Number(durationMin) || 0);
-    const km = Math.max(0, Number(distanceKm) || 0);
-    if (mins > 0 && km > 0 && mod.hasDistance) {
-      const speedKmh = km / (mins / 60);
-      if (modalityId === 'Corrida' || modalityId === 'Esteira') {
-        metVal = Math.max(6.5, Math.min(15.5, speedKmh * 1.05));
-      } else if (modalityId === 'Ciclismo' || modalityId === 'Bicicleta ergométrica') {
-        metVal = Math.max(4.5, Math.min(13.5, speedKmh * 0.42));
-      } else if (modalityId === 'Natação') {
-        metVal = Math.max(5.5, Math.min(12.5, 5.5 + speedKmh * 2.2));
-      }
-    }
-    return Math.round(metVal * w * (mins / 60));
-  };
-
   useEffect(() => {
     if (!state.activeCardioSession || !state.activeCardioSession.active) return;
     const iv = setInterval(() => {
@@ -6992,7 +6105,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
   const todayCardioDistanceKm = todayCardioLogs.reduce((acc, c) => acc + (Number(c.distanceKm) || 0), 0);
   const todayCardioBurnKcal = todayCardioLogs.reduce((acc, c) => acc + (Number(c.kcal) || 0), 0);
 
-  const BASELINE_DAILY_STEPS = 5000;
   const extraStepsToday = Math.max(0, (Number(state.steps) || 0) - BASELINE_DAILY_STEPS);
   const todayStepsBonusKcal = Math.round(extraStepsToday * 0.038);
   const activeBurnBonusKcal = state.adjustCalorieWithActiveBurn
@@ -7008,87 +6120,8 @@ const TIMER_DONE_NOTIF_ID = 9203;
   const baseCalorieGoalSafe = Math.max(1, Number(state.calorieGoal) || 2200);
   const calorieGoalSafe = baseCalorieGoalSafe + activeBurnBonusKcal;
   const caloriePercent = Math.min(100, Math.round((totalCaloriesToday / calorieGoalSafe) * 100));
-  
+
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
-
-  const getFastingMealContext = (jfObj, nowMs = Date.now()) => {
-    const jf = jfObj || {};
-    const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
-    const targetEndAt = Number(jf.targetEndAt) || 0;
-    const startedAt = Number(jf.startedAt) || 0;
-
-    if (isFastingActive) {
-      const remMs = Math.max(0, targetEndAt - nowMs);
-      const elMs = Math.max(0, nowMs - startedAt);
-      if (remMs > 0) {
-        return {
-          status: 'fasting',
-          elapsedMs: elMs,
-          remainingMs: remMs
-        };
-      }
-      return {
-        status: 'goal_reached',
-        elapsedMs: elMs,
-        remainingMs: 0
-      };
-    }
-
-    if (jf.enabled && jf.autoEnabled && jf.autoStartTime && jf.autoEndTime) {
-      const [sh, sm] = String(jf.autoStartTime).split(':').map(Number);
-      const [eh, em] = String(jf.autoEndTime).split(':').map(Number);
-      if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
-        const d = new Date(nowMs);
-        const nowMin = d.getHours() * 60 + d.getMinutes();
-        const startMin = sh * 60 + sm;
-        const endMin = eh * 60 + em;
-        const activeDays = Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0];
-        const todayDay = d.getDay();
-        const yestDay = (todayDay + 6) % 7;
-
-        let inScheduledFast = false;
-        if (startMin === endMin) {
-          inScheduledFast = false;
-        } else if (startMin < endMin) {
-          inScheduledFast = activeDays.includes(todayDay) && nowMin >= startMin && nowMin < endMin;
-        } else {
-          inScheduledFast =
-            (activeDays.includes(todayDay) && nowMin >= startMin) ||
-            (activeDays.includes(yestDay) && nowMin < endMin);
-        }
-
-        if (inScheduledFast) {
-          let remMin = endMin - nowMin;
-          if (remMin <= 0) remMin += 24 * 60;
-          return {
-            status: 'outside_window',
-            elapsedMs: 0,
-            remainingMs: remMin * 60000
-          };
-        }
-
-        return {
-          status: 'eating_window',
-          elapsedMs: 0,
-          remainingMs: 0
-        };
-      }
-    }
-
-    if (jf.enabled) {
-      return {
-        status: 'eating_window',
-        elapsedMs: 0,
-        remainingMs: 0
-      };
-    }
-
-    return {
-      status: 'none',
-      elapsedMs: 0,
-      remainingMs: 0
-    };
-  };
 
   const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
     const amount = Math.round(Number(kcal) || 0);
@@ -7144,13 +6177,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
       const remTxt = remH > 0 ? `${remH}h${String(remM).padStart(2, '0')}` : `${remM}min`;
       triggerToast(`Refeição fora da janela alimentar (janela abre em ${remTxt})`);
     }
-  };
-
-  const calcKcalFromGrams = (gramsRaw, kcal100Raw) => {
-    const g = parseFloat(String(gramsRaw ?? '').replace(',', '.'));
-    const k100 = parseFloat(String(kcal100Raw ?? '').replace(',', '.'));
-    if (!Number.isFinite(g) || g <= 0 || !Number.isFinite(k100) || k100 <= 0) return 0;
-    return clampRange(Math.round((g / 100) * k100), MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL);
   };
 
   const handleCreateCustomFood100g = () => {
@@ -7426,8 +6452,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     });
   };
 
-  
-
   const activeRoutine = state.routines.find((r) => r.id === state.selectedRoutineId) || null;
 
   const [createExWarmup, setCreateExWarmup] = useState(1);
@@ -7565,24 +6589,10 @@ const TIMER_DONE_NOTIF_ID = 9203;
     triggerToast('Descanso pulado');
   };
 
-  
-
-  const clampRirValue = (raw) => {
-    const str = String(raw ?? '').trim();
-    if (str === '') return 0;
-    const num = Math.floor(Number(str));
-    if (!Number.isFinite(num)) return 0;
-    if (num < 0) return 0;
-    if (num > 6) return 6;
-    return num;
-  };
-
   const handleRirDraftChange = (setId, rawInput) => {
     const cleaned = rawInput.replace(/[^0-9]/g, '').slice(0, 1);
     setRirDrafts((prev) => ({ ...prev, [setId]: cleaned }));
   };
-
-  
 
   const commitSessionRirDraft = (exId, setId, fallbackVal) => {
     const hasDraft = Object.prototype.hasOwnProperty.call(rirDrafts, setId);
@@ -7595,10 +6605,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
       return next;
     });
   };
-
-  
-
-  
 
   const addSavedExerciseToActiveRoutine = (savedEx) => {
     const w = Number(savedEx.defaultWeight) || 20;
@@ -7656,8 +6662,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     setCustomExMuscleCustomMode(false);
     setShowExercisePicker(false);
   };
-
-  
 
   const createCompleteWorkoutRoutine = () => {
     if (!newRoutineName.trim()) return;
@@ -7887,18 +6891,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }));
 
     closeEditRoutineTemplate();
-  };
-
-  const normalizeSearchText = (val) => {
-    try {
-      return String(val ?? '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim();
-    } catch (e) {
-      return String(val ?? '').toLowerCase().trim();
-    }
   };
 
   const globalSearchItems = React.useMemo(() => {
@@ -8268,7 +7260,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     }
   };
 
-  
   const backStateRef = React.useRef({
     globalSearchOpen: false,
     foodSearchOpen: false,
@@ -8516,27 +7507,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
         renderNotes();
       }
     } catch {}
-  };
-
-  const formatDurationCompact = (totalSec) => {
-    const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
-    const hrs = Math.floor(sec / 3600);
-    const mins = Math.floor((sec % 3600) / 60);
-    const remSec = sec % 60;
-    if (hrs > 0) {
-      return `${hrs}:${String(mins).padStart(2, '0')}:${String(remSec).padStart(2, '0')}`;
-    }
-    return `${mins}:${String(remSec).padStart(2, '0')}`;
-  };
-
-  const formatDurationSummary = (totalSec) => {
-    const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
-    const hrs = Math.floor(sec / 3600);
-    const mins = Math.floor((sec % 3600) / 60);
-    const remSec = sec % 60;
-    if (hrs > 0) return `${hrs}h ${mins}min`;
-    if (mins > 0) return `${mins}min ${remSec}s`;
-    return `${remSec}s`;
   };
 
   const startActiveWorkoutSession = (routine) => {
@@ -8920,10 +7890,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     setActiveSession(null);
   };
 
-  
-
-  
-
   const toggleAlarm = (id) => {
     const target = (Array.isArray(state.alarms) ? state.alarms : []).find((al) => al.id === id);
     if (target && !target.enabled && /^\d{2}:\d{2}$/.test(target.time || '')) {
@@ -8960,10 +7926,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
           : al
       )
     }));
-  };
-
-  const toggleDateInList = (list, dateKey) => {
-    return list.includes(dateKey) ? list.filter((d) => d !== dateKey) : [...list, dateKey].sort();
   };
 
   const startEditingAlarm = (al) => {
@@ -9085,8 +8047,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
       .catch(() => triggerToast('Não foi possível ler a imagem'));
   };
 
-  
-
   const stepsPercent = Math.min(100, Math.round((state.steps / state.stepsGoal) * 100));
   const totalSets = activeRoutine
     ? activeRoutine.exercises.reduce((acc, ex) => acc + ex.sets.length, 0)
@@ -9095,7 +8055,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
     ? activeRoutine.exercises.reduce((acc, ex) => acc + ex.sets.filter((s) => s.done).length, 0)
     : 0;
 
-  const ringRadius = 86;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const goalSafe = Math.max(1, Number(state.waterGoal) || 2500);
 
@@ -9152,11 +8111,9 @@ const TIMER_DONE_NOTIF_ID = 9203;
   const activePhaseObj =
     CALORIE_PHASES.find((p) => p.id === state.caloriePhase) || CALORIE_PHASES[1];
 
-  
   const activeCardioFreqObj =
     CARDIO_FREQUENCY_OPTIONS.find((c) => c.id === state.cardioFreq) ||
     CARDIO_FREQUENCY_OPTIONS[0];
-  
 
   const renderPhaseTargetsAndActivityBlock = () => (
     <div className="space-y-2.5">
@@ -10340,8 +9297,6 @@ const TIMER_DONE_NOTIF_ID = 9203;
           <span>{toast}</span>
         </div>
       )}
-
-      
 
       {hydrationPopup && !ringingAlarm && (() => {
         const goalMl = Math.max(1, Number(state.waterGoal) || 2000);
@@ -13330,7 +12285,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
                             maxLength={48}
                             value={selfCareTitleDraft}
                             onChange={(e) => setSelfCareTitleDraft(e.target.value)}
-                            placeholder="Nome personalizado (opcional)" 
+                            placeholder="Nome personalizado (opcional)"
                             className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                           />
 
