@@ -49,7 +49,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
   return (
     <section
       className={
-        'bg-zinc-900/75 border border-zinc-800/80 px-4 py-2.5 min-w-0 transition-all ' +
+        'bg-zinc-900/75 border border-zinc-800/80 px-4 py-2.5 min-w-0 ' +
         (open ? 'rounded-3xl' : 'rounded-full')
       }
     >
