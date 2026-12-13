@@ -7,12 +7,8 @@ import {
   ShieldCheck,
   ChevronDown
 } from 'lucide-react';
-
-const AMBIENT_SOUND_CHOICES = [
-  { id: 'white', label: 'Ruído Branco' },
-  { id: 'pink', label: 'Ruído Rosa' },
-  { id: 'brown', label: 'Ruído Marrom' }
-];
+import { AMBIENT_SOUNDS } from '../data/constants.js';
+import { AmbientSoundIcon } from './icons.jsx';
 
 const AUTO_STOP_PRESETS = [15, 30, 45, 60, 90];
 const BEDTIME_WARNING_PRESETS = [10, 15, 20, 30];
@@ -84,12 +80,19 @@ export default function RestModeView({
         <div className="grid grid-cols-2 gap-2.5 items-stretch">
           <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
             <span className="text-[10px] font-semibold text-zinc-400 truncate">Horário de acordar</span>
-            <input
-              type="time"
-              value={summary.wakeTime}
-              onChange={(e) => onUpdateConfig({ wakeTime: e.target.value })}
-              className="h-9 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 text-xs font-bold text-zinc-100 tabular-nums outline-none focus:border-emerald-500/50"
-            />
+            <div className="relative h-9 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 flex items-center justify-between gap-2 min-w-0">
+              <span className="text-xs font-bold text-zinc-100 tabular-nums truncate">
+                {summary.wakeTime || '07:00'}
+              </span>
+              <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0 pointer-events-none" />
+              <input
+                type="time"
+                value={summary.wakeTime || '07:00'}
+                onChange={(e) => onUpdateConfig({ wakeTime: e.target.value })}
+                style={{ colorScheme: 'dark' }}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+            </div>
           </div>
 
           <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
@@ -192,22 +195,34 @@ export default function RestModeView({
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          {AMBIENT_SOUND_CHOICES.map((ch) => {
-            const active = summary.ambientSoundId === ch.id;
+        <div className="grid grid-cols-2 gap-2">
+          {AMBIENT_SOUNDS.map((snd) => {
+            const selected = summary.ambientSoundId === snd.id;
             return (
               <button
-                key={ch.id}
+                key={snd.id}
                 type="button"
-                onClick={() => onUpdateConfig({ ambientSoundId: ch.id, activateAmbientSound: true })}
+                onClick={() => onUpdateConfig({ ambientSoundId: snd.id, activateAmbientSound: true })}
                 className={
-                  'h-9 px-2.5 rounded-xl border text-[11px] font-bold transition truncate ' +
-                  (active
-                    ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
-                    : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                  'p-2.5 rounded-2xl border text-left transition space-y-1 min-w-0 ' +
+                  (selected
+                    ? 'bg-emerald-500/15 border-emerald-500/50 text-zinc-100'
+                    : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:border-zinc-700')
                 }
               >
-                {ch.label}
+                <div className="flex items-center justify-between">
+                  <AmbientSoundIcon
+                    iconId={snd.icon}
+                    className={'w-4 h-4 shrink-0 ' + (selected ? 'text-emerald-400' : 'text-zinc-400')}
+                  />
+                  {selected && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                  )}
+                </div>
+                <span className="text-xs font-bold block text-zinc-100 truncate">{snd.name}</span>
+                <span className="text-[10px] text-zinc-400 line-clamp-2 block leading-snug">
+                  {snd.desc}
+                </span>
               </button>
             );
           })}
