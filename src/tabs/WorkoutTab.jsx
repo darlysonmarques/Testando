@@ -116,6 +116,14 @@ export default function WorkoutTab({ ctx }) {
     workoutSubTab
   } = ctx;
 
+  const [showExercisePrCard, setShowExercisePrCard] = useState(false);
+  const [selectedPrExerciseKey, setSelectedPrExerciseKey] = useState('');
+  const [prChartMetric, setPrChartMetric] = useState('1rm');
+
+  useCollapseOnBackground(() => {
+    setShowExercisePrCard(false);
+  });
+
   return (
 <div className="space-y-5">
             {/* Seletor rápido no topo para alternar entre Treino, Cárdio e Histórico */}
@@ -788,14 +796,6 @@ export default function WorkoutTab({ ctx }) {
                   const activeCalKey = /^\d{4}-\d{2}-\d{2}$/.test(historySelectedDateKey || '')
                     ? historySelectedDateKey
                     : getTodayKey();
-                  const [showExercisePrCard, setShowExercisePrCard] = useState(false);
-  const [selectedPrExerciseKey, setSelectedPrExerciseKey] = useState('');
-  const [prChartMetric, setPrChartMetric] = useState('1rm');
-
-  useCollapseOnBackground(() => {
-    setShowExercisePrCard(false);
-  });
-
   const [calY, calM] = activeCalKey.split('-').map((n) => parseInt(n, 10));
                   const safeY = Number.isFinite(calY) ? calY : 2026;
                   const safeM = Number.isFinite(calM) ? calM : 12;
