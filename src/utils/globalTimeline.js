@@ -96,6 +96,7 @@ const buildEventNav = ({
   targetWorkoutSubTab = '',
   targetNutritionSubTab = '',
   targetTodaySubTab = '',
+  targetTasksSectionMode = '',
   openDiary = false,
   openSleepDateKey = '',
   scrollTarget = 'TOP'
@@ -104,6 +105,7 @@ const buildEventNav = ({
   targetWorkoutSubTab,
   targetNutritionSubTab,
   targetTodaySubTab,
+  targetTasksSectionMode,
   openDiary,
   openSleepDateKey,
   scrollTarget: scrollTarget || 'TOP'
@@ -129,9 +131,21 @@ export function buildGlobalTimelineEvents(state, options = {}) {
           ? ev.targetSubTab
           : (ev.targetNutritionSubTab || ''),
       targetTodaySubTab:
-        ev.targetSubTab === 'tasks' || ev.targetSubTab === 'finance' || ev.targetSubTab === 'notes' || ev.targetSubTab === 'audio'
+        ev.targetSubTab === 'tasks' || ev.targetSubTab === 'finance'
           ? ev.targetSubTab
+          : ev.targetSubTab === 'notes' || ev.targetSubTab === 'audio' || ev.targetSubTab === 'diary'
+          ? 'tasks'
+          : ev.category === 'sleep'
+          ? 'rest'
           : (ev.targetTodaySubTab || ''),
+      targetTasksSectionMode:
+        ev.targetSubTab === 'tasks'
+          ? 'tasks'
+          : ev.targetSubTab === 'audio'
+          ? 'audio'
+          : ev.targetSubTab === 'notes' || ev.targetSubTab === 'diary'
+          ? 'notes'
+          : (ev.targetTasksSectionMode || ''),
       openDiary: Boolean(ev.openDiary || ev.targetSubTab === 'diary'),
       openSleepDateKey: ev.category === 'sleep' ? (ev.dateKey || '') : (ev.openSleepDateKey || ''),
       scrollTarget: ev.scrollTarget || (ev.category === 'sleep' ? 'section-sleep' : 'TOP')
