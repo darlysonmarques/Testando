@@ -168,8 +168,8 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
     <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
       <div className="flex items-center justify-between gap-2.5 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-zinc-200 flex items-center justify-center shrink-0">
-            <BarChart3 className="w-4 h-4" strokeWidth={2} />
+          <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0">
+            <BarChart3 className="w-5 h-5" strokeWidth={2} />
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-bold text-zinc-100 truncate">Resumo semanal</h3>
