@@ -26,6 +26,9 @@ import { useSelfCare } from './hooks/useSelfCare.js';
 import { useAlarms } from './hooks/useAlarms.js';
 import { useNotes } from './hooks/useNotes.js';
 import { useDiary } from './hooks/useDiary.js';
+import { useNutrition } from './hooks/useNutrition.js';
+import { useProfile } from './hooks/useProfile.js';
+import { useSystemSettings } from './hooks/useSystemSettings.js';
 import { useWorkoutSession } from './hooks/useWorkoutSession.js';
 import { useHydrationReminders } from './hooks/useHydrationReminders.js';
 import { useAlarmBeep } from './hooks/useAlarmBeep.js';
@@ -294,70 +297,12 @@ export default function App() {
   const [workoutCelebration, setWorkoutCelebration] = useState(null);
   const [rirDrafts, setRirDrafts] = useState({});
 
-  const [nutritionSubTab, setNutritionSubTab] = useState('calories');
   const [toast, setToast] = useState(null);
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
-  const [, setAgeDraft] = useState(() => String(state.profile.age));
-  const [birthDateTextDraft, setBirthDateTextDraft] = useState(() =>
-    state.profile.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
-  );
-  const [heightDraft, setHeightDraft] = useState(() => String(state.profile.height));
-  const [weightDraft, setWeightDraft] = useState(() => String(state.profile.weight));
-  const [waterGoalDraft, setWaterGoalDraft] = useState(() => String(state.waterGoal));
-  const [calorieGoalDraft, setCalorieGoalDraft] = useState(() => String(state.calorieGoal));
-  const [customIntervalDraft, setCustomIntervalDraft] = useState(() =>
-    String(state.hydrationReminder.intervalMinutes)
-  );
-  const [customDrinkMlDraft, setCustomDrinkMlDraft] = useState('300');
-  const [editPresetMlDraft, setEditPresetMlDraft] = useState('250');
-  const [customRestSecDraft, setCustomRestSecDraft] = useState('75');
 
-  const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
-  const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
-  const [showMetabolismHelp, setShowMetabolismHelp] = useState(false);
-  const [showMacrosHelp, setShowMacrosHelp] = useState(false);
-  const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
-    String(state.phaseCalorieTargets.cutting)
-  );
-  const [maintenanceTargetDraft, setMaintenanceTargetDraft] = useState(() =>
-    String(state.phaseCalorieTargets.maintenance)
-  );
-  const [bulkingTargetDraft, setBulkingTargetDraft] = useState(() =>
-    String(state.phaseCalorieTargets.bulking)
-  );
 
-  const [quickFoodName, setQuickFoodName] = useState('');
-  const [foodSearchOpen, setFoodSearchOpen] = useState(false);
-  const [foodSearchQuery, setFoodSearchQuery] = useState('');
-  const [foodCreatorOpen, setFoodCreatorOpen] = useState(false);
-  const [newFoodName, setNewFoodName] = useState('');
-  const [newFoodKcal100, setNewFoodKcal100] = useState('');
-  const [newFoodGrams, setNewFoodGrams] = useState('100');
-  const [quickFoodMode, setQuickFoodMode] = useState('grams');
-  const [quickFoodGramsDraft, setQuickFoodGramsDraft] = useState('');
-  const [quickFoodKcal100Draft, setQuickFoodKcal100Draft] = useState('');
-  const [quickFoodKcalDraft, setQuickFoodKcalDraft] = useState('');
-
-  const [showCustomMealForm, setShowCustomMealForm] = useState(false);
-  const [customMealName, setCustomMealName] = useState('');
-  const [customMealInputMode, setCustomMealInputMode] = useState('grams');
-  const [customMealGramsDraft, setCustomMealGramsDraft] = useState('200');
-  const [customMealKcal100Draft, setCustomMealKcal100Draft] = useState('175');
-  const [customMealKcalDraft, setCustomMealKcalDraft] = useState('350');
-  const [customMealIcon, setCustomMealIcon] = useState('meal');
-  const [customMealColor, setCustomMealColor] = useState('#FB923C');
-  const [onlyFavoriteMeals, setOnlyFavoriteMeals] = useState(false);
-
-  const [editingMealPresetId, setEditingMealPresetId] = useState(null);
-  const [editMealName, setEditMealName] = useState('');
-  const [editMealInputMode, setEditMealInputMode] = useState('kcal');
-  const [editMealGramsDraft, setEditMealGramsDraft] = useState('200');
-  const [editMealKcal100Draft, setEditMealKcal100Draft] = useState('150');
-  const [editMealKcalDraft, setEditMealKcalDraft] = useState('300');
-  const [editMealIcon, setEditMealIcon] = useState('meal');
-  const [editMealColor, setEditMealColor] = useState('#FB923C');
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
   const [stepsModuleOpen, setStepsModuleOpen] = useState(false);
@@ -378,63 +323,7 @@ export default function App() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [stepsSelectedDayKey, setStepsSelectedDayKey] = useState(() => getTodayKey());
-  const [showFastingPanel, setShowFastingPanel] = useState(false);
-  const fastingCardRef = useRef(null);
-  const [fastingCustomHoursDraft, setFastingCustomHoursDraft] = useState(() =>
-    String(state.intermittentFasting?.customFastHours || 16)
-  );
-  const [fastingNowMs, setFastingNowMs] = useState(() => Date.now());
-  const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
-  const [storageInfo, setStorageInfo] = useState({
-    webBytes: 0,
-    appDataBytes: 0,
-    cacheBytes: 0,
-    totalBytes: 0
-  });
-  const [storageJustUpdated, setStorageJustUpdated] = useState(false);
 
-  const refreshStorageUsage = async (showFeedback = false) => {
-    let webBytes = 0;
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        for (let i = 0; i < window.localStorage.length; i++) {
-          const k = window.localStorage.key(i) || '';
-          const v = window.localStorage.getItem(k) || '';
-          webBytes += (k.length + v.length) * 2;
-        }
-      }
-    } catch {}
-
-    let appDataBytes = 0;
-    let cacheBytes = 0;
-    try {
-      if (NativeAlarm && typeof NativeAlarm.getStorageBreakdown === 'function') {
-        const res = await NativeAlarm.getStorageBreakdown();
-        appDataBytes = Number(res?.appDataBytes) || 0;
-        cacheBytes = Number(res?.cacheBytes) || 0;
-      }
-    } catch (e) { logSoft('storage-breakdown', e); }
-
-    setStorageInfo({
-      webBytes,
-      appDataBytes,
-      cacheBytes,
-      totalBytes: webBytes + appDataBytes + cacheBytes
-    });
-
-    if (showFeedback) {
-      setStorageJustUpdated(true);
-      setTimeout(() => setStorageJustUpdated(false), 1100);
-    }
-  };
-
-  useEffect(() => {
-    if (showAppSettingsPanel) {
-      refreshStorageUsage();
-    }
-  }, [showAppSettingsPanel]);
-  const [showPermissionsDrawer, setShowPermissionsDrawer] = useState(false);
-  const [refreshingPerms, setRefreshingPerms] = useState(false);
   const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
   const [workoutSharePreviewLog, setWorkoutSharePreviewLog] = useState(null);
   const [workoutShareAnimTick, setWorkoutShareAnimTick] = useState(0);
@@ -449,52 +338,11 @@ export default function App() {
   latestStateRef.current = state;
   const dismissedAlarmKeyRef = useRef(dismissedAlarmKey);
   dismissedAlarmKeyRef.current = dismissedAlarmKey;
-  const [appLocked, setAppLocked] = useState(() => {
-    try {
-      const raw = localStorage.getItem('apexpulse_v69_state');
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      const lockCfg = parsed && parsed.securityLock ? parsed.securityLock : { enabled: false, timeoutSeconds: 60 };
-      if (!lockCfg.enabled) return false;
-      const pendingFlag = localStorage.getItem('apexpulse_lock_pending') === '1';
-      const lastTs = Number(localStorage.getItem('apexpulse_last_bg_at') || '0');
-      const elapsedSec = lastTs > 0 ? Math.floor((Date.now() - lastTs) / 1000) : Number(lockCfg.timeoutSeconds || 0);
-      return pendingFlag || elapsedSec >= Number(lockCfg.timeoutSeconds || 0);
-    } catch (e) {
-      return false;
-    }
-  });
-  const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
-  const lastBgTimeRef = useRef(Number(localStorage.getItem('apexpulse_last_bg_at') || Date.now()));
-  const [onboardingStep, setOnboardingStep] = useState(1);
-  const [onboardingGender, setOnboardingGender] = useState(() => normalizeProfileGender(state.profile?.gender));
-  const [onboardingBirthDate, setOnboardingBirthDate] = useState(
-    () => state.profile?.birthDate || ''
-  );
-  const [onboardingBirthDateText, setOnboardingBirthDateText] = useState(() =>
-    state.profile?.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
-  );
-  const [onboardingHeight, setOnboardingHeight] = useState(() => String(state.profile?.height ?? 171));
-  const [onboardingAge, setOnboardingAge] = useState(() => String(state.profile?.age ?? 21));
-  const [onboardingWeight, setOnboardingWeight] = useState(() => String(state.profile?.weight ?? 68));
-  const [onboardingMetabolism, setOnboardingMetabolism] = useState(() => state.metabolismRate || 'normal');
-  const [onboardingWorkoutFreq, setOnboardingWorkoutFreq] = useState(() => state.workoutFreq || 'moderate');
-  const [onboardingCardioFreq, setOnboardingCardioFreq] = useState(() => state.cardioFreq || 'none');
 
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryColor, setNewCategoryColor] = useState('cyan');
 
-  const [permStatus, setPermStatus] = useState({
-    notifications: false,
-    exactAlarm: false,
-    activity: false,
-    overlay: false,
-    battery: false,
-    fullScreen: true,
-    microphone: false,
-    lockscreenPerms: false
-  });
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [showBiometricsSection, setShowBiometricsSection] = useState(false);
@@ -680,28 +528,6 @@ export default function App() {
     });
   };
 
-  const handleRequestAndroidSilentPolicy = async () => {
-    setState((prev) => ({
-      ...prev,
-      restMode: {
-        ...(prev.restMode && typeof prev.restMode === 'object' ? prev.restMode : {}),
-        silentRemindersEnabled: true,
-        dndRequested: true
-      }
-    }));
-
-    try {
-      if (Capacitor.isNativePlatform && Capacitor.isNativePlatform()) {
-        if (typeof NativeAlarm?.requestDoNotDisturbPermission === 'function') {
-          await NativeAlarm.requestDoNotDisturbPermission();
-        } else if (typeof NativeAlarm?.openNotificationPolicySettings === 'function') {
-          await NativeAlarm.openNotificationPolicySettings();
-        }
-      }
-    } catch (err) {
-      logSoft('restMode.dndPolicy', err);
-    }
-  };
 
   const handleToggleIncludeSubsInMonth = () => {
     setState((prev) => ({
@@ -710,104 +536,8 @@ export default function App() {
     }));
   };
 
-  const [themeMode, setThemeMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('apexpulse_theme_v24');
-      if (saved && ['oled', 'soft', 'auto'].includes(saved)) return saved;
-      const legacy = localStorage.getItem('apexpulse_night_mode_v1');
-      return legacy === 'false' ? 'soft' : 'oled';
-    } catch {
-      return 'oled';
-    }
-  });
 
-  const [autoSchedule, setAutoSchedule] = useState(() => {
-    try {
-      const raw = localStorage.getItem('apexpulse_auto_schedule_v24');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            softStart: typeof parsed.softStart === 'string' ? parsed.softStart : '06:00',
-            softEnd: typeof parsed.softEnd === 'string' ? parsed.softEnd : '18:00',
-            oledStart: typeof parsed.oledStart === 'string' ? parsed.oledStart : '18:00',
-            oledEnd: typeof parsed.oledEnd === 'string' ? parsed.oledEnd : '06:00'
-          };
-        }
-      }
-    } catch {}
-    return {
-      softStart: '06:00',
-      softEnd: '18:00',
-      oledStart: '18:00',
-      oledEnd: '06:00'
-    };
-  });
 
-  const [scheduleDraft, setScheduleDraft] = useState(() => ({ ...autoSchedule }));
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const d = new Date();
-    return d.getHours() * 60 + d.getMinutes();
-  });
-
-  useEffect(() => {
-    const syncClock = () => {
-      const d = new Date();
-      setNowMinutes(d.getHours() * 60 + d.getMinutes());
-    };
-    syncClock();
-    const timer = setInterval(syncClock, 15000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const softStartMin = parseTimeToMinutes(autoSchedule.softStart, 6 * 60);
-  const softEndMin = parseTimeToMinutes(autoSchedule.softEnd, 18 * 60);
-  const oledStartMin = parseTimeToMinutes(autoSchedule.oledStart, 18 * 60);
-  const oledEndMin = parseTimeToMinutes(autoSchedule.oledEnd, 6 * 60);
-
-  const autoResolvedMode = isMinutesInRange(nowMinutes, softStartMin, softEndMin)
-    ? 'soft'
-    : isMinutesInRange(nowMinutes, oledStartMin, oledEndMin)
-    ? 'oled'
-    : 'soft';
-
-  const activeResolvedMode = themeMode === 'auto' ? autoResolvedMode : themeMode;
-  const nightMode = activeResolvedMode === 'oled';
-
-  const applyThemeChoice = (nextMode) => {
-    setThemeMode(nextMode);
-    if (nextMode === 'oled') {
-    } else if (nextMode === 'soft') {
-    } else {
-    }
-  };
-
-  const handleSaveSchedule = (e) => {
-    e.preventDefault();
-    const cleanSchedule = {
-      softStart: parseTimeToMinutes(scheduleDraft.softStart, 6 * 60) >= 0 ? scheduleDraft.softStart : '06:00',
-      softEnd: parseTimeToMinutes(scheduleDraft.softEnd, 18 * 60) >= 0 ? scheduleDraft.softEnd : '18:00',
-      oledStart: parseTimeToMinutes(scheduleDraft.oledStart, 18 * 60) >= 0 ? scheduleDraft.oledStart : '18:00',
-      oledEnd: parseTimeToMinutes(scheduleDraft.oledEnd, 6 * 60) >= 0 ? scheduleDraft.oledEnd : '06:00'
-    };
-    setAutoSchedule(cleanSchedule);
-    setScheduleDraft({ ...cleanSchedule });
-    setShowScheduleEditor(false);
-  };
-
-  const [showCustomDrinkForm, setShowCustomDrinkForm] = useState(false);
-  const [customDrinkName, setCustomDrinkName] = useState('');
-  const [customDrinkIcon, setCustomDrinkIcon] = useState('water');
-  const [customDrinkColor, setCustomDrinkColor] = useState('#38BDF8');
-
-  const [editingPresetId, setEditingPresetId] = useState(null);
-  const [editPresetName, setEditPresetName] = useState('');
-  const [editPresetIcon, setEditPresetIcon] = useState('water');
-  const [editPresetColor, setEditPresetColor] = useState('#38BDF8');
-
-  const [showReminderConfig, setShowReminderConfig] = useState(false);
-  const [newReminderTime, setNewReminderTime] = useState('15:30');
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   const [editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode] = useState(false);
   const [editTplCustomMuscleIds, setEditTplCustomMuscleIds] = useState({});
@@ -965,122 +695,6 @@ export default function App() {
 
 
 
-  useEffect(() => {
-    const jfState = state.intermittentFasting;
-    if (!jfState?.enabled && !jfState?.isFasting && !jfState?.autoEnabled) return;
-
-    const parseHm = (str, fallbackH, fallbackM) => {
-      const m = String(str || '').match(/^(\d{1,2}):(\d{2})$/);
-      if (!m) return { h: fallbackH, m: fallbackM };
-      return {
-        h: Math.max(0, Math.min(23, Number(m[1]))),
-        m: Math.max(0, Math.min(59, Number(m[2])))
-      };
-    };
-
-    const evaluateFastingSchedule = () => {
-      const nowMs = Date.now();
-      setFastingNowMs(nowMs);
-
-      setState((prev) => {
-        const cur = prev.intermittentFasting || DEFAULT_STATE.intermittentFasting;
-        if (!cur.autoEnabled) return prev;
-
-        const daysList = Array.isArray(cur.autoDays) ? cur.autoDays : [1, 2, 3, 4, 5, 6, 0];
-        const st = parseHm(cur.autoStartTime, 20, 0);
-        const en = parseHm(cur.autoEndTime, 12, 0);
-        const startMin = st.h * 60 + st.m;
-        const endMin = en.h * 60 + en.m;
-        if (startMin === endMin) return prev;
-
-        const nowDate = new Date(nowMs);
-        // Check yesterday (for overnight windows like 20:00 -> 12:00) and today
-        for (const dayOffset of [-1, 0]) {
-          const baseDay = new Date(
-            nowDate.getFullYear(),
-            nowDate.getMonth(),
-            nowDate.getDate() + dayOffset,
-            0,
-            0,
-            0,
-            0
-          );
-          if (!daysList.includes(baseDay.getDay())) continue;
-
-          const startTs = new Date(
-            baseDay.getFullYear(),
-            baseDay.getMonth(),
-            baseDay.getDate(),
-            st.h,
-            st.m,
-            0,
-            0
-          ).getTime();
-
-          const endDayOffset = endMin <= startMin ? 1 : 0;
-          const endTs = new Date(
-            baseDay.getFullYear(),
-            baseDay.getMonth(),
-            baseDay.getDate() + endDayOffset,
-            en.h,
-            en.m,
-            0,
-            0
-          ).getTime();
-
-          const windowKey = `${getTodayKey(baseDay)}_${String(st.h).padStart(2, '0')}:${String(st.m).padStart(2, '0')}`;
-
-          // 1. Inside scheduled window: auto-start if not yet started for this window
-          if (nowMs >= startTs && nowMs < endTs) {
-            if (!cur.isFasting && cur.autoLastStartKey !== windowKey) {
-              return {
-                ...prev,
-                intermittentFasting: {
-                  ...cur,
-                  isFasting: true,
-                  startedAt: startTs,
-                  targetEndAt: endTs,
-                  autoLastStartKey: windowKey
-                }
-              };
-            }
-          }
-
-          // 2. Window just ended: auto-complete if active for this scheduled window
-          if (nowMs >= endTs && nowMs - endTs <= 12 * 3600000) {
-            if (cur.isFasting && cur.autoLastStartKey === windowKey && cur.autoLastEndKey !== windowKey) {
-              const tk = getTodayKey(nowDate);
-              const existingDates = Array.isArray(cur.completedDates) ? cur.completedDates : [];
-              const nextDates = Array.from(new Set([tk, ...existingDates])).slice(0, 180);
-              return {
-                ...prev,
-                intermittentFasting: {
-                  ...cur,
-                  isFasting: false,
-                  startedAt: null,
-                  targetEndAt: null,
-                  completedDates: nextDates,
-                  autoLastEndKey: windowKey
-                }
-              };
-            }
-          }
-        }
-        return prev;
-      });
-    };
-
-    evaluateFastingSchedule();
-    const id = setInterval(evaluateFastingSchedule, 15000);
-    return () => clearInterval(id);
-  }, [
-    state.intermittentFasting?.enabled,
-    state.intermittentFasting?.isFasting,
-    state.intermittentFasting?.autoEnabled,
-    state.intermittentFasting?.autoStartTime,
-    state.intermittentFasting?.autoEndTime,
-    state.intermittentFasting?.autoDays
-  ]);
 
 
 
@@ -1089,261 +703,7 @@ export default function App() {
 
   const lastAccelPeakRef = useRef(0);
 
-  useEffect(() => {
-    setAgeDraft(String(state.profile.age));
-  }, [state.profile.age]);
 
-  useEffect(() => {
-    setBirthDateTextDraft(
-      state.profile.birthDate ? formatIsoBirthDateToBr(state.profile.birthDate) : ''
-    );
-  }, [state.profile.birthDate]);
-
-  useEffect(() => {
-    setHeightDraft(String(state.profile.height));
-  }, [state.profile.height]);
-
-  useEffect(() => {
-    setWeightDraft(String(state.profile.weight));
-  }, [state.profile.weight]);
-
-  useEffect(() => {
-    const wr = state.weightReminder7d || {};
-    syncWeightReminderNotification(Boolean(wr.enabled), wr.nextReminderAt);
-  }, [state.weightReminder7d?.enabled, state.weightReminder7d?.nextReminderAt]);
-
-  useEffect(() => {
-    setWaterGoalDraft(String(state.waterGoal));
-  }, [state.waterGoal]);
-
-  useEffect(() => {
-    setCalorieGoalDraft(String(state.calorieGoal));
-  }, [state.calorieGoal]);
-
-  // Sincroniza rascunhos de Cutting/Manutenção/Bulking apenas quando não está editando no momento
-  useEffect(() => {
-    if (editingPhaseTargets) return;
-    setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
-    setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
-    setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
-  }, [state.phaseCalorieTargets, editingPhaseTargets]);
-
-  useEffect(() => {
-    setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
-  }, [state.hydrationReminder.intervalMinutes]);
-
-  const saveBirthDate = (rawDateStr) => {
-    const clean = String(rawDateStr ?? '').trim();
-    if (!clean) {
-      setState((prev) => ({
-        ...prev,
-        profile: {
-          ...prev.profile,
-          birthDate: '',
-          birthDateUserSet: false,
-          age: 0
-        }
-      }));
-      setBirthDateTextDraft('');
-      setAgeDraft('0');
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return;
-    const computedAge = calculateAgeFromBirthDate(clean, state.profile.age);
-    setState((prev) => {
-      const nextTargets = recalcAutomaticPhaseTargets(prev, { age: computedAge });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        profile: {
-          ...prev.profile,
-          birthDate: clean,
-          birthDateUserSet: true,
-          age: computedAge
-        },
-        phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase]
-      };
-    });
-    setAgeDraft(String(computedAge));
-    setBirthDateTextDraft(formatIsoBirthDateToBr(clean));
-  };
-
-  const saveProfileGender = (nextGenderRaw) => {
-    const cleanGender = normalizeProfileGender(nextGenderRaw);
-    setState((prev) => {
-      const nextTargets = recalcAutomaticPhaseTargets(prev, { gender: cleanGender });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        profile: {
-          ...prev.profile,
-          gender: cleanGender
-        },
-        phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase]
-      };
-    });
-  };
-
-  const saveHeightDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setHeightDraft(String(state.profile.height));
-      return;
-    }
-    const clamped = clampHeightCm(trimmed, state.profile.height || 170);
-    setState((prev) => {
-      const nextTargets = recalcAutomaticPhaseTargets(prev, { height: clamped });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        profile: { ...prev.profile, height: clamped },
-        phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase]
-      };
-    });
-    setHeightDraft(String(clamped));
-  };
-
-  const saveWeightDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setWeightDraft(String(state.profile.weight));
-      return;
-    }
-    const clamped = clampWeightKg(trimmed);
-    const nowMs = Date.now();
-    setState((prev) => {
-      const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: clamped });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      const wrCur = prev.weightReminder7d || { enabled: false };
-      return {
-        ...prev,
-        profile: { ...prev.profile, weight: clamped },
-        phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase],
-        weightReminder7d: {
-          ...wrCur,
-          lastUpdatedAt: nowMs,
-          nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
-        }
-      };
-    });
-    setWeightDraft(String(clamped));
-  };
-
-  const handleToggleWeightReminder7d = async (nextEnabled) => {
-    const enabled = Boolean(nextEnabled);
-    const nowMs = Date.now();
-    const nextReminderAt = enabled ? nowMs + 7 * 86400000 : null;
-    setState((prev) => {
-      const cur = prev.weightReminder7d || {};
-      return {
-        ...prev,
-        weightReminder7d: {
-          ...cur,
-          enabled,
-          lastUpdatedAt: enabled ? (cur.lastUpdatedAt || nowMs) : cur.lastUpdatedAt || null,
-          nextReminderAt
-        }
-      };
-    });
-    await syncWeightReminderNotification(enabled, nextReminderAt);
-    triggerToast(
-      enabled
-        ? 'Notificação semanal de peso ativada (a cada 7 dias)'
-        : 'Notificação semanal de peso desativada'
-    );
-  };
-
-  const updateActivityAndMetabolism = ({ workoutFreq, cardioFreq, metabolismRate }) => {
-    setState((prev) => {
-      const nextWf = workoutFreq ?? prev.workoutFreq;
-      const nextCf = cardioFreq ?? prev.cardioFreq;
-      const nextMr = metabolismRate ?? prev.metabolismRate;
-      const nextTargets = recalcAutomaticPhaseTargets(prev, {
-        workoutFreq: nextWf,
-        cardioFreq: nextCf,
-        metabolismRate: nextMr
-      });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        workoutFreq: nextWf,
-        cardioFreq: nextCf,
-        metabolismRate: nextMr,
-        phaseCalorieTargets: nextTargets,
-        calorieGoal: nextTargets[activePhase]
-      };
-    });
-  };
-
-  const resetPhaseOverridesToFormula = () => {
-    setState((prev) => {
-      const auto = computeCalculatedPhaseTargets({
-        weightKg: prev.profile.weight,
-        heightCm: prev.profile.height,
-        age: prev.profile.age,
-        gender: prev.profile.gender || 'male',
-        workoutFreq: prev.workoutFreq,
-        cardioFreq: prev.cardioFreq,
-        metabolismRate: prev.metabolismRate
-      });
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        phaseCalorieTargets: auto,
-        customPhaseOverrides: { cutting: false, maintenance: false, bulking: false },
-        calorieGoal: auto[activePhase]
-      };
-    });
-  };
-
-  const openPhaseEditor = () => {
-    setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
-    setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
-    setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
-    setEditingPhaseTargets(true);
-  };
-
-  const saveCustomPhaseTargetsDrafts = () => {
-    const parseDraft = (draft, fallback) => {
-      const t = String(draft ?? '').trim();
-      if (!t) return fallback;
-      return clampCalorieGoal(t);
-    };
-
-    setState((prev) => {
-      const nextCutting = parseDraft(cuttingTargetDraft, prev.phaseCalorieTargets.cutting);
-      const nextMaint = parseDraft(maintenanceTargetDraft, prev.phaseCalorieTargets.maintenance);
-      const nextBulk = parseDraft(bulkingTargetDraft, prev.phaseCalorieTargets.bulking);
-
-      const nextTargets = {
-        cutting: nextCutting,
-        maintenance: nextMaint,
-        bulking: nextBulk
-      };
-      const nextOverrides = {
-        cutting:
-          prev.customPhaseOverrides.cutting || nextCutting !== prev.phaseCalorieTargets.cutting,
-        maintenance:
-          prev.customPhaseOverrides.maintenance ||
-          nextMaint !== prev.phaseCalorieTargets.maintenance,
-        bulking:
-          prev.customPhaseOverrides.bulking || nextBulk !== prev.phaseCalorieTargets.bulking
-      };
-      const activePhase = prev.caloriePhase || 'maintenance';
-      return {
-        ...prev,
-        phaseCalorieTargets: nextTargets,
-        customPhaseOverrides: nextOverrides,
-        calorieGoal: nextTargets[activePhase]
-      };
-    });
-
-    setEditingPhaseTargets(false);
-  };
 
   // Histórico diário: espelha os logs do dia (água/calorias) em state.dayTotals, usando a data
   // do próprio log. Assim, adicionar/remover itens atualiza o dia e a virada de dia não perde nada.
@@ -1374,76 +734,6 @@ export default function App() {
     setWaterGoalDraft(String(state.waterGoal));
   }, [state.waterGoal]);
 
-  const saveWaterGoalDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setWaterGoalDraft(String(state.waterGoal));
-      return;
-    }
-    const clamped = clampWaterGoal(trimmed);
-    setState((prev) => ({ ...prev, waterGoal: clamped }));
-    setWaterGoalDraft(String(clamped));
-  };
-
-  const saveCalorieGoalDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setCalorieGoalDraft(String(state.calorieGoal));
-      return;
-    }
-    const clamped = clampCalorieGoal(trimmed);
-    setState((prev) => ({
-      ...prev,
-      calorieGoal: clamped,
-      phaseCalorieTargets: {
-        ...prev.phaseCalorieTargets,
-        [prev.caloriePhase || 'maintenance']: clamped
-      },
-      customPhaseOverrides: {
-        ...prev.customPhaseOverrides,
-        [prev.caloriePhase || 'maintenance']: true
-      }
-    }));
-    setCalorieGoalDraft(String(clamped));
-  };
-
-  const selectCaloriePhase = (phaseId) => {
-    const phase = CALORIE_PHASES.find((p) => p.id === phaseId) || CALORIE_PHASES[1];
-    const targetKcal = clampCalorieGoal(state.phaseCalorieTargets[phase.id]);
-    setState((prev) => ({
-      ...prev,
-      caloriePhase: phase.id,
-      calorieGoal: targetKcal
-    }));
-    setCalorieGoalDraft(String(targetKcal));
-  };
-
-  const saveCustomIntervalDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) {
-      setCustomIntervalDraft(String(state.hydrationReminder.intervalMinutes));
-      return;
-    }
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const clamped = clampRange(parsed, MIN_REMINDER_MIN, MAX_REMINDER_MIN, MIN_REMINDER_MIN);
-    setState((prev) => ({
-      ...prev,
-      hydrationReminder: {
-        ...prev.hydrationReminder,
-        intervalMinutes: clamped
-      }
-    }));
-    setCustomIntervalDraft(String(clamped));
-  };
-
-  const saveCustomRestDraft = (rawValue) => {
-    const trimmed = String(rawValue ?? '').trim();
-    if (!trimmed) return;
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const clamped = clampRange(parsed, MIN_REST_SEC, MAX_REST_SEC, MIN_REST_SEC);
-    setCustomRestSecDraft(String(clamped));
-    addRestPreset(clamped);
-  };
 
   useEffect(() => {
     if (!isNativeAndroid()) return;
@@ -1485,56 +775,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    try {
-      const alreadyAsked = localStorage.getItem('apexpulse_first_open_perm_v1');
-      if (alreadyAsked === 'true') return;
-      localStorage.setItem('apexpulse_first_open_perm_v1', 'true');
-      if (typeof LocalNotifications !== 'undefined' && LocalNotifications.requestPermissions) {
-        LocalNotifications.requestPermissions().catch(() => {});
-      }
-    } catch {}
-  }, []);
-
-  const refreshPermissionsStatus = async (showFeedback = false) => {
-    if (showFeedback) setRefreshingPerms(true);
-    try {
-      if (isNativeAndroid()) {
-        const res = await NativeAlarm.checkPermissionsStatus();
-        if (res) {
-          const next = {
-            notifications: Boolean(res.notifications),
-            exactAlarm: Boolean(res.exactAlarm),
-            activity: Boolean(res.activity),
-            overlay: Boolean(res.overlay),
-            battery: Boolean(res.battery),
-            fullScreen: res.fullScreen === undefined ? true : Boolean(res.fullScreen),
-            microphone: Boolean(res.microphone),
-            lockscreenPerms: Boolean(res.lockscreenPerms)
-          };
-          setPermStatus(next);
-          if (showFeedback) {
-
-          }
-          return next;
-        }
-      } else {
-        const notifOk = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-        setPermStatus((prev) => ({ ...prev, notifications: notifOk }));
-        if (showFeedback) {
-        }
-      }
-    } catch {
-      if (showFeedback) {
-        triggerToast('Não foi possível consultar as permissões agora');
-      }
-    } finally {
-      if (showFeedback) {
-        setTimeout(() => setRefreshingPerms(false), 300);
-      }
-    }
-    return null;
-  };
 
   const openWorkoutShareModal = (log) => {
     if (!log) return;
@@ -1768,71 +1008,6 @@ export default function App() {
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   };
 
-  const handleSkipOnboarding = () => {
-    setState((prev) => ({
-      ...prev,
-      onboardingCompleted: true
-    }));
-  };
-
-  const handleCompleteOnboarding = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    const cleanWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
-    const cleanHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
-    const cleanGender = normalizeProfileGender(onboardingGender);
-    const rawOnbBd = String(onboardingBirthDate || '').trim();
-    const cleanBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawOnbBd) ? rawOnbBd : '';
-    const cleanAge = cleanBirthDate
-      ? calculateAgeFromBirthDate(cleanBirthDate, onboardingAge)
-      : clampAge(onboardingAge);
-    const metabId = METABOLISM_RATE_OPTIONS.some((o) => o.id === onboardingMetabolism)
-      ? onboardingMetabolism
-      : 'normal';
-    const workoutId = WORKOUT_FREQUENCY_OPTIONS.some((o) => o.id === onboardingWorkoutFreq)
-      ? onboardingWorkoutFreq
-      : 'moderate';
-    const cardioId = CARDIO_FREQUENCY_OPTIONS.some((o) => o.id === onboardingCardioFreq)
-      ? onboardingCardioFreq
-      : 'none';
-
-    const calculatedTargets = computeCalculatedPhaseTargets({
-      weightKg: cleanWeight,
-      heightCm: cleanHeight,
-      age: cleanAge,
-      gender: cleanGender,
-      workoutFreq: workoutId,
-      cardioFreq: cardioId,
-      metabolismRate: metabId
-    });
-
-    const activePhase = state.caloriePhase && calculatedTargets[state.caloriePhase]
-      ? state.caloriePhase
-      : 'maintenance';
-
-    setState((prev) => ({
-      ...prev,
-      onboardingCompleted: true,
-      metabolismRate: metabId,
-      workoutFreq: workoutId,
-      cardioFreq: cardioId,
-      phaseCalorieTargets: calculatedTargets,
-      calorieGoal: calculatedTargets[activePhase],
-      customPhaseOverrides: {
-        cutting: false,
-        maintenance: false,
-        bulking: false
-      },
-      profile: {
-        ...prev.profile,
-        gender: cleanGender,
-        birthDate: cleanBirthDate,
-        birthDateUserSet: Boolean(cleanBirthDate),
-        weight: cleanWeight,
-        height: cleanHeight,
-        age: cleanAge
-      }
-    }));
-  };
 
   const findAlarmSlotConflict = ({
     dateKey,
@@ -1920,61 +1095,6 @@ export default function App() {
   };
 
 
-  useEffect(() => {
-    const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
-    if (lockCfg.enabled) {
-      try {
-        localStorage.setItem('apexpulse_lock_pending', '1');
-        if (!localStorage.getItem('apexpulse_last_bg_at')) {
-          localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
-        }
-      } catch (e) { logSoft('lock-state', e); }
-    } else {
-      try {
-        localStorage.removeItem('apexpulse_lock_pending');
-      } catch (e) { logSoft('lock-state', e); }
-    }
-
-    const handleVisibilityChange = () => {
-      const cfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
-      if (document.hidden) {
-        const nowTs = Date.now();
-        lastBgTimeRef.current = nowTs;
-        try {
-          localStorage.setItem('apexpulse_last_bg_at', String(nowTs));
-          if (cfg.enabled) {
-            localStorage.setItem('apexpulse_lock_pending', '1');
-          }
-        } catch (e) { logSoft('lock-state', e); }
-      } else if (cfg.enabled) {
-        const storedTs = Number(localStorage.getItem('apexpulse_last_bg_at') || lastBgTimeRef.current || Date.now());
-        const elapsedSec = Math.floor((Date.now() - storedTs) / 1000);
-        if (elapsedSec >= Number(cfg.timeoutSeconds || 0)) {
-          setAppLocked(true);
-          setUnlockErrorMsg('');
-        }
-      }
-    };
-
-    const handlePageHide = () => {
-      const cfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
-      const nowTs = Date.now();
-      lastBgTimeRef.current = nowTs;
-      try {
-        localStorage.setItem('apexpulse_last_bg_at', String(nowTs));
-        if (cfg.enabled) {
-          localStorage.setItem('apexpulse_lock_pending', '1');
-        }
-      } catch (e) { logSoft('lock-state', e); }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', handlePageHide);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, [state.securityLock]);
 
   // Fecha automaticamente todos os blocos recolhíveis e edições inline ao trocar de aba/sub-aba ou sair/minimizar o app
   const collapseAllExpandablePanels = React.useCallback(() => {
@@ -2038,92 +1158,6 @@ export default function App() {
   // Recolhe todos os painéis expansíveis apenas quando o app é encerrado.
   useEffect(() => subscribeBackground(collapseAllExpandablePanels), [collapseAllExpandablePanels]);
 
-  useEffect(() => {
-    if (!appLocked) return;
-    let cancelled = false;
-    (async () => {
-      const ok = await requestDeviceAuth('Desbloquear ApexPulse');
-      if (!cancelled && ok) {
-        try {
-          localStorage.removeItem('apexpulse_lock_pending');
-          localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
-        } catch (e) { logSoft('lock-state', e); }
-        setAppLocked(false);
-        setUnlockErrorMsg('');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [appLocked]);
-
-  const handleToggleSecurityLock = async () => {
-    const current = state.securityLock || { enabled: false, timeoutSeconds: 60 };
-    const nextEnabled = !current.enabled;
-    const verified = await requestDeviceAuth(
-      nextEnabled
-        ? 'Confirmar digital ou senha para ativar o bloqueio'
-        : 'Confirmar digital ou senha para desativar o bloqueio'
-    );
-    if (!verified) {
-      triggerToast('Autenticação não confirmada');
-      return;
-    }
-    setState((prev) => ({
-      ...prev,
-      securityLock: {
-        ...(prev.securityLock || { timeoutSeconds: 60 }),
-        enabled: nextEnabled
-      }
-    }));
-  };
-
-  const handleChangeLockTimeout = (sec) => {
-    const parsed = Number(sec);
-    setState((prev) => ({
-      ...prev,
-      securityLock: {
-        ...(prev.securityLock || { enabled: false }),
-        timeoutSeconds: parsed
-      }
-    }));
-  };
-
-  const handleOpenPermissionTarget = async (type) => {
-    if (isNativeAndroid()) {
-      try {
-        const res = await NativeAlarm.openPermissionSettings({ type });
-        if (type === 'lockscreenPerms' && res && res.openedDirect === false) {
-          triggerToast('Toque em "Outras permissões" e ative as 4 opções');
-        }
-      } catch (e) { logSoft('open-permission-settings', e); }
-      setTimeout(() => {
-        refreshPermissionsStatus(false);
-      }, 900);
-    } else if (type === 'notifications' && typeof Notification !== 'undefined') {
-      try {
-        await Notification.requestPermission();
-        refreshPermissionsStatus(false);
-      } catch (e) { logSoft('web-notif-permission', e); }
-    } else {
-      triggerToast('Disponível no aplicativo Android instalado');
-    }
-  };
-
-  useEffect(() => {
-    refreshPermissionsStatus(false);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        refreshPermissionsStatus(false);
-      }
-    };
-    window.addEventListener('focus', onVisible);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.removeEventListener('focus', onVisible);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
 
   const dismissAlarmCompletely = async () => {
     stopWebAudioLoop();
@@ -2287,6 +1321,37 @@ export default function App() {
   };
 
   const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry } = useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast });
+
+  const {
+    showAppSettingsPanel,
+    setShowAppSettingsPanel,
+    storageInfo,
+    storageJustUpdated,
+    showPermissionsDrawer,
+    setShowPermissionsDrawer,
+    refreshingPerms,
+    appLocked,
+    setAppLocked,
+    unlockErrorMsg,
+    setUnlockErrorMsg,
+    permStatus,
+    refreshStorageUsage,
+    handleRequestAndroidSilentPolicy,
+    autoResolvedMode,
+    nightMode,
+    applyThemeChoice,
+    handleSaveSchedule,
+    refreshPermissionsStatus,
+    handleToggleSecurityLock,
+    handleChangeLockTimeout,
+    handleOpenPermissionTarget,
+    themeMode,
+    autoSchedule,
+    setAutoSchedule,
+    scheduleDraft,
+    setScheduleDraft,
+    nowMinutes
+  } = useSystemSettings({ setShowScheduleEditor, setState, state, triggerToast });
 
   const {
     todoTitle,
@@ -3367,134 +2432,6 @@ export default function App() {
   const waterPercent = Math.min(100, Math.round((totalWaterMl / Math.max(1, state.waterGoal)) * 100));
   const lastDrinkColor = todayLogs.length > 0 ? todayLogs[0].color : '#38BDF8';
 
-  const consumeDrink = ({ name, amountMl, icon, color, sugarG, liquidKcal, caffeineMg }) => {
-    const ml = Number(amountMl) || 0;
-    if (ml <= 0) return;
-    const metrics = estimateDrinkMetrics({ name, amountMl: ml, icon, sugarG, liquidKcal, caffeineMg });
-    const now = new Date();
-    const timeStr =
-      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    const newEntry = {
-      id: 'wlog-' + Date.now() + '-' + randSuffix(6),
-      name: name || 'Bebida',
-      amountMl: ml,
-      sugarG: metrics.sugarG,
-      liquidKcal: metrics.liquidKcal,
-      caffeineMg: metrics.caffeineMg,
-      icon: icon || 'water',
-      color: color || '#38BDF8',
-      time: timeStr
-    };
-
-    setState((prev) => {
-      const prevLogs = prev.waterDate === getTodayKey() ? prev.waterLogs : [];
-      const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.amountMl) || 0), 0);
-      const nextSum = prevSum + ml;
-      if (prevSum < prev.waterGoal && nextSum >= prev.waterGoal) {
-        awardDailyXp('water', 100, 'Meta de hidratação atingida!');
-      }
-      return {
-        ...prev,
-        waterDate: getTodayKey(),
-        waterLogs: [newEntry, ...prevLogs]
-      };
-    });
-  };
-
-  const removeWaterLog = (logId) => {
-    setState((prev) => ({
-      ...prev,
-      waterLogs: prev.waterLogs.filter((item) => item.id !== logId)
-    }));
-  };
-
-  const createCustomDrinkPreset = (rawMl = customDrinkMlDraft) => {
-    const trimmed = String(rawMl ?? '').trim();
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const ml = clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, 200);
-    const preset = {
-      id: 'pr-' + Date.now(),
-      name: customDrinkName.trim() || DRINK_ICONS.find((i) => i.id === customDrinkIcon)?.label || 'Bebida',
-      amountMl: ml,
-      icon: customDrinkIcon,
-      color: customDrinkColor,
-      favorite: false
-    };
-    setState((prev) => ({ ...prev, drinkPresets: [...prev.drinkPresets, preset] }));
-    setCustomDrinkName('');
-    setCustomDrinkMlDraft('300');
-    setShowCustomDrinkForm(false);
-    return preset;
-  };
-
-  const startEditingPreset = (preset) => {
-    setEditingPresetId(preset.id);
-    setEditPresetName(preset.name);
-    setEditPresetMlDraft(String(preset.amountMl));
-    setEditPresetIcon(preset.icon);
-    setEditPresetColor(preset.color);
-  };
-
-  const saveEditedPreset = (presetId) => {
-    const currentPreset = state.drinkPresets.find((p) => p.id === presetId);
-    const trimmed = String(editPresetMlDraft ?? '').trim();
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const cleanMl = trimmed
-      ? clampRange(parsed, MIN_DRINK_ML, MAX_DRINK_ML, MIN_DRINK_ML)
-      : currentPreset?.amountMl || 200;
-
-    setState((prev) => ({
-      ...prev,
-      drinkPresets: prev.drinkPresets.map((p) =>
-        p.id === presetId
-          ? {
-              ...p,
-              name: editPresetName.trim() || p.name,
-              amountMl: cleanMl,
-              icon: editPresetIcon,
-              color: editPresetColor
-            }
-          : p
-      )
-    }));
-    setEditingPresetId(null);
-  };
-
-  const adjustPresetAmountDirect = (presetId, deltaMl) => {
-    setState((prev) => ({
-      ...prev,
-      drinkPresets: prev.drinkPresets.map((p) =>
-        p.id === presetId
-          ? {
-              ...p,
-              amountMl: clampRange(
-                (Number(p.amountMl) || 200) + deltaMl,
-                MIN_DRINK_ML,
-                MAX_DRINK_ML,
-                MIN_DRINK_ML
-              )
-            }
-          : p
-      )
-    }));
-  };
-
-  const deletePreset = (presetId) => {
-    setState((prev) => ({
-      ...prev,
-      drinkPresets: prev.drinkPresets.filter((p) => p.id !== presetId)
-    }));
-    if (editingPresetId === presetId) setEditingPresetId(null);
-  };
-
-  const toggleFavoritePreset = (presetId) => {
-    setState((prev) => ({
-      ...prev,
-      drinkPresets: prev.drinkPresets.map((p) =>
-        p.id === presetId ? { ...p, favorite: !p.favorite } : p
-      )
-    }));
-  };
 
   useEffect(() => {
     if (!state.activeCardioSession || !state.activeCardioSession.active) return;
@@ -3529,308 +2466,116 @@ export default function App() {
 
   const lastMealColor = todayCalorieLogs.length > 0 ? todayCalorieLogs[0].color : '#FB923C';
 
-  const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
-    const amount = Math.round(Number(kcal) || 0);
-    if (amount <= 0) return;
-    const est = estimateMacrosForEntry({ name, kcal: amount, icon });
-    const cleanProtein = Number.isFinite(Number(protein)) ? Math.round(Number(protein) * 10) / 10 : est.protein;
-    const cleanCarbs = Number.isFinite(Number(carbs)) ? Math.round(Number(carbs) * 10) / 10 : est.carbs;
-    const cleanFat = Number.isFinite(Number(fat)) ? Math.round(Number(fat) * 10) / 10 : est.fat;
-    const now = new Date();
-    const nowMs = now.getTime();
-    const timeStr =
-      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    const fastingCtx = getFastingMealContext(state.intermittentFasting, nowMs);
-    const newEntry = {
-      id: 'clog-' + nowMs + '-' + randSuffix(6),
-      name: name || 'Refeição',
-      kcal: amount,
-      protein: cleanProtein,
-      carbs: cleanCarbs,
-      fat: cleanFat,
-      icon: icon || 'meal',
-      color: color || '#FB923C',
-      time: timeStr,
-      loggedAt: nowMs,
-      fastingWindowStatus: fastingCtx.status
-    };
+  const {
+    nutritionSubTab,
+    setNutritionSubTab,
+    customDrinkMlDraft,
+    setCustomDrinkMlDraft,
+    editPresetMlDraft,
+    setEditPresetMlDraft,
+    quickFoodName,
+    setQuickFoodName,
+    foodSearchOpen,
+    setFoodSearchOpen,
+    foodSearchQuery,
+    setFoodSearchQuery,
+    foodCreatorOpen,
+    setFoodCreatorOpen,
+    newFoodName,
+    setNewFoodName,
+    newFoodKcal100,
+    setNewFoodKcal100,
+    newFoodGrams,
+    setNewFoodGrams,
+    quickFoodMode,
+    setQuickFoodMode,
+    quickFoodGramsDraft,
+    setQuickFoodGramsDraft,
+    quickFoodKcal100Draft,
+    setQuickFoodKcal100Draft,
+    quickFoodKcalDraft,
+    setQuickFoodKcalDraft,
+    showCustomMealForm,
+    setShowCustomMealForm,
+    customMealName,
+    setCustomMealName,
+    customMealInputMode,
+    setCustomMealInputMode,
+    customMealGramsDraft,
+    setCustomMealGramsDraft,
+    customMealKcal100Draft,
+    setCustomMealKcal100Draft,
+    customMealKcalDraft,
+    setCustomMealKcalDraft,
+    customMealIcon,
+    setCustomMealIcon,
+    customMealColor,
+    setCustomMealColor,
+    onlyFavoriteMeals,
+    setOnlyFavoriteMeals,
+    editingMealPresetId,
+    setEditingMealPresetId,
+    editMealName,
+    setEditMealName,
+    editMealKcalDraft,
+    setEditMealKcalDraft,
+    editMealIcon,
+    setEditMealIcon,
+    editMealColor,
+    setEditMealColor,
+    showFastingPanel,
+    setShowFastingPanel,
+    fastingCustomHoursDraft,
+    setFastingCustomHoursDraft,
+    fastingNowMs,
+    setFastingNowMs,
+    showCustomDrinkForm,
+    setShowCustomDrinkForm,
+    customDrinkName,
+    setCustomDrinkName,
+    customDrinkIcon,
+    setCustomDrinkIcon,
+    customDrinkColor,
+    setCustomDrinkColor,
+    editingPresetId,
+    setEditingPresetId,
+    editPresetName,
+    setEditPresetName,
+    editPresetIcon,
+    setEditPresetIcon,
+    editPresetColor,
+    setEditPresetColor,
+    showReminderConfig,
+    setShowReminderConfig,
+    newReminderTime,
+    setNewReminderTime,
+    onlyFavorites,
+    setOnlyFavorites,
+    fastingCardRef,
+    consumeDrink,
+    removeWaterLog,
+    createCustomDrinkPreset,
+    startEditingPreset,
+    saveEditedPreset,
+    adjustPresetAmountDirect,
+    deletePreset,
+    toggleFavoritePreset,
+    consumeCalories,
+    handleCreateCustomFood100g,
+    handleDeleteCustomFood100g,
+    handleSelectFoodFromSearch,
+    handleQuickFoodSubmit,
+    removeCalorieLog,
+    createCustomMealPreset,
+    startEditingMealPreset,
+    saveEditedMealPreset,
+    adjustMealPresetDirect,
+    deleteMealPreset,
+    toggleFavoriteMealPreset,
+    addCustomReminderTime,
+    removeCustomReminderTime
+  } = useNutrition({ awardDailyXp, setState, state, triggerToast });
 
-    setState((prev) => {
-      const prevLogs = prev.calorieDate === getTodayKey() ? prev.calorieLogs : [];
-      const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
-      const nextSum = prevSum + amount;
-      if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
-        awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
-      }
-      return {
-        ...prev,
-        calorieDate: getTodayKey(),
-        calorieLogs: [newEntry, ...prevLogs]
-      };
-    });
-
-    if (fastingCtx.status === 'fasting') {
-      const elH = Math.floor(fastingCtx.elapsedMs / 3600000);
-      const elM = Math.floor((fastingCtx.elapsedMs % 3600000) / 60000);
-      const remH = Math.floor(fastingCtx.remainingMs / 3600000);
-      const remM = Math.floor((fastingCtx.remainingMs % 3600000) / 60000);
-      const elTxt = elH > 0 ? `${elH}h${String(elM).padStart(2, '0')}` : `${elM}min`;
-      const remTxt = remH > 0 ? `${remH}h${String(remM).padStart(2, '0')}` : `${remM}min`;
-      triggerToast(`Refeição registrada em jejum (${elTxt} decorridos • faltam ${remTxt})`);
-    } else if (fastingCtx.status === 'outside_window') {
-      const remH = Math.floor(fastingCtx.remainingMs / 3600000);
-      const remM = Math.floor((fastingCtx.remainingMs % 3600000) / 60000);
-      const remTxt = remH > 0 ? `${remH}h${String(remM).padStart(2, '0')}` : `${remM}min`;
-      triggerToast(`Refeição fora da janela alimentar (janela abre em ${remTxt})`);
-    }
-  };
-
-  const handleCreateCustomFood100g = () => {
-    const cleanName = String(newFoodName || '').trim();
-    const k100 = parseFloat(String(newFoodKcal100 || '').replace(',', '.'));
-    const defG = Math.max(10, Math.min(2000, Math.round(parseFloat(String(newFoodGrams || '').replace(',', '.')) || 100)));
-    if (!cleanName) {
-      triggerToast('Informe o nome do alimento');
-      return;
-    }
-    if (!Number.isFinite(k100) || k100 <= 0) {
-      triggerToast('Informe as calorias por 100g');
-      return;
-    }
-    const item = {
-      id: 'cfood-' + Date.now() + '-' + randSuffix(6),
-      name: cleanName,
-      kcalPer100g: Math.round(k100),
-      defaultGrams: defG,
-      group: 'Meus alimentos'
-    };
-    setState((prev) => ({
-      ...prev,
-      customFoods100g: [item, ...(Array.isArray(prev.customFoods100g) ? prev.customFoods100g : [])]
-    }));
-    setNewFoodName('');
-    setNewFoodKcal100('');
-    setNewFoodGrams('100');
-    setFoodCreatorOpen(false);
-  };
-
-  const handleDeleteCustomFood100g = (foodId) => {
-    setState((prev) => ({
-      ...prev,
-      customFoods100g: (Array.isArray(prev.customFoods100g) ? prev.customFoods100g : []).filter((f) => f.id !== foodId)
-    }));
-    triggerToast('Alimento removido');
-  };
-
-  const handleSelectFoodFromSearch = (food) => {
-    if (!food) return;
-    setQuickFoodName(food.name);
-    setQuickFoodMode('grams');
-    setQuickFoodGramsDraft(String(food.defaultGrams || 100));
-    setQuickFoodKcal100Draft(String(food.kcalPer100g || 100));
-    setFoodSearchOpen(false);
-    setFoodSearchQuery('');
-  };
-
-  const handleQuickFoodSubmit = () => {
-    const baseName = quickFoodName.trim() || 'Alimento avulso';
-    if (quickFoodMode === 'grams') {
-      const gVal = Math.round(parseFloat(String(quickFoodGramsDraft ?? '').replace(',', '.')));
-      const k100Val = parseFloat(String(quickFoodKcal100Draft ?? '').replace(',', '.'));
-      if (!Number.isFinite(gVal) || gVal <= 0 || !Number.isFinite(k100Val) || k100Val <= 0) {
-        triggerToast('Informe as gramas e kcal/100g');
-        return;
-      }
-      const computedKcal = calcKcalFromGrams(gVal, k100Val);
-      const matchedDbFood = [...(Array.isArray(state.customFoods100g) ? state.customFoods100g : []), ...COMMON_FOODS_100G].find(
-        (f) => f.name.toLowerCase() === baseName.toLowerCase()
-      );
-      const macroProps = matchedDbFood && Number.isFinite(Number(matchedDbFood.protein100))
-        ? {
-            protein: Math.round(((gVal / 100) * matchedDbFood.protein100) * 10) / 10,
-            carbs: Math.round(((gVal / 100) * matchedDbFood.carbs100) * 10) / 10,
-            fat: Math.round(((gVal / 100) * matchedDbFood.fat100) * 10) / 10
-          }
-        : {};
-      consumeCalories({
-        name: `${baseName} (${gVal}g)`,
-        kcal: computedKcal,
-        ...macroProps,
-        icon: 'fruit',
-        color: '#22C55E'
-      });
-      setQuickFoodName('');
-      setQuickFoodGramsDraft('');
-      return;
-    }
-
-    const trimmed = String(quickFoodKcalDraft ?? '').trim();
-    if (!trimmed) return;
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const cleanKcal = clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 100);
-    consumeCalories({
-      name: baseName,
-      kcal: cleanKcal,
-      icon: 'fruit',
-      color: '#22C55E'
-    });
-    setQuickFoodName('');
-    setQuickFoodKcalDraft('');
-  };
-
-  const removeCalorieLog = (logId) => {
-    setState((prev) => ({
-      ...prev,
-      calorieLogs: prev.calorieLogs.filter((item) => item.id !== logId)
-    }));
-  };
-
-  const createCustomMealPreset = (rawKcal = customMealKcalDraft) => {
-    const isGrams = customMealInputMode === 'grams';
-    const gParsed = Math.max(10, Math.round(parseFloat(String(customMealGramsDraft ?? '').replace(',', '.')) || 200));
-    const k100Parsed = Math.max(1, parseFloat(String(customMealKcal100Draft ?? '').replace(',', '.')) || 175);
-    const trimmed = String(rawKcal ?? '').trim();
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const kcal = isGrams
-      ? calcKcalFromGrams(gParsed, k100Parsed)
-      : clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300);
-
-    const preset = {
-      id: 'mp-' + Date.now(),
-      name:
-        customMealName.trim() ||
-        MEAL_ICONS.find((i) => i.id === customMealIcon)?.label ||
-        'Refeição',
-      kcal,
-      ...(isGrams ? { grams: gParsed, kcalPer100g: k100Parsed } : {}),
-      icon: customMealIcon,
-      color: customMealColor,
-      favorite: false
-    };
-    setState((prev) => ({ ...prev, mealPresets: [...prev.mealPresets, preset] }));
-    setCustomMealName('');
-    setCustomMealGramsDraft('200');
-    setCustomMealKcal100Draft('175');
-    setCustomMealKcalDraft('350');
-    setShowCustomMealForm(false);
-    return preset;
-  };
-
-  const startEditingMealPreset = (preset) => {
-    setEditingMealPresetId(preset.id);
-    setEditMealName(preset.name);
-    const hasGramsBase = Number(preset.grams) > 0 && Number(preset.kcalPer100g) > 0;
-    setEditMealInputMode(hasGramsBase ? 'grams' : 'kcal');
-    setEditMealGramsDraft(String(hasGramsBase ? preset.grams : 200));
-    setEditMealKcal100Draft(String(hasGramsBase ? preset.kcalPer100g : Math.round((Number(preset.kcal) || 300) / 2)));
-    setEditMealKcalDraft(String(preset.kcal));
-    setEditMealIcon(preset.icon);
-    setEditMealColor(preset.color);
-  };
-
-  const saveEditedMealPreset = (presetId) => {
-    const currentPreset = state.mealPresets.find((p) => p.id === presetId);
-    const isGrams = editMealInputMode === 'grams';
-    const gParsed = Math.max(10, Math.round(parseFloat(String(editMealGramsDraft ?? '').replace(',', '.')) || 200));
-    const k100Parsed = Math.max(1, parseFloat(String(editMealKcal100Draft ?? '').replace(',', '.')) || 150);
-    const trimmed = String(editMealKcalDraft ?? '').trim();
-    const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-    const cleanKcal = isGrams
-      ? calcKcalFromGrams(gParsed, k100Parsed)
-      : trimmed
-        ? clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, MIN_MEAL_KCAL)
-        : currentPreset?.kcal || 300;
-
-    setState((prev) => ({
-      ...prev,
-      mealPresets: prev.mealPresets.map((p) =>
-        p.id === presetId
-          ? {
-              ...p,
-              name: editMealName.trim() || p.name,
-              kcal: cleanKcal,
-              grams: isGrams ? gParsed : undefined,
-              kcalPer100g: isGrams ? k100Parsed : undefined,
-              icon: editMealIcon,
-              color: editMealColor
-            }
-          : p
-      )
-    }));
-    setEditingMealPresetId(null);
-  };
-
-  const adjustMealPresetDirect = (presetId, deltaAmount) => {
-    setState((prev) => ({
-      ...prev,
-      mealPresets: prev.mealPresets.map((p) => {
-        if (p.id !== presetId) return p;
-        const hasGramsBase = Number(p.grams) > 0 && Number(p.kcalPer100g) > 0;
-        if (hasGramsBase) {
-          const nextGrams = Math.max(10, Math.min(3000, Math.round((Number(p.grams) || 100) + deltaAmount)));
-          const nextKcal = calcKcalFromGrams(nextGrams, p.kcalPer100g);
-          return {
-            ...p,
-            grams: nextGrams,
-            kcal: nextKcal
-          };
-        }
-        return {
-          ...p,
-          kcal: clampRange(
-            (Number(p.kcal) || 200) + deltaAmount,
-            MIN_MEAL_KCAL,
-            MAX_MEAL_KCAL,
-            MIN_MEAL_KCAL
-          )
-        };
-      })
-    }));
-  };
-
-  const deleteMealPreset = (presetId) => {
-    setState((prev) => ({
-      ...prev,
-      mealPresets: prev.mealPresets.filter((p) => p.id !== presetId)
-    }));
-    if (editingMealPresetId === presetId) setEditingMealPresetId(null);
-  };
-
-  const toggleFavoriteMealPreset = (presetId) => {
-    setState((prev) => ({
-      ...prev,
-      mealPresets: prev.mealPresets.map((p) =>
-        p.id === presetId ? { ...p, favorite: !p.favorite } : p
-      )
-    }));
-  };
-
-  const addCustomReminderTime = () => {
-    if (!/^\d{2}:\d{2}$/.test(newReminderTime)) return;
-    setState((prev) => {
-      const existing = prev.hydrationReminder.customTimes || [];
-      if (existing.includes(newReminderTime)) return prev;
-      const updated = [...existing, newReminderTime].sort();
-      return {
-        ...prev,
-        hydrationReminder: {
-          ...prev.hydrationReminder,
-          mode: 'customTimes',
-          customTimes: updated
-        }
-      };
-    });
-  };
-
-  const removeCustomReminderTime = (tStr) => {
-    setState((prev) => ({
-      ...prev,
-      hydrationReminder: {
-        ...prev.hydrationReminder,
-        customTimes: (prev.hydrationReminder.customTimes || []).filter((t) => t !== tStr)
-      }
-    }));
-  };
 
   const activeRoutine = state.routines.find((r) => r.id === state.selectedRoutineId) || null;
 
@@ -4764,6 +3509,73 @@ export default function App() {
   const { getOrUnlockFxAudioCtx, playWorkoutSoundFx } = useFxAudio();
 
   const { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession } = useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast });
+
+  const {
+    birthDateTextDraft,
+    setBirthDateTextDraft,
+    heightDraft,
+    setHeightDraft,
+    weightDraft,
+    setWeightDraft,
+    waterGoalDraft,
+    setWaterGoalDraft,
+    calorieGoalDraft,
+    setCalorieGoalDraft,
+    customIntervalDraft,
+    setCustomIntervalDraft,
+    customRestSecDraft,
+    setCustomRestSecDraft,
+    editingPhaseTargets,
+    setEditingPhaseTargets,
+    showActivityCalibrator,
+    setShowActivityCalibrator,
+    showMetabolismHelp,
+    setShowMetabolismHelp,
+    showMacrosHelp,
+    setShowMacrosHelp,
+    cuttingTargetDraft,
+    setCuttingTargetDraft,
+    maintenanceTargetDraft,
+    setMaintenanceTargetDraft,
+    bulkingTargetDraft,
+    setBulkingTargetDraft,
+    onboardingStep,
+    setOnboardingStep,
+    onboardingGender,
+    setOnboardingGender,
+    onboardingBirthDate,
+    setOnboardingBirthDate,
+    onboardingBirthDateText,
+    setOnboardingBirthDateText,
+    onboardingHeight,
+    setOnboardingHeight,
+    onboardingAge,
+    setOnboardingAge,
+    onboardingWeight,
+    setOnboardingWeight,
+    onboardingMetabolism,
+    setOnboardingMetabolism,
+    onboardingWorkoutFreq,
+    setOnboardingWorkoutFreq,
+    onboardingCardioFreq,
+    setOnboardingCardioFreq,
+    saveBirthDate,
+    saveProfileGender,
+    saveHeightDraft,
+    saveWeightDraft,
+    handleToggleWeightReminder7d,
+    updateActivityAndMetabolism,
+    resetPhaseOverridesToFormula,
+    openPhaseEditor,
+    saveCustomPhaseTargetsDrafts,
+    saveWaterGoalDraft,
+    saveCalorieGoalDraft,
+    selectCaloriePhase,
+    saveCustomIntervalDraft,
+    saveCustomRestDraft,
+    handleSkipOnboarding,
+    handleCompleteOnboarding
+  } = useProfile({ addRestPreset, setState, state, triggerToast });
 
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
 
