@@ -35,6 +35,16 @@ import { useAlarmBeep } from './hooks/useAlarmBeep.js';
 import { useFxAudio } from './hooks/useFxAudio.js';
 import { useAmbientSound } from './hooks/useAmbientSound.js';
 import { useClockTimers } from './hooks/useClockTimers.js';
+import { useXpLevel } from './hooks/useXpLevel.js';
+import { usePersistence } from './hooks/usePersistence.js';
+import { useStepsSensor } from './hooks/useStepsSensor.js';
+import { useAlarmRinging } from './hooks/useAlarmRinging.js';
+import { useProfilePhoto } from './hooks/useProfilePhoto.js';
+import { useRestMode } from './hooks/useRestMode.js';
+import { useNotificationsCenter } from './hooks/useNotificationsCenter.js';
+import { useGlobalSearch } from './hooks/useGlobalSearch.js';
+import { useWorkoutShare } from './hooks/useWorkoutShare.js';
+import { useWorkoutTemplates } from './hooks/useWorkoutTemplates.js';
 import { formatBytesReadable, formatCompactClock, formatDurationCompact, formatDurationMMSS, formatDurationSummary, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, normalizeSearchText } from './utils/formatters.js';
 import { MAX_FINANCE_BALANCE, MAX_FINANCE_ENTRY_AMOUNT, MAX_SUBSCRIPTION_AMOUNT, clampRirValue, sanitizeDayOfMonth, sanitizeDecimalMax, sanitizeIntMax, sanitizeMoneyInput } from './utils/sanitizers.js';
 import { computeNextStopAtMillis, computeSleepMinutes, computeSleepScore, getNowTimeHHMM, getTomorrowKey, isMinutesInRange, parseTimeToMinutes, subtractMinutesHHMM, toggleDateInList } from './utils/timeMath.js';
@@ -302,32 +312,20 @@ export default function App() {
   const [soundMuted, setSoundMuted] = useState(false);
 
 
-
-
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
-  const [stepsModuleOpen, setStepsModuleOpen] = useState(false);
-  const [stepsSubTab, setStepsSubTab] = useState('overview'); // 'overview' | 'history' | 'goals'
-  const [stepsGoalDraft, setStepsGoalDraft] = useState(() => String(state.stepsGoal || 8000));
-  const [stepsManualAddDraft, setStepsManualAddDraft] = useState('500');
-  const [stepsManualMode, setStepsManualMode] = useState('steps');
-  const [stepsManualKmDraft, setStepsManualKmDraft] = useState('1.0');
-  const [stepsPerKmAvgDraft, setStepsPerKmAvgDraft] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem('apexpulse_steps_per_km_v1'));
-      if (saved >= 500 && saved <= 3000) return String(Math.round(saved));
-    } catch {}
-    return '1300';
-  });
-  const [stepsHistoryMonth, setStepsHistoryMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
-  const [stepsSelectedDayKey, setStepsSelectedDayKey] = useState(() => getTodayKey());
+  
+   
+  
+  
+  
+  
+  
+  
 
-  const [sharingWorkoutId, setSharingWorkoutId] = useState(null);
-  const [workoutSharePreviewLog, setWorkoutSharePreviewLog] = useState(null);
-  const [workoutShareAnimTick, setWorkoutShareAnimTick] = useState(0);
-  const [sharingAnimatedVideo, setSharingAnimatedVideo] = useState(false);
+  
+  
+  
+  
   const [todaySubTab, setTodaySubTab] = useState('overview');
 
   const [alarmConflictWarning, setAlarmConflictWarning] = useState(null);
@@ -349,184 +347,15 @@ export default function App() {
   const [showNewEntryCard, setShowNewEntryCard] = useState(false);
 
   const [showNewTaskCard, setShowNewTaskCard] = useState(false);
-  const [showAvatarViewer, setShowAvatarViewer] = useState(false);
+  
 
-  const handleSaveAvatarPhoto = () => {
-    const src = state.profile?.avatarUrl;
-    if (!src) return;
-    try {
-      const mimeMatch = String(src).match(/^data:(image\/[a-zA-Z0-9.+-]+);/);
-      const ext = mimeMatch && mimeMatch[1] ? mimeMatch[1].split('/')[1].replace('jpeg', 'jpg') : 'png';
-      const link = document.createElement('a');
-      link.href = src;
-      link.download = `ApexPulse-Perfil.${ext}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      triggerToast('Foto de perfil salva');
-    } catch {
-      triggerToast('Não foi possível salvar a foto');
-    }
-  };
+  
 
-  const handleUpdateRestModeConfig = (patch) => {
-    if (!patch || typeof patch !== 'object') return;
-    const nowMs = Date.now();
+  const { handleUpdateRestModeConfig, handleToggleRestModeActive } = useRestMode({ setState });
 
-    setState((prev) => {
-      const prevRm = prev.restMode && typeof prev.restMode === 'object' ? prev.restMode : {};
-      const nextRm = { ...prevRm, ...patch };
-      const nextWake = normalizeTimeHHMM(nextRm.wakeTime || prev.sleepTracker?.targetWakeTime || '07:00', '07:00');
-      nextRm.wakeTime = nextWake;
+  
 
-      const nextSleepTracker = {
-        ...(prev.sleepTracker && typeof prev.sleepTracker === 'object' ? prev.sleepTracker : {}),
-        targetWakeTime: nextWake
-      };
-
-      let nextAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
-      if (nextRm.alarmSyncEnabled !== false) {
-        const targetIdx = nextAlarms.findIndex(
-          (a) => a && (a.id === nextRm.linkedAlarmId || /despertar|acordar/i.test(String(a.label || '')))
-        );
-        if (targetIdx >= 0) {
-          nextAlarms = nextAlarms.map((a, idx) =>
-            idx === targetIdx
-              ? {
-                  ...a,
-                  time: nextWake,
-                  enabled: nextRm.enabled ? true : a.enabled
-                }
-              : a
-          );
-          if (!nextRm.linkedAlarmId) {
-            nextRm.linkedAlarmId = nextAlarms[targetIdx].id;
-          }
-        } else if (nextRm.enabled) {
-          const createdId = 'al-rest-wake';
-          nextRm.linkedAlarmId = createdId;
-          nextAlarms = [
-            ...nextAlarms,
-            {
-              id: createdId,
-              notiId: uniqueNotiId(),
-              label: 'Despertar (Modo Descanso)',
-              time: nextWake,
-              enabled: true,
-              scheduleMode: 'weekly',
-              rotative: false,
-              weekADays: [0, 1, 2, 3, 4, 5, 6],
-              weekBDays: [0, 1, 2, 3, 4, 5, 6],
-              specificDates: [],
-              xpReward: 50
-            }
-          ];
-        }
-      }
-
-      const prevAmbient = prev.ambientSound && typeof prev.ambientSound === 'object' ? prev.ambientSound : {};
-      const shouldEnableAudio =
-        Boolean(nextRm.enabled) &&
-        Boolean(
-          patch.activateAmbientSound ||
-            nextRm.autoStopEnabled ||
-            'ambientSoundId' in patch ||
-            'ambientVolumeLevel' in patch ||
-            'enabled' in patch
-        );
-      const nextStopAt =
-        nextRm.enabled && nextRm.autoStopEnabled
-          ? computeStopAtMillisFromRestMode(nextRm, nowMs)
-          : 0;
-
-      const nextAmbientSound = nextRm.enabled
-        ? {
-            ...prevAmbient,
-            soundId: nextRm.ambientSoundId || prevAmbient.soundId || 'white',
-            volumeLevel: nextRm.ambientVolumeLevel || prevAmbient.volumeLevel || 2,
-            stopTime: nextRm.autoStopTime || '',
-            stopAtMillis: nextRm.autoStopEnabled ? nextStopAt : 0,
-            enabled: shouldEnableAudio ? true : prevAmbient.enabled
-          }
-        : {
-            ...prevAmbient,
-            stopAtMillis: 0
-          };
-
-      return {
-        ...prev,
-        restMode: nextRm,
-        sleepTracker: nextSleepTracker,
-        alarms: nextAlarms,
-        ambientSound: nextAmbientSound
-      };
-    });
-  };
-
-  const handleToggleRestModeActive = (forceState) => {
-    setState((prev) => {
-      const prevRm = prev.restMode && typeof prev.restMode === 'object' ? prev.restMode : {};
-      const nextEnabled = typeof forceState === 'boolean' ? forceState : !prevRm.enabled;
-      const nowMs = Date.now();
-      const nextWake = normalizeTimeHHMM(prevRm.wakeTime || prev.sleepTracker?.targetWakeTime || '07:00', '07:00');
-      const nextRm = {
-        ...prevRm,
-        enabled: nextEnabled,
-        wakeTime: nextWake
-      };
-
-      const nextSleepTracker = {
-        ...(prev.sleepTracker && typeof prev.sleepTracker === 'object' ? prev.sleepTracker : {}),
-        targetWakeTime: nextWake
-      };
-
-      let nextAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
-      if (nextRm.alarmSyncEnabled !== false) {
-        const targetIdx = nextAlarms.findIndex(
-          (a) => a && (a.id === nextRm.linkedAlarmId || /despertar|acordar/i.test(String(a.label || '')))
-        );
-        if (targetIdx >= 0) {
-          nextAlarms = nextAlarms.map((a, idx) =>
-            idx === targetIdx
-              ? {
-                  ...a,
-                  time: nextWake,
-                  enabled: nextEnabled ? true : a.enabled
-                }
-              : a
-          );
-        }
-      }
-
-      const prevAmbient = prev.ambientSound && typeof prev.ambientSound === 'object' ? prev.ambientSound : {};
-      const nextStopAt =
-        nextEnabled && nextRm.autoStopEnabled !== false
-          ? computeStopAtMillisFromRestMode(nextRm, nowMs)
-          : 0;
-
-      const nextAmbientSound = nextEnabled
-        ? {
-            ...prevAmbient,
-            soundId: nextRm.ambientSoundId || prevAmbient.soundId || 'white',
-            volumeLevel: nextRm.ambientVolumeLevel || prevAmbient.volumeLevel || 2,
-            stopTime: nextRm.autoStopTime || '',
-            stopAtMillis: nextRm.autoStopEnabled !== false ? nextStopAt : 0
-          }
-        : {
-            ...prevAmbient,
-            enabled: false,
-            stopAtMillis: 0
-          };
-
-      return {
-        ...prev,
-        restMode: nextRm,
-        sleepTracker: nextSleepTracker,
-        alarms: nextAlarms,
-        ambientSound: nextAmbientSound
-      };
-    });
-  };
+  
 
 
   const handleToggleIncludeSubsInMonth = () => {
@@ -537,16 +366,14 @@ export default function App() {
   };
 
 
+  
+  
 
-
-  const [editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode] = useState(false);
-  const [editTplCustomMuscleIds, setEditTplCustomMuscleIds] = useState({});
-
-  const [showNewRoutineModal, setShowNewRoutineModal] = useState(false);
-  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
-  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
-  const [globalSearchCategory, setGlobalSearchCategory] = useState('all');
-  const [notificationsCenterOpen, setNotificationsCenterOpen] = useState(false);
+  
+  
+  
+  
+  
   const [pendingScrollTarget, setPendingScrollTarget] = useState(null);
 
   useEffect(() => {
@@ -593,7 +420,7 @@ export default function App() {
       clearTimeout(clearId);
     };
   }, [pendingScrollTarget]);
-  const [notificationsFilter, setNotificationsFilter] = useState('all');
+  
   const [showSleepPanel, setShowSleepPanel] = useState(false);
   const [sleepSubTab, setSleepSubTab] = useState('overview'); // 'overview' | 'history' | 'stats' | 'goals'
   const [sleepDateDraft, setSleepDateDraft] = useState(() => getTodayKey());
@@ -645,64 +472,41 @@ export default function App() {
   const [calendarEventTitle, setCalendarEventTitle] = useState('');
   const [calendarEventTime, setCalendarEventTime] = useState('09:00');
   const [calendarEventNote, setCalendarEventNote] = useState('');
-  const [editingRoutineTemplateId, setEditingRoutineTemplateId] = useState(null);
-  const [editTemplateName, setEditTemplateName] = useState('');
-  const [editTemplateFocus, setEditTemplateFocus] = useState('');
-  const [editTemplateExercises, setEditTemplateExercises] = useState([]);
-  const [editTplNewExName, setEditTplNewExName] = useState('');
-  const [editTplNewExMuscle, setEditTplNewExMuscle] = useState('');
-  const [editTplNewExWeight, setEditTplNewExWeight] = useState('20');
-  const [editTplNewExReps, setEditTplNewExReps] = useState('10');
-  const [newRoutineName, setNewRoutineName] = useState('');
-  const [newRoutineFocus, setNewRoutineFocus] = useState('');
-  const [newRoutineCategory, setNewRoutineCategory] = useState('gym');
-  const [selectedUserExerciseIds, setSelectedUserExerciseIds] = useState([]);
-  const [newRoutineVisibleBankIds, setNewRoutineVisibleBankIds] = useState([]);
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
 
-  const [createExName, setCreateExName] = useState('');
-  const [createExMuscle, setCreateExMuscle] = useState('');
-  const [createExMuscleCustomMode, setCreateExMuscleCustomMode] = useState(false);
-  const [createExWeight, setCreateExWeight] = useState(20);
-  const [createExReps, setCreateExReps] = useState(10);
+  
+  
+  
+  
+  
 
-  const [showExercisePicker, setShowExercisePicker] = useState(false);
-  const [showExerciseManagerModal, setShowExerciseManagerModal] = useState(false);
-  const [customExName, setCustomExName] = useState('');
-  const [customExMuscle, setCustomExMuscle] = useState('');
-  const [customExMuscleCustomMode, setCustomExMuscleCustomMode] = useState(false);
+  
+  
+  
+  
+  
 
-  const getAvailableMuscleGroups = () => {
-    const seen = new Set();
-    const result = [];
-    const addGroup = (raw) => {
-      const clean = String(raw || '').trim().replace(/\s+/g, ' ');
-      if (!clean) return;
-      const lower = clean.toLowerCase();
-      if (lower === 'corpo todo' || lower === 'geral' || lower === 'personalizar') return;
-      if (seen.has(lower)) return;
-      seen.add(lower);
-      result.push(clean);
-    };
-    (Array.isArray(state.userExercises) ? state.userExercises : []).forEach((u) => addGroup(u?.muscle));
-    (Array.isArray(state.routines) ? state.routines : []).forEach((r) => {
-      (Array.isArray(r?.exercises) ? r.exercises : []).forEach((ex) => addGroup(ex?.muscle));
-    });
-    DEFAULT_MUSCLE_GROUPS.forEach(addGroup);
-    return result;
-  };
-  const [customExWeight, setCustomExWeight] = useState(20);
-  const [customExReps, setCustomExReps] = useState(10);
-
-
-
-
+  
+  
+  
 
 
   const fileInputRef = useRef(null);
   const { alarmIntervalRef, stopWebAudioLoop, playBeepPattern } = useAlarmBeep();
 
-  const lastAccelPeakRef = useRef(0);
-
+  
 
 
   // Histórico diário: espelha os logs do dia (água/calorias) em state.dayTotals, usando a data
@@ -776,231 +580,11 @@ export default function App() {
   }, []);
 
 
-  const openWorkoutShareModal = (log) => {
-    if (!log) return;
-    setWorkoutSharePreviewLog(log);
-    setWorkoutShareAnimTick((prev) => prev + 1);
-  };
+  
 
-  const handleShareWorkoutLog = async (log) => {
-    if (!log || sharingWorkoutId === log.id) return;
-    setSharingWorkoutId(log.id);
-    try {
-      const width = 1080;
-      const height = 1920;
+  
 
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d', { alpha: false });
-      if (ctx) {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-      }
-      drawWorkoutShareFrame(ctx, width, height, log, 1);
-
-      const dataUrl = canvas.toDataURL('image/png');
-      const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.png`;
-      const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
-
-      if (isNativeAndroid()) {
-        await NativeAlarm.shareWorkoutImage({
-          base64: dataUrl,
-          filename,
-          mimeType: 'image/png',
-          text: shareText
-        });
-      } else {
-        const res = await fetch(dataUrl);
-        const blob = await res.blob();
-        const file = new File([blob], filename, { type: 'image/png' });
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: log.routineName || 'Treino ApexPulse',
-            text: shareText,
-            files: [file]
-          });
-        } else {
-          const link = document.createElement('a');
-          link.href = dataUrl;
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          triggerToast('Imagem do treino salva');
-        }
-      }
-    } catch (err) {
-      triggerToast('Não foi possível compartilhar a imagem agora');
-    } finally {
-      setSharingWorkoutId(null);
-    }
-  };
-
-  const handleShareAnimatedWorkoutVideo = async (log) => {
-    if (!log || sharingAnimatedVideo) return;
-    if (typeof MediaRecorder === 'undefined') {
-      triggerToast('Vídeo não suportado neste aparelho; enviando imagem');
-      await handleShareWorkoutLog(log);
-      return;
-    }
-    setSharingAnimatedVideo(true);
-    try {
-      const width = 1080;
-      const height = 1920;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d', { alpha: false });
-
-      if (typeof canvas.captureStream !== 'function') {
-        throw new Error('captureStream indisponível');
-      }
-
-      const backdropCanvas = document.createElement('canvas');
-      backdropCanvas.width = width;
-      backdropCanvas.height = height;
-      const bCtx = backdropCanvas.getContext('2d', { alpha: false });
-      const bgGrad = bCtx.createLinearGradient(0, 0, width, height);
-      bgGrad.addColorStop(0, '#07090B');
-      bgGrad.addColorStop(0.5, '#0D1318');
-      bgGrad.addColorStop(1, '#07090B');
-      bCtx.fillStyle = bgGrad;
-      bCtx.fillRect(0, 0, width, height);
-
-      const preferredTypes = [
-        'video/mp4;codecs=avc1.640028',
-        'video/mp4;codecs=avc1.4D401F',
-        'video/mp4;codecs=avc1.42E01E',
-        'video/mp4;codecs=avc1',
-        'video/mp4',
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8',
-        'video/webm'
-      ];
-      const chosenMime = preferredTypes.find((t) => {
-        try {
-          return MediaRecorder.isTypeSupported(t);
-        } catch (e) {
-          return false;
-        }
-      }) || '';
-
-      const stream = canvas.captureStream(0);
-      const videoTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
-      const recorderOptions = { videoBitsPerSecond: 12000000 };
-      if (chosenMime) recorderOptions.mimeType = chosenMime;
-
-      let recorder;
-      try {
-        recorder = new MediaRecorder(stream, recorderOptions);
-      } catch (e) {
-        recorder = chosenMime
-          ? new MediaRecorder(stream, { mimeType: chosenMime })
-          : new MediaRecorder(stream);
-      }
-
-      const chunks = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-      };
-
-      const stoppedPromise = new Promise((resolve) => {
-        recorder.onstop = () => resolve();
-      });
-
-      const pushFrame = (progressVal) => {
-        drawWorkoutShareFrame(ctx, width, height, log, progressVal, backdropCanvas);
-        if (videoTrack && typeof videoTrack.requestFrame === 'function') {
-          try {
-            videoTrack.requestFrame();
-          } catch (e) {
-            // ignore if manual requestFrame is unsupported
-          }
-        }
-      };
-
-      pushFrame(0);
-      recorder.start();
-
-      // 7.0s totais: 4.2s de animação fluida + 2.8s de leitura estável, sincronizado ao relógio real (30fps)
-      const animDurationMs = 4200;
-      const holdDurationMs = 2800;
-      const totalDurationMs = animDurationMs + holdDurationMs;
-      const targetIntervalMs = 1000 / 30;
-      const startTime = performance.now();
-
-      while (true) {
-        const now = performance.now();
-        const elapsed = now - startTime;
-        const progress = Math.min(1, elapsed / animDurationMs);
-        pushFrame(progress);
-        if (elapsed >= totalDurationMs) break;
-        const nextFrameTarget = startTime + Math.ceil((elapsed + 1) / targetIntervalMs) * targetIntervalMs;
-        const waitMs = Math.max(4, Math.min(targetIntervalMs, nextFrameTarget - performance.now()));
-        await new Promise((r) => setTimeout(r, waitMs));
-      }
-
-      pushFrame(1);
-      await new Promise((r) => setTimeout(r, 120));
-
-      recorder.stop();
-      await stoppedPromise;
-      stream.getTracks().forEach((tr) => tr.stop());
-
-      const actualMime = recorder.mimeType || chosenMime || 'video/webm';
-      const isMp4 = actualMime.includes('mp4');
-      const ext = isMp4 ? 'mp4' : 'webm';
-      const cleanMime = isMp4 ? 'video/mp4' : 'video/webm';
-      const blob = new Blob(chunks, { type: cleanMime });
-      if (!blob || blob.size === 0) {
-        throw new Error('Clipe vazio');
-      }
-
-      const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.${ext}`;
-      const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
-
-      if (isNativeAndroid()) {
-        const base64DataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(String(reader.result || ''));
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        await NativeAlarm.shareWorkoutImage({
-          base64: base64DataUrl,
-          filename,
-          mimeType: cleanMime,
-          text: shareText
-        });
-      } else {
-        const file = new File([blob], filename, { type: cleanMime });
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: log.routineName || 'Treino ApexPulse',
-            text: shareText,
-            files: [file]
-          });
-        } else {
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-          triggerToast('Clipe animado do treino salvo');
-        }
-      }
-    } catch (err) {
-      triggerToast('Não foi possível gerar o clipe animado; enviando imagem');
-      await handleShareWorkoutLog(log);
-    } finally {
-      setSharingAnimatedVideo(false);
-    }
-  };
+  
 
   const formatBRL = (val) => {
     if (financePrivacy) return 'R$ •••••';
@@ -1095,7 +679,6 @@ export default function App() {
   };
 
 
-
   // Fecha automaticamente todos os blocos recolhíveis e edições inline ao trocar de aba/sub-aba ou sair/minimizar o app
   const collapseAllExpandablePanels = React.useCallback(() => {
     setShowNewTaskCard(false);
@@ -1159,129 +742,11 @@ export default function App() {
   useEffect(() => subscribeBackground(collapseAllExpandablePanels), [collapseAllExpandablePanels]);
 
 
-  const dismissAlarmCompletely = async () => {
-    stopWebAudioLoop();
-    setSoundMuted(false);
-    if (isNativeAndroid()) {
-      try {
-        await NativeAlarm.stopRinging();
-      } catch (e) { logSoft('stop-ringing', e); }
-    }
-  };
+  
 
-  const applyMuteState = async (muted) => {
-    setSoundMuted(muted);
-    if (isNativeAndroid()) {
-      try {
-        await NativeAlarm.setMuted({ muted });
-      } catch (e) { logSoft('set-muted', e); }
-    } else if (muted) {
-      stopWebAudioLoop();
-    } else {
-      playBeepPattern();
-    }
-  };
+  
 
-  const handleOpenNotificationItem = (item) => {
-    if (!item) return;
-    setState((prev) => ({
-      ...prev,
-      notificationsInbox: (Array.isArray(prev.notificationsInbox) ? prev.notificationsInbox : []).map((n) =>
-        n.id === item.id ? { ...n, read: true } : n
-      )
-    }));
-    const inferred = inferNotificationMeta((item.title || '') + ' ' + (item.message || ''));
-    const route = item.targetRoute || inferred.targetRoute || item.targetTab || 'today';
-
-    setSelfCareModuleOpen(false);
-    setStepsModuleOpen(false);
-    let scrollTarget = 'TOP';
-
-    switch (route) {
-      case 'alarms':
-        setActiveTab('alarms');
-        break;
-      case 'workout':
-        setActiveTab('workout');
-        break;
-      case 'fasting':
-        setActiveTab('nutrition');
-        setNutritionSubTab('calories');
-        setShowFastingPanel(true);
-        scrollTarget = 'section-fasting';
-        break;
-      case 'water':
-        setActiveTab('nutrition');
-        setNutritionSubTab('water');
-        break;
-      case 'calories':
-      case 'nutrition':
-        setActiveTab('nutrition');
-        setNutritionSubTab('calories');
-        break;
-      case 'sleep':
-        setActiveTab('today');
-        setTodaySubTab('rest');
-        setShowSleepPanel(true);
-        scrollTarget = 'section-sleep';
-        break;
-      case 'diary':
-        setActiveTab('today');
-        setTodaySubTab('tasks');
-        setTasksSectionMode('notes');
-        setShowDiaryPanel(true);
-        scrollTarget = 'section-diary';
-        break;
-      case 'audio':
-        setActiveTab('today');
-        setTodaySubTab('tasks');
-        setTasksSectionMode('audio');
-        break;
-      case 'notes':
-        setActiveTab('today');
-        setTodaySubTab('tasks');
-        setTasksSectionMode('notes');
-        break;
-      case 'tasks':
-        setActiveTab('today');
-        setTodaySubTab('tasks');
-        setTasksSectionMode('tasks');
-        break;
-      case 'finance':
-        setActiveTab('today');
-        setTodaySubTab('finance');
-        break;
-      case 'selfcare':
-        setActiveTab('today');
-        setTodaySubTab('overview');
-        setSelfCareModuleOpen(true);
-        scrollTarget = 'overlay-selfcare';
-        break;
-      case 'steps':
-        setActiveTab('today');
-        setTodaySubTab('overview');
-        setStepsModuleOpen(true);
-        scrollTarget = 'overlay-steps';
-        break;
-      case 'ambient':
-        setActiveTab('today');
-        setTodaySubTab('rest');
-        setShowAmbientPanel(true);
-        scrollTarget = 'section-ambient';
-        break;
-      case 'profile':
-        setActiveTab('profile');
-        break;
-      default:
-        setActiveTab(item.targetTab || 'today');
-        if ((item.targetTab || 'today') === 'today') {
-          setTodaySubTab('overview');
-        }
-        break;
-    }
-    setNotificationsCenterOpen(false);
-    setPendingScrollTarget({ target: scrollTarget, ts: Date.now() });
-  };
+  
 
   const recordAppNotification = (title, message = '', explicitMeta = null) => {
     const cleanTitle = String(title || '').trim();
@@ -1320,7 +785,8 @@ export default function App() {
     }
   };
 
-  const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry } = useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast });
+  const { sharingWorkoutId, workoutSharePreviewLog, setWorkoutSharePreviewLog, workoutShareAnimTick, sharingAnimatedVideo, openWorkoutShareModal, handleShareWorkoutLog, handleShareAnimatedWorkoutVideo } = useWorkoutShare({ triggerToast });
+const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry } = useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast });
 
   const {
     showAppSettingsPanel,
@@ -1850,482 +1316,15 @@ export default function App() {
 
   const awardDailyXp = (_kind, _amount, _reason) => {};
 
-  useEffect(() => {
-    let pollTimer = null;
-    let stepDetectedHandle = null;
-    let stepCounterHandle = null;
-    let liveDetectorSinceSync = 0;
+  const { stepsModuleOpen, setStepsModuleOpen, stepsSubTab, setStepsSubTab, stepsGoalDraft, setStepsGoalDraft, stepsManualAddDraft, setStepsManualAddDraft, stepsManualMode, setStepsManualMode, stepsManualKmDraft, setStepsManualKmDraft, stepsPerKmAvgDraft, setStepsPerKmAvgDraft, stepsHistoryMonth, setStepsHistoryMonth, stepsSelectedDayKey, setStepsSelectedDayKey } = useStepsSensor({ awardDailyXp, latestStateRef, setState, state });
 
-    const handleSensorDelta = (delta) => {
-      if (!delta || delta <= 0) return;
-      if (latestStateRef.current.activeCardioSession && latestStateRef.current.activeCardioSession.active) {
-        setState((prev) => {
-          if (!prev.activeCardioSession || !prev.activeCardioSession.active) return prev;
-          return {
-            ...prev,
-            activeCardioSession: {
-              ...prev.activeCardioSession,
-              ignoredStepsDuringSession: (Number(prev.activeCardioSession.ignoredStepsDuringSession) || 0) + delta
-            }
-          };
-        });
-        return;
-      }
-      const todayKey = getTodayKey();
-      setState((prev) => {
-        const isSameDay = prev.lastStepDate === todayKey;
-        const baseSteps = isSameDay ? prev.steps : 0;
-        const nextSteps = baseSteps + delta;
-        if (baseSteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
-          awardDailyXp('steps', 120, 'Meta diária de passos!');
-        }
-        const prevHist =
-          prev.stepsHistory && typeof prev.stepsHistory === 'object' ? prev.stepsHistory : {};
-        const nextHist = { ...prevHist };
-        if (!isSameDay && prev.lastStepDate && Number(prev.steps) > 0) {
-          nextHist[prev.lastStepDate] = Math.max(
-            Number(nextHist[prev.lastStepDate]) || 0,
-            Number(prev.steps) || 0
-          );
-        }
-        nextHist[todayKey] = nextSteps;
-        return {
-          ...prev,
-          steps: nextSteps,
-          lastStepDate: todayKey,
-          sensorActive: true,
-          stepsHistory: nextHist
-        };
-      });
-    };
+  
 
-    const reconcileHardwareCounter = (counterTotal, nativeSnapshot = null) => {
-      const hasValidCounter = typeof counterTotal === 'number' && counterTotal >= 0;
-      const nativeToday =
-        nativeSnapshot && typeof nativeSnapshot.nativeTodaySteps === 'number'
-          ? Math.max(0, Math.round(nativeSnapshot.nativeTodaySteps))
-          : 0;
-      const nativeHistObj =
-        nativeSnapshot &&
-        nativeSnapshot.nativeHistory &&
-        typeof nativeSnapshot.nativeHistory === 'object'
-          ? nativeSnapshot.nativeHistory
-          : null;
+  const { dismissAlarmCompletely, applyMuteState } = useAlarmRinging({ addXp, alarmIntervalRef, dismissedAlarmKeyRef, latestStateRef, playBeepPattern, ringingAlarm, setDismissedAlarmKey, setRingingAlarm, setSoundMuted, setState, soundMuted, stopWebAudioLoop });
 
-      if (!hasValidCounter && nativeToday <= 0 && !nativeHistObj) return;
+  
 
-      setState((prev) => {
-        const todayKey = getTodayKey();
-        const isSameDay = prev.lastStepDate === todayKey;
-        const currentDaySteps = isSameDay ? prev.steps : 0;
-        let rawDelta = 0;
-
-        if (hasValidCounter && prev.lastSensorStepTotal !== null) {
-          if (counterTotal >= prev.lastSensorStepTotal) {
-            rawDelta = counterTotal - prev.lastSensorStepTotal;
-          } else if (isSameDay) {
-            // Dispositivo foi reiniciado hoje: o contador de hardware voltou ao zero
-            rawDelta = counterTotal;
-          }
-        }
-
-        const alreadyCountedLive = Math.min(rawDelta, liveDetectorSinceSync);
-        const uncountedDelta = Math.max(0, rawDelta - alreadyCountedLive);
-        liveDetectorSinceSync = Math.max(0, liveDetectorSinceSync - alreadyCountedLive);
-
-        const isCardioPausedNow = Boolean(prev.activeCardioSession && prev.activeCardioSession.active);
-        const effectiveDelta = isCardioPausedNow ? 0 : uncountedDelta;
-        const nextIgnoredSteps = isCardioPausedNow
-          ? (Number(prev.activeCardioSession.ignoredStepsDuringSession) || 0) + uncountedDelta
-          : (Number(prev.activeCardioSession?.ignoredStepsDuringSession) || 0);
-
-        const nextSteps = isCardioPausedNow
-          ? currentDaySteps
-          : Math.max(currentDaySteps + effectiveDelta, nativeToday);
-        if (nextSteps > currentDaySteps && currentDaySteps < prev.stepsGoal && nextSteps >= prev.stepsGoal) {
-          awardDailyXp('steps', 120, 'Meta diária de passos!');
-        }
-
-        const nextHwTotal = hasValidCounter ? counterTotal : prev.lastSensorStepTotal;
-
-        const prevHist =
-          prev.stepsHistory && typeof prev.stepsHistory === 'object' ? prev.stepsHistory : {};
-        const nextHist = { ...prevHist };
-        let histChanged = false;
-
-        if (nativeHistObj) {
-          Object.entries(nativeHistObj).forEach(([dk, val]) => {
-            const nVal = Math.max(0, Math.round(Number(val) || 0));
-            if (nVal > (Number(nextHist[dk]) || 0)) {
-              nextHist[dk] = nVal;
-              histChanged = true;
-            }
-          });
-        }
-
-        if (!isSameDay && prev.lastStepDate && Number(prev.steps) > 0) {
-          const prevDayBest = Math.max(
-            Number(nextHist[prev.lastStepDate]) || 0,
-            Number(prev.steps) || 0
-          );
-          if (prevDayBest !== (Number(nextHist[prev.lastStepDate]) || 0)) {
-            nextHist[prev.lastStepDate] = prevDayBest;
-            histChanged = true;
-          }
-        }
-        if (nextSteps > 0 && nextSteps > (Number(nextHist[todayKey]) || 0)) {
-          nextHist[todayKey] = nextSteps;
-          histChanged = true;
-        }
-
-        if (
-          !isCardioPausedNow &&
-          !histChanged &&
-          prev.steps === nextSteps &&
-          prev.lastStepDate === todayKey &&
-          prev.lastSensorStepTotal === nextHwTotal &&
-          prev.sensorActive === true
-        ) {
-          return prev;
-        }
-
-        return {
-          ...prev,
-          steps: nextSteps,
-          lastStepDate: todayKey,
-          lastSensorStepTotal: nextHwTotal,
-          sensorActive: true,
-          stepsHistory: nextHist,
-          activeCardioSession: isCardioPausedNow
-            ? { ...prev.activeCardioSession, ignoredStepsDuringSession: nextIgnoredSteps }
-            : prev.activeCardioSession
-        };
-      });
-    };
-
-    const checkNativeSteps = async () => {
-      try {
-        const res = await NativeAlarm.getSensorSteps();
-        if (res) {
-          reconcileHardwareCounter(
-            typeof res.counterTotal === 'number' ? res.counterTotal : -1,
-            res
-          );
-        }
-      } catch (e) { logSoft('sensor-steps', e); }
-    };
-
-    const handleResumeSync = async () => {
-      if (!isNativeAndroid()) return;
-      try {
-        const todayKey = getTodayKey();
-        const status = await NativeAlarm.startStepSensor({
-          dateKey: todayKey,
-          currentSteps: latestStateRef.current.lastStepDate === todayKey ? Number(latestStateRef.current.steps) || 0 : 0
-        });
-        if (status) {
-          reconcileHardwareCounter(
-            typeof status.counterTotal === 'number' ? status.counterTotal : -1,
-            status
-          );
-        }
-      } catch (e) { logSoft('sensor-status', e); }
-      checkNativeSteps();
-    };
-
-    const onVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        handleResumeSync();
-      }
-    };
-
-    const startNativeStepSensor = async () => {
-      if (!isNativeAndroid()) return false;
-      try {
-        if (typeof NativeAlarm.addListener === 'function') {
-          stepDetectedHandle = await NativeAlarm.addListener('stepDetected', (ev) => {
-            const d = ev && typeof ev.delta === 'number' && ev.delta > 0 ? ev.delta : 1;
-            liveDetectorSinceSync += d;
-            handleSensorDelta(d);
-          });
-          stepCounterHandle = await NativeAlarm.addListener('stepCounterUpdate', (ev) => {
-            if (ev) {
-              reconcileHardwareCounter(
-                typeof ev.counterTotal === 'number' ? ev.counterTotal : -1,
-                ev
-              );
-            }
-          });
-        }
-
-        const todayKeyInit = getTodayKey();
-        const status = await NativeAlarm.startStepSensor({
-          dateKey: todayKeyInit,
-          currentSteps: latestStateRef.current.lastStepDate === todayKeyInit ? Number(latestStateRef.current.steps) || 0 : 0
-        });
-        if (status && status.available) {
-          setState((prev) => ({ ...prev, sensorActive: true }));
-          reconcileHardwareCounter(
-            typeof status.counterTotal === 'number' ? status.counterTotal : -1,
-            status
-          );
-          checkNativeSteps();
-          pollTimer = setInterval(checkNativeSteps, 4000);
-          if (typeof document !== 'undefined') {
-            document.addEventListener('visibilitychange', onVisibilityChange);
-          }
-          if (typeof window !== 'undefined') {
-            window.addEventListener('focus', handleResumeSync);
-          }
-          return true;
-        }
-      } catch (e) {}
-      return false;
-    };
-
-    let motionListener = null;
-    const startWebMotionFallback = () => {
-      if (typeof window === 'undefined' || !('DeviceMotionEvent' in window)) return;
-      const onMotion = (event) => {
-        const acc = event.accelerationIncludingGravity;
-        if (!acc) return;
-        const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
-        const now = Date.now();
-        if (mag > 12.6 && now - lastAccelPeakRef.current > 360) {
-          lastAccelPeakRef.current = now;
-          handleSensorDelta(1);
-        }
-      };
-      window.addEventListener('devicemotion', onMotion, { passive: true });
-      motionListener = () => window.removeEventListener('devicemotion', onMotion);
-    };
-
-    startNativeStepSensor().then((started) => {
-      if (!started) startWebMotionFallback();
-    });
-
-    return () => {
-      if (pollTimer) clearInterval(pollTimer);
-      if (motionListener) motionListener();
-      if (stepDetectedHandle && typeof stepDetectedHandle.remove === 'function') {
-        stepDetectedHandle.remove();
-      }
-      if (stepCounterHandle && typeof stepCounterHandle.remove === 'function') {
-        stepCounterHandle.remove();
-      }
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-      }
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('focus', handleResumeSync);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!ringingAlarm) {
-      stopWebAudioLoop();
-      return;
-    }
-    if (!isNativeAndroid()) {
-      if (!soundMuted) playBeepPattern();
-      else stopWebAudioLoop();
-    }
-    if (!soundMuted && navigator.vibrate) {
-      navigator.vibrate([400, 200, 400, 200, 600]);
-    }
-    return () => {
-      if (alarmIntervalRef.current) {
-        clearInterval(alarmIntervalRef.current);
-        alarmIntervalRef.current = null;
-      }
-    };
-  }, [ringingAlarm, soundMuted]);
-
-  useEffect(() => {
-    const checkRingingFromNative = async () => {
-      if (!isNativeAndroid()) return;
-      try {
-        const res = await NativeAlarm.getActiveAlarm();
-        if (res && res.checkedSubtasksTodoId) {
-          const subTodoId = String(res.checkedSubtasksTodoId);
-          const checkedSet = new Set(
-            String(res.checkedSubtasksTexts || '')
-              .split(';')
-              .map((s) => s.trim())
-              .filter(Boolean)
-          );
-          setState((prev) => ({
-            ...prev,
-            todos: (Array.isArray(prev.todos) ? prev.todos : []).map((td) => {
-              if (td.id !== subTodoId) return td;
-              const subs = Array.isArray(td.subtasks) ? td.subtasks : [];
-              return {
-                ...td,
-                subtasks: subs.map((s) =>
-                  checkedSet.has(String(s.text || '').trim()) ? { ...s, done: true } : s
-                )
-              };
-            })
-          }));
-        }
-        if (res && res.dismissedAlarmSig) {
-          const dSig = String(res.dismissedAlarmSig);
-          const dXp = Number(res.dismissedAlarmXp) || 50;
-          setDismissedAlarmKey(dSig);
-          setRingingAlarm(null);
-          if (dXp > 0) {
-            addXp(dXp, 'Despertar pontual');
-          }
-          return;
-        }
-        if (res && res.paidFinanceId) {
-          const paidFinId = String(res.paidFinanceId);
-          setState((prev) => {
-            const curFin = prev.finances || { totalBalance: 0, entries: [] };
-            return {
-              ...prev,
-              finances: {
-                ...curFin,
-                entries: (curFin.entries || []).map((en) =>
-                  en.id === paidFinId ? { ...en, paid: true, alarmEnabled: false } : en
-                )
-              }
-            };
-          });
-          setRingingAlarm(null);
-          return;
-        }
-        if (res && res.completedTodoId) {
-          const doneTodoId = String(res.completedTodoId);
-          setState((prev) => {
-            const list = Array.isArray(prev.todos) ? prev.todos : [];
-            const target = list.find((t) => t.id === doneTodoId);
-            if (!target || target.completed) {
-              return {
-                ...prev,
-                alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).map((al) =>
-                  al.linkedTodoId === doneTodoId ? { ...al, enabled: false } : al
-                )
-              };
-            }
-            const todayKey = getTodayKey();
-            const earned = target.xpAwarded ? 0 : 15;
-            let updatedTodos = list.map((t) =>
-              t.id === doneTodoId
-                ? {
-                    ...t,
-                    completed: true,
-                    completedDate: todayKey,
-                    alarmEnabled: false,
-                    xpAwarded: true
-                  }
-                : t
-            );
-            let updatedAlarms = (Array.isArray(prev.alarms) ? prev.alarms : []).map((al) =>
-              al.linkedTodoId === doneTodoId ? { ...al, enabled: false } : al
-            );
-            if (target.repeat && target.repeat !== 'none') {
-              const nextDue = getNextRecurringDateKey(target.dueDate || todayKey, target.repeat);
-              const alreadyExists = updatedTodos.some(
-                (item) => !item.completed && item.title === target.title && item.dueDate === nextDue
-              );
-              if (!alreadyExists && nextDue) {
-                const nextTodo = {
-                  ...target,
-                  id: 'todo_' + Date.now() + '_' + randSuffix(6),
-                  dueDate: nextDue,
-                  myDay: nextDue === todayKey,
-                  completed: false,
-                  completedDate: '',
-                  alarmEnabled: Boolean(target.alarmEnabled && target.dueTime),
-                  xpAwarded: false,
-                  subtasks: Array.isArray(target.subtasks)
-                    ? target.subtasks.map((s) => ({ ...s, done: false }))
-                    : [],
-                  createdAt: Date.now()
-                };
-                updatedTodos = [nextTodo, ...updatedTodos];
-                if (nextTodo.alarmEnabled && nextTodo.dueTime) {
-                  updatedAlarms = [
-                    ...updatedAlarms,
-                    buildLinkedAlarmForTodo({
-                      todoObj: nextTodo,
-                      existingAlarms: updatedAlarms,
-                      weekType: prev.currentRotationWeek
-                    })
-                  ];
-                }
-              }
-            }
-            return {
-              ...prev,
-              xp: (Number(prev.xp) || 0) + earned,
-              alarms: updatedAlarms,
-              todos: updatedTodos
-            };
-          });
-          setRingingAlarm(null);
-          return;
-        }
-        if (res && res.ringing) {
-          if (isNativeAndroid()) return;
-          const aid = res.alarmId || 'native';
-          const signature = `${aid}|${res.time || ''}|${res.title || ''}`;
-          if (signature === dismissedAlarmKeyRef.current) return;
-          if (aid.startsWith('al_todo_')) {
-            const linkedId = aid.replace(/^al_todo_/, '');
-            const alreadyDone = (Array.isArray(latestStateRef.current.todos) ? latestStateRef.current.todos : []).some(
-              (t) => t.id === linkedId && t.completed
-            );
-            if (alreadyDone) return;
-          }
-          if (aid.startsWith('al_fin_')) {
-            const finId = aid.replace(/^al_fin_/, '');
-            const alreadyPaid = (Array.isArray(latestStateRef.current.finances?.entries) ? latestStateRef.current.finances.entries : []).some(
-              (en) => en.id === finId && en.paid
-            );
-            if (alreadyPaid) return;
-          }
-          const matchedAlarmObj = (Array.isArray(latestStateRef.current.alarms) ? latestStateRef.current.alarms : []).find((a) => a.id === aid);
-          const resolvedTodoId = matchedAlarmObj?.linkedTodoId
-            || (aid.startsWith('alarm-todo-') ? aid.replace(/^alarm-todo-/, '') : null)
-            || (aid.startsWith('al_todo_') ? aid.replace(/^al_todo_/, '') : null);
-          const resolvedFinId = matchedAlarmObj?.linkedFinanceId
-            || (aid.startsWith('al_fin_') ? aid.replace(/^al_fin_/, '') : null);
-          const matchedTodoObj = resolvedTodoId
-            ? (Array.isArray(latestStateRef.current.todos) ? latestStateRef.current.todos : []).find((t) => t.id === resolvedTodoId)
-            : (Array.isArray(latestStateRef.current.todos)
-                ? latestStateRef.current.todos.find((t) => !t.completed && t.alarmEnabled && t.dueTime === (res.time || '') && String(res.title || '').startsWith(String(t.title || '')))
-                : null);
-          const finalTodoId = resolvedTodoId || matchedTodoObj?.id || null;
-          setSoundMuted(Boolean(res.muted));
-          setRingingAlarm({
-            id: aid,
-            linkedTodoId: finalTodoId,
-            linkedFinanceId: resolvedFinId,
-            isTaskAlarm: Boolean(finalTodoId),
-            isFinanceAlarm: Boolean(resolvedFinId),
-            financeCategory: resolvedFinId ? (res.priority || 'essencial') : null,
-            taskPriority: matchedTodoObj?.priority || res.priority || 'medium',
-            taskSubtasks: Array.isArray(matchedTodoObj?.subtasks) ? matchedTodoObj.subtasks : [],
-            label: matchedTodoObj?.title || String(res.title || '').split(' — Fazer:')[0],
-            time: res.time || '',
-            xpReward: finalTodoId ? 15 : 50
-          });
-        }
-      } catch (e) {}
-    };
-
-    checkRingingFromNative();
-    const onFocus = () => checkRingingFromNative();
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
-    return () => {
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
-    };
-  }, []);
+  
 
   useEffect(() => {
     const setupNativeNotifications = async () => {
@@ -2380,46 +1379,17 @@ export default function App() {
   }, []);
 
 
-  const lastSaveWarnAtRef = useRef(0);
-  // Áudios grandes ficam no IndexedDB: recoloca na memória os que estão como referência "idb:..."
-  useEffect(() => {
-    let alive = true;
-    loadAudioMap(state)
-      .then((map) => {
-        if (!alive || !map || Object.keys(map).length === 0) return;
-        setState((prev) => applyAudioMap(prev, map));
-      })
-      .catch((e) => console.error('Erro ao carregar áudios salvos:', e));
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    scheduleSave(
-      () => ({
-        [STORAGE_KEY]: serializeState(state),
-        apexpulse_theme_v24: themeMode,
-        apexpulse_auto_schedule_v24: JSON.stringify(autoSchedule),
-        apexpulse_night_mode_v1: String(nightMode)
-      }),
-      (result) => {
-        if (result.ok) return;
-        const now = Date.now();
-        if (now - lastSaveWarnAtRef.current < 60000) return;
-        lastSaveWarnAtRef.current = now;
-        triggerToast(
-          result.quota
-            ? 'Armazenamento cheio: seus dados NÃO foram salvos. Exporte um backup em Perfil.'
-            : 'Falha ao salvar seus dados. Exporte um backup em Perfil.'
-        );
-      }
-    );
-  }, [state, themeMode, autoSchedule, nightMode]);
+  usePersistence({ autoSchedule, nightMode, setState, state, themeMode, triggerToast });
 
-  const level = Math.floor(state.xp / 500) + 1;
-  const xpInCurrentLevel = state.xp % 500;
-  const levelProgress = Math.min(100, (xpInCurrentLevel / 500) * 100);
+  
+  
+  
+
+  const { level, xpInCurrentLevel, levelProgress } = useXpLevel({ state });
+
+  
+  
+  
 
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
@@ -2579,770 +1549,83 @@ export default function App() {
 
   const activeRoutine = state.routines.find((r) => r.id === state.selectedRoutineId) || null;
 
-  const [createExWarmup, setCreateExWarmup] = useState(1);
-  const [createExWorking, setCreateExWorking] = useState(1);
-  const [createExRir, setCreateExRir] = useState(0);
+  
+  
+  
 
-  const [editingSavedExId, setEditingSavedExId] = useState(null);
-  const [editSavedName, setEditSavedName] = useState('');
-  const [editSavedMuscle, setEditSavedMuscle] = useState('');
-  const [editSavedWeight, setEditSavedWeight] = useState(20);
-  const [editSavedReps, setEditSavedReps] = useState(10);
-  const [editSavedWarmup, setEditSavedWarmup] = useState(1);
-  const [editSavedWorking, setEditSavedWorking] = useState(1);
-  const [editSavedRir, setEditSavedRir] = useState(0);
+  
+  
+  
+  
+  
+  
+  
+  
 
-  const createSavedExercise = () => {
-    if (!createExName.trim()) return;
-    const w = Number(createExWeight) || 20;
-    const r = Number(createExReps) || 10;
-    const aq = Math.max(0, Math.min(6, Number(createExWarmup) || 0));
-    const sv = Math.max(1, Math.min(10, Number(createExWorking) || 1));
-    const rir = Math.max(0, Math.min(5, Number(createExRir) || 0));
-    const newEx = {
-      id: 'uex-' + Date.now() + '-' + randSuffix(6),
-      name: createExName.trim(),
-      muscle: createExMuscle.trim() || 'Geral',
-      defaultWeight: w,
-      defaultReps: r,
-      defaultWarmupSets: aq,
-      defaultWorkingSets: sv,
-      defaultRir: rir
-    };
-    setState((prev) => ({ ...prev, userExercises: [...prev.userExercises, newEx] }));
-    setSelectedUserExerciseIds((prev) => [...prev, newEx.id]);
-    setNewRoutineVisibleBankIds((prev) => (prev.includes(newEx.id) ? prev : [...prev, newEx.id]));
-    setCreateExName('');
-    setCreateExMuscle('');
-    setCreateExMuscleCustomMode(false);
-  };
+  const { editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode, editTplCustomMuscleIds, setEditTplCustomMuscleIds, showNewRoutineModal, setShowNewRoutineModal, editingRoutineTemplateId, editTemplateName, setEditTemplateName, editTemplateFocus, setEditTemplateFocus, editTemplateExercises, editTplNewExName, setEditTplNewExName, editTplNewExMuscle, setEditTplNewExMuscle, editTplNewExWeight, setEditTplNewExWeight, editTplNewExReps, setEditTplNewExReps, newRoutineName, setNewRoutineName, newRoutineFocus, setNewRoutineFocus, newRoutineCategory, setNewRoutineCategory, selectedUserExerciseIds, setSelectedUserExerciseIds, newRoutineVisibleBankIds, setNewRoutineVisibleBankIds, createExName, setCreateExName, createExMuscle, setCreateExMuscle, createExMuscleCustomMode, setCreateExMuscleCustomMode, createExWeight, setCreateExWeight, createExReps, setCreateExReps, showExercisePicker, setShowExercisePicker, showExerciseManagerModal, setShowExerciseManagerModal, customExName, setCustomExName, customExMuscle, setCustomExMuscle, customExMuscleCustomMode, setCustomExMuscleCustomMode, getAvailableMuscleGroups, customExWeight, setCustomExWeight, customExReps, setCustomExReps, createExWarmup, setCreateExWarmup, createExWorking, setCreateExWorking, createExRir, setCreateExRir, editingSavedExId, editSavedName, setEditSavedName, editSavedMuscle, setEditSavedMuscle, editSavedWeight, setEditSavedWeight, editSavedReps, setEditSavedReps, editSavedWarmup, setEditSavedWarmup, editSavedWorking, setEditSavedWorking, editSavedRir, setEditSavedRir, createSavedExercise, beginEditSavedExercise, cancelEditSavedExercise, saveEditedSavedExercise, deleteSavedExercise, addSavedExerciseToActiveRoutine, addCustomExerciseToActiveRoutine, createCompleteWorkoutRoutine, deleteRoutine, openEditRoutineTemplate, closeEditRoutineTemplate, moveEditTemplateExercise, removeEditTemplateExercise, updateEditTemplateExerciseField, updateEditTemplateSetField, addEditTemplateSet, removeEditTemplateSet, addSavedExerciseToEditTemplate, addCustomExerciseToEditTemplate, saveEditedRoutineTemplate } = useWorkoutTemplates({ activeRoutine, setState, state, triggerToast });
 
-  const beginEditSavedExercise = (ex) => {
-    if (!ex) return;
-    setEditingSavedExId(ex.id);
-    setEditSavedName(ex.name || '');
-    setEditSavedMuscle(ex.muscle || 'Geral');
-    setEditSavedWeight(Number(ex.defaultWeight) || 20);
-    setEditSavedReps(Number(ex.defaultReps) || 10);
-    setEditSavedWarmup(ex.defaultWarmupSets !== undefined ? Number(ex.defaultWarmupSets) : 1);
-    setEditSavedWorking(ex.defaultWorkingSets !== undefined ? Number(ex.defaultWorkingSets) : 1);
-    setEditSavedRir(ex.defaultRir !== undefined ? Number(ex.defaultRir) : 0);
-  };
 
-  const cancelEditSavedExercise = () => {
-    setEditingSavedExId(null);
-  };
+  
 
-  const saveEditedSavedExercise = (exId) => {
-    const cleanName = String(editSavedName || '').trim();
-    if (!cleanName) {
-      triggerToast('Informe o nome do exercício');
-      return;
-    }
-    const cleanMuscle = String(editSavedMuscle || '').trim() || 'Geral';
-    const w = Number(editSavedWeight) || 20;
-    const r = Number(editSavedReps) || 10;
-    const aq = Math.max(0, Math.min(6, Number(editSavedWarmup) || 0));
-    const sv = Math.max(1, Math.min(10, Number(editSavedWorking) || 1));
-    const rir = Math.max(0, Math.min(5, Number(editSavedRir) || 0));
+  
 
-    setState((prev) => ({
-      ...prev,
-      userExercises: prev.userExercises.map((u) =>
-        u.id === exId
-          ? {
-              ...u,
-              name: cleanName,
-              muscle: cleanMuscle,
-              defaultWeight: w,
-              defaultReps: r,
-              defaultWarmupSets: aq,
-              defaultWorkingSets: sv,
-              defaultRir: rir
-            }
-          : u
-      )
-    }));
-    setEditingSavedExId(null);
-  };
+  
 
-  const deleteSavedExercise = (exId) => {
-    setState((prev) => ({
-      ...prev,
-      userExercises: prev.userExercises.filter((e) => e.id !== exId)
-    }));
-    setSelectedUserExerciseIds((prev) => prev.filter((id) => id !== exId));
-    triggerToast('Exercício excluído do banco');
-  };
+  
 
-  const updateActiveRoutineExercises = (updater) => {
-    if (!activeRoutine) return;
-    setState((prev) => ({
-      ...prev,
-      routines: prev.routines.map((r) =>
-        r.id === activeRoutine.id ? { ...r, exercises: updater(r.exercises) } : r
-      )
-    }));
-  };
+  
 
   const handleRirDraftChange = (setId, rawInput) => {
     const cleaned = rawInput.replace(/[^0-9]/g, '').slice(0, 1);
     setRirDrafts((prev) => ({ ...prev, [setId]: cleaned }));
   };
 
-  const addSavedExerciseToActiveRoutine = (savedEx) => {
-    const w = Number(savedEx.defaultWeight) || 20;
-    const r = Number(savedEx.defaultReps) || 10;
-    const aq = savedEx.defaultWarmupSets !== undefined ? Number(savedEx.defaultWarmupSets) : 1;
-    const sv = savedEx.defaultWorkingSets !== undefined ? Number(savedEx.defaultWorkingSets) : 1;
-    const rir = savedEx.defaultRir !== undefined ? Number(savedEx.defaultRir) : 0;
-    const customSets = buildDefaultSetsFromConfig(w, r, aq, sv, rir);
-    updateActiveRoutineExercises((exercises) => [
-      ...exercises,
-      createExerciseItem(savedEx.name, savedEx.muscle, w, r, customSets)
-    ]);
-  };
+  
 
-  const addCustomExerciseToActiveRoutine = () => {
-    if (!customExName.trim()) return;
-    const nameTrim = customExName.trim();
-    const muscleTrim = customExMuscle.trim() || 'Geral';
-    const w = Number(customExWeight) || 20;
-    const r = Number(customExReps) || 10;
+  
 
-    setState((prev) => {
-      const alreadyExists = prev.userExercises.some(
-        (u) => u.name.toLowerCase() === nameTrim.toLowerCase()
-      );
-      const nextUserExercises = alreadyExists
-        ? prev.userExercises
-        : [
-            ...prev.userExercises,
-            {
-              id: 'uex-' + Date.now() + '-' + randSuffix(6),
-              name: nameTrim,
-              muscle: muscleTrim,
-              defaultWeight: w,
-              defaultReps: r
-            }
-          ];
+  
 
-      return {
-        ...prev,
-        userExercises: nextUserExercises,
-        routines: prev.routines.map((rt) =>
-          rt.id === activeRoutine?.id
-            ? {
-                ...rt,
-                exercises: [...rt.exercises, createExerciseItem(nameTrim, muscleTrim, w, r)]
-              }
-            : rt
-        )
-      };
-    });
+  
 
-    setCustomExName('');
-    setCustomExMuscle('');
-    setCustomExMuscleCustomMode(false);
-    setShowExercisePicker(false);
-  };
+  
 
-  const createCompleteWorkoutRoutine = () => {
-    if (!newRoutineName.trim()) return;
-    const chosenExercises = state.userExercises
-      .filter((item) => selectedUserExerciseIds.includes(item.id))
-      .map((item) =>
-        createExerciseItem(
-          item.name,
-          item.muscle,
-          item.defaultWeight || 20,
-          item.defaultReps || 10
-        )
-      );
+  
 
-    const routine = {
-      id: 'routine-' + Date.now(),
-      name: newRoutineName.trim(),
-      focus: newRoutineFocus.trim() || 'Treino Completo',
-      category: normalizeWorkoutRoutineCategory(newRoutineCategory),
-      exercises: chosenExercises
-    };
+  
 
-    setState((prev) => ({
-      ...prev,
-      routines: [...prev.routines, routine],
-      selectedRoutineId: routine.id
-    }));
-    setNewRoutineName('');
-    setNewRoutineFocus('');
-    setNewRoutineCategory('gym');
-    setSelectedUserExerciseIds([]);
-    setNewRoutineVisibleBankIds([]);
-    setShowNewRoutineModal(false);
-  };
+  
 
-  const deleteRoutine = (routineId) => {
-    setState((prev) => {
-      const remaining = prev.routines.filter((r) => r.id !== routineId);
-      const nextSelected =
-        prev.selectedRoutineId === routineId ? remaining[0]?.id || null : prev.selectedRoutineId;
-      return { ...prev, routines: remaining, selectedRoutineId: nextSelected };
-    });
-    triggerToast('Treino removido');
-  };
+  
 
-  const openEditRoutineTemplate = (routine) => {
-    if (!routine) return;
-    setEditingRoutineTemplateId(routine.id);
-    setEditTemplateName(routine.name || '');
-    setEditTemplateFocus(routine.focus || '');
-    setEditTemplateExercises(
-      (Array.isArray(routine.exercises) ? routine.exercises : []).map((ex) => ({
-        ...ex,
-        sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({ ...s }))
-      }))
-    );
-    setEditTplNewExName('');
-    setEditTplNewExMuscle('');
-    setEditTplNewExMuscleCustomMode(false);
-    setEditTplCustomMuscleIds({});
-    setEditTplNewExWeight('20');
-    setEditTplNewExReps('10');
-  };
+  
 
-  const closeEditRoutineTemplate = () => {
-    setEditingRoutineTemplateId(null);
-    setEditTemplateName('');
-    setEditTemplateFocus('');
-    setEditTemplateExercises([]);
-  };
+  
 
-  const moveEditTemplateExercise = (index, direction) => {
-    setEditTemplateExercises((prev) => {
-      const targetIdx = index + direction;
-      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
-      const copy = [...prev];
-      const [moved] = copy.splice(index, 1);
-      copy.splice(targetIdx, 0, moved);
-      return copy;
-    });
-  };
+  
 
-  const removeEditTemplateExercise = (exId) => {
-    setEditTemplateExercises((prev) => prev.filter((ex) => ex.id !== exId));
-  };
+  
 
-  const updateEditTemplateExerciseField = (exId, field, val) => {
-    setEditTemplateExercises((prev) =>
-      prev.map((ex) => (ex.id === exId ? { ...ex, [field]: val } : ex))
-    );
-  };
+  
 
-  const updateEditTemplateSetField = (exId, setId, field, val) => {
-    setEditTemplateExercises((prev) =>
-      prev.map((ex) => {
-        if (ex.id !== exId) return ex;
-        return {
-          ...ex,
-          sets: ex.sets.map((s) =>
-            s.id === setId ? { ...s, [field]: field === 'type' ? val : Number(val) || 0 } : s
-          )
-        };
-      })
-    );
-  };
+  
 
-  const addEditTemplateSet = (exId, type = 'SV') => {
-    setEditTemplateExercises((prev) =>
-      prev.map((ex) => {
-        if (ex.id !== exId) return ex;
-        const last = ex.sets[ex.sets.length - 1];
-        return {
-          ...ex,
-          sets: [
-            ...ex.sets,
-            {
-              id: 's-' + Date.now() + '-' + randSuffix(6),
-              type,
-              weight: last ? last.weight : 20,
-              reps: last ? last.reps : 10,
-              rir: type === 'AQ' ? 3 : 0,
-              done: false
-            }
-          ]
-        };
-      })
-    );
-  };
+  
 
-  const removeEditTemplateSet = (exId, setId) => {
-    setEditTemplateExercises((prev) =>
-      prev.map((ex) => {
-        if (ex.id !== exId || ex.sets.length <= 1) return ex;
-        return { ...ex, sets: ex.sets.filter((s) => s.id !== setId) };
-      })
-    );
-  };
+  
 
-  const addSavedExerciseToEditTemplate = (savedEx) => {
-    if (!savedEx) return;
-    setEditTemplateExercises((prev) => [
-      ...prev,
-      createExerciseItem(
-        savedEx.name,
-        savedEx.muscle,
-        savedEx.defaultWeight || 20,
-        savedEx.defaultReps || 10
-      )
-    ]);
-  };
+  
 
-  const addCustomExerciseToEditTemplate = () => {
-    const cleanName = (editTplNewExName || '').trim();
-    if (!cleanName) {
-      triggerToast('Informe o nome do exercício');
-      return;
-    }
-    const cleanMuscle = (editTplNewExMuscle || '').trim() || 'Geral';
-    const w = Number(editTplNewExWeight) || 20;
-    const r = Number(editTplNewExReps) || 10;
+  
 
-    setState((prev) => {
-      const list = Array.isArray(prev.userExercises) ? prev.userExercises : [];
-      const exists = list.some(
-        (u) => u && String(u.name || '').toLowerCase() === cleanName.toLowerCase()
-      );
-      if (exists) return prev;
-      return {
-        ...prev,
-        userExercises: [
-          ...list,
-          {
-            id: 'uex-' + Date.now() + '-' + randSuffix(6),
-            name: cleanName,
-            muscle: cleanMuscle,
-            defaultWeight: w,
-            defaultReps: r
-          }
-        ]
-      };
-    });
+  
 
-    setEditTemplateExercises((prev) => [
-      ...prev,
-      createExerciseItem(cleanName, cleanMuscle, w, r)
-    ]);
-    setEditTplNewExName('');
-    setEditTplNewExMuscle('');
-    setEditTplNewExMuscleCustomMode(false);
-    setEditTplNewExMuscle('');
-  };
+  const { getOrUnlockFxAudioCtx, playWorkoutSoundFx } = useFxAudio();
 
-  const saveEditedRoutineTemplate = () => {
-    if (!editingRoutineTemplateId) return;
-    const cleanName = (editTemplateName || '').trim();
-    if (!cleanName) {
-      triggerToast('Informe o nome da ficha');
-      return;
-    }
-    const cleanFocus = (editTemplateFocus || '').trim() || 'Treino Completo';
-    const sanitizedExercises = (Array.isArray(editTemplateExercises) ? editTemplateExercises : []).map((ex) => ({
-      id: ex.id || ('ex-' + Date.now() + '-' + randSuffix(6)),
-      name: (ex.name || '').trim() || 'Exercício',
-      muscle: (ex.muscle || '').trim() || 'Geral',
-      sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
-        id: s.id || ('s-' + Date.now() + '-' + randSuffix(6)),
-        type: s.type === 'AQ' ? 'AQ' : 'SV',
-        weight: Number(s.weight) || 0,
-        reps: Number(s.reps) || 0,
-        rir: clampRirValue(s.rir),
-        done: Boolean(s.done)
-      }))
-    }));
+  const { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession } = useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast });
 
-    setState((prev) => ({
-      ...prev,
-      routines: (Array.isArray(prev.routines) ? prev.routines : []).map((r) =>
-        r && r.id === editingRoutineTemplateId
-          ? {
-              ...r,
-              name: cleanName,
-              focus: cleanFocus,
-              exercises: sanitizedExercises
-            }
-          : r
-      )
-    }));
-
-    closeEditRoutineTemplate();
-  };
-
-  const globalSearchItems = React.useMemo(() => {
-    const items = [];
-    const seenIds = new Set();
-    const pushUnique = (entry) => {
-      if (!entry || !entry.id || seenIds.has(entry.id)) return;
-      seenIds.add(entry.id);
-      items.push(entry);
-    };
-
-    // 1. Fichas de treino completas (inclui exercícios internos na busca sem poluir com itens avulsos)
-    const routinesList = Array.isArray(state.routines) ? state.routines : [];
-    routinesList.forEach((rt, idx) => {
-      if (!rt) return;
-      const rtName = String(rt.name || 'Ficha de treino').trim();
-      const rtFocus = String(rt.focus || '').trim();
-      const rtExs = Array.isArray(rt.exercises) ? rt.exercises : [];
-      const exNames = rtExs.map((ex) => String(ex?.name || '').trim()).filter(Boolean);
-      const exMuscles = rtExs.map((ex) => String(ex?.muscle || '').trim()).filter(Boolean);
-      const previewExs = exNames.slice(0, 3).join(', ');
-      const extraCount = exNames.length > 3 ? ` +${exNames.length - 3}` : '';
-      const metaParts = [
-        rtFocus || 'Ficha completa',
-        `${rtExs.length} exercício(s)`,
-        previewExs ? `${previewExs}${extraCount}` : ''
-      ].filter(Boolean);
-      pushUnique({
-        id: 'gs-routine-' + (rt.id || idx),
-        category: 'exercises',
-        categoryLabel: 'Treino',
-        title: rtName,
-        subtitle: metaParts.join(' • '),
-        searchBlob: normalizeSearchText(
-          `${rtName} ${rtFocus} ${exNames.join(' ')} ${exMuscles.join(' ')} ficha treino exercicio`
-        ),
-        targetTab: 'workout',
-        targetWorkoutSubTab: 'workout',
-        routineId: rt.id || null,
-        routineObj: rt
-      });
-    });
-
-    // 2. Notas
-    const notesList = Array.isArray(state.notes) ? state.notes : [];
-    notesList.forEach((n, idx) => {
-      if (!n) return;
-      const title = String(n.title || 'Nota sem título').trim();
-      const content = String(n.content || '').trim();
-      const area = String(n.area || '').trim();
-      pushUnique({
-        id: 'gs-note-' + (n.id || idx),
-        category: 'notes',
-        categoryLabel: 'Nota',
-        title,
-        subtitle: content ? `${area ? `[${area}] ` : ''}${content}` : (area ? `Área: ${area}` : 'Nota salva'),
-        searchBlob: normalizeSearchText(`${title} ${content} ${area} nota`),
-        targetTab: 'today',
-        targetTodaySubTab: 'tasks',
-        targetTasksSectionMode: 'notes',
-        scrollTarget: n.id ? 'item-note-' + n.id : 'TOP',
-        editNoteObj: n
-      });
-    });
-
-    // 3. Despesas / Lançamentos financeiros
-    const finEntries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
-    finEntries.forEach((fe, idx) => {
-      if (!fe) return;
-      const title = String(fe.title || (fe.kind === 'income' ? 'Entrada' : 'Despesa')).trim();
-      const amt = Number(fe.amount) || 0;
-      const amtFmt = `R$ ${amt.toFixed(2).replace('.', ',')}`;
-      const kindLabel = fe.kind === 'income' ? 'Entrada' : 'Despesa';
-      const linkedFinAlarm = fe.id && Array.isArray(state.alarms)
-        ? state.alarms.find((al) => al && al.linkedFinanceId === fe.id)
-        : null;
-      const finTime = linkedFinAlarm && linkedFinAlarm.time ? String(linkedFinAlarm.time).trim() : '';
-      const extraMeta = [fe.expenseType, fe.dueDate, fe.dateKey, finTime].filter(Boolean).join(' • ');
-      pushUnique({
-        id: 'gs-fin-' + (fe.id || idx),
-        category: 'expenses',
-        categoryLabel: kindLabel,
-        title: `${title} • ${amtFmt}`,
-        subtitle: extraMeta ? `${kindLabel} • ${extraMeta}` : `${kindLabel} financeira`,
-        searchBlob: normalizeSearchText(`${title} ${amt} ${amtFmt} ${kindLabel} ${fe.expenseType || ''} ${fe.dueDate || ''} ${fe.dateKey || ''} despesa financa`),
-        targetTab: 'today',
-        targetTodaySubTab: 'finance',
-        financeMonthKey: fe.monthKey || (fe.date ? String(fe.date).slice(0, 7) : ''),
-        scrollTarget: fe.id ? 'item-fin-' + fe.id : 'TOP'
-      });
-    });
-
-    const alarmsList = Array.isArray(state.alarms) ? state.alarms : [];
-
-    // 4. Tarefas
-    const priorityMap = {
-      high: 'Alta',
-      alta: 'Alta',
-      medium: 'Média',
-      media: 'Média',
-      média: 'Média',
-      low: 'Baixa',
-      baixa: 'Baixa'
-    };
-    const todosList = Array.isArray(state.todos) ? state.todos : [];
-    todosList.forEach((td, idx) => {
-      if (!td) return;
-      const title = String(td.title || 'Tarefa').trim();
-      const statusTxt = td.done ? 'Concluída' : 'Pendente';
-      const rawPrio = String(td.priority || '').trim();
-      const prioLabel = priorityMap[rawPrio.toLowerCase()] || rawPrio;
-      const linkedAlarm = td.id ? alarmsList.find((al) => al && al.linkedTodoId === td.id) : null;
-      const reminderTime = linkedAlarm && linkedAlarm.time ? String(linkedAlarm.time).trim() : String(td.reminderTime || '').trim();
-      const meta = [statusTxt, td.area, prioLabel, td.dueDate, reminderTime].filter(Boolean).join(' • ');
-      pushUnique({
-        id: 'gs-todo-' + (td.id || idx),
-        category: 'tasks',
-        categoryLabel: 'Tarefa',
-        title,
-        subtitle: meta || 'Tarefa',
-        searchBlob: normalizeSearchText(`${title} ${statusTxt} ${td.area || ''} ${prioLabel} ${rawPrio} ${td.dueDate || ''} ${reminderTime} tarefa lembrete`),
-        targetTab: 'today',
-        targetTodaySubTab: 'tasks',
-        targetTasksSectionMode: 'tasks',
-        scrollTarget: td.id ? 'item-todo-' + td.id : 'TOP',
-        editTodoObj: td
-      });
-    });
-
-    // 5. Alimentos / Refeições
-    const calLogs = Array.isArray(state.calorieLogs) ? state.calorieLogs : [];
-    calLogs.forEach((cl, idx) => {
-      if (!cl) return;
-      const name = String(cl.name || 'Alimento').trim();
-      const kcal = Number(cl.kcal) || 0;
-      const timeStr = cl.time ? ` às ${cl.time}` : '';
-      pushUnique({
-        id: 'gs-food-' + (cl.id || idx),
-        category: 'foods',
-        categoryLabel: 'Alimento',
-        title: `${name} • ${kcal} kcal`,
-        subtitle: `Registro alimentar${timeStr}`,
-        searchBlob: normalizeSearchText(`${name} ${kcal} kcal ${cl.time || ''} alimento refeicao nutricao`),
-        targetTab: 'nutrition',
-        targetNutritionSubTab: 'calories'
-      });
-    });
-
-    // 6. Gravações
-    const recList = Array.isArray(state.recordings) ? state.recordings : [];
-    recList.forEach((rec, idx) => {
-      if (!rec) return;
-      const title = String(rec.title || 'Gravação de voz').trim();
-      const dur = Number(rec.durationSec) || 0;
-      const meta = [rec.area, dur > 0 ? `${dur}s` : ''].filter(Boolean).join(' • ');
-      pushUnique({
-        id: 'gs-rec-' + (rec.id || idx),
-        category: 'recordings',
-        categoryLabel: 'Gravação',
-        title,
-        subtitle: meta ? `Gravação de áudio • ${meta}` : 'Gravação de áudio',
-        searchBlob: normalizeSearchText(`${title} ${rec.area || ''} ${dur}s gravacao audio voz`),
-        targetTab: 'today',
-        targetTodaySubTab: 'tasks',
-        targetTasksSectionMode: 'audio',
-        scrollTarget: rec.id ? 'item-rec-' + rec.id : 'TOP'
-      });
-    });
-
-    // 7. Alarmes (apenas alarmes próprios, ignorando lembretes vinculados a tarefas/finanças)
-    alarmsList.forEach((al, idx) => {
-      if (!al || al.linkedTodoId || al.linkedFinanceId) return;
-      const label = String(al.label || 'Alarme').trim();
-      const timeTxt = String(al.time || '').trim();
-      const statusTxt = al.enabled ? 'Ativo' : 'Desativado';
-      const rotativeTxt = al.rotative ? 'Semana A/B' : 'Semanal';
-      const title = timeTxt ? `${label} • ${timeTxt}` : label;
-      const subtitle = `Alarme • ${statusTxt} • ${rotativeTxt}`;
-      pushUnique({
-        id: 'gs-alarm-' + (al.id || al.notiId || idx),
-        category: 'alarms',
-        categoryLabel: 'Alarme',
-        title,
-        subtitle,
-        searchBlob: normalizeSearchText(`${label} ${timeTxt} ${statusTxt} ${rotativeTxt} alarme despertar hora`),
-        targetTab: 'alarms',
-        scrollTarget: al.id ? 'item-alarm-' + al.id : 'TOP'
-      });
-    });
-
-    // 8. Diário pessoal
-    const diaryList = Array.isArray(state.diaryEntries) ? state.diaryEntries : [];
-    diaryList.forEach((de, idx) => {
-      if (!de) return;
-      const title = String(de.title || 'Registro do diário').trim();
-      const dateLbl = formatShortDatePt(de.dateKey || '');
-      const excerpt = String(de.text || '').trim().slice(0, 55);
-      const subtitle = [dateLbl, de.isMilestone ? 'Importante' : '', excerpt].filter(Boolean).join(' • ');
-      pushUnique({
-        id: 'gs-diary-' + (de.id || idx),
-        category: 'diary',
-        categoryLabel: 'Diário',
-        title,
-        subtitle: subtitle || 'Registro no diário pessoal',
-        searchBlob: normalizeSearchText(`${title} ${de.text || ''} ${dateLbl} ${de.mood || ''} diario marco importante`),
-        targetTab: 'today',
-        targetTodaySubTab: 'tasks',
-        targetTasksSectionMode: 'notes',
-        openDiary: true,
-        scrollTarget: de.id ? 'item-diary-' + de.id : 'section-diary',
-        scrollFallback: 'section-diary'
-      });
-    });
-
-    // 9. Sono
-    const sleepLogsList = Array.isArray(state.sleepTracker?.logs) ? state.sleepTracker.logs : [];
-    const sleepQMap = { excelente: 'Excelente', boa: 'Boa', regular: 'Regular', ruim: 'Baixa' };
-    sleepLogsList.forEach((sl, idx) => {
-      if (!sl) return;
-      const dateLbl = formatShortDatePt(sl.dateKey || '');
-      const durLbl = formatSleepMinutes(sl.durationMinutes || 0);
-      const qLbl = sleepQMap[sl.quality] || 'Boa';
-      const title = `Sono ${dateLbl} • ${durLbl}`;
-      const subtitle = `${sl.bedTime || '23:00'} → ${sl.wakeTime || '07:00'} • Qualidade: ${qLbl}`;
-      pushUnique({
-        id: 'gs-sleep-' + (sl.id || sl.dateKey || idx),
-        category: 'sleep',
-        categoryLabel: 'Sono',
-        title,
-        subtitle,
-        searchBlob: normalizeSearchText(`${dateLbl} ${durLbl} ${qLbl} ${sl.bedTime || ''} ${sl.wakeTime || ''} sono dormir noite`),
-        targetTab: 'today',
-        targetTodaySubTab: 'rest',
-        openSleepDateKey: sl.dateKey || '',
-        scrollTarget: 'section-sleep'
-      });
-    });
-
-    return items;
-  }, [
-    state.routines,
-    state.notes,
-    state.finances,
-    state.todos,
-    state.calorieLogs,
-    state.recordings,
-    state.alarms,
-    state.diaryEntries,
-    state.sleepTracker
-  ]);
-
-  const filteredGlobalSearch = React.useMemo(() => {
-    const q = normalizeSearchText(globalSearchQuery);
-    const base = globalSearchCategory === 'all'
-      ? globalSearchItems
-      : globalSearchItems.filter((it) => it.category === globalSearchCategory);
-
-    if (!q) {
-      return base.slice(0, 24);
-    }
-
-    const terms = q.split(/\s+/).filter(Boolean);
-    const scored = [];
-    for (let i = 0; i < base.length; i++) {
-      const it = base[i];
-      const titleNorm = normalizeSearchText(it.title);
-      const blob = it.searchBlob || titleNorm;
-      const matchesAll = terms.every((t) => blob.includes(t));
-      if (!matchesAll) continue;
-      let score = 1;
-      if (titleNorm.startsWith(q)) score = 4;
-      else if (titleNorm.includes(q)) score = 3;
-      else if (blob.includes(q)) score = 2;
-      scored.push({ it, score, idx: i });
-    }
-
-    scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
-    return scored.slice(0, 40).map((s) => s.it);
-  }, [globalSearchItems, globalSearchQuery, globalSearchCategory]);
-
-  const handleOpenGlobalSearchResult = (item) => {
-    if (!item) return;
-    if (item.targetTab) {
-      setActiveTab(item.targetTab);
-    }
-    if (item.targetWorkoutSubTab) {
-      setWorkoutSubTab(item.targetWorkoutSubTab);
-    }
-    if (item.routineId) {
-      setState((prev) => ({ ...prev, selectedRoutineId: item.routineId }));
-    }
-    if (item.targetNutritionSubTab) {
-      setNutritionSubTab(item.targetNutritionSubTab);
-    }
-    if (item.targetTodaySubTab && typeof setTodaySubTab === 'function') {
-      try {
-        setTodaySubTab(item.targetTodaySubTab);
-      } catch (e) {
-        // ignore if subtab setter differs
-      }
-    }
-    if (item.editNoteObj && typeof startEditingNote === 'function') {
-      try {
-        startEditingNote(item.editNoteObj);
-      } catch (e) {
-        // ignore
-      }
-    }
-    if (item.targetTasksSectionMode) {
-      setTasksSectionMode(item.targetTasksSectionMode);
-    }
-    if (item.financeMonthKey) {
-      setFinanceMonthFilter(item.financeMonthKey);
-    }
-    if (item.openDiary) {
-      setDiarySubTab('today');
-      setShowDiaryPanel(true);
-    }
-    if (item.openSleepDateKey) {
-      setShowSleepPanel(true);
-      handleOpenSleepDayInCalendar(item.openSleepDateKey);
-    }
-    if (item.editTodoObj && typeof startEditingTodo === 'function') {
-      try {
-        startEditingTodo(item.editTodoObj);
-      } catch (e) {
-        // ignore
-      }
-    }
-    setSelfCareModuleOpen(false);
-    setStepsModuleOpen(false);
-    setGlobalSearchQuery('');
-    setGlobalSearchOpen(false);
-    setPendingScrollTarget({
-      target: item.scrollTarget || 'TOP',
-      fallback: item.scrollFallback || '',
-      ts: Date.now()
-    });
-  };
-
-  const handleStartRoutineFromSearch = (e, routine) => {
-    if (e && typeof e.stopPropagation === 'function') {
-      e.stopPropagation();
-    }
-    if (!routine) return;
-    setActiveTab('workout');
-    setWorkoutSubTab('workout');
-    setState((prev) => ({ ...prev, selectedRoutineId: routine.id }));
-    setGlobalSearchQuery('');
-    setGlobalSearchOpen(false);
-    if (typeof startActiveWorkoutSession === 'function') {
-      startActiveWorkoutSession(routine);
-    }
-  };
-
-  const handleEditRoutineFromSearch = (e, routine) => {
-    if (e && typeof e.stopPropagation === 'function') {
-      e.stopPropagation();
-    }
-    if (!routine) return;
-    setActiveTab('workout');
-    setWorkoutSubTab('workout');
-    setState((prev) => ({ ...prev, selectedRoutineId: routine.id }));
-    setGlobalSearchOpen(false);
-    if (typeof openEditRoutineTemplate === 'function') {
-      openEditRoutineTemplate(routine);
-    }
-  };
+  const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
+  const { notificationsCenterOpen, setNotificationsCenterOpen, notificationsFilter, setNotificationsFilter, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab });
 
   const backStateRef = React.useRef({
     globalSearchOpen: false,
@@ -3506,9 +1789,9 @@ export default function App() {
     };
   }, []);
 
-  const { getOrUnlockFxAudioCtx, playWorkoutSoundFx } = useFxAudio();
+  
 
-  const { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession } = useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast });
+  
 
   const {
     birthDateTextDraft,
@@ -3580,19 +1863,9 @@ export default function App() {
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
 
 
-  const handleAvatarUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    compressImageToDataUrl(file, 320, 0.85)
-      .then((dataUrl) => {
-        setState((prev) => ({
-          ...prev,
-          profile: { ...prev.profile, avatarUrl: dataUrl }
-        }));
-        triggerToast('Foto de perfil salva');
-      })
-      .catch(() => triggerToast('Não foi possível ler a imagem'));
-  };
+  const { showAvatarViewer, setShowAvatarViewer, handleSaveAvatarPhoto, handleAvatarUpload } = useProfilePhoto({ setState, state, triggerToast });
+
+  
 
   const stepsPercent = Math.min(100, Math.round((state.steps / state.stepsGoal) * 100));
   const totalSets = activeRoutine
