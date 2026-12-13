@@ -475,7 +475,7 @@ export default function App() {
   const [workoutSharePreviewLog, setWorkoutSharePreviewLog] = useState(null);
   const [workoutShareAnimTick, setWorkoutShareAnimTick] = useState(0);
   const [sharingAnimatedVideo, setSharingAnimatedVideo] = useState(false);
-  const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'finance'
+  const [todaySubTab, setTodaySubTab] = useState('overview'); // 'overview' | 'tasks' | 'finance' | 'rest'
   const [financePrivacy, setFinancePrivacy] = useState(false);
   const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
   const [todoTitle, setTodoTitle] = useState('');
@@ -5211,7 +5211,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
         break;
       case 'sleep':
         setActiveTab('today');
-        setTodaySubTab('overview');
+        setTodaySubTab('rest');
         setShowSleepPanel(true);
         scrollTarget = 'section-sleep';
         break;
@@ -5255,7 +5255,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
         break;
       case 'ambient':
         setActiveTab('today');
-        setTodaySubTab('overview');
+        setTodaySubTab('rest');
         setShowAmbientPanel(true);
         scrollTarget = 'section-ambient';
         break;
@@ -8131,7 +8131,7 @@ const TIMER_DONE_NOTIF_ID = 9203;
         subtitle,
         searchBlob: normalizeSearchText(`${dateLbl} ${durLbl} ${qLbl} ${sl.bedTime || ''} ${sl.wakeTime || ''} sono dormir noite`),
         targetTab: 'today',
-        targetTodaySubTab: 'overview',
+        targetTodaySubTab: 'rest',
         openSleepDateKey: sl.dateKey || '',
         scrollTarget: 'section-sleep'
       });
