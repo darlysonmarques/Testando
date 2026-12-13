@@ -325,6 +325,11 @@ export default function NutritionTab({ ctx }) {
               </div>
             </section>
 
+
+
+            {nutritionSubTab === 'calories' ? (
+              <div className="space-y-5">
+
             {/* Jejum Intermitente (16:8 ou Personalizado) - recolhível */}
             {(() => {
               const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
@@ -1170,8 +1175,6 @@ export default function NutritionTab({ ctx }) {
               )}
             </section>
 
-            {nutritionSubTab === 'calories' ? (
-              <div className="space-y-5">
 <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
