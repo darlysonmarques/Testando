@@ -22,6 +22,10 @@ import { GamesErrorBoundary, GamesHubModal } from './games/GamesHub.jsx';
 import ProfileTab from './tabs/ProfileTab.jsx';
 import { useFinance } from './hooks/useFinance.js';
 import { useTodos } from './hooks/useTodos.js';
+import { useSelfCare } from './hooks/useSelfCare.js';
+import { useAlarms } from './hooks/useAlarms.js';
+import { useNotes } from './hooks/useNotes.js';
+import { useDiary } from './hooks/useDiary.js';
 import { useWorkoutSession } from './hooks/useWorkoutSession.js';
 import { useHydrationReminders } from './hooks/useHydrationReminders.js';
 import { useAlarmBeep } from './hooks/useAlarmBeep.js';
@@ -313,7 +317,6 @@ export default function App() {
   const [editingPhaseTargets, setEditingPhaseTargets] = useState(false);
   const [showActivityCalibrator, setShowActivityCalibrator] = useState(false);
   const [showMetabolismHelp, setShowMetabolismHelp] = useState(false);
-  const [showRotativeAlarmHelp, setShowRotativeAlarmHelp] = useState(false);
   const [showMacrosHelp, setShowMacrosHelp] = useState(false);
   const [cuttingTargetDraft, setCuttingTargetDraft] = useState(() =>
     String(state.phaseCalorieTargets.cutting)
@@ -357,10 +360,6 @@ export default function App() {
   const [editMealColor, setEditMealColor] = useState('#FB923C');
 
   const [showAmbientPanel, setShowAmbientPanel] = useState(false);
-  const [showSelfCarePanel, setShowSelfCarePanel] = useState(false);
-  const [showUpcomingSelfCare, setShowUpcomingSelfCare] = useState(false);
-  const [dismissedBirthdayDateKey, setDismissedBirthdayDateKey] = useState('');
-  const [selfCareModuleOpen, setSelfCareModuleOpen] = useState(false);
   const [stepsModuleOpen, setStepsModuleOpen] = useState(false);
   const [stepsSubTab, setStepsSubTab] = useState('overview'); // 'overview' | 'history' | 'goals'
   const [stepsGoalDraft, setStepsGoalDraft] = useState(() => String(state.stepsGoal || 8000));
@@ -379,55 +378,12 @@ export default function App() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [stepsSelectedDayKey, setStepsSelectedDayKey] = useState(() => getTodayKey());
-  const [selfCareSubTab, setSelfCareSubTab] = useState('routines');
-  const [selfCareConsistencyMonth, setSelfCareConsistencyMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
-  const [selfCareConsistencySelectedDay, setSelfCareConsistencySelectedDay] = useState(() => getTodayKey());
   const [showFastingPanel, setShowFastingPanel] = useState(false);
   const fastingCardRef = useRef(null);
   const [fastingCustomHoursDraft, setFastingCustomHoursDraft] = useState(() =>
     String(state.intermittentFasting?.customFastHours || 16)
   );
   const [fastingNowMs, setFastingNowMs] = useState(() => Date.now());
-  const [selfCareTimeDraft, setSelfCareTimeDraft] = useState('');
-  const [selfCareStepsListDraft, setSelfCareStepsListDraft] = useState([]);
-  const [selfCareCustomStepDraft, setSelfCareCustomStepDraft] = useState('');
-  const [selfCareMenuOpenId, setSelfCareMenuOpenId] = useState(null);
-  const [, setSelfCareProductIdDraft] = useState('');
-  const [, setSelfCareConsumeAmtDraft] = useState('');
-  const [selfCarePausedDraft, setSelfCarePausedDraft] = useState(false);
-  const [selfCareReminderDraft, setSelfCareReminderDraft] = useState(false);
-  const [showSelfCareProductForm, setShowSelfCareProductForm] = useState(false);
-  const [editingSelfCareProductId, setEditingSelfCareProductId] = useState(null);
-  const [scProdNameDraft, setScProdNameDraft] = useState('');
-  const [scProdBrandDraft, setScProdBrandDraft] = useState('');
-  const [scProdCatDraft, setScProdCatDraft] = useState('skincare');
-  const [scProdIconTypeDraft, setScProdIconTypeDraft] = useState('serum');
-  const [scProdQtyDraft, setScProdQtyDraft] = useState('100');
-  const [scProdUnitDraft, setScProdUnitDraft] = useState('ml');
-  const [scProdMinQtyDraft, setScProdMinQtyDraft] = useState('20');
-  const [scProdPriceDraft, setScProdPriceDraft] = useState('');
-  const [scProdAddToFinanceDraft, setScProdAddToFinanceDraft] = useState(false);
-  const [scProdFinanceRecurringDraft, setScProdFinanceRecurringDraft] = useState(false);
-  const [scProdOpenedDraft, setScProdOpenedDraft] = useState('');
-  const [scProdExpiryDraft, setScProdExpiryDraft] = useState('');
-  const [scProdPaoDraft, setScProdPaoDraft] = useState('');
-  const [scProdNoteDraft, setScProdNoteDraft] = useState('');
-  const [selfCareNoteFilter, setSelfCareNoteFilter] = useState('');
-  const [showSelfCareManager, setShowSelfCareManager] = useState(false);
-  const [selfCareCategoryFilter, setSelfCareCategoryFilter] = useState('all');
-  const [editingSelfCareId, setEditingSelfCareId] = useState(null);
-  const [selfCareTitleDraft, setSelfCareTitleDraft] = useState('');
-  const [selfCareCategoryDraft, setSelfCareCategoryDraft] = useState('skincare');
-  const [selfCarePeriodDraft, setSelfCarePeriodDraft] = useState('morning');
-  const [selfCareNoteDraft, setSelfCareNoteDraft] = useState('');
-  const [selfCareFreqTypeDraft, setSelfCareFreqTypeDraft] = useState('daily');
-  const [selfCareWeekDaysDraft, setSelfCareWeekDaysDraft] = useState([1, 3, 5]);
-  const [selfCareCycleOnDraft, setSelfCareCycleOnDraft] = useState('1');
-  const [selfCareCycleOffDraft, setSelfCareCycleOffDraft] = useState('2');
-  const [selfCareCycleStartDraft, setSelfCareCycleStartDraft] = useState(() => getTodayKey());
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
   const [storageInfo, setStorageInfo] = useState({
     webBytes: 0,
@@ -493,34 +449,6 @@ export default function App() {
   latestStateRef.current = state;
   const dismissedAlarmKeyRef = useRef(dismissedAlarmKey);
   dismissedAlarmKeyRef.current = dismissedAlarmKey;
-  const [tasksSectionMode, setTasksSectionMode] = useState('tasks'); // 'tasks' | 'notes'
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteContent, setNoteContent] = useState('');
-  const [noteArea, setNoteArea] = useState('estudos');
-  const [noteSearchQuery, setNoteSearchQuery] = useState('');
-  const [noteAreaFilter, setNoteAreaFilter] = useState('all');
-  const [activeNoteId, setActiveNoteId] = useState(null);
-  const [editingNoteId, setEditingNoteId] = useState(null);
-  const [editNoteTitle, setEditNoteTitle] = useState('');
-  const [editNoteContent, setEditNoteContent] = useState('');
-  const [editNoteArea, setEditNoteArea] = useState('estudos');
-  const [recTitle, setRecTitle] = useState('');
-  const [recArea, setRecArea] = useState('estudos');
-  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [isPausedVoice, setIsPausedVoice] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [playingRecId, setPlayingRecId] = useState(null);
-  const [activeAudioRecId, setActiveAudioRecId] = useState(null);
-  const [audioCurrentSec, setAudioCurrentSec] = useState(0);
-  const [audioDurationSec, setAudioDurationSec] = useState(0);
-  const [editingRecId, setEditingRecId] = useState(null);
-  const [editingRecTitleText, setEditingRecTitleText] = useState('');
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const [recSearchQuery, setRecSearchQuery] = useState('');
-  const [recAreaFilter, setRecAreaFilter] = useState('all');
-  const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
-  const audioPlayerRef = useRef(null);
   const [appLocked, setAppLocked] = useState(() => {
     try {
       const raw = localStorage.getItem('apexpulse_v69_state');
@@ -570,7 +498,6 @@ export default function App() {
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [showBiometricsSection, setShowBiometricsSection] = useState(false);
-  const [showNewNoteCard, setShowNewNoteCard] = useState(false);
   const [showNewEntryCard, setShowNewEntryCard] = useState(false);
 
   const [showNewTaskCard, setShowNewTaskCard] = useState(false);
@@ -937,24 +864,6 @@ export default function App() {
     };
   }, [pendingScrollTarget]);
   const [notificationsFilter, setNotificationsFilter] = useState('all');
-  const [showDiaryPanel, setShowDiaryPanel] = useState(false);
-  const [diarySubTab, setDiarySubTab] = useState('today'); // 'today' | 'milestones' | 'timeline' | 'retrospective'
-  const [diaryRetroPeriod, setDiaryRetroPeriod] = useState('7d'); // '7d' | '30d' | 'month'
-  const [diaryDateDraft, setDiaryDateDraft] = useState(() => getTodayKey());
-  const [diaryTitleDraft, setDiaryTitleDraft] = useState('');
-  const [diaryTextDraft, setDiaryTextDraft] = useState('');
-  const [diaryMoodDraft, setDiaryMoodDraft] = useState('focado');
-  const [diaryMilestoneDraft, setDiaryMilestoneDraft] = useState(false);
-  const [diaryPhotoDraft, setDiaryPhotoDraft] = useState('');
-  const [diaryAudioDrafts, setDiaryAudioDrafts] = useState([]); // [{ id, title, durationSec, audioDataUrl, filePath, sourceRecId }]
-  const [diaryAudioPickerOpen, setDiaryAudioPickerOpen] = useState(false);
-  const [isRecordingDiaryVoice, setIsRecordingDiaryVoice] = useState(false);
-  const [diaryRecordingSec, setDiaryRecordingSec] = useState(0);
-  const diaryVoiceRecorderRef = useRef(null);
-  const diaryVoiceChunksRef = useRef([]);
-  const diaryVoiceTimerRef = useRef(null);
-  const [editingDiaryId, setEditingDiaryId] = useState(null);
-  const [diaryPhotoViewerSrc, setDiaryPhotoViewerSrc] = useState('');
   const [showSleepPanel, setShowSleepPanel] = useState(false);
   const [sleepSubTab, setSleepSubTab] = useState('overview'); // 'overview' | 'history' | 'stats' | 'goals'
   const [sleepDateDraft, setSleepDateDraft] = useState(() => getTodayKey());
@@ -1054,142 +963,7 @@ export default function App() {
   const [customExWeight, setCustomExWeight] = useState(20);
   const [customExReps, setCustomExReps] = useState(10);
 
-  const [showAddAlarm, setShowAddAlarm] = useState(false);
-  const [alarmSubTab, setAlarmSubTab] = useState('alarms');
 
-  useEffect(() => {
-    const syncBirthdayNotification = async () => {
-      try {
-        await LocalNotifications.cancel({ notifications: [{ id: BIRTHDAY_NOTIF_ID }] });
-      } catch (e) { logSoft('birthday-cancel', e); }
-      if (!state.profile?.birthDateUserSet) return;
-      const bMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(
-        String(state.profile?.birthDate || '').trim()
-      );
-      if (!bMatch) return;
-      const bYear = Number(bMatch[1]);
-      const bMonth = Number(bMatch[2]);
-      const bDay = Number(bMatch[3]);
-
-      const now = new Date();
-      let target = new Date(now.getFullYear(), bMonth - 1, bDay, 11, 0, 0, 0);
-      if (target.getTime() <= now.getTime()) {
-        target = new Date(now.getFullYear() + 1, bMonth - 1, bDay, 11, 0, 0, 0);
-      }
-      const turningAge = bYear >= 1900 && target.getFullYear() >= bYear
-        ? target.getFullYear() - bYear
-        : null;
-      const bodyText =
-        turningAge !== null && turningAge > 0
-          ? `Feliz aniversário! Hoje você completa ${turningAge} anos.`
-          : 'Feliz aniversário! Aproveite o seu dia.';
-
-      try {
-        const perm = await LocalNotifications.checkPermissions();
-        if (perm?.display !== 'granted') return;
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              id: BIRTHDAY_NOTIF_ID,
-              title: 'Feliz Aniversário!',
-              body: bodyText,
-              schedule: { at: target },
-              extra: { type: 'birthday_reminder' }
-            }
-          ]
-        });
-      } catch (e) { logSoft('birthday-schedule', e); }
-    };
-    syncBirthdayNotification();
-  }, [state.profile?.birthDate, state.profile?.birthDateUserSet, state.profile?.name]);
-
-  useEffect(() => {
-    const syncSelfCareReminders = async () => {
-      const items = Array.isArray(state.selfCareItems) ? state.selfCareItems : [];
-      const products = Array.isArray(state.selfCareProducts) ? state.selfCareProducts : [];
-      const logsMap =
-        state.selfCareLogs && typeof state.selfCareLogs === 'object' ? state.selfCareLogs : {};
-
-      // Cancel previously scheduled self-care notifications cleanly
-      try {
-        const pending = await LocalNotifications.getPending();
-        const toCancel = (Array.isArray(pending?.notifications) ? pending.notifications : [])
-          .filter(
-            (n) =>
-              n?.extra?.type === 'selfcare_reminder' ||
-              (Number(n?.id) >= SELFCARE_NOTIF_BASE_ID &&
-                Number(n?.id) < SELFCARE_NOTIF_BASE_ID + 10000)
-          )
-          .map((n) => ({ id: n.id }));
-        if (toCancel.length > 0) {
-          await LocalNotifications.cancel({ notifications: toCancel });
-        }
-      } catch (e) { logSoft('selfcare-notif-cancel', e); }
-
-      const activeWithReminder = items.filter(
-        (it) =>
-          it &&
-          it.active !== false &&
-          it.reminderEnabled &&
-          /^([01]\d|2[0-3]):[0-5]\d$/.test(String(it.time || '').trim())
-      );
-      if (activeWithReminder.length === 0) return;
-
-      try {
-        const perm = await LocalNotifications.checkPermissions();
-        if (perm?.display !== 'granted') return;
-
-        const now = new Date();
-        const notificationsToSchedule = [];
-
-        activeWithReminder.forEach((it) => {
-          const [hh, mm] = String(it.time).split(':').map(Number);
-          const notifIds = getSelfCareRoutineNotifIds(it.id);
-          const steps = normalizeSelfCareSteps(it, products);
-          const bodyText =
-            steps.length > 0
-              ? steps.map((s) => s.label).join(' • ')
-              : it.note
-              ? String(it.note)
-              : 'Hora da sua rotina de autocuidado';
-
-          // Schedule up to the next 7 days on active cycle/weekly/daily days
-          for (let offset = 0; offset < 7; offset++) {
-            const targetDt = new Date(
-              now.getFullYear(),
-              now.getMonth(),
-              now.getDate() + offset,
-              hh,
-              mm,
-              0,
-              0
-            );
-            if (targetDt.getTime() <= now.getTime() + 5000) continue;
-            const dk = getTodayKey(targetDt);
-            const dayDone = Array.isArray(logsMap[dk]) ? logsMap[dk] : [];
-            if (dayDone.includes(it.id)) continue;
-            const schedInfo = evaluateSelfCareItemForDate(it, dk);
-            if (!schedInfo.isScheduled) continue;
-
-            notificationsToSchedule.push({
-              id: notifIds[offset],
-              title: it.title || 'Autocuidado',
-              body: bodyText.slice(0, 120),
-              schedule: { at: targetDt },
-              extra: { type: 'selfcare_reminder', routineId: it.id }
-            });
-          }
-        });
-
-        if (notificationsToSchedule.length > 0) {
-          await LocalNotifications.schedule({
-            notifications: notificationsToSchedule.slice(0, 48)
-          });
-        }
-      } catch (e) { logSoft('selfcare-notif-schedule', e); }
-    };
-    syncSelfCareReminders();
-  }, [state.selfCareItems, state.selfCareProducts, state.selfCareLogs]);
 
   useEffect(() => {
     const jfState = state.intermittentFasting;
@@ -1308,20 +1082,7 @@ export default function App() {
     state.intermittentFasting?.autoDays
   ]);
 
-  const [newAlarmLabel, setNewAlarmLabel] = useState('');
-  const [newAlarmTime, setNewAlarmTime] = useState('07:00');
-  const [newAlarmMode, setNewAlarmMode] = useState('weekly');
-  const [newAlarmRotative, setNewAlarmRotative] = useState(true);
-  const [newAlarmWeekA, setNewAlarmWeekA] = useState([1]);
-  const [newAlarmWeekB, setNewAlarmWeekB] = useState([0]);
-  const [newAlarmDates, setNewAlarmDates] = useState([]);
 
-  const [editingAlarmId, setEditingAlarmId] = useState(null);
-  const [editAlarmTime, setEditAlarmTime] = useState('07:00');
-  const [editAlarmLabel, setEditAlarmLabel] = useState('');
-  const [editAlarmMode, setEditAlarmMode] = useState('weekly');
-  const [editAlarmRotative, setEditAlarmRotative] = useState(false);
-  const [editAlarmDates, setEditAlarmDates] = useState([]);
 
   const fileInputRef = useRef(null);
   const { alarmIntervalRef, stopWebAudioLoop, playBeepPattern } = useAlarmBeep();
@@ -2158,493 +1919,6 @@ export default function App() {
     return null;
   };
 
-  const handleAddNote = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    const cleanContent = (noteContent || '').trim();
-    const cleanTitle = (noteTitle || '').trim();
-    if (!cleanContent && !cleanTitle) {
-      triggerToast('Escreva algo na nota');
-      return;
-    }
-    const nowTs = Date.now();
-    const newNote = {
-      id: 'note_' + nowTs + '_' + randSuffix(6),
-      title: cleanTitle || cleanContent.slice(0, 42),
-      content: cleanContent,
-      area: noteArea,
-      pinned: false,
-      createdAt: nowTs,
-      updatedAt: nowTs
-    };
-    setState((prev) => ({
-      ...prev,
-      notes: [newNote, ...(Array.isArray(prev.notes) ? prev.notes : [])]
-    }));
-    setNoteTitle('');
-    setNoteContent('');
-  };
-
-  const handleTogglePinNote = (noteId) => {
-    setState((prev) => ({
-      ...prev,
-      notes: (Array.isArray(prev.notes) ? prev.notes : []).map((n) =>
-        n.id === noteId ? { ...n, pinned: !n.pinned, updatedAt: Date.now() } : n
-      )
-    }));
-  };
-
-  const startEditingNote = (n) => {
-    if (!n) return;
-    setEditingNoteId(n.id);
-    setEditNoteTitle(n.title || '');
-    setEditNoteContent(n.content || '');
-    setEditNoteArea(n.area || 'estudos');
-  };
-
-  const handleSaveEditedNote = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    if (!editingNoteId) return;
-    const cleanContent = (editNoteContent || '').trim();
-    const cleanTitle = (editNoteTitle || '').trim();
-    if (!cleanContent && !cleanTitle) {
-      triggerToast('A nota não pode ficar vazia');
-      return;
-    }
-    setState((prev) => ({
-      ...prev,
-      notes: (Array.isArray(prev.notes) ? prev.notes : []).map((n) =>
-        n.id === editingNoteId
-          ? {
-              ...n,
-              title: cleanTitle || cleanContent.slice(0, 42),
-              content: cleanContent,
-              area: editNoteArea,
-              updatedAt: Date.now()
-            }
-          : n
-      )
-    }));
-    setEditingNoteId(null);
-  };
-
-  const handleDeleteNote = (noteId) => {
-    setState((prev) => ({
-      ...prev,
-      notes: (Array.isArray(prev.notes) ? prev.notes : []).filter((n) => n.id !== noteId)
-    }));
-    if (activeNoteId === noteId) setActiveNoteId(null);
-    if (editingNoteId === noteId) setEditingNoteId(null);
-    triggerToast('Nota excluída');
-  };
-
-  const handleConvertNoteToTodo = (noteItem) => {
-    if (!noteItem) return;
-    const titleText = (noteItem.title || noteItem.content || 'Nova tarefa').trim().slice(0, 90);
-    const todayKey = getTodayKey();
-    const newTodo = {
-      id: 'todo_' + Date.now() + '_' + randSuffix(6),
-      title: titleText,
-      area: TODO_AREAS.some((a) => a.id === noteItem.area) ? noteItem.area : 'pessoal',
-      priority: 'medium',
-      dueDate: todayKey,
-      dueTime: '',
-      alarmEnabled: false,
-      myDay: true,
-      repeat: 'none',
-      completed: false,
-      completedDate: '',
-      subtasks: [],
-      createdAt: Date.now()
-    };
-    setState((prev) => ({
-      ...prev,
-      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
-    }));
-    setTasksSectionMode('tasks');
-  };
-
-  const syncNativeRecordingState = async () => {
-    if (!isNativeAndroid()) return;
-    try {
-      if (typeof NativeAlarm.consumeRecoveredRecording === 'function') {
-        const recInfo = await NativeAlarm.consumeRecoveredRecording();
-        if (recInfo && recInfo.recovered && recInfo.filePath) {
-          const recId = 'rec_recovered_' + String(recInfo.savedAt || Date.now());
-          setState((prev) => {
-            const list = Array.isArray(prev.recordings) ? prev.recordings : [];
-            if (list.some((item) => item.filePath === recInfo.filePath)) {
-              return prev;
-            }
-            const recoveredItem = {
-              id: recId,
-              title: recInfo.title || 'Gravação de voz',
-              area: TODO_AREAS.some((a) => a.id === recInfo.area) ? recInfo.area : 'pessoal',
-              durationSec: Number(recInfo.durationSec || 1),
-              filePath: recInfo.filePath,
-              createdAt: Number(recInfo.savedAt || Date.now())
-            };
-            return {
-              ...prev,
-              recordings: [recoveredItem, ...list]
-            };
-          });
-        }
-      }
-      if (typeof NativeAlarm.getRecordingState === 'function') {
-        const st = await NativeAlarm.getRecordingState();
-        if (st && st.isRecording) {
-          setIsRecordingVoice(true);
-          setIsPausedVoice(Boolean(st.isPaused));
-          setRecordingSeconds(Number(st.elapsedSec || 0));
-        } else {
-          setIsRecordingVoice(false);
-          setIsPausedVoice(false);
-        }
-      }
-    } catch (e) { logSoft('recording-state', e); }
-  };
-
-  useEffect(() => {
-    syncNativeRecordingState();
-    const onVisSync = () => {
-      if (document.visibilityState === 'visible') {
-        syncNativeRecordingState();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisSync);
-    return () => document.removeEventListener('visibilitychange', onVisSync);
-  }, []);
-
-  useEffect(() => {
-    if (!isRecordingVoice || isPausedVoice) return;
-    const id = setInterval(() => {
-      setRecordingSeconds((s) => s + 1);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [isRecordingVoice, isPausedVoice]);
-
-  const voiceStartingRef = React.useRef(false);
-
-  const startVoiceRecording = async () => {
-    if (voiceStartingRef.current || isRecordingVoice) return;
-    voiceStartingRef.current = true;
-    try {
-      if (isNativeAndroid() && typeof NativeAlarm.startBackgroundRecording === 'function') {
-        await NativeAlarm.startBackgroundRecording({
-          title: (recTitle || '').trim() || 'Gravação de voz',
-          area: recArea
-        });
-        setRecordingSeconds(0);
-        setIsPausedVoice(false);
-        setIsRecordingVoice(true);
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        triggerToast('Microfone não disponível neste ambiente');
-        return;
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const nowTs = Date.now();
-          const newRec = {
-            id: 'rec_' + nowTs + '_' + randSuffix(6),
-            title: (recTitle || '').trim() || `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
-            area: recArea,
-            durationSec: recordingSeconds,
-            audioDataUrl: reader.result,
-            createdAt: nowTs
-          };
-          setState((prev) => ({
-            ...prev,
-            recordings: [newRec, ...(Array.isArray(prev.recordings) ? prev.recordings : [])]
-          }));
-          setRecTitle('');
-          setRecordingSeconds(0);
-          triggerToast('Gravação salva no histórico');
-        };
-        reader.readAsDataURL(blob);
-        stream.getTracks().forEach((tr) => tr.stop());
-      };
-      recorder.start();
-      mediaRecorderRef.current = recorder;
-      setRecordingSeconds(0);
-      setIsPausedVoice(false);
-      setIsRecordingVoice(true);
-    } catch (e) {
-      setIsRecordingVoice(false);
-      setIsPausedVoice(false);
-      setRecordingSeconds(0);
-      triggerToast('Permita o uso do microfone para gravar');
-    } finally {
-      voiceStartingRef.current = false;
-    }
-  };
-
-  const togglePauseVoiceRecording = async () => {
-    if (!isRecordingVoice) return;
-    if (isNativeAndroid() && typeof NativeAlarm.pauseOrResumeRecording === 'function') {
-      const nextPaused = !isPausedVoice;
-      await NativeAlarm.pauseOrResumeRecording({ paused: nextPaused });
-      setIsPausedVoice(nextPaused);
-      return;
-    }
-    if (mediaRecorderRef.current) {
-      if (!isPausedVoice && mediaRecorderRef.current.state === 'recording') {
-        mediaRecorderRef.current.pause();
-        setIsPausedVoice(true);
-      } else if (isPausedVoice && mediaRecorderRef.current.state === 'paused') {
-        mediaRecorderRef.current.resume();
-        setIsPausedVoice(false);
-      }
-    }
-  };
-
-  const stopVoiceRecording = async () => {
-    if (!isRecordingVoice) return;
-    if (isNativeAndroid() && typeof NativeAlarm.stopBackgroundRecording === 'function') {
-      try {
-        const res = await NativeAlarm.stopBackgroundRecording();
-        const nowTs = Date.now();
-        const savedRec = {
-          id: 'rec_' + nowTs + '_' + randSuffix(6),
-          title: (recTitle || '').trim() || `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
-          area: recArea,
-          durationSec: Number(res?.durationSec || recordingSeconds || 0),
-          filePath: res?.filePath || '',
-          createdAt: nowTs
-        };
-        setState((prev) => ({
-          ...prev,
-          recordings: [savedRec, ...(Array.isArray(prev.recordings) ? prev.recordings : [])]
-        }));
-        setRecTitle('');
-        triggerToast('Áudio salvo em segundo plano');
-      } catch (e) {
-        triggerToast('Erro ao finalizar gravação');
-      }
-      setIsRecordingVoice(false);
-      setIsPausedVoice(false);
-      setRecordingSeconds(0);
-      return;
-    }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-    setIsRecordingVoice(false);
-    setIsPausedVoice(false);
-  };
-
-  const ensureAudioPlayerBound = (fallbackDuration = 0) => {
-    if (!audioPlayerRef.current) {
-      audioPlayerRef.current = new Audio();
-    }
-    const player = audioPlayerRef.current;
-    player.ontimeupdate = () => {
-      setAudioCurrentSec(Number(player.currentTime || 0));
-      if (Number.isFinite(player.duration) && player.duration > 0) {
-        setAudioDurationSec(player.duration);
-      }
-    };
-    player.onloadedmetadata = () => {
-      if (Number.isFinite(player.duration) && player.duration > 0) {
-        setAudioDurationSec(player.duration);
-      } else if (fallbackDuration > 0) {
-        setAudioDurationSec(fallbackDuration);
-      }
-    };
-    player.onended = () => {
-      setPlayingRecId(null);
-      setAudioCurrentSec(0);
-    };
-    return player;
-  };
-
-  const handleTogglePlayRecording = (rec) => {
-    if (!rec) return;
-    if (playingRecId === rec.id) {
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-      }
-      setPlayingRecId(null);
-      return;
-    }
-    const srcUrl = rec.audioDataUrl || (rec.filePath ? Capacitor.convertFileSrc(rec.filePath) : '');
-    if (!srcUrl) {
-      triggerToast('Arquivo de áudio indisponível');
-      return;
-    }
-    const fallbackDur = Math.max(1, Number(rec.durationSec || 1));
-    const player = ensureAudioPlayerBound(fallbackDur);
-    const isResumingSameTrack = activeAudioRecId === rec.id && player.src;
-    if (!isResumingSameTrack) {
-      player.src = srcUrl;
-      setActiveAudioRecId(rec.id);
-      setAudioCurrentSec(0);
-      setAudioDurationSec(fallbackDur);
-    }
-    player.playbackRate = playbackRate;
-    player.play().then(() => {
-      setPlayingRecId(rec.id);
-    }).catch(() => {
-      triggerToast('Não foi possível reproduzir o áudio');
-    });
-  };
-
-  const handleSeekRecording = (rec, nextSec) => {
-    if (!rec) return;
-    const maxDur = Math.max(
-      1,
-      Number(
-        (activeAudioRecId === rec.id && audioDurationSec > 0 ? audioDurationSec : rec.durationSec) || 1
-      )
-    );
-    const clamped = Math.max(0, Math.min(maxDur, Number(nextSec) || 0));
-    if (activeAudioRecId === rec.id && audioPlayerRef.current) {
-      try {
-        audioPlayerRef.current.currentTime = clamped;
-      } catch (e) {}
-      setAudioCurrentSec(clamped);
-    } else {
-      const srcUrl = rec.audioDataUrl || (rec.filePath ? Capacitor.convertFileSrc(rec.filePath) : '');
-      if (!srcUrl) return;
-      const player = ensureAudioPlayerBound(maxDur);
-      player.src = srcUrl;
-      setActiveAudioRecId(rec.id);
-      setAudioDurationSec(maxDur);
-      try {
-        player.currentTime = clamped;
-      } catch (e) {}
-      setAudioCurrentSec(clamped);
-    }
-  };
-
-  const handleSkipRecording = (rec, deltaSec) => {
-    if (!rec) return;
-    const baseCurrent = activeAudioRecId === rec.id ? audioCurrentSec : 0;
-    handleSeekRecording(rec, baseCurrent + deltaSec);
-  };
-
-  const handleSaveRecordingTitle = (recId) => {
-    const trimmed = (editingRecTitleText || '').trim();
-    setState((prev) => ({
-      ...prev,
-      recordings: (Array.isArray(prev.recordings) ? prev.recordings : []).map((r) =>
-        r.id === recId ? { ...r, title: trimmed || 'Gravação de voz' } : r
-      )
-    }));
-    setEditingRecId(null);
-    setEditingRecTitleText('');
-  };
-
-  const handleDeleteRecording = async (recId) => {
-    const targetRec = (Array.isArray(state.recordings) ? state.recordings : []).find((r) => r.id === recId);
-    if ((playingRecId === recId || activeAudioRecId === recId) && audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-      setPlayingRecId(null);
-      setActiveAudioRecId(null);
-      setAudioCurrentSec(0);
-      setAudioDurationSec(0);
-    }
-    if (isNativeAndroid() && targetRec && targetRec.filePath && typeof NativeAlarm.deleteRecordingFile === 'function') {
-      try {
-        await NativeAlarm.deleteRecordingFile({ filePath: targetRec.filePath });
-      } catch (e) { logSoft('recording-delete', e); }
-    }
-    setState((prev) => ({
-      ...prev,
-      recordings: (Array.isArray(prev.recordings) ? prev.recordings : []).filter((r) => r.id !== recId)
-    }));
-    triggerToast('Gravação removida');
-  };
-
-  const handleShareRecording = async (rec) => {
-    if (!rec) return;
-    const shareTitle = (rec.title || 'Gravação de voz').trim();
-    if (isNativeAndroid() && rec.filePath && typeof NativeAlarm.shareRecordingFile === 'function') {
-      try {
-        await NativeAlarm.shareRecordingFile({
-          filePath: rec.filePath,
-          title: shareTitle
-        });
-        return;
-      } catch (e) {
-        return;
-      }
-    }
-    if (rec.audioDataUrl) {
-      try {
-        const resp = await fetch(rec.audioDataUrl);
-        const blob = await resp.blob();
-        const fileName = shareTitle.replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim().replace(/\s+/g, '_') || 'gravacao_apexpulse';
-        const file = new File([blob], `${fileName}.webm`, { type: blob.type || 'audio/webm' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: shareTitle, files: [file] });
-          return;
-        }
-        const a = document.createElement('a');
-        a.href = rec.audioDataUrl;
-        a.download = `${fileName}.webm`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        triggerToast('Download do áudio iniciado');
-        return;
-      } catch (e) {}
-    }
-    triggerToast('Compartilhamento disponível no app Android');
-  };
-
-  const handleConvertRecordingToNote = (rec) => {
-    if (!rec) return;
-    const nowTs = Date.now();
-    const newNote = {
-      id: 'note_' + nowTs + '_' + randSuffix(6),
-      title: rec.title || 'Anotação de áudio',
-      content: `Gravação de voz (${formatDurationMMSS(rec.durationSec)}) registrada em ${new Date(rec.createdAt || nowTs).toLocaleString('pt-BR')}.`,
-      area: TODO_AREAS.some((a) => a.id === rec.area) ? rec.area : 'pessoal',
-      pinned: false,
-      createdAt: nowTs,
-      updatedAt: nowTs
-    };
-    setState((prev) => ({
-      ...prev,
-      notes: [newNote, ...(Array.isArray(prev.notes) ? prev.notes : [])]
-    }));
-    setTasksSectionMode('notes');
-  };
-
-  const handleConvertRecordingToTodo = (rec) => {
-    if (!rec) return;
-    const todayKey = getTodayKey();
-    const newTodo = {
-      id: 'todo_' + Date.now() + '_' + randSuffix(6),
-      title: rec.title || 'Revisar gravação de voz',
-      area: TODO_AREAS.some((a) => a.id === rec.area) ? rec.area : 'pessoal',
-      priority: 'medium',
-      dueDate: todayKey,
-      dueTime: '',
-      alarmEnabled: false,
-      myDay: true,
-      repeat: 'none',
-      completed: false,
-      completedDate: '',
-      subtasks: [],
-      createdAt: Date.now()
-    };
-    setState((prev) => ({
-      ...prev,
-      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
-    }));
-    setTasksSectionMode('tasks');
-  };
 
   useEffect(() => {
     const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
@@ -3083,342 +2357,258 @@ export default function App() {
     handleSaveEditedTodo
   } = useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDismissedAlarmKey, setState, state, triggerToast });
 
+  const {
+    showSelfCarePanel,
+    setShowSelfCarePanel,
+    showUpcomingSelfCare,
+    setShowUpcomingSelfCare,
+    dismissedBirthdayDateKey,
+    setDismissedBirthdayDateKey,
+    selfCareModuleOpen,
+    setSelfCareModuleOpen,
+    selfCareSubTab,
+    setSelfCareSubTab,
+    selfCareConsistencyMonth,
+    setSelfCareConsistencyMonth,
+    selfCareConsistencySelectedDay,
+    setSelfCareConsistencySelectedDay,
+    selfCareTimeDraft,
+    setSelfCareTimeDraft,
+    selfCareStepsListDraft,
+    setSelfCareStepsListDraft,
+    selfCareCustomStepDraft,
+    setSelfCareCustomStepDraft,
+    selfCareMenuOpenId,
+    setSelfCareMenuOpenId,
+    selfCarePausedDraft,
+    setSelfCarePausedDraft,
+    selfCareReminderDraft,
+    setSelfCareReminderDraft,
+    showSelfCareProductForm,
+    setShowSelfCareProductForm,
+    editingSelfCareProductId,
+    setEditingSelfCareProductId,
+    scProdNameDraft,
+    setScProdNameDraft,
+    scProdBrandDraft,
+    setScProdBrandDraft,
+    scProdCatDraft,
+    setScProdCatDraft,
+    scProdIconTypeDraft,
+    setScProdIconTypeDraft,
+    scProdQtyDraft,
+    setScProdQtyDraft,
+    scProdUnitDraft,
+    setScProdUnitDraft,
+    scProdMinQtyDraft,
+    setScProdMinQtyDraft,
+    scProdPriceDraft,
+    setScProdPriceDraft,
+    scProdAddToFinanceDraft,
+    setScProdAddToFinanceDraft,
+    scProdFinanceRecurringDraft,
+    setScProdFinanceRecurringDraft,
+    scProdOpenedDraft,
+    setScProdOpenedDraft,
+    scProdExpiryDraft,
+    setScProdExpiryDraft,
+    scProdPaoDraft,
+    setScProdPaoDraft,
+    scProdNoteDraft,
+    setScProdNoteDraft,
+    selfCareNoteFilter,
+    setSelfCareNoteFilter,
+    showSelfCareManager,
+    setShowSelfCareManager,
+    selfCareCategoryFilter,
+    setSelfCareCategoryFilter,
+    editingSelfCareId,
+    setEditingSelfCareId,
+    selfCareTitleDraft,
+    setSelfCareTitleDraft,
+    selfCareCategoryDraft,
+    setSelfCareCategoryDraft,
+    selfCarePeriodDraft,
+    setSelfCarePeriodDraft,
+    selfCareNoteDraft,
+    setSelfCareNoteDraft,
+    selfCareFreqTypeDraft,
+    setSelfCareFreqTypeDraft,
+    selfCareWeekDaysDraft,
+    setSelfCareWeekDaysDraft,
+    selfCareCycleOnDraft,
+    setSelfCareCycleOnDraft,
+    selfCareCycleOffDraft,
+    setSelfCareCycleOffDraft,
+    selfCareCycleStartDraft,
+    setSelfCareCycleStartDraft,
+    resetSelfCareDraftForm,
+    resetSelfCareProductForm,
+    handleSaveSelfCareItem,
+    handleEditSelfCareItem,
+    handleSaveSelfCareProduct,
+    handleEditSelfCareProduct,
+    handleDeleteSelfCareProduct,
+    handleDeleteSelfCareItem,
+    handleToggleSelfCareDoneToday,
+    handleToggleSelfCareStepToday
+  } = useSelfCare({ setState, soundMuted, state, triggerToast });
+
+  const {
+    showRotativeAlarmHelp,
+    setShowRotativeAlarmHelp,
+    showAddAlarm,
+    setShowAddAlarm,
+    alarmSubTab,
+    setAlarmSubTab,
+    newAlarmLabel,
+    setNewAlarmLabel,
+    newAlarmTime,
+    setNewAlarmTime,
+    newAlarmMode,
+    setNewAlarmMode,
+    newAlarmRotative,
+    setNewAlarmRotative,
+    newAlarmWeekA,
+    setNewAlarmWeekA,
+    newAlarmWeekB,
+    setNewAlarmWeekB,
+    newAlarmDates,
+    setNewAlarmDates,
+    editingAlarmId,
+    setEditingAlarmId,
+    editAlarmTime,
+    setEditAlarmTime,
+    editAlarmLabel,
+    setEditAlarmLabel,
+    editAlarmMode,
+    setEditAlarmMode,
+    editAlarmDates,
+    setEditAlarmDates,
+    toggleAlarm,
+    toggleAlarmRotativeDirect,
+    startEditingAlarm,
+    saveEditedAlarm,
+    toggleAlarmDay,
+    createNewAlarm,
+    deleteAlarm
+  } = useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard, setState, state, triggerToast });
+
+  const {
+    tasksSectionMode,
+    setTasksSectionMode,
+    noteTitle,
+    setNoteTitle,
+    noteContent,
+    setNoteContent,
+    noteArea,
+    setNoteArea,
+    noteSearchQuery,
+    setNoteSearchQuery,
+    noteAreaFilter,
+    setNoteAreaFilter,
+    activeNoteId,
+    setActiveNoteId,
+    editingNoteId,
+    setEditingNoteId,
+    editNoteTitle,
+    setEditNoteTitle,
+    editNoteContent,
+    setEditNoteContent,
+    editNoteArea,
+    setEditNoteArea,
+    recTitle,
+    setRecTitle,
+    recArea,
+    setRecArea,
+    isRecordingVoice,
+    isPausedVoice,
+    recordingSeconds,
+    playingRecId,
+    setPlayingRecId,
+    activeAudioRecId,
+    setActiveAudioRecId,
+    audioCurrentSec,
+    setAudioCurrentSec,
+    audioDurationSec,
+    setAudioDurationSec,
+    editingRecId,
+    setEditingRecId,
+    editingRecTitleText,
+    setEditingRecTitleText,
+    playbackRate,
+    setPlaybackRate,
+    recSearchQuery,
+    setRecSearchQuery,
+    recAreaFilter,
+    setRecAreaFilter,
+    showNewNoteCard,
+    setShowNewNoteCard,
+    audioPlayerRef,
+    handleAddNote,
+    handleTogglePinNote,
+    startEditingNote,
+    handleSaveEditedNote,
+    handleDeleteNote,
+    handleConvertNoteToTodo,
+    startVoiceRecording,
+    togglePauseVoiceRecording,
+    stopVoiceRecording,
+    ensureAudioPlayerBound,
+    handleTogglePlayRecording,
+    handleSeekRecording,
+    handleSkipRecording,
+    handleSaveRecordingTitle,
+    handleDeleteRecording,
+    handleShareRecording,
+    handleConvertRecordingToNote,
+    handleConvertRecordingToTodo
+  } = useNotes({ setState, state, triggerToast });
+
+  const {
+    showDiaryPanel,
+    setShowDiaryPanel,
+    diarySubTab,
+    setDiarySubTab,
+    diaryRetroPeriod,
+    setDiaryRetroPeriod,
+    diaryDateDraft,
+    setDiaryDateDraft,
+    diaryTitleDraft,
+    setDiaryTitleDraft,
+    diaryTextDraft,
+    setDiaryTextDraft,
+    diaryMoodDraft,
+    setDiaryMoodDraft,
+    diaryMilestoneDraft,
+    setDiaryMilestoneDraft,
+    diaryPhotoDraft,
+    setDiaryPhotoDraft,
+    diaryAudioDrafts,
+    setDiaryAudioDrafts,
+    diaryAudioPickerOpen,
+    setDiaryAudioPickerOpen,
+    isRecordingDiaryVoice,
+    diaryRecordingSec,
+    editingDiaryId,
+    setEditingDiaryId,
+    diaryPhotoViewerSrc,
+    setDiaryPhotoViewerSrc,
+    handleDiaryPhotoSelect,
+    handlePlayDiaryAudio,
+    startDiaryVoiceRecording,
+    stopDiaryVoiceRecording,
+    handleSendRecordingToDiary,
+    handleSaveDiaryEntry,
+    handleEditDiaryEntry,
+    handleDeleteDiaryEntry,
+    handleSendWorkoutToDiary
+  } = useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBound, isRecordingVoice, playingRecId, setActiveAudioRecId, setActiveTab, setAudioCurrentSec, setAudioDurationSec, setPendingScrollTarget, setPlayingRecId, setState, setTasksSectionMode, setTodaySubTab, setWorkoutCelebration, triggerToast });
+
   const { hydrationPopup, setHydrationPopup, openHydrationPopup, snoozeHydrationReminder } = useHydrationReminders({ setState, state, triggerToast });
 
   const { ambientNotifWasShownRef, handleSetAmbientStopTime, handleToggleAmbientWithTimer } = useAmbientSound({ setState, state, triggerToast });
 
-  const handleDiaryPhotoSelect = (file) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onload = () => {
-        try {
-          const maxDim = 920;
-          let w = img.width || 800;
-          let h = img.height || 600;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx2d = canvas.getContext('2d');
-          ctx2d.drawImage(img, 0, 0, w, h);
-          const compressed = canvas.toDataURL('image/jpeg', 0.76);
-          setDiaryPhotoDraft(compressed);
-        } catch {
-          setDiaryPhotoDraft(typeof reader.result === 'string' ? reader.result : '');
-        }
-      };
-      img.src = typeof reader.result === 'string' ? reader.result : '';
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handlePlayDiaryAudio = (audioObj, playerKey) => {
-    if (!audioObj) return;
-    if (playingRecId === playerKey) {
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-      }
-      setPlayingRecId(null);
-      return;
-    }
-    const srcUrl = audioObj.audioDataUrl || (audioObj.filePath ? Capacitor.convertFileSrc(audioObj.filePath) : '');
-    if (!srcUrl) {
-      triggerToast('Áudio indisponível');
-      return;
-    }
-    const fallbackDur = Math.max(1, Number(audioObj.durationSec || 1));
-    const player = ensureAudioPlayerBound(fallbackDur);
-    if (activeAudioRecId !== playerKey) {
-      player.src = srcUrl;
-      setActiveAudioRecId(playerKey);
-      setAudioCurrentSec(0);
-      setAudioDurationSec(fallbackDur);
-    }
-    player
-      .play()
-      .then(() => {
-        setPlayingRecId(playerKey);
-      })
-      .catch(() => {
-        triggerToast('Não foi possível reproduzir o áudio');
-      });
-  };
-
-  const startDiaryVoiceRecording = async () => {
-    if (isRecordingDiaryVoice || isRecordingVoice) return;
-    try {
-      if (isNativeAndroid() && typeof NativeAlarm.startBackgroundRecording === 'function') {
-        await NativeAlarm.startBackgroundRecording({
-          title: (diaryTitleDraft || '').trim() || 'Áudio do diário',
-          area: 'pessoal'
-        });
-        setDiaryRecordingSec(0);
-        setIsRecordingDiaryVoice(true);
-        if (diaryVoiceTimerRef.current) clearInterval(diaryVoiceTimerRef.current);
-        diaryVoiceTimerRef.current = setInterval(() => {
-          setDiaryRecordingSec((prev) => prev + 1);
-        }, 1000);
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        triggerToast('Microfone não disponível neste ambiente');
-        return;
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      diaryVoiceChunksRef.current = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) diaryVoiceChunksRef.current.push(ev.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(diaryVoiceChunksRef.current, { type: 'audio/webm' });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const nowTs = Date.now();
-          const dur = Math.max(1, diaryRecordingSec);
-          const autoTitle =
-            (diaryTitleDraft || '').trim() ||
-            `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-          const recId = 'rec_' + nowTs + '_' + randSuffix(6);
-          setState((prev) => ({
-            ...prev,
-            recordings: [
-              {
-                id: recId,
-                title: autoTitle,
-                area: 'pessoal',
-                durationSec: dur,
-                audioDataUrl: dataUrl,
-                source: 'diary',
-                createdAt: nowTs
-              },
-              ...(Array.isArray(prev.recordings) ? prev.recordings : [])
-            ]
-          }));
-          setDiaryAudioDrafts((prev) => [
-            ...(Array.isArray(prev) ? prev : []),
-            {
-              id: 'da_' + nowTs + '_' + randSuffix(6),
-              title: autoTitle,
-              durationSec: dur,
-              audioDataUrl: dataUrl,
-              filePath: '',
-              sourceRecId: recId
-            }
-          ]);
-          setDiaryRecordingSec(0);
-          triggerToast('Áudio gravado e anexado ao registro');
-        };
-        reader.readAsDataURL(blob);
-        stream.getTracks().forEach((tr) => tr.stop());
-      };
-      recorder.start();
-      diaryVoiceRecorderRef.current = recorder;
-      setDiaryRecordingSec(0);
-      setIsRecordingDiaryVoice(true);
-      if (diaryVoiceTimerRef.current) clearInterval(diaryVoiceTimerRef.current);
-      diaryVoiceTimerRef.current = setInterval(() => {
-        setDiaryRecordingSec((prev) => prev + 1);
-      }, 1000);
-    } catch {
-      setIsRecordingDiaryVoice(false);
-      setDiaryRecordingSec(0);
-      triggerToast('Permita o uso do microfone para gravar');
-    }
-  };
-
-  const stopDiaryVoiceRecording = async () => {
-    if (!isRecordingDiaryVoice) return;
-    if (diaryVoiceTimerRef.current) {
-      clearInterval(diaryVoiceTimerRef.current);
-      diaryVoiceTimerRef.current = null;
-    }
-    if (isNativeAndroid() && typeof NativeAlarm.stopBackgroundRecording === 'function') {
-      try {
-        const res = await NativeAlarm.stopBackgroundRecording();
-        const nowTs = Date.now();
-        const autoTitle =
-          (diaryTitleDraft || '').trim() ||
-          `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-        const dur = Math.max(1, Number(res?.durationSec || diaryRecordingSec || 1));
-        const fPath = res?.filePath || '';
-        const recId = 'rec_' + nowTs + '_' + randSuffix(6);
-        setState((prev) => ({
-          ...prev,
-          recordings: [
-            {
-              id: recId,
-              title: autoTitle,
-              area: 'pessoal',
-              durationSec: dur,
-              filePath: fPath,
-              source: 'diary',
-              createdAt: nowTs
-            },
-            ...(Array.isArray(prev.recordings) ? prev.recordings : [])
-          ]
-        }));
-        setDiaryAudioDrafts((prev) => [
-          ...(Array.isArray(prev) ? prev : []),
-          {
-            id: 'da_' + nowTs + '_' + randSuffix(6),
-            title: autoTitle,
-            durationSec: dur,
-            audioDataUrl: '',
-            filePath: fPath,
-            sourceRecId: recId
-          }
-        ]);
-        triggerToast('Áudio gravado e anexado ao registro');
-      } catch {
-        triggerToast('Erro ao finalizar gravação');
-      }
-      setIsRecordingDiaryVoice(false);
-      setDiaryRecordingSec(0);
-      return;
-    }
-    if (diaryVoiceRecorderRef.current && diaryVoiceRecorderRef.current.state !== 'inactive') {
-      diaryVoiceRecorderRef.current.stop();
-    }
-    setIsRecordingDiaryVoice(false);
-  };
-
-  const handleSendRecordingToDiary = (rec) => {
-    if (!rec) return;
-    const nowTs = Date.now();
-    const recDateKey = rec.createdAt ? getTodayKey(new Date(rec.createdAt)) : getTodayKey();
-    const audioPayload = {
-      id: 'da_' + nowTs + '_' + randSuffix(6),
-      title: rec.title || 'Gravação de voz',
-      durationSec: Math.max(1, Number(rec.durationSec || 1)),
-      audioDataUrl: rec.audioDataUrl || '',
-      filePath: rec.filePath || '',
-      sourceRecId: rec.id
-    };
-    setEditingDiaryId(null);
-    setDiaryDateDraft(recDateKey);
-    setDiaryTitleDraft(String(rec.title || 'Registro em áudio').slice(0, 60));
-    setDiaryTextDraft('');
-    setDiaryMoodDraft('focado');
-    setDiaryMilestoneDraft(false);
-    setDiaryPhotoDraft('');
-    setDiaryAudioDrafts([audioPayload]);
-    setDiaryAudioPickerOpen(false);
-    setActiveTab('today');
-    setTodaySubTab('tasks');
-    setTasksSectionMode('notes');
-    setDiarySubTab('today');
-    setShowDiaryPanel(true);
-    triggerToast('Áudio carregado no formulário do diário');
-  };
-
-  const handleSaveDiaryEntry = () => {
-    const cleanText = diaryTextDraft.trim().slice(0, 2000);
-    const cleanTitle = diaryTitleDraft.trim().slice(0, 60);
-    const attachedAudios = Array.isArray(diaryAudioDrafts) ? diaryAudioDrafts : [];
-    if (!cleanText && !cleanTitle && !diaryPhotoDraft && attachedAudios.length === 0) {
-      triggerToast('Escreva um registro, anexe uma foto ou grave um áudio');
-      return;
-    }
-    const targetDate = diaryDateDraft || getTodayKey();
-    const nowTs = Date.now();
-    setState((prev) => {
-      const list = Array.isArray(prev.diaryEntries) ? prev.diaryEntries : [];
-      if (editingDiaryId) {
-        return {
-          ...prev,
-          diaryEntries: list.map((it) =>
-            it.id === editingDiaryId
-              ? {
-                  ...it,
-                  dateKey: targetDate,
-                  title: cleanTitle,
-                  text: cleanText,
-                  mood: diaryMoodDraft || 'focado',
-                  isMilestone: Boolean(diaryMilestoneDraft),
-                  photoDataUrl: diaryPhotoDraft || '',
-                  audioAttachments: attachedAudios,
-                  audioAttachment: attachedAudios[0] || null,
-                  updatedAt: nowTs
-                }
-              : it
-          )
-        };
-      }
-      const created = {
-        id: 'diary_' + nowTs + '_' + randSuffix(6),
-        dateKey: targetDate,
-        title: cleanTitle || (attachedAudios[0] ? String(attachedAudios[0].title || 'Registro em áudio').slice(0, 60) : ''),
-        text: cleanText,
-        mood: diaryMoodDraft || 'focado',
-        isMilestone: Boolean(diaryMilestoneDraft),
-        photoDataUrl: diaryPhotoDraft || '',
-        audioAttachments: attachedAudios,
-        audioAttachment: attachedAudios[0] || null,
-        createdAt: nowTs,
-        updatedAt: nowTs
-      };
-      return {
-        ...prev,
-        diaryEntries: [created, ...list].slice(0, 300)
-      };
-    });
-    setEditingDiaryId(null);
-    setDiaryTitleDraft('');
-    setDiaryTextDraft('');
-    setDiaryMilestoneDraft(false);
-    setDiaryPhotoDraft('');
-    setDiaryAudioDrafts([]);
-    setDiaryAudioPickerOpen(false);
-    setDiaryDateDraft(getTodayKey());
-    triggerToast(diaryMilestoneDraft ? 'Marco importante salvo no diário!' : 'Registro salvo no diário');
-  };
-
-  const handleEditDiaryEntry = (entry) => {
-    if (!entry) return;
-    setEditingDiaryId(entry.id);
-    setDiaryDateDraft(entry.dateKey || getTodayKey());
-    setDiaryTitleDraft(String(entry.title || '').slice(0, 60));
-    setDiaryTextDraft(String(entry.text || '').slice(0, 2000));
-    setDiaryMoodDraft(entry.mood || 'focado');
-    setDiaryMilestoneDraft(Boolean(entry.isMilestone));
-    setDiaryPhotoDraft(entry.photoDataUrl || '');
-    setDiaryAudioDrafts(getEntryAudioList(entry));
-    setDiaryAudioPickerOpen(false);
-    setActiveTab('today');
-    setTodaySubTab('tasks');
-    setTasksSectionMode('notes');
-    setDiarySubTab('today');
-    setShowDiaryPanel(true);
-  };
-
-  const handleDeleteDiaryEntry = (id) => {
-    setState((prev) => ({
-      ...prev,
-      diaryEntries: (Array.isArray(prev.diaryEntries) ? prev.diaryEntries : []).filter((it) => it.id !== id)
-    }));
-    if (editingDiaryId === id) {
-      setEditingDiaryId(null);
-      setDiaryTitleDraft('');
-      setDiaryTextDraft('');
-      setDiaryMilestoneDraft(false);
-      setDiaryPhotoDraft('');
-      setDiaryAudioDrafts([]);
-      setDiaryAudioPickerOpen(false);
-    }
-    triggerToast('Registro removido do diário');
-  };
 
   useEffect(() => {
     if (!state?.restMode?.enabled || !state?.restMode?.autoStopEnabled) return undefined;
@@ -3512,37 +2702,6 @@ export default function App() {
     setSleepAlarmPickerOpen((prev) => !prev);
   };
 
-  const handleSendWorkoutToDiary = (celebration) => {
-    if (!celebration) return;
-    const todayK = getTodayKey();
-    const title = String(celebration.routineName || 'Treino concluído').slice(0, 60);
-    const durTxt = formatDurationSummary(celebration.elapsedSeconds || 0);
-    const volTxt = `${celebration.totalVolumeKg || 0} kg`;
-    const prTxt = celebration.prsCount > 0 ? ` • ${celebration.prsCount} PR(s)` : '';
-    const exLines = (Array.isArray(celebration.exerciseSummaries) ? celebration.exerciseSummaries : [])
-      .slice(0, 8)
-      .map((ex) => `- ${ex.setsCount}x ${ex.name} (${ex.bestSetLabel}${ex.isPR ? ' • PR' : ''})`)
-      .join('\n');
-    const summaryText = `Treino #${celebration.workoutNumber || 1} • ${durTxt} • Volume: ${volTxt}${prTxt}${exLines ? '\n\n' + exLines : ''}`.slice(0, 2000);
-
-    setEditingDiaryId(null);
-    setDiaryDateDraft(todayK);
-    setDiaryTitleDraft(title);
-    setDiaryTextDraft(summaryText);
-    setDiaryMoodDraft('focado');
-    setDiaryMilestoneDraft(Boolean(celebration.prsCount > 0));
-    setDiaryPhotoDraft('');
-    setDiaryAudioDrafts([]);
-    setDiaryAudioPickerOpen(false);
-    setWorkoutCelebration(null);
-    setActiveTab('today');
-    setTodaySubTab('tasks');
-    setTasksSectionMode('notes');
-    setDiarySubTab('today');
-    setShowDiaryPanel(true);
-    setPendingScrollTarget({ target: 'section-diary', ts: Date.now() });
-    triggerToast('Resumo do treino carregado no diário');
-  };
 
   const handleOpenSleepDayInCalendar = (dateKey) => {
     const dk = dateKey || getTodayKey();
@@ -4155,76 +3314,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    const syncNativeAlarms = async () => {
-      try {
-        if (!isNativeAndroid()) return;
-        const scheduledList = [];
-        for (const al of state.alarms) {
-          if (!al.enabled) continue;
-          const nextDate = getNextAlarmOccurrence(al, state.currentRotationWeek);
-          if (nextDate) {
-            const linkedTodoForSync = al.linkedTodoId
-              ? (Array.isArray(state.todos) ? state.todos : []).find((td) => td.id === al.linkedTodoId)
-              : null;
-            const resolvedPriority = linkedTodoForSync?.priority || al.taskPriority || 'medium';
-            const cleanBaseTitle = String(linkedTodoForSync?.title || al.label || 'Tarefa').split(' — Fazer:')[0].trim();
-            const pendingSubsForNative = Array.isArray(linkedTodoForSync?.subtasks)
-              ? linkedTodoForSync.subtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
-              : (Array.isArray(al.taskSubtasks)
-                  ? al.taskSubtasks.filter((s) => !s.done).map((s) => String(s.text || '').trim()).filter(Boolean)
-                  : []);
-            const nativeTitlePayload = (linkedTodoForSync || al.isTaskAlarm) && pendingSubsForNative.length > 0
-              ? `${cleanBaseTitle} — Fazer: ${pendingSubsForNative.join('; ')}`
-              : cleanBaseTitle;
-            scheduledList.push({
-              id: al.notiId || Math.floor(Math.random() * 100000),
-              alarmId: al.id,
-              priority: resolvedPriority,
-              title: nativeTitlePayload,
-              time: al.time,
-              rotative: Boolean(al.rotative),
-              triggerAtMillis: nextDate.getTime()
-            });
-          }
-        }
-        const finEntries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
-        for (const fe of finEntries) {
-          const trigMs = getFinanceNextTriggerMillis(fe);
-          if (!trigMs) continue;
-          const duePart = fe.dueDate ? ` • Venc. ${fe.dueDate}` : '';
-          const cleanName = String(fe.title || '').trim() || 'Despesa';
-          const numId = 70000 + Math.abs(
-            String(fe.id).split('').reduce((acc, ch) => ((acc * 31) + ch.charCodeAt(0)) % 19000, 0)
-          );
-          scheduledList.push({
-            id: numId,
-            alarmId: 'al_fin_' + fe.id,
-            priority: fe.expenseType || 'essencial',
-            title: `${cleanName} (${formatBRL(fe.amount)})${duePart}`,
-            time: fe.alarmTime || '09:00',
-            triggerAtMillis: trigMs
-          });
-        }
-        // IDs repetidos viram o mesmo PendingIntent no AlarmManager e um alarme sobrescreve o outro.
-        const usedNativeIds = new Set();
-        scheduledList.forEach((item) => {
-          let candidate = Number(item.id) || 0;
-          while (usedNativeIds.has(candidate)) candidate += 1;
-          usedNativeIds.add(candidate);
-          item.id = candidate;
-        });
-        await NativeAlarm.syncAlarms({
-          weekLabel: 'SEMANA ' + state.currentRotationWeek,
-          alarms: scheduledList
-        });
-      } catch (e) {
-        console.error('Erro ao sincronizar AlarmManager nativo:', e);
-      }
-    };
-
-    syncNativeAlarms();
-  }, [state.alarms, state.todos, state.finances?.entries, state.currentRotationWeek]);
 
   const lastSaveWarnAtRef = useRef(0);
   // Áudios grandes ficam no IndexedDB: recoloca na memória os que estão como referência "idb:..."
@@ -5678,148 +4767,6 @@ export default function App() {
 
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
 
-  const toggleAlarm = (id) => {
-    const target = (Array.isArray(state.alarms) ? state.alarms : []).find((al) => al.id === id);
-    if (target && !target.enabled && /^\d{2}:\d{2}$/.test(target.time || '')) {
-      const checkDate = target.scheduleMode === 'calendar' && Array.isArray(target.specificDates) && target.specificDates.length > 0
-        ? target.specificDates[0]
-        : getTodayKey();
-      const conflict = findAlarmSlotConflict({
-        dateKey: checkDate,
-        timeHHMM: target.time,
-        weekType: state.currentRotationWeek,
-        alarmsList: state.alarms,
-        todosList: state.todos,
-        financesEntries: state.finances?.entries || [],
-        ignoreAlarmId: id,
-        ignoreLinkedTodoId: target.linkedTodoId || null
-      });
-      if (conflict) {
-        setRedConflictCard(conflict);
-        return;
-      }
-    }
-    setState((prev) => ({
-      ...prev,
-      alarms: prev.alarms.map((al) => (al.id === id ? { ...al, enabled: !al.enabled } : al))
-    }));
-  };
-
-  const toggleAlarmRotativeDirect = (id) => {
-    setState((prev) => ({
-      ...prev,
-      alarms: prev.alarms.map((al) =>
-        al.id === id
-          ? { ...al, scheduleMode: 'weekly', rotative: !al.rotative }
-          : al
-      )
-    }));
-  };
-
-  const startEditingAlarm = (al) => {
-    setEditingAlarmId(al.id);
-    setEditAlarmTime(al.time);
-    setEditAlarmLabel(al.label);
-    setEditAlarmMode(al.scheduleMode || 'weekly');
-    setEditAlarmRotative(Boolean(al.rotative));
-    setEditAlarmDates(Array.isArray(al.specificDates) ? al.specificDates : []);
-  };
-
-  const saveEditedAlarm = (alarmId) => {
-    const cleanTime = editAlarmTime.trim();
-    if (!/^\d{2}:\d{2}$/.test(cleanTime)) return;
-    const existingAlarm = (Array.isArray(state.alarms) ? state.alarms : []).find((a) => a.id === alarmId);
-    if (existingAlarm && existingAlarm.enabled) {
-      const checkDate = editAlarmMode === 'calendar' && editAlarmDates.length > 0 ? editAlarmDates[0] : getTodayKey();
-      const conflict = findAlarmSlotConflict({
-        dateKey: checkDate,
-        timeHHMM: cleanTime,
-        weekType: state.currentRotationWeek,
-        alarmsList: state.alarms,
-        todosList: state.todos,
-        financesEntries: state.finances?.entries || [],
-        ignoreAlarmId: alarmId,
-        ignoreLinkedTodoId: existingAlarm.linkedTodoId || null
-      });
-      if (conflict) {
-        setRedConflictCard(conflict);
-        return;
-      }
-    }
-    setState((prev) => ({
-      ...prev,
-      alarms: prev.alarms.map((al) =>
-        al.id === alarmId
-          ? {
-              ...al,
-              time: cleanTime,
-              label: editAlarmLabel.trim(),
-              scheduleMode: editAlarmMode,
-              rotative: editAlarmMode === 'calendar' ? false : editAlarmRotative,
-              specificDates: editAlarmDates
-            }
-          : al
-      )
-    }));
-    setEditingAlarmId(null);
-    triggerToast('Alarme atualizado');
-  };
-
-  const toggleAlarmDay = (alarmId, weekType, dayIndex) => {
-    setState((prev) => ({
-      ...prev,
-      alarms: prev.alarms.map((al) => {
-        if (al.id !== alarmId) return al;
-        const key = weekType === 'A' ? 'weekADays' : 'weekBDays';
-        const exists = al[key].includes(dayIndex);
-        const updated = exists
-          ? al[key].filter((d) => d !== dayIndex)
-          : [...al[key], dayIndex].sort();
-        return { ...al, [key]: updated };
-      })
-    }));
-  };
-
-  const createNewAlarm = () => {
-    const checkDate = newAlarmMode === 'calendar' && newAlarmDates.length > 0 ? newAlarmDates[0] : getTodayKey();
-    const conflict = findAlarmSlotConflict({
-      dateKey: checkDate,
-      timeHHMM: newAlarmTime,
-      weekType: state.currentRotationWeek,
-      alarmsList: state.alarms,
-      todosList: state.todos,
-      financesEntries: state.finances?.entries || []
-    });
-    if (conflict) {
-      setRedConflictCard(conflict);
-      return;
-    }
-    const alarm = {
-      id: 'al-' + Date.now(),
-      notiId: uniqueNotiId((state.alarms || []).map((a) => a.notiId), 10000, 90000),
-      label: newAlarmLabel.trim(),
-      time: newAlarmTime,
-      enabled: true,
-      scheduleMode: newAlarmMode,
-      rotative: newAlarmMode === 'calendar' ? false : newAlarmRotative,
-      weekADays: newAlarmWeekA,
-      weekBDays: newAlarmRotative ? newAlarmWeekB : newAlarmWeekA,
-      specificDates: newAlarmMode === 'calendar' ? newAlarmDates : [],
-      xpReward: 50
-    };
-    setState((prev) => ({ ...prev, alarms: [...prev.alarms, alarm] }));
-    setNewAlarmLabel('');
-    setNewAlarmDates([]);
-    setShowAddAlarm(false);
-    triggerToast('Alarme criado e agendado');
-  };
-
-  const deleteAlarm = (id) => {
-    setState((prev) => ({
-      ...prev,
-      alarms: prev.alarms.filter((a) => a.id !== id)
-    }));
-  };
 
   const handleAvatarUpload = (e) => {
     const file = e.target.files?.[0];
@@ -6171,588 +5118,6 @@ export default function App() {
     </div>
   );
 
-  const resetSelfCareDraftForm = () => {
-    setEditingSelfCareId(null);
-    setSelfCareTitleDraft('');
-    setSelfCareCategoryDraft('skincare');
-    setSelfCarePeriodDraft('morning');
-    setSelfCareNoteDraft('');
-    setSelfCareFreqTypeDraft('daily');
-    setSelfCareWeekDaysDraft([1, 3, 5]);
-    setSelfCareCycleOnDraft('1');
-    setSelfCareCycleOffDraft('2');
-    setSelfCareCycleStartDraft(getTodayKey());
-    setSelfCareTimeDraft('');
-    setSelfCareStepsListDraft([]);
-    setSelfCareCustomStepDraft('');
-    setSelfCareProductIdDraft('');
-    setSelfCareConsumeAmtDraft('');
-    setSelfCarePausedDraft(false);
-    setSelfCareReminderDraft(false);
-  };
-
-  const resetSelfCareProductForm = () => {
-    setEditingSelfCareProductId(null);
-    setScProdNameDraft('');
-    setScProdBrandDraft('');
-    setScProdCatDraft('skincare');
-    setScProdIconTypeDraft('serum');
-    setScProdQtyDraft('100');
-    setScProdUnitDraft('ml');
-    setScProdMinQtyDraft('20');
-    setScProdPriceDraft('');
-    setScProdAddToFinanceDraft(false);
-    setScProdFinanceRecurringDraft(false);
-    setScProdOpenedDraft('');
-    setScProdExpiryDraft('');
-    setScProdPaoDraft('');
-    setScProdNoteDraft('');
-  };
-
-  const handleSaveSelfCareItem = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    const cleanPeriod = normalizeSelfCarePeriod(selfCarePeriodDraft);
-    const defaultTitle = cleanPeriod === 'night' ? 'Rotina Noturna' : 'Rotina Diurna';
-    const cleanTitle = String(selfCareTitleDraft || '').trim().slice(0, 48) || defaultTitle;
-    const cleanCat = SELFCARE_CATEGORIES.some((c) => c.id === selfCareCategoryDraft)
-      ? selfCareCategoryDraft
-      : 'skincare';
-    const cleanNote = String(selfCareNoteDraft || '').trim().slice(0, 80);
-    const cleanFreq = ['daily', 'weekly', 'cycle'].includes(selfCareFreqTypeDraft)
-      ? selfCareFreqTypeDraft
-      : 'daily';
-    const cleanWeekDays =
-      Array.isArray(selfCareWeekDaysDraft) && selfCareWeekDaysDraft.length > 0
-        ? [...new Set(selfCareWeekDaysDraft)].sort((a, b) => a - b)
-        : [1, 3, 5];
-    const cleanCycleOn = clampRange(parseInt(String(selfCareCycleOnDraft || '1'), 10), 1, 30, 1);
-    const cleanCycleOff = clampRange(parseInt(String(selfCareCycleOffDraft || '2'), 10), 1, 30, 2);
-    const cleanCycleStart = /^\d{4}-\d{2}-\d{2}$/.test(String(selfCareCycleStartDraft || '').trim())
-      ? String(selfCareCycleStartDraft).trim()
-      : getTodayKey();
-    const isActiveRoutine = !selfCarePausedDraft;
-    const rawTime = String(selfCareTimeDraft || '').trim();
-    const cleanTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '';
-
-    const cleanSteps = (Array.isArray(selfCareStepsListDraft) ? selfCareStepsListDraft : [])
-      .map((st, idx) => {
-        const lbl = String(st?.label || '').trim().slice(0, 48);
-        if (!lbl) return null;
-        const parsedAmt = parseFloat(String(st?.consumeAmount ?? '').replace(',', '.'));
-        const amt = Number.isFinite(parsedAmt) && parsedAmt > 0 ? Math.min(parsedAmt, 5000) : 0;
-        return {
-          id: st.id || `st_${Date.now()}_${idx}`,
-          label: lbl,
-          productId: String(st.productId || '').trim(),
-          consumeAmount: amt
-        };
-      })
-      .filter(Boolean)
-      .slice(0, 12);
-
-    const pendingFreeStep = String(selfCareCustomStepDraft || '').trim().slice(0, 48);
-    if (pendingFreeStep && cleanSteps.length < 12) {
-      cleanSteps.push({
-        id: `st_${Date.now()}_free`,
-        label: pendingFreeStep,
-        productId: '',
-        consumeAmount: 0
-      });
-    }
-
-    const firstLinkedStep = cleanSteps.find((s) => s.productId);
-    const cleanProductId = firstLinkedStep ? firstLinkedStep.productId : '';
-    const cleanConsumeAmt = firstLinkedStep ? firstLinkedStep.consumeAmount : 0;
-
-    if (editingSelfCareId) {
-      setState((prev) => ({
-        ...prev,
-        selfCareItems: (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).map((it) =>
-          it.id === editingSelfCareId
-            ? {
-                ...it,
-                title: cleanTitle,
-                category: cleanCat,
-                period: cleanPeriod,
-                time: cleanTime,
-                steps: cleanSteps,
-                note: cleanNote,
-                freqType: cleanFreq,
-                weekDays: cleanWeekDays,
-                cycleOnDays: cleanCycleOn,
-                cycleOffDays: cleanCycleOff,
-                cycleStartDate: cleanCycleStart,
-                productId: cleanProductId,
-                consumeAmount: cleanConsumeAmt,
-                reminderEnabled: Boolean(cleanTime && selfCareReminderDraft),
-                active: isActiveRoutine
-              }
-            : it
-        )
-      }));
-      triggerToast('Rotina atualizada');
-    } else {
-      const newItem = {
-        id: 'sc_' + Date.now() + '_' + randSuffix(6),
-        title: cleanTitle,
-        category: cleanCat,
-        period: cleanPeriod,
-        time: cleanTime,
-        steps: cleanSteps,
-        createdDate: getTodayKey(),
-        note: cleanNote,
-        freqType: cleanFreq,
-        weekDays: cleanWeekDays,
-        cycleOnDays: cleanCycleOn,
-        cycleOffDays: cleanCycleOff,
-        cycleStartDate: cleanCycleStart,
-        productId: cleanProductId,
-        consumeAmount: cleanConsumeAmt,
-        reminderEnabled: Boolean(cleanTime && selfCareReminderDraft),
-        active: isActiveRoutine
-      };
-      setState((prev) => ({
-        ...prev,
-        selfCareItems: [newItem, ...(Array.isArray(prev.selfCareItems) ? prev.selfCareItems : [])]
-      }));
-      triggerToast('Rotina adicionada');
-    }
-    resetSelfCareDraftForm();
-    setShowSelfCareManager(false);
-  };
-
-  const handleEditSelfCareItem = (item) => {
-    if (!item) return;
-    const allProds = Array.isArray(state.selfCareProducts) ? state.selfCareProducts : [];
-    const normPeriod = normalizeSelfCarePeriod(item.period);
-    const normSteps = normalizeSelfCareSteps(item, allProds);
-    const fallbackSteps =
-      normSteps.length === 0 && item.productId
-        ? (() => {
-            const p = allProds.find((x) => x.id === item.productId);
-            return p
-              ? [
-                  {
-                    id: 'st_leg_' + p.id,
-                    label: p.name,
-                    productId: p.id,
-                    consumeAmount: Number(item.consumeAmount) || 0
-                  }
-                ]
-              : [];
-          })()
-        : normSteps;
-
-    setEditingSelfCareId(item.id);
-    setSelfCareTitleDraft(
-      item.title === 'Rotina Diurna' || item.title === 'Rotina Noturna' ? '' : item.title || ''
-    );
-    setSelfCareCategoryDraft(item.category || 'skincare');
-    setSelfCarePeriodDraft(normPeriod);
-    setSelfCareTimeDraft(item.time || '');
-    setSelfCareStepsListDraft(
-      fallbackSteps.map((s) => ({
-        ...s,
-        consumeAmount: s.consumeAmount ? String(s.consumeAmount) : ''
-      }))
-    );
-    setSelfCareCustomStepDraft('');
-    setSelfCareNoteDraft(item.note || '');
-    setSelfCareFreqTypeDraft(item.freqType || 'daily');
-    setSelfCareWeekDaysDraft(
-      Array.isArray(item.weekDays) && item.weekDays.length > 0 ? item.weekDays : [1, 3, 5]
-    );
-    setSelfCareCycleOnDraft(String(item.cycleOnDays ?? 1));
-    setSelfCareCycleOffDraft(String(item.cycleOffDays ?? 2));
-    setSelfCareCycleStartDraft(item.cycleStartDate || getTodayKey());
-    setSelfCareProductIdDraft(item.productId || '');
-    setSelfCareConsumeAmtDraft(item.consumeAmount ? String(item.consumeAmount) : '');
-    setSelfCarePausedDraft(item.active === false);
-    setSelfCareReminderDraft(Boolean(item.time && item.reminderEnabled));
-    setSelfCareMenuOpenId(null);
-    setShowSelfCareManager(true);
-  };
-
-  const handleSaveSelfCareProduct = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    const cleanName = String(scProdNameDraft || '').trim().slice(0, 50);
-    if (!cleanName) {
-      triggerToast('Digite o nome do produto');
-      return;
-    }
-    const cleanBrand = String(scProdBrandDraft || '').trim().slice(0, 36);
-    const cleanCat = SELFCARE_CATEGORIES.some((c) => c.id === scProdCatDraft)
-      ? scProdCatDraft
-      : 'skincare';
-    const parsedQty = parseFloat(String(scProdQtyDraft || '').replace(',', '.'));
-    const cleanQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? Math.min(parsedQty, 99999) : 0;
-    const cleanUnit = String(scProdUnitDraft || 'ml').trim().slice(0, 12) || 'ml';
-    const parsedMin = parseFloat(String(scProdMinQtyDraft || '').replace(',', '.'));
-    const cleanMinQty =
-      Number.isFinite(parsedMin) && parsedMin >= 0 ? Math.min(parsedMin, 99999) : 0;
-    const parsedPrice = parseFloat(String(scProdPriceDraft || '').replace(',', '.'));
-    const cleanPrice =
-      Number.isFinite(parsedPrice) && parsedPrice >= 0 ? Math.min(parsedPrice, 999999) : 0;
-    const rawOpened = String(scProdOpenedDraft || '').trim();
-    const cleanOpened = /^\d{4}-\d{2}-\d{2}$/.test(rawOpened)
-      ? rawOpened
-      : parseBrGenericDateToIso(rawOpened);
-    const rawExpiry = String(scProdExpiryDraft || '').trim();
-    const cleanExpiry = /^\d{4}-\d{2}-\d{2}$/.test(rawExpiry)
-      ? rawExpiry
-      : parseBrGenericDateToIso(rawExpiry);
-    const cleanPao = clampRange(parseInt(String(scProdPaoDraft || '0'), 10) || 0, 0, 60, 0);
-    const cleanNote = String(scProdNoteDraft || '').trim().slice(0, 90);
-
-    if (editingSelfCareProductId) {
-      setState((prev) => ({
-        ...prev,
-        selfCareProducts: (Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : []).map(
-          (p) =>
-            p.id === editingSelfCareProductId
-              ? {
-                  ...p,
-                  name: cleanName,
-                  brand: cleanBrand,
-                  category: cleanCat,
-                  iconType: scProdIconTypeDraft || 'serum',
-                  quantity: cleanQty,
-                  initialQuantity: Math.max(Number(p.initialQuantity) || 0, cleanQty),
-                  unit: cleanUnit,
-                  lowStockThreshold: cleanMinQty,
-                  price: cleanPrice,
-                  openedDate: cleanOpened,
-                  expiryDate: cleanExpiry,
-                  paoMonths: cleanPao,
-                  note: cleanNote
-                }
-              : p
-        )
-      }));
-      if (scProdAddToFinanceDraft && cleanPrice > 0) {
-        const nowFin = new Date();
-        const todayFin = getTodayKey(nowFin);
-        const hhmmFin = String(nowFin.getHours()).padStart(2, '0') + ':' + String(nowFin.getMinutes()).padStart(2, '0');
-        const finAmount = Number(cleanPrice.toFixed(2));
-        const scFinEntry = {
-          id: 'fin_sc_' + Date.now() + '_' + randSuffix(6),
-          kind: 'expense',
-          amount: finAmount,
-          title: cleanName.slice(0, 40),
-          expenseType: 'saude',
-          priority: 'medium',
-          recurring: Boolean(scProdFinanceRecurringDraft),
-          dueDate: '',
-          alarmEnabled: false,
-          alarmTime: '09:00',
-          alarmAdvance: 'same_day',
-          alarmLastFiredKey: '',
-          paid: true,
-          date: todayFin,
-          time: hhmmFin,
-          createdAt: Date.now(),
-          monthKey: todayFin.slice(0, 7)
-        };
-        setState((prev) => {
-          const curFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
-          const nextTotal = Number(((Number(curFin.totalBalance) || 0) - finAmount).toFixed(2));
-          return {
-            ...prev,
-            finances: {
-              ...curFin,
-              totalBalance: nextTotal,
-              entries: [scFinEntry, ...(Array.isArray(curFin.entries) ? curFin.entries : [])]
-            }
-          };
-        });
-        triggerToast('Produto atualizado e gasto lançado em Finanças');
-      } else {
-        triggerToast('Produto atualizado');
-      }
-    } else {
-      const newProd = {
-        id: 'scp_' + Date.now() + '_' + randSuffix(6),
-        name: cleanName,
-        brand: cleanBrand,
-        category: cleanCat,
-        iconType: scProdIconTypeDraft || 'serum',
-        quantity: cleanQty,
-        initialQuantity: cleanQty,
-        unit: cleanUnit,
-        lowStockThreshold: cleanMinQty,
-        price: cleanPrice,
-        openedDate: cleanOpened,
-        expiryDate: cleanExpiry,
-        paoMonths: cleanPao,
-        note: cleanNote
-      };
-      const shouldAddFin = Boolean(scProdAddToFinanceDraft && cleanPrice > 0);
-      setState((prev) => {
-        const nextProducts = [
-          newProd,
-          ...(Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [])
-        ];
-        if (!shouldAddFin) {
-          return { ...prev, selfCareProducts: nextProducts };
-        }
-        const nowFin = new Date();
-        const todayFin = getTodayKey(nowFin);
-        const hhmmFin = String(nowFin.getHours()).padStart(2, '0') + ':' + String(nowFin.getMinutes()).padStart(2, '0');
-        const finAmount = Number(cleanPrice.toFixed(2));
-        const scFinEntry = {
-          id: 'fin_sc_' + Date.now() + '_' + randSuffix(6),
-          kind: 'expense',
-          amount: finAmount,
-          title: cleanName.slice(0, 40),
-          expenseType: 'saude',
-          priority: 'medium',
-          recurring: Boolean(scProdFinanceRecurringDraft),
-          dueDate: '',
-          alarmEnabled: false,
-          alarmTime: '09:00',
-          alarmAdvance: 'same_day',
-          alarmLastFiredKey: '',
-          paid: true,
-          date: todayFin,
-          time: hhmmFin,
-          createdAt: Date.now(),
-          monthKey: todayFin.slice(0, 7)
-        };
-        const curFin = prev.finances || { totalBalance: 0, entries: [], customCategories: [] };
-        const nextTotal = Number(((Number(curFin.totalBalance) || 0) - finAmount).toFixed(2));
-        return {
-          ...prev,
-          selfCareProducts: nextProducts,
-          finances: {
-            ...curFin,
-            totalBalance: nextTotal,
-            entries: [scFinEntry, ...(Array.isArray(curFin.entries) ? curFin.entries : [])]
-          }
-        };
-      });
-      triggerToast(shouldAddFin ? 'Produto salvo e gasto lançado em Finanças' : 'Produto adicionado ao inventário');
-    }
-    resetSelfCareProductForm();
-    setShowSelfCareProductForm(false);
-  };
-
-  const handleEditSelfCareProduct = (prod) => {
-    if (!prod) return;
-    setEditingSelfCareProductId(prod.id);
-    setScProdNameDraft(prod.name || '');
-    setScProdBrandDraft(prod.brand || '');
-    setScProdCatDraft(prod.category || 'skincare');
-    setScProdIconTypeDraft(prod.iconType || 'serum');
-    setScProdQtyDraft(String(prod.quantity ?? 0));
-    setScProdUnitDraft(prod.unit || 'ml');
-    setScProdMinQtyDraft(String(prod.lowStockThreshold ?? 0));
-    setScProdPriceDraft(prod.price ? String(prod.price) : '');
-    setScProdOpenedDraft(prod.openedDate ? formatIsoGenericDateToBr(prod.openedDate) : '');
-    setScProdExpiryDraft(prod.expiryDate ? formatIsoGenericDateToBr(prod.expiryDate) : '');
-    setScProdPaoDraft(prod.paoMonths ? String(prod.paoMonths) : '');
-    setScProdNoteDraft(prod.note || '');
-    setShowSelfCareProductForm(true);
-  };
-
-  const handleDeleteSelfCareProduct = (prodId) => {
-    setState((prev) => ({
-      ...prev,
-      selfCareProducts: (Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : []).filter(
-        (p) => p.id !== prodId
-      ),
-      selfCareItems: (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).map((it) => {
-        const nextSteps = Array.isArray(it.steps)
-          ? it.steps.map((st) =>
-              st && typeof st === 'object' && st.productId === prodId
-                ? { ...st, productId: '', consumeAmount: 0 }
-                : st
-            )
-          : it.steps;
-        return {
-          ...it,
-          steps: nextSteps,
-          productId: it.productId === prodId ? '' : it.productId,
-          consumeAmount: it.productId === prodId ? 0 : it.consumeAmount
-        };
-      })
-    }));
-    if (editingSelfCareProductId === prodId) {
-      resetSelfCareProductForm();
-      setShowSelfCareProductForm(false);
-    }
-    triggerToast('Produto removido');
-  };
-
-  const handleDeleteSelfCareItem = (itemId) => {
-    setState((prev) => ({
-      ...prev,
-      selfCareItems: (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).filter(
-        (x) => x.id !== itemId
-      )
-    }));
-    if (editingSelfCareId === itemId) {
-      resetSelfCareDraftForm();
-    }
-    triggerToast('Item removido');
-  };
-
-  const handleToggleSelfCareDoneToday = (itemId) => {
-    const todayKey = getTodayKey();
-    const curDoneList = Array.isArray(state.selfCareLogs?.[todayKey])
-      ? state.selfCareLogs[todayKey]
-      : [];
-    if (!curDoneList.includes(itemId)) {
-      playSelfCareCompleteSound(soundMuted);
-    }
-    setState((prev) => {
-      const logs = prev.selfCareLogs && typeof prev.selfCareLogs === 'object' ? prev.selfCareLogs : {};
-      const dayDoneList = Array.isArray(logs[todayKey]) ? logs[todayKey] : [];
-      const alreadyDone = dayDoneList.includes(itemId);
-      const nextDayList = alreadyDone
-        ? dayDoneList.filter((id) => id !== itemId)
-        : [...dayDoneList, itemId];
-
-      const stepLogs =
-        prev.selfCareStepLogs && typeof prev.selfCareStepLogs === 'object'
-          ? prev.selfCareStepLogs
-          : {};
-      const dayStepMap =
-        stepLogs[todayKey] && typeof stepLogs[todayKey] === 'object' ? stepLogs[todayKey] : {};
-      const prevCheckedSteps = Array.isArray(dayStepMap[itemId]) ? dayStepMap[itemId] : [];
-
-      const allProds = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
-      const routineObj = (Array.isArray(prev.selfCareItems) ? prev.selfCareItems : []).find(
-        (it) => it.id === itemId
-      );
-      const normSteps = normalizeSelfCareSteps(routineObj, allProds);
-
-      const deltas = {};
-      if (normSteps.length > 0) {
-        normSteps.forEach((st, idx) => {
-          if (!st.productId || !(Number(st.consumeAmount) > 0)) return;
-          const wasChecked = alreadyDone || prevCheckedSteps.includes(idx);
-          if (!alreadyDone && !wasChecked) {
-            deltas[st.productId] = (deltas[st.productId] || 0) - Number(st.consumeAmount);
-          } else if (alreadyDone && wasChecked) {
-            deltas[st.productId] = (deltas[st.productId] || 0) + Number(st.consumeAmount);
-          }
-        });
-      } else if (routineObj?.productId && Number(routineObj?.consumeAmount) > 0) {
-        deltas[routineObj.productId] = alreadyDone
-          ? Number(routineObj.consumeAmount)
-          : -Number(routineObj.consumeAmount);
-      }
-
-      const nextProducts = allProds.map((p) => {
-        const d = deltas[p.id];
-        if (!d) return p;
-        const curQty = Number(p.quantity) || 0;
-        const updatedQty = Math.min(99999, Math.max(0, Number((curQty + d).toFixed(2))));
-        return { ...p, quantity: updatedQty };
-      });
-
-      const nextDayStepMap = {
-        ...dayStepMap,
-        [itemId]: alreadyDone ? [] : normSteps.map((_, idx) => idx)
-      };
-
-      return {
-        ...prev,
-        selfCareProducts: nextProducts,
-        selfCareLogs: {
-          ...logs,
-          [todayKey]: nextDayList
-        },
-        selfCareStepLogs: {
-          ...stepLogs,
-          [todayKey]: nextDayStepMap
-        }
-      };
-    });
-  };
-
-  const handleToggleSelfCareStepToday = (item, stepIdx) => {
-    if (!item) return;
-    const todayKey = getTodayKey();
-    const allProdsNow = Array.isArray(state.selfCareProducts) ? state.selfCareProducts : [];
-    const normStepsNow = normalizeSelfCareSteps(item, allProdsNow);
-    const wasDoneNow = Array.isArray(state.selfCareLogs?.[todayKey]) && state.selfCareLogs[todayKey].includes(item.id);
-    const curStepsNow = wasDoneNow
-      ? normStepsNow.map((_, idx) => idx)
-      : Array.isArray(state.selfCareStepLogs?.[todayKey]?.[item.id])
-      ? state.selfCareStepLogs[todayKey][item.id]
-      : [];
-    if (!curStepsNow.includes(stepIdx)) {
-      const willCompleteAll = normStepsNow.length > 0 && curStepsNow.length + 1 >= normStepsNow.length;
-      if (willCompleteAll) {
-        playSelfCareCompleteSound(soundMuted);
-      } else {
-        playSelfCareStepSound(soundMuted);
-      }
-    }
-    setState((prev) => {
-      const allProds = Array.isArray(prev.selfCareProducts) ? prev.selfCareProducts : [];
-      const normSteps = normalizeSelfCareSteps(item, allProds);
-      const stepObj = normSteps[stepIdx];
-
-      const stepLogs =
-        prev.selfCareStepLogs && typeof prev.selfCareStepLogs === 'object'
-          ? prev.selfCareStepLogs
-          : {};
-      const dayStepMap =
-        stepLogs[todayKey] && typeof stepLogs[todayKey] === 'object' ? stepLogs[todayKey] : {};
-
-      const logs = prev.selfCareLogs && typeof prev.selfCareLogs === 'object' ? prev.selfCareLogs : {};
-      const dayDoneList = Array.isArray(logs[todayKey]) ? logs[todayKey] : [];
-      const wasDone = dayDoneList.includes(item.id);
-
-      const curSteps = wasDone
-        ? normSteps.map((_, idx) => idx)
-        : Array.isArray(dayStepMap[item.id])
-        ? dayStepMap[item.id]
-        : [];
-      const hasStep = curSteps.includes(stepIdx);
-      const nextSteps = hasStep
-        ? curSteps.filter((i) => i !== stepIdx)
-        : [...curSteps, stepIdx].sort((a, b) => a - b);
-
-      const allStepsDone = normSteps.length > 0 && nextSteps.length >= normSteps.length;
-      const nextDayList = allStepsDone
-        ? wasDone
-          ? dayDoneList
-          : [...dayDoneList, item.id]
-        : dayDoneList.filter((id) => id !== item.id);
-
-      let nextProducts = allProds;
-      if (stepObj?.productId && Number(stepObj.consumeAmount) > 0) {
-        const delta = hasStep ? Number(stepObj.consumeAmount) : -Number(stepObj.consumeAmount);
-        nextProducts = allProds.map((p) => {
-          if (p.id !== stepObj.productId) return p;
-          const curQty = Number(p.quantity) || 0;
-          return {
-            ...p,
-            quantity: Math.min(99999, Math.max(0, Number((curQty + delta).toFixed(2))))
-          };
-        });
-      }
-
-      return {
-        ...prev,
-        selfCareProducts: nextProducts,
-        selfCareLogs: {
-          ...logs,
-          [todayKey]: nextDayList
-        },
-        selfCareStepLogs: {
-          ...stepLogs,
-          [todayKey]: {
-            ...dayStepMap,
-            [item.id]: nextSteps
-          }
-        }
-      };
-    });
-  };
 
   const previewOnboardingWeight = clampWeightKg(parseFloat(String(onboardingWeight || '').replace(',', '.')), 68);
   const previewOnboardingHeight = clampHeightCm(parseFloat(String(onboardingHeight || '').replace(',', '.')), 171);
