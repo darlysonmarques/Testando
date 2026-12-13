@@ -110,78 +110,6 @@ export default function TodayTab({ ctx }) {
 
             {todaySubTab === 'overview' && (
               <>
-            <div className="grid grid-cols-2 gap-3">
-              <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: lastDrinkColor + '22',
-                      borderColor: lastDrinkColor + '55'
-                    }}
-                  >
-                    <Droplets className="w-5 h-5" style={{ color: lastDrinkColor }} />
-                  </div>
-                  <span className="text-[11px] font-bold text-sky-300 tabular-nums">
-                    {waterPercent}%
-                  </span>
-                </div>
-
-                <div>
-                  <h2 className="font-semibold text-sm text-zinc-100">Hidratação</h2>
-                  <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
-                    {totalWaterMl} / {formatVolumeLabel(state.waterGoal)}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNutritionSubTab('water');
-                    setActiveTab('nutrition');
-                  }}
-                  className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-xs flex items-center justify-center gap-1 transition"
-                >
-                  <span>Abrir</span>
-                </button>
-              </section>
-
-              <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: lastMealColor + '22',
-                      borderColor: lastMealColor + '55'
-                    }}
-                  >
-                    <Utensils className="w-5 h-5" style={{ color: lastMealColor }} />
-                  </div>
-                  <span className={'text-[9px] font-semibold px-2 py-0.5 rounded-full border truncate max-w-[84px] ' + activePhaseObj.badgeClass}>
-                    {activePhaseObj.label}
-                  </span>
-                </div>
-
-                <div>
-                  <h2 className="font-semibold text-sm text-zinc-100">Calorias</h2>
-                  <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
-                    {totalCaloriesToday.toLocaleString('pt-BR')} / {formatKcalLabel(calorieGoalSafe)}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNutritionSubTab('calories');
-                    setActiveTab('nutrition');
-                  }}
-                  className="w-full py-2 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 font-semibold text-xs flex items-center justify-center gap-1 transition"
-                >
-                  <span>Abrir</span>
-                </button>
-              </section>
-            </div>
-
             {(() => {
               const todayKey = getTodayKey();
               const allItems = Array.isArray(state.selfCareItems) ? state.selfCareItems : [];
@@ -195,120 +123,212 @@ export default function TodayTab({ ctx }) {
               }));
 
               const todayActiveItems = evaluated.filter((x) => x.evalInfo.isScheduled);
-              const todayRestItems = evaluated.filter((x) => !x.evalInfo.isScheduled);
               const doneTodayCount = todayActiveItems.filter((x) =>
                 dayDoneIds.includes(x.item.id)
               ).length;
               const selfCarePercent =
                 todayActiveItems.length > 0
-                  ? Math.round((doneTodayCount / todayActiveItems.length) * 100)
+                  ? Math.min(100, Math.max(0, Math.round((doneTodayCount / todayActiveItems.length) * 100)))
                   : 0;
 
-              
-              
+              const waterPctSafe = Math.min(100, Math.max(0, Number(waterPercent) || 0));
+              const calorieGoalVal = Math.max(1, Number(calorieGoalSafe) || 2000);
+              const caloriesPctSafe = Math.min(
+                100,
+                Math.max(0, Math.round(((Number(totalCaloriesToday) || 0) / calorieGoalVal) * 100))
+              );
+              const stepsPctSafe = Math.min(100, Math.max(0, Number(stepsPercent) || 0));
 
-              
+              const ringSize = 46;
+              const strokeWidth = 4;
+              const radius = (ringSize - strokeWidth) / 2;
+              const circumference = 2 * Math.PI * radius;
 
-              
+              const renderProgressRing = (pct, strokeColor, iconEl) => {
+                const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
+                const dashOffset = circumference - (clamped / 100) * circumference;
+                return (
+                  <div className="relative w-[46px] h-[46px] mx-auto flex items-center justify-center shrink-0">
+                    <svg
+                      width={ringSize}
+                      height={ringSize}
+                      viewBox={`0 0 ${ringSize} ${ringSize}`}
+                      className="-rotate-90 w-[46px] h-[46px]"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx={ringSize / 2}
+                        cy={ringSize / 2}
+                        r={radius}
+                        fill="none"
+                        stroke="rgba(63, 63, 70, 0.55)"
+                        strokeWidth={strokeWidth}
+                      />
+                      <circle
+                        cx={ringSize / 2}
+                        cy={ringSize / 2}
+                        r={radius}
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeWidth={strokeWidth}
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={dashOffset}
+                        className="transition-all duration-500"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      {iconEl}
+                    </div>
+                  </div>
+                );
+              };
+
+              const waterStroke = lastDrinkColor || '#38BDF8';
+              const caloriesStroke = '#FB923C';
+              const stepsStroke = '#34D399';
+              const careStroke = '#7DD3FC';
+
+              const careMetricLabel =
+                todayActiveItems.length > 0 ? `${doneTodayCount}/${todayActiveItems.length}` : '0%';
+              const careSubLabel =
+                allItems.length === 0
+                  ? 'rotina'
+                  : todayActiveItems.length === 0
+                  ? 'pausa'
+                  : 'hoje';
+
+              const waterShortCurrent = ((Number(totalWaterMl) || 0) / 1000).toLocaleString('pt-BR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 1
+              });
+              const waterShortGoal = ((Number(state.waterGoal) || 2400) / 1000).toLocaleString('pt-BR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 1
+              });
 
               return (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                          <Footprints className="w-5 h-5 text-emerald-400" />
-                        </div>
-                        <span className="text-[11px] font-bold text-emerald-400 tabular-nums">
-                          {stepsPercent}%
-                        </span>
+                <div className="grid grid-cols-4 gap-1.5 min-w-0">
+                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
+                    {renderProgressRing(
+                      waterPctSafe,
+                      waterStroke,
+                      <Droplets className="w-4 h-4" style={{ color: waterStroke }} />
+                    )}
+                    <div className="min-w-0 w-full space-y-0.5">
+                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
+                        {waterPctSafe}%
                       </div>
-
-                      <div>
-                        <h2 className="font-semibold text-sm text-zinc-100">Passos</h2>
-                        <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
-                          {state.steps.toLocaleString('pt-BR')} / {state.stepsGoal.toLocaleString('pt-BR')}
-                        </p>
-                        <p className="text-[10px] text-zinc-500 tabular-nums mt-0.5 truncate">
-                          ≈ {(state.steps * 0.00075).toFixed(2)} km • {Math.round(state.steps * 0.04)} kcal
-                        </p>
+                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
+                        Água
                       </div>
-
-                      <div className="space-y-2">
-                        <div className="w-full h-1.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800/60">
-                          <div
-                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
-                            style={{ width: stepsPercent + '%' }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStepsSubTab('overview');
-                            setStepsGoalDraft(String(state.stepsGoal || 8000));
-                            setStepsModuleOpen(true);
-                          }}
-                          className="w-full py-1.5 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1 transition"
-                        >
-                          <span>Abrir</span>
-                        </button>
+                      <div className="text-[10px] text-zinc-400 tabular-nums truncate leading-tight">
+                        {waterShortCurrent}/{waterShortGoal} L
                       </div>
-                    </section>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNutritionSubTab('water');
+                        setActiveTab('nutrition');
+                      }}
+                      className="w-full py-1.5 px-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold text-[11px] leading-none transition truncate"
+                    >
+                      Abrir
+                    </button>
+                  </section>
 
-                    <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex flex-col justify-between gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-300 flex items-center justify-center shrink-0">
-                          <Sparkles className="w-5 h-5" />
-                        </div>
-                        <span className="text-[11px] font-bold text-sky-300 tabular-nums">
-                          {todayActiveItems.length > 0
-                            ? `${doneTodayCount}/${todayActiveItems.length}`
-                            : '0%'}
-                        </span>
+                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
+                    {renderProgressRing(
+                      caloriesPctSafe,
+                      caloriesStroke,
+                      <Utensils className="w-4 h-4 text-orange-400" />
+                    )}
+                    <div className="min-w-0 w-full space-y-0.5">
+                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
+                        {caloriesPctSafe}%
                       </div>
-
-                      <div>
-                        <h2 className="font-semibold text-sm text-zinc-100">Autocuidado</h2>
-                        <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 leading-snug">
-                          {allItems.length === 0
-                            ? 'Skincare e capilar'
-                            : todayActiveItems.length === 0
-                            ? 'Dia de pausa'
-                            : `${doneTodayCount} de ${todayActiveItems.length} hoje`}
-                        </p>
-                        <p className="text-[10px] text-zinc-500 mt-0.5 truncate">
-                          {allItems.length === 0
-                            ? 'Configure sua rotina'
-                            : todayRestItems.length > 0
-                            ? `${todayRestItems.length} em pausa hoje`
-                            : 'Rotina ativa'}
-                        </p>
+                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
+                        Calorias
                       </div>
-
-                      <div className="space-y-2">
-                        <div className="w-full h-1.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800/60">
-                          <div
-                            className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-500"
-                            style={{ width: selfCarePercent + '%' }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelfCareSubTab('routines');
-                            setSelfCareModuleOpen(true);
-                          }}
-                          className="w-full py-1.5 px-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-[11px] flex items-center justify-center transition"
-                        >
-                          <span>Abrir</span>
-                        </button>
+                      <div className="text-[10px] text-zinc-400 tabular-nums truncate leading-tight">
+                        {Number(totalCaloriesToday) || 0} kcal
                       </div>
-                    </section>
-                  </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNutritionSubTab('calories');
+                        setActiveTab('nutrition');
+                      }}
+                      className="w-full py-1.5 px-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/35 text-orange-300 font-semibold text-[11px] leading-none transition truncate"
+                    >
+                      Abrir
+                    </button>
+                  </section>
 
-                </>
+                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
+                    {renderProgressRing(
+                      stepsPctSafe,
+                      stepsStroke,
+                      <Footprints className="w-4 h-4 text-emerald-400" />
+                    )}
+                    <div className="min-w-0 w-full space-y-0.5">
+                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
+                        {stepsPctSafe}%
+                      </div>
+                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
+                        Passos
+                      </div>
+                      <div className="text-[10px] text-zinc-400 tabular-nums truncate leading-tight">
+                        {(Number(state.steps) || 0).toLocaleString('pt-BR')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStepsSubTab('overview');
+                        setStepsGoalDraft(String(state.stepsGoal || 8000));
+                        setStepsModuleOpen(true);
+                      }}
+                      className="w-full py-1.5 px-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold text-[11px] leading-none transition truncate"
+                    >
+                      Abrir
+                    </button>
+                  </section>
+
+                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
+                    {renderProgressRing(
+                      selfCarePercent,
+                      careStroke,
+                      <Sparkles className="w-4 h-4 text-sky-300" />
+                    )}
+                    <div className="min-w-0 w-full space-y-0.5">
+                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
+                        {careMetricLabel}
+                      </div>
+                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
+                        Rotinas
+                      </div>
+                      <div className="text-[10px] text-zinc-400 truncate leading-tight">
+                        {careSubLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelfCareSubTab('routines');
+                        setSelfCareModuleOpen(true);
+                      }}
+                      className="w-full py-1.5 px-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold text-[11px] leading-none transition truncate"
+                    >
+                      Abrir
+                    </button>
+                  </section>
+                </div>
               );
             })()}
+
 
 {/* Resumo semanal (recolhível) */}
             <WeeklySummaryCard
