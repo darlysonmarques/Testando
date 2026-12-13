@@ -1,0 +1,536 @@
+import { Pencil, HelpCircle, Check, X, ChevronDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
+import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
+import { clampRange } from '../../utils/dates.js';
+import { getWorkoutRoutineCategoryMeta } from '../../utils/workout.js';
+import { formatDurationCompact } from '../../utils/formatters.js';
+
+/** Tela da sessão ativa de treino. */
+export default function ActiveSessionScreen({ ctx }) {
+  const {
+    activeSession,
+    addSetToSessionExercise,
+    cancelActiveWorkoutSession,
+    commitSessionRirDraft,
+    completeActiveWorkoutSession,
+    cycleSessionSetType,
+    handleRirDraftChange,
+    inlineRestDraft,
+    inlineRestEditingSetId,
+    nightMode,
+    removeSetFromSessionExercise,
+    restActive,
+    restDuration,
+    restSeconds,
+    rirDrafts,
+    sessionSetSwipeRef,
+    setActiveSession,
+    setInlineRestDraft,
+    setInlineRestEditingSetId,
+    setRestActive,
+    setRestDuration,
+    setRestSeconds,
+    setShowSessionSetLegend,
+    setState,
+    setSwipedSessionSetId,
+    showSessionSetLegend,
+    skipRestCountdown,
+    startRestCountdown,
+    swipedSessionSetId,
+    toggleSessionSetDone,
+    updateSessionSetField
+  } = ctx;
+
+  return (
+    <>
+      {activeSession && !activeSession.minimized && (
+        <div
+          className={
+            'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
+            (nightMode ? 'bg-[#09090B] text-zinc-100' : 'bg-[#12151C] text-zinc-100')
+          }
+        >
+          <div className="max-w-md md:max-w-2xl lg:max-w-4xl mx-auto min-h-screen flex flex-col">
+            {/* Barra superior fixa estilo Strong */}
+            <div className={"sticky top-0 z-20 backdrop-blur-xl border-b border-zinc-800/90 px-4 py-3 flex items-center justify-between gap-2 transition-colors " + (nightMode ? "bg-zinc-950/95" : "bg-[#12151C]/95")}>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null))
+                  }
+                  title="Minimizar treino"
+                  className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (restSeconds === 0) setRestSeconds(restDuration);
+                    setRestActive((prev) => !prev);
+                  }}
+                  className={
+                    'px-2.5 py-1.5 rounded-xl border text-xs font-bold tabular-nums flex items-center gap-1.5 ' +
+                    (restActive
+                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-300')
+                  }
+                >
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>
+                    {String(Math.floor(restSeconds / 60)).padStart(2, '0')}:
+                    {String(restSeconds % 60).padStart(2, '0')}
+                  </span>
+                </button>
+                {restActive && (
+                  <button
+                    type="button"
+                    onClick={() => skipRestCountdown(restDuration)}
+                    title="Pular descanso"
+                    className="px-2 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-[11px] font-bold text-amber-300 whitespace-nowrap transition active:scale-95"
+                  >
+                    Pular
+                  </button>
+                )}
+              </div>
+
+              <div className="text-center">
+                <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
+                  Duração
+                </span>
+                <span className="text-sm font-extrabold tabular-nums text-zinc-100">
+                  {formatDurationCompact(activeSession.elapsedSeconds)}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={completeActiveWorkoutSession}
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs tracking-wide transition active:scale-95"
+              >
+                TERMINAR
+              </button>
+            </div>
+
+            {/* Corpo da sessão */}
+            <div className="p-4 space-y-5 flex-1">
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h2 className="text-xl font-extrabold text-zinc-100 truncate">
+                        {activeSession.routineName}
+                      </h2>
+                      <span
+                        className={
+                          'px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ' +
+                          getWorkoutRoutineCategoryMeta(activeSession.routineCategory).badgeClass
+                        }
+                      >
+                        {getWorkoutRoutineCategoryMeta(activeSession.routineCategory).label}
+                      </span>
+                    </div>
+                    {activeSession.routineFocus && (
+                      <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                        {activeSession.routineFocus}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowSessionSetLegend((prev) => !prev)}
+                      title="O que significa AQ, SV e F"
+                      aria-label="Explicação de AQ, SV e F"
+                      className={
+                        'p-1.5 rounded-xl border transition ' +
+                        (showSessionSetLegend
+                          ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                      }
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={cancelActiveWorkoutSession}
+                      className="px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+
+                {showSessionSetLegend && (
+                  <div className="bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+                        Tipos de série
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowSessionSetLegend(false)}
+                        aria-label="Fechar legenda"
+                        className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 text-[11px] text-zinc-300">
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 font-extrabold text-[10px] shrink-0">
+                          AQ
+                        </span>
+                        <span>
+                          <strong className="text-zinc-100">Aquecimento:</strong> série preparatória para ativar articulação e musculatura.
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-violet-300 font-extrabold text-[10px] shrink-0">
+                          SV
+                        </span>
+                        <span>
+                          <strong className="text-zinc-100">Série válida:</strong> série principal de trabalho considerada no volume.
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-400 font-extrabold text-[10px] shrink-0">
+                          F
+                        </span>
+                        <span className="min-w-0">
+                          <strong className="text-zinc-100">Falha:</strong> série levada até a falha muscular (RIR 0).
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2 pt-1 border-t border-zinc-800/70">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-extrabold text-[10px] tabular-nums shrink-0">
+                          RIR
+                        </span>
+                        <span className="min-w-0">
+                          <strong className="text-zinc-100">Repetições na reserva:</strong> quantas repetições ainda restariam antes da falha (<span className="tabular-nums text-zinc-200">0</span> = falha total, <span className="tabular-nums text-zinc-200">1–2</span> = margem curta, <span className="tabular-nums text-zinc-200">3+</span> = maior reserva).
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-zinc-400 pt-1 border-t border-zinc-800/80">
+                      Toque na sigla da série para alternar entre AQ, SV e F.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {activeSession.exercises.map((ex) => (
+                <div
+                  key={ex.id}
+                  className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-violet-400">
+                      {ex.muscle}
+                    </span>
+                    <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
+                  </div>
+
+                  {/* Cabeçalho estilo Strong com RIR editável (0 a 6) */}
+                  <div className="grid grid-cols-12 gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-1">
+                    <span className="col-span-2">Série</span>
+                    <span className="col-span-3">Anterior</span>
+                    <span className="col-span-2 text-center">KG</span>
+                    <span className="col-span-2 text-center">Reps</span>
+                    <span className="col-span-1 text-center">RIR</span>
+                    <span className="col-span-2 text-right">Ok</span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {ex.sets.map((s) => {
+                      const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
+                        ? rirDrafts[s.id]
+                        : String(s.rir ?? 0);
+                      const isSessionRestAnchor = activeSession.activeRestSetId === s.id;
+                      const isAQ = s.type === 'AQ';
+                      const isFailure = !isAQ && (s.type === 'F' || Number(s.rir) === 0);
+                      const setBadgeLabel = isAQ ? 'AQ' : isFailure ? 'F' : 'SV';
+                      const isSwiped = swipedSessionSetId === s.id;
+                      return (
+                        <div key={s.id} className="space-y-1.5">
+                          <div
+                            className="relative overflow-hidden rounded-xl touch-pan-y"
+                            onTouchStart={(e) => {
+                              const t = e.touches && e.touches[0];
+                              if (!t) return;
+                              sessionSetSwipeRef.current = {
+                                setId: s.id,
+                                startX: t.clientX,
+                                startY: t.clientY
+                              };
+                            }}
+                            onTouchMove={(e) => {
+                              const t = e.touches && e.touches[0];
+                              const st = sessionSetSwipeRef.current;
+                              if (!t || st.setId !== s.id) return;
+                              const dx = t.clientX - st.startX;
+                              const dy = t.clientY - st.startY;
+                              if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 18) {
+                                if (dx < -36 && swipedSessionSetId !== s.id) {
+                                  setSwipedSessionSetId(s.id);
+                                } else if (dx > 28 && swipedSessionSetId === s.id) {
+                                  setSwipedSessionSetId(null);
+                                }
+                              }
+                            }}
+                            onTouchEnd={() => {
+                              sessionSetSwipeRef.current = { setId: null, startX: 0, startY: 0 };
+                            }}
+                          >
+                            <div
+                              className={
+                                'absolute inset-y-0 right-0 w-14 flex items-center justify-center bg-rose-500/20 border border-rose-500/40 rounded-r-xl transition-opacity duration-200 ' +
+                                (isSwiped ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none')
+                              }
+                            >
+                              <button
+                                type="button"
+                                onClick={() => removeSetFromSessionExercise(ex.id, s.id)}
+                                title="Excluir série"
+                                aria-label="Excluir série"
+                                className="w-9 h-9 rounded-lg bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center transition active:scale-95"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            <div
+                              onClick={() => {
+                                if (isSwiped) setSwipedSessionSetId(null);
+                              }}
+                              style={{
+                                transform: isSwiped ? 'translate3d(-3.5rem, 0, 0)' : 'translate3d(0, 0, 0)'
+                              }}
+                              className={
+                                'relative z-10 grid grid-cols-12 gap-1 items-center p-1.5 rounded-xl border transition-transform duration-200 ' +
+                                (s.done
+                                  ? 'bg-[#0c261d] border-emerald-500/40'
+                                  : 'bg-[#0d0d10] border-zinc-800/80')
+                              }
+                            >
+                              <div className="col-span-2">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (isSwiped) {
+                                      setSwipedSessionSetId(null);
+                                      return;
+                                    }
+                                    cycleSessionSetType(ex.id, s.id);
+                                  }}
+                                  title="Toque para alternar entre AQ, SV e F"
+                                  className={
+                                    'text-[11px] font-extrabold px-2 py-1 rounded-md inline-flex items-center justify-center min-w-[2rem] border transition active:scale-95 ' +
+                                    (isAQ
+                                      ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                      : isFailure
+                                      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                      : 'bg-violet-500/15 text-violet-300 border-violet-500/30')
+                                  }
+                                >
+                                  {setBadgeLabel}
+                                </button>
+                              </div>
+
+                              <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums truncate">
+                                {s.previousLabel || '—'}
+                              </div>
+
+                              <div className="col-span-2">
+                                <input
+                                  type="number"
+                                  min="0" max="999.9" value={s.weight}
+                                  onChange={(e) =>
+                                    updateSessionSetField(ex.id, s.id, 'weight', e.target.value)
+                                  }
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                                />
+                              </div>
+
+                              <div className="col-span-2">
+                                <input
+                                  type="number"
+                                  min="1" max="999" value={s.reps}
+                                  onChange={(e) =>
+                                    updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
+                                  }
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
+                                />
+                              </div>
+
+                              <div className="col-span-1">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="0"
+                                  maxLength={2}
+                                        value={rirDisplay}
+                                  onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
+                                  onBlur={() => commitSessionRirDraft(ex.id, s.id, s.rir)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      commitSessionRirDraft(ex.id, s.id, s.rir);
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 focus:border-sky-400 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="col-span-2 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (isSwiped) {
+                                      setSwipedSessionSetId(null);
+                                      return;
+                                    }
+                                    toggleSessionSetDone(ex.id, s.id);
+                                  }}
+                                  className={
+                                    'w-8 h-8 rounded-lg flex items-center justify-center transition ' +
+                                    (s.done
+                                      ? 'bg-emerald-500 text-zinc-950'
+                                      : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  <Check className="w-4 h-4 stroke-[2.5]" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Barra de descanso logo abaixo da série com Play/Pause, Reiniciar e Editar */}
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/70 border border-zinc-800/70 text-[11px] tabular-nums">
+                            <span className={'font-semibold ' + (isSessionRestAnchor && restActive ? 'text-amber-300' : 'text-sky-400')}>
+                              Descanso: {formatDurationCompact(isSessionRestAnchor ? restSeconds : restDuration)}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              {isSessionRestAnchor && (restActive || (restSeconds > 0 && restSeconds < restDuration)) && (
+                                <button
+                                  type="button"
+                                  onClick={() => skipRestCountdown(restDuration)}
+                                  title="Pular descanso"
+                                  className="px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-[10px] font-bold whitespace-nowrap transition"
+                                >
+                                  Pular
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isSessionRestAnchor && restActive) {
+                                    setRestActive(false);
+                                  } else if (isSessionRestAnchor && restSeconds > 0) {
+                                    setRestActive(true);
+                                  } else {
+                                    setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: s.id } : null));
+                                    startRestCountdown(s.id, restDuration);
+                                  }
+                                }}
+                                title={isSessionRestAnchor && restActive ? 'Pausar descanso' : 'Iniciar descanso'}
+                                className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-zinc-800"
+                              >
+                                {isSessionRestAnchor && restActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: s.id } : null));
+                                  setRestActive(false);
+                                  setRestSeconds(restDuration);
+                                }}
+                                title="Reiniciar descanso"
+                                className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (inlineRestEditingSetId === s.id) {
+                                    setInlineRestEditingSetId(null);
+                                  } else {
+                                    setInlineRestEditingSetId(s.id);
+                                    setInlineRestDraft(String(restDuration));
+                                  }
+                                }}
+                                title="Editar descanso"
+                                className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-zinc-800"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {inlineRestEditingSetId === s.id && (
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-amber-500/30">
+                              <span className="text-[10px] text-zinc-400">Segundos:</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={3} value={inlineRestDraft}
+                                onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                                className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextSec = clampRange(Number(inlineRestDraft) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
+                                  setRestDuration(nextSec);
+                                  setRestSeconds(nextSec);
+                                  setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
+                                  setInlineRestEditingSetId(null);
+                                }}
+                                className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
+                              >
+                                Salvar
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => addSetToSessionExercise(ex.id, 'AQ')}
+                      className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-amber-400"
+                    >
+                      + Série AQ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addSetToSessionExercise(ex.id, 'SV')}
+                      className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
+                    >
+                      + Adicionar Série
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
