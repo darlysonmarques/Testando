@@ -336,7 +336,7 @@ export default function TodayTab({ ctx }) {
                 <button
                   type="button"
                   onClick={() => setOpenRestModeScreen((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
+                  className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                 >
                   {openRestModeScreen ? 'Fechar' : 'Abrir'}
                 </button>
@@ -1361,7 +1361,7 @@ export default function TodayTab({ ctx }) {
                   <button
                     type="button"
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition"
+                    className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                   >
                     {showAmbientPanel ? 'Ocultar' : 'Ajustar'}
                   </button>
@@ -1563,7 +1563,7 @@ export default function TodayTab({ ctx }) {
                         } catch {}
                       }, 80);
                     }}
-                    className="px-4 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-100 font-semibold text-xs whitespace-nowrap shrink-0 transition"
+                    className="px-4 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition"
                   >
                     Abrir
                   </button>
@@ -2075,7 +2075,7 @@ export default function TodayTab({ ctx }) {
                           <button
                             type="button"
                             onClick={() => setShowNewNoteCard((prev) => !prev)}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                           >
                             {showNewNoteCard ? 'Ocultar' : 'Abrir'}
                           </button>
@@ -3031,7 +3031,7 @@ export default function TodayTab({ ctx }) {
                       <button
                         type="button"
                         onClick={() => setShowNewTaskCard((prev) => !prev)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
+                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                       >
                         {showNewTaskCard ? 'Ocultar' : 'Abrir'}
                       </button>
@@ -4067,7 +4067,7 @@ export default function TodayTab({ ctx }) {
                                 return next;
                               });
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                           >
                             {showSubscriptionsCard ? 'Ocultar' : 'Abrir'}
                           </button>
@@ -4420,7 +4420,7 @@ export default function TodayTab({ ctx }) {
                       <button
                         type="button"
                         onClick={() => setShowNewEntryCard((prev) => !prev)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-emerald-300 transition shrink-0"
+                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                       >
                         {showNewEntryCard ? 'Ocultar' : 'Abrir'}
                       </button>
