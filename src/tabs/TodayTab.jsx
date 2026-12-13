@@ -65,7 +65,7 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2">
+            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2 space-y-1.5">
               <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
                 <button
                   type="button"
@@ -104,6 +104,21 @@ export default function TodayTab({ ctx }) {
                 >
                   <Wallet className="w-3.5 h-3.5 shrink-0" />
                   <span>Finanças</span>
+                </button>
+              </div>
+
+              <div className="bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('rest')}
+                  className={'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'rest'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Moon className="w-3.5 h-3.5 shrink-0" />
+                  <span>Descanso</span>
                 </button>
               </div>
             </section>
@@ -337,6 +352,149 @@ export default function TodayTab({ ctx }) {
               onToggle={() => setShowWeeklySummaryCard((prevOpen) => !prevOpen)}
             />
 
+
+            {/* Linha do tempo global (recolhível) */}
+            <GlobalTimelineCard
+              state={state}
+              open={showGlobalTimelineCard}
+              onToggle={() => setShowGlobalTimelineCard((prevOpen) => !prevOpen)}
+              onOpenFullTimeline={() => {
+                if (typeof setDiarySubTab === 'function') setDiarySubTab('timeline');
+                if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
+              }}
+              onNavigateEvent={(ev) => {
+                if (!ev) return;
+                const payload = ev.nav || ev;
+                if (typeof handleOpenGlobalSearchResult === 'function') {
+                  handleOpenGlobalSearchResult(payload);
+                  return;
+                }
+                if (payload.targetTab && typeof setActiveTab === 'function') setActiveTab(payload.targetTab);
+                if (payload.targetWorkoutSubTab && typeof setWorkoutSubTab === 'function') {
+                  setWorkoutSubTab(payload.targetWorkoutSubTab);
+                }
+                if (payload.targetNutritionSubTab && typeof setNutritionSubTab === 'function') {
+                  setNutritionSubTab(payload.targetNutritionSubTab);
+                }
+                if (payload.targetTodaySubTab && typeof setTodaySubTab === 'function') {
+                  setTodaySubTab(payload.targetTodaySubTab);
+                }
+                if (payload.openDiary) {
+                  if (typeof setDiarySubTab === 'function') setDiarySubTab('today');
+                  if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
+                }
+              }}
+            />
+
+
+
+
+            {state.intermittentFasting?.enabled && (() => {
+              const jf = state.intermittentFasting;
+              const fastHrs = jf.protocol === 'custom'
+                ? clampRange(Number(jf.customFastHours), 1, 23, 16)
+                : 16;
+              const eatHrs = 24 - fastHrs;
+              const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
+              const remMs = isFastingActive ? Math.max(0, Number(jf.targetEndAt) - fastingNowMs) : 0;
+              const remH = Math.floor(remMs / 3600000);
+              const remM = Math.floor((remMs % 3600000) / 60000);
+              const finishedFast = isFastingActive && remMs === 0;
+
+              return (
+                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={
+                        'w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ' +
+                        (isFastingActive && !finishedFast
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                          : 'bg-orange-500/15 border-orange-500/30 text-orange-400')
+                      }
+                    >
+                      <Clock className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h3 className="font-semibold text-sm text-zinc-100 truncate">
+                          Jejum {fastHrs}:{eatHrs}
+                        </h3>
+                        <span
+                          className={
+                            'text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ' +
+                            (finishedFast
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : isFastingActive
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-orange-500/15 border-orange-500/40 text-orange-300')
+                          }
+                        >
+                          {finishedFast
+                            ? 'Meta atingida'
+                            : isFastingActive
+                            ? 'Em jejum'
+                            : 'Janela alimentar'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 tabular-nums truncate mt-0.5">
+                        {finishedFast
+                          ? `Janela de ${fastHrs}h concluída`
+                          : isFastingActive
+                          ? `Restam ${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m • Fim às ${formatFinishClock(jf.targetEndAt)}`
+                          : 'Água liberada • Toque para gerenciar'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNutritionSubTab('calories');
+                      setShowFastingPanel(true);
+                      setActiveTab('nutrition');
+                      setTimeout(() => {
+                        try {
+                          fastingCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        } catch {}
+                      }, 80);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition"
+                  >
+                    Abrir
+                  </button>
+                </section>
+              );
+            })()}
+
+            <section className="bg-zinc-950/80 border border-dashed border-zinc-800 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('workout')}
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+              >
+                <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
+                <span className="text-sm font-semibold text-zinc-200 truncate">
+                  {state.workoutCompletedToday
+                    ? 'Treino concluído'
+                    : activeRoutine
+                    ? activeRoutine.name
+                    : 'Sem treino criado'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('workout')}
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
+              >
+                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-violet-400 shrink-0" strokeWidth={2} />
+              </button>
+            </section>
+
+              </>
+            )}
+
+            {todaySubTab === 'rest' && (
+              <div className="space-y-4 min-w-0">
             {/* Modo Descanso (acesso compacto + tela dedicada) */}
             <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2.5 min-w-0">
@@ -377,40 +535,6 @@ export default function TodayTab({ ctx }) {
                 </div>
               )}
             </section>
-
-            {/* Linha do tempo global (recolhível) */}
-            <GlobalTimelineCard
-              state={state}
-              open={showGlobalTimelineCard}
-              onToggle={() => setShowGlobalTimelineCard((prevOpen) => !prevOpen)}
-              onOpenFullTimeline={() => {
-                if (typeof setDiarySubTab === 'function') setDiarySubTab('timeline');
-                if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
-              }}
-              onNavigateEvent={(ev) => {
-                if (!ev) return;
-                const payload = ev.nav || ev;
-                if (typeof handleOpenGlobalSearchResult === 'function') {
-                  handleOpenGlobalSearchResult(payload);
-                  return;
-                }
-                if (payload.targetTab && typeof setActiveTab === 'function') setActiveTab(payload.targetTab);
-                if (payload.targetWorkoutSubTab && typeof setWorkoutSubTab === 'function') {
-                  setWorkoutSubTab(payload.targetWorkoutSubTab);
-                }
-                if (payload.targetNutritionSubTab && typeof setNutritionSubTab === 'function') {
-                  setNutritionSubTab(payload.targetNutritionSubTab);
-                }
-                if (payload.targetTodaySubTab && typeof setTodaySubTab === 'function') {
-                  setTodaySubTab(payload.targetTodaySubTab);
-                }
-                if (payload.openDiary) {
-                  if (typeof setDiarySubTab === 'function') setDiarySubTab('today');
-                  if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
-                }
-              }}
-            />
-
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
             {(() => {
               const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
@@ -1344,8 +1468,6 @@ export default function TodayTab({ ctx }) {
                 </section>
               );
             })()}
-
-
             <section id="section-ambient" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1514,114 +1636,9 @@ export default function TodayTab({ ctx }) {
                 </div>
               )}
             </section>
-
-            {state.intermittentFasting?.enabled && (() => {
-              const jf = state.intermittentFasting;
-              const fastHrs = jf.protocol === 'custom'
-                ? clampRange(Number(jf.customFastHours), 1, 23, 16)
-                : 16;
-              const eatHrs = 24 - fastHrs;
-              const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
-              const remMs = isFastingActive ? Math.max(0, Number(jf.targetEndAt) - fastingNowMs) : 0;
-              const remH = Math.floor(remMs / 3600000);
-              const remM = Math.floor((remMs % 3600000) / 60000);
-              const finishedFast = isFastingActive && remMs === 0;
-
-              return (
-                <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={
-                        'w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ' +
-                        (isFastingActive && !finishedFast
-                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                          : 'bg-orange-500/15 border-orange-500/30 text-orange-400')
-                      }
-                    >
-                      <Clock className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <h3 className="font-semibold text-sm text-zinc-100 truncate">
-                          Jejum {fastHrs}:{eatHrs}
-                        </h3>
-                        <span
-                          className={
-                            'text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ' +
-                            (finishedFast
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : isFastingActive
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : 'bg-orange-500/15 border-orange-500/40 text-orange-300')
-                          }
-                        >
-                          {finishedFast
-                            ? 'Meta atingida'
-                            : isFastingActive
-                            ? 'Em jejum'
-                            : 'Janela alimentar'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-zinc-400 tabular-nums truncate mt-0.5">
-                        {finishedFast
-                          ? `Janela de ${fastHrs}h concluída`
-                          : isFastingActive
-                          ? `Restam ${String(remH).padStart(2, '0')}h ${String(remM).padStart(2, '0')}m • Fim às ${formatFinishClock(jf.targetEndAt)}`
-                          : 'Água liberada • Toque para gerenciar'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNutritionSubTab('calories');
-                      setShowFastingPanel(true);
-                      setActiveTab('nutrition');
-                      setTimeout(() => {
-                        try {
-                          fastingCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        } catch {}
-                      }, 80);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition"
-                  >
-                    Abrir
-                  </button>
-                </section>
-              );
-            })()}
-
-            <section className="bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center">
-                  <Dumbbell className="w-5 h-5 text-violet-400" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-zinc-100">
-                    {state.workoutCompletedToday
-                      ? 'Treino concluído'
-                      : activeRoutine
-                      ? activeRoutine.name
-                      : 'Sem treino criado'}
-                  </h3>
-                  <p className="text-xs text-zinc-400">
-                    {activeRoutine
-                      ? doneSets + ' de ' + totalSets + ' séries concluídas'
-                      : 'Crie seu treino completo na aba Treino'}
-                  </p>
-                </div>
               </div>
-              <button
-                onClick={() => setActiveTab('workout')}
-                className="px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-zinc-950 font-semibold text-xs flex items-center gap-1 transition"
-              >
-                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
-                <ChevronRight className="w-4 h-4 mr-0.5 shrink-0" />
-              </button>
-            </section>
-
-              </>
             )}
+
 
             {todaySubTab === 'tasks' && (() => {
               const allTodos = Array.isArray(state.todos) ? state.todos : [];
