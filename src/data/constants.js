@@ -378,6 +378,8 @@ export const SELFCARE_PRODUCT_TYPES = [
 
 export const BIRTHDAY_NOTIF_ID = 998100;
 
+export const BILL_REMINDER_NOTIF_BASE_ID = 996000;
+
 export const SELFCARE_NOTIF_BASE_ID = 997000;
 
 export const WORKOUT_ROUTINE_CATEGORIES = [
