@@ -8,6 +8,7 @@ export default function WorkoutShareModal({
   sharingWorkoutId,
   onShareAnimatedVideo,
   onShareWorkoutImage,
+  formatDurationSummary,
   onClose
 }) {
   if (!workoutLog) return null;
@@ -166,4 +167,6 @@ export default function WorkoutShareModal({
               </button>
             </div>
           </div>
+          </div>
+        );
 }
