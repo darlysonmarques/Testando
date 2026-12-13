@@ -1,0 +1,89 @@
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { isNativeAndroid } from './device.js';
+
+export const STOPWATCH_NOTIF_ID = 9201;
+
+export const TIMER_ACTIVE_NOTIF_ID = 9202;
+
+export const WEIGHT_REMINDER_7D_NOTIF_ID = 5105;
+
+export const TIMER_DONE_NOTIF_ID = 9203;
+
+export const syncWeightReminderNotification = async (enabled, nextReminderAtMs = null) => {
+  try {
+    if (!isNativeAndroid()) return;
+    await LocalNotifications.cancel({ notifications: [{ id: WEIGHT_REMINDER_7D_NOTIF_ID }] }).catch(() => {});
+    if (!enabled) return;
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') {
+      const req = await LocalNotifications.requestPermissions();
+      if (req.display !== 'granted') return;
+    }
+    const targetMs = Number(nextReminderAtMs) || (Date.now() + 7 * 86400000);
+    if (targetMs <= Date.now()) return;
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: WEIGHT_REMINDER_7D_NOTIF_ID,
+          title: 'Atualização de peso (7 dias)',
+          body: 'Hora de conferir e atualizar seu peso corporal no Perfil',
+          schedule: { at: new Date(targetMs), allowWhileIdle: true },
+          channelId: 'apexpulse_hydration',
+          extra: { type: 'weight_reminder_7d' }
+        }
+      ]
+    });
+  } catch (e) {
+    console.error('Erro ao agendar notificação de peso (7 dias):', e);
+  }
+};
+
+export const inferNotificationMeta = (msgText) => {
+  const low = String(msgText || '').toLowerCase();
+  if (low.includes('alarme') || low.includes('despertador') || low.includes('soneca')) {
+    return { category: 'alarm', label: 'Alarmes', targetTab: 'alarms', targetRoute: 'alarms' };
+  }
+  if (low.includes('jejum')) {
+    return { category: 'fasting', label: 'Jejum', targetTab: 'nutrition', targetRoute: 'fasting' };
+  }
+  if (low.includes('água') || low.includes('hidrat') || low.includes('bebida')) {
+    return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition', targetRoute: 'water' };
+  }
+  if (low.includes('refeição') || low.includes('alimento') || low.includes('kcal') || low.includes('caloria') || low.includes('macro') || low.includes('dieta')) {
+    return { category: 'nutrition', label: 'Nutrição', targetTab: 'nutrition', targetRoute: 'calories' };
+  }
+  if (low.includes('treino') || low.includes('descanso') || low.includes('série') || low.includes('exercício') || low.includes('carga') || low.includes('rir')) {
+    return { category: 'workout', label: 'Treino', targetTab: 'workout', targetRoute: 'workout' };
+  }
+  if (low.includes('sono') || low.includes('noite') || low.includes('dormi') || low.includes('acord')) {
+    return { category: 'today', label: 'Sono', targetTab: 'today', targetRoute: 'sleep' };
+  }
+  if (low.includes('diário') || low.includes('marco importante')) {
+    return { category: 'today', label: 'Diário', targetTab: 'today', targetRoute: 'diary' };
+  }
+  if (low.includes('áudio') || low.includes('gravação') || low.includes('microfone')) {
+    return { category: 'today', label: 'Áudio', targetTab: 'today', targetRoute: 'audio' };
+  }
+  if (low.includes('nota')) {
+    return { category: 'today', label: 'Notas', targetTab: 'today', targetRoute: 'notes' };
+  }
+  if (low.includes('tarefa')) {
+    return { category: 'today', label: 'Tarefas', targetTab: 'today', targetRoute: 'tasks' };
+  }
+  if (low.includes('finanç') || low.includes('despesa') || low.includes('receita') || low.includes('assinatura') || low.includes('gasto') || low.includes('transação')) {
+    return { category: 'today', label: 'Finanças', targetTab: 'today', targetRoute: 'finance' };
+  }
+  if (low.includes('autocuidado') || low.includes('skincare') || low.includes('capilar') || low.includes('rotina') || low.includes('produto')) {
+    return { category: 'today', label: 'Autocuidado', targetTab: 'today', targetRoute: 'selfcare' };
+  }
+  if (low.includes('passo')) {
+    return { category: 'today', label: 'Passos', targetTab: 'today', targetRoute: 'steps' };
+  }
+  if (low.includes('som ambiente') || low.includes('ruído')) {
+    return { category: 'today', label: 'Som Ambiente', targetTab: 'today', targetRoute: 'ambient' };
+  }
+  if (low.includes('perfil') || low.includes('backup') || low.includes('permiss') || low.includes('avatar') || low.includes('peso') || low.includes('altura')) {
+    return { category: 'system', label: 'Perfil', targetTab: 'profile', targetRoute: 'profile' };
+  }
+  return { category: 'system', label: 'Sistema', targetTab: 'today', targetRoute: 'today' };
+};
