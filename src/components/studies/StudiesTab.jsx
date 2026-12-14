@@ -115,7 +115,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     deleteStudyNote,
     addFlashcard,
     reviewFlashcard,
-    deleteFlashcard
+    deleteFlashcard,
+    deleteSession,
+    addMockResult,
+    deleteMockResult
   } = studiesApi;
 
   const [section, setSection] = useState('overview'); // 'overview' | 'timer' | 'subjects' | 'plan' | 'notes' | 'cards'
@@ -165,6 +168,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [noteBodyDraft, setNoteBodyDraft] = useState('');
   const [notePreviewMode, setNotePreviewMode] = useState(false);
   const noteTextareaRef = useRef(null);
+
+  // Etapa 8 & 9: Estatísticas, Histórico, Simulados e Revisão
+  const [statsSubTab, setStatsSubTab] = useState('analytics'); // 'analytics' | 'history' | 'mocks' | 'queue'
+  const [historySubjectFilter, setHistorySubjectFilter] = useState('all');
+  const [mockTitleDraft, setMockTitleDraft] = useState('');
+  const [mockSubjectDraft, setMockSubjectDraft] = useState('');
+  const [mockTotalDraft, setMockTotalDraft] = useState('20');
+  const [mockCorrectDraft, setMockCorrectDraft] = useState('15');
+  const [mockDateDraft, setMockDateDraft] = useState(() => getTodayKey());
 
   // Etapa 7: Flashcards & Revisão Espaçada
   const [cardsMode, setCardsMode] = useState('review'); // 'review' | 'manage'
@@ -266,9 +278,13 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     setNotePreviewMode(false);
   };
 
+  const pillClass = (active) =>
+    'h-9 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition truncate min-w-0 ' +
+    (active ? 'bg-emerald-400 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200');
+
   return (
     <div className="space-y-4 min-w-0">
-      {/* Navegação interna de Estudos (Etapas 2 a 7) */}
+      {/* Navegação interna de Estudos (Etapas 2 a 10) */}
       <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
         {[
           { id: 'overview', label: 'Painel' },
@@ -276,23 +292,18 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           { id: 'subjects', label: 'Matérias' },
           { id: 'plan', label: 'Plano' },
           { id: 'notes', label: 'Notas' },
-          { id: 'cards', label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}` }
-        ].map((tab) => {
-          const active = section === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSection(tab.id)}
-              className={
-                'py-2 px-2 rounded-xl text-xs font-bold transition truncate ' +
-                (active ? 'bg-emerald-400 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200')
-              }
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+          { id: 'cards', label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}` },
+          { id: 'stats', label: 'Métricas' }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setSection(tab.id)}
+            className={pillClass(section === tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* ETAPA 4: PAINEL PRINCIPAL */}
@@ -951,10 +962,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   key={st.id}
                   type="button"
                   onClick={() => setPlanSubTab(st.id)}
-                  className={
-                    'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
-                    (planSubTab === st.id ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
-                  }
+                  className={pillClass(planSubTab === st.id)}
                 >
                   {st.label}
                 </button>
@@ -1641,20 +1649,14 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <button
                 type="button"
                 onClick={() => setCardsMode('review')}
-                className={
-                  'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
-                  (cardsMode === 'review' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
-                }
+                className={pillClass(cardsMode === 'review')}
               >
                 Revisar hoje ({dueCardsQueue.length})
               </button>
               <button
                 type="button"
                 onClick={() => setCardsMode('manage')}
-                className={
-                  'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
-                  (cardsMode === 'manage' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
-                }
+                className={pillClass(cardsMode === 'manage')}
               >
                 Criar / Baralho ({studies.flashcards.length})
               </button>
@@ -1848,6 +1850,272 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   );
                 })}
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ETAPAS 8, 9 E 10: MÉTRICAS, HISTÓRICO, SIMULADOS E FILA DE REVISÃO */}
+      {section === 'stats' && (
+        <div className="space-y-3.5 min-w-0">
+          <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
+            {[
+              { id: 'analytics', label: 'Desempenho' },
+              { id: 'history', label: `Histórico (${studies.sessions.length})` },
+              { id: 'mocks', label: `Simulados (${dashboardMetrics.mockResultsCount})` },
+              { id: 'queue', label: `Revisões (${dashboardMetrics.revisionQueue.length})` }
+            ].map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setStatsSubTab(sub.id)}
+                className={pillClass(statsSubTab === sub.id)}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {statsSubTab === 'analytics' && (
+            <div className="space-y-3 min-w-0">
+              <div className="grid grid-cols-3 gap-2 min-w-0">
+                <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3 space-y-0.5 min-w-0">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase block">Média 7d</span>
+                  <strong className="text-sm font-extrabold text-zinc-100 tabular-nums block">
+                    {dashboardMetrics.dailyAverage7d}m/d
+                  </strong>
+                </div>
+                <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3 space-y-0.5 min-w-0">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase block">Retenção</span>
+                  <strong className="text-sm font-extrabold text-emerald-300 tabular-nums block">
+                    {dashboardMetrics.retentionRate !== null ? `${dashboardMetrics.retentionRate}%` : '—'}
+                  </strong>
+                </div>
+                <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3 space-y-0.5 min-w-0">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase block">Simulados</span>
+                  <strong className="text-sm font-extrabold text-sky-300 tabular-nums block">
+                    {dashboardMetrics.mockAccuracyRate !== null ? `${dashboardMetrics.mockAccuracyRate}%` : '—'}
+                  </strong>
+                </div>
+              </div>
+
+              <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
+                <span className="text-xs font-bold text-zinc-100 block">Tempo acumulado por matéria</span>
+                {dashboardMetrics.subjectTimeRanking.length === 0 ? (
+                  <p className="text-xs text-zinc-400">Nenhuma sessão registrada ainda.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {dashboardMetrics.subjectTimeRanking.map((row) => (
+                      <div key={row.subjectId || row.name} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold text-zinc-200 truncate">{row.name}</span>
+                          <span className="text-zinc-400 tabular-nums shrink-0">
+                            {row.minutes} min ({row.percent}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-zinc-950 border border-zinc-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{ width: `${row.percent}%`, backgroundColor: row.color }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {statsSubTab === 'history' && (
+            <div className="space-y-2.5 min-w-0">
+              <select
+                value={historySubjectFilter}
+                onChange={(e) => setHistorySubjectFilter(e.target.value)}
+                className="apx-select w-full min-w-0 truncate bg-zinc-900/80 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+              >
+                <option value="all">Todas as matérias</option>
+                {studies.subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+
+              {studies.sessions.filter((s) => historySubjectFilter === 'all' || s.subjectId === historySubjectFilter).length === 0 ? (
+                <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
+                  Nenhuma sessão encontrada neste filtro.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {studies.sessions
+                    .filter((s) => historySubjectFilter === 'all' || s.subjectId === historySubjectFilter)
+                    .map((ses) => (
+                      <div
+                        key={ses.id}
+                        className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-zinc-100 truncate block">{ses.subjectName}</span>
+                          <span className="text-[11px] text-zinc-400 tabular-nums block">
+                            {ses.dateKey} • {ses.mode === 'free' ? 'Livre' : 'Pomodoro'} • {ses.minutes} min
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteSession(ses.id)}
+                          className="p-1.5 text-zinc-500 hover:text-rose-400 shrink-0"
+                          title="Excluir sessão"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {statsSubTab === 'mocks' && (
+            <div className="space-y-3 min-w-0">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const ok = addMockResult({
+                    title: mockTitleDraft,
+                    subjectId: mockSubjectDraft,
+                    totalQuestions: mockTotalDraft,
+                    correctQuestions: mockCorrectDraft,
+                    dateKey: mockDateDraft
+                  });
+                  if (ok) {
+                    setMockTitleDraft('');
+                  }
+                }}
+                className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
+              >
+                <span className="text-xs font-bold text-zinc-100 block">Registrar simulado / bateria de questões</span>
+                <input
+                  type="text"
+                  maxLength={STUDY_TEXT_LIMITS.mockTitle}
+                  value={mockTitleDraft}
+                  onChange={(e) => setMockTitleDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.mockTitle))}
+                  placeholder="Ex: Simulado Redes / 20 questões..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={mockSubjectDraft}
+                    onChange={(e) => setMockSubjectDraft(e.target.value)}
+                    className="apx-select w-full min-w-0 truncate bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    <option value="">Sem matéria vinculada</option>
+                    {studies.subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={mockDateDraft}
+                    onChange={(e) => setMockDateDraft(e.target.value)}
+                    className="apx-date-select min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 space-y-0.5">
+                    <span className="text-[10px] text-zinc-400 block">Acertos</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={500}
+                      value={mockCorrectDraft}
+                      onChange={(e) => setMockCorrectDraft(e.target.value)}
+                      className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
+                    />
+                  </label>
+                  <label className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 space-y-0.5">
+                    <span className="text-[10px] text-zinc-400 block">Total questões</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={mockTotalDraft}
+                      onChange={(e) => setMockTotalDraft(e.target.value)}
+                      className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
+                    />
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                >
+                  Salvar resultado
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                {(studies.mockResults || []).map((m) => {
+                  const pct = m.totalQuestions > 0 ? Math.round((m.correctQuestions / m.totalQuestions) * 100) : 0;
+                  const subj = m.subjectId ? subjectMap[m.subjectId] : null;
+                  return (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-zinc-100 truncate block">{m.title}</span>
+                        <span className="text-[11px] text-zinc-400 tabular-nums block">
+                          {m.dateKey} • {m.correctQuestions}/{m.totalQuestions} ({pct}%)
+                          {subj ? ` • ${subj.name}` : ''}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteMockResult(m.id)}
+                        className="p-1.5 text-zinc-500 hover:text-rose-400 shrink-0"
+                        title="Excluir simulado"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {statsSubTab === 'queue' && (
+            <div className="space-y-2 min-w-0">
+              {dashboardMetrics.revisionQueue.length === 0 ? (
+                <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
+                  Nenhuma revisão pendente na fila no momento.
+                </div>
+              ) : (
+                dashboardMetrics.revisionQueue.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase text-emerald-400 block">{item.badge}</span>
+                      <span className="text-xs font-bold text-zinc-100 truncate block">{item.title}</span>
+                      <span className="text-[11px] text-zinc-400 truncate block">{item.meta}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (item.subjectId) setTimerSubject(item.subjectId);
+                        setSection(item.targetSection || 'timer');
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 shrink-0 transition"
+                    >
+                      Abrir
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           )}
         </div>
