@@ -903,7 +903,6 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     type="submit"
                     className="w-full min-h-[40px] py-2.5 px-4 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition"
                   >
-                    <Plus className="w-4 h-4" />
                     <span>Adicionar matéria</span>
                   </button>
                 </form>
@@ -1086,7 +1085,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 value={timer.selectedSubjectId || ''}
                 onChange={(e) => setTimerSubject(e.target.value)}
               >
-                <option value="">Geral / Sem matéria específica</option>
+                <option value="">Sem matéria</option>
                 {studies.subjects.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -1409,32 +1408,6 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   })()}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {STUDY_COMMON_TEMPLATES.map((tpl) => {
-                    const alreadyAdded = existingSubjectNamesLower.has(tpl.name.toLowerCase());
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => handleQuickAddTemplate(tpl)}
-                        className={
-                          'min-h-[32px] px-3 py-1 rounded-full text-[11px] font-bold border transition inline-flex items-center gap-1.5 ' +
-                          (alreadyAdded
-                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            : 'bg-zinc-950 hover:bg-zinc-800 border-zinc-800 text-zinc-200')
-                        }
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: tpl.color }}
-                        />
-                        <span>{tpl.name}</span>
-                        {alreadyAdded && <Check className="w-3 h-3 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-
                 <form
                   onSubmit={handleCreateSubject}
                   className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3.5 space-y-3 min-w-0"
@@ -1503,7 +1476,6 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     type="submit"
                     className="w-full min-h-[40px] py-2.5 px-4 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition"
                   >
-                    <Plus className="w-4 h-4" />
                     <span>Adicionar matéria</span>
                   </button>
                 </form>
@@ -1835,7 +1807,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={taskSubjectDraft}
                     onChange={(e) => setTaskSubjectDraft(e.target.value)}
                   >
-                    <option value="">Sem matéria vinculada</option>
+                    <option value="">Sem matéria</option>
                     {studies.subjects.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -1846,7 +1818,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     type="date"
                     value={taskDateDraft}
                     onChange={(e) => setTaskDateDraft(e.target.value)}
-                    className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none"
+                    className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -1874,7 +1846,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   type="submit"
                   className="w-full min-h-[40px] py-2.5 px-4 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
                 >
-                  Adicionar tarefa de estudo
+                  Adicionar tarefa
                 </button>
               </form>
 
@@ -1978,7 +1950,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={examSubjectDraft}
                     onChange={(e) => setExamSubjectDraft(e.target.value)}
                   >
-                    <option value="">Sem matéria vinculada</option>
+                    <option value="">Sem matéria</option>
                     {studies.subjects.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -1990,13 +1962,13 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       type="date"
                       value={examDateDraft}
                       onChange={(e) => setExamDateDraft(e.target.value)}
-                      className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
                     <input
                       type="time"
                       value={examTimeDraft}
                       onChange={(e) => setExamTimeDraft(e.target.value)}
-                      className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -2113,7 +2085,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       type="time"
                       value={blockStartDraft}
                       onChange={(e) => setBlockStartDraft(e.target.value)}
-                      className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
                     <input
                       type="number"
@@ -2132,7 +2104,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={blockSubjectDraft}
                     onChange={(e) => setBlockSubjectDraft(e.target.value)}
                   >
-                    <option value="">Sem matéria específica</option>
+                    <option value="">Sem matéria</option>
                     {studies.subjects.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -2324,7 +2296,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 value={noteSubjectDraft}
                 onChange={(e) => setNoteSubjectDraft(e.target.value)}
               >
-                <option value="">Sem matéria vinculada</option>
+                <option value="">Sem matéria</option>
                 {studies.subjects.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -2511,7 +2483,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   (cardsMode === 'manage' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
                 }
               >
-                Criar / Baralho ({studies.flashcards.length})
+                Criar flashcards ({studies.flashcards.length})
               </button>
             </div>
 
@@ -2655,7 +2627,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   value={cardSubjectDraft}
                   onChange={(e) => setCardSubjectDraft(e.target.value)}
                 >
-                  <option value="">Sem matéria vinculada</option>
+                  <option value="">Sem matéria</option>
                   {studies.subjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
