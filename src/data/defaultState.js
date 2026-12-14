@@ -137,8 +137,11 @@ export const DEFAULT_STATE = {
     targetHours: 8,
     targetBedtime: '23:00',
     targetWakeTime: '07:00',
+    bedtimeWarningMinutes: 30,
     logs: []
   },
+  // Legado: o Modo Descanso foi removido da interface. O campo é mantido apenas
+  // para não quebrar a restauração de backups antigos.
   restMode: {
     enabled: false,
     wakeTime: '07:00',
