@@ -1,26 +1,36 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  Bold,
   BookOpen,
+  Calendar,
   CheckCircle2,
   Circle,
   Clock,
+  FileText,
   Flame,
   FolderPlus,
+  Italic,
+  Layers,
+  List,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Save,
+  Search,
   Target,
   Trash2
 } from 'lucide-react';
+import { getTodayKey } from '../../utils/dates.js';
 import {
+  STUDY_COUNT_LIMITS,
   STUDY_PRIORITY_META,
   STUDY_STATUS_META,
   STUDY_SUBJECT_COLORS,
   STUDY_SUBJECT_ICONS,
   STUDY_TEXT_LIMITS,
-  STUDY_TIME_LIMITS
+  STUDY_TIME_LIMITS,
+  STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
 
 const formatClockFromMs = (ms) => {
@@ -34,12 +44,49 @@ const formatClockFromMs = (ms) => {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
-export default function StudiesTab({ studiesApi }) {
+const renderFormattedNoteBody = (rawText) => {
+  const lines = String(rawText || '').split('\n');
+  return lines.map((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('## ')) {
+      return (
+        <h4 key={idx} className="text-xs font-extrabold text-emerald-300 pt-1">
+          {trimmed.slice(3)}
+        </h4>
+      );
+    }
+    if (trimmed.startsWith('- ')) {
+      return (
+        <div key={idx} className="flex items-start gap-1.5 text-xs text-zinc-200 pl-1">
+          <span className="text-emerald-400 font-bold">•</span>
+          <span className="leading-relaxed break-words">{trimmed.slice(2)}</span>
+        </div>
+      );
+    }
+    const parts = line.split(/(\*\*[^*]+\*\*|_[^_]+_)/g);
+    return (
+      <p key={idx} className="text-xs text-zinc-200 leading-relaxed break-words min-h-[1rem]">
+        {parts.map((part, pIdx) => {
+          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+            return <strong key={pIdx} className="font-extrabold text-zinc-50">{part.slice(2, -2)}</strong>;
+          }
+          if (part.startsWith('_') && part.endsWith('_') && part.length > 2) {
+            return <em key={pIdx} className="italic text-sky-200">{part.slice(1, -1)}</em>;
+          }
+          return <span key={pIdx}>{part}</span>;
+        })}
+      </p>
+    );
+  });
+};
+
+export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar }) {
   const {
     studies,
     timer,
     displayMs,
     dashboardMetrics,
+    studyTodos,
     addSubject,
     updateSubject,
     deleteSubject,
@@ -56,32 +103,122 @@ export default function StudiesTab({ studiesApi }) {
     startTimer,
     pauseTimer,
     resetTimer,
-    finishAndSaveSession
+    finishAndSaveSession,
+    addStudyTask,
+    addExam,
+    toggleExamCompleted,
+    deleteExam,
+    addWeeklyBlock,
+    deleteWeeklyBlock,
+    createNoteFolder,
+    saveStudyNote,
+    deleteStudyNote,
+    addFlashcard,
+    reviewFlashcard,
+    deleteFlashcard
   } = studiesApi;
 
-  const [section, setSection] = useState('overview'); // 'overview' | 'timer' | 'subjects'
+  const [section, setSection] = useState('overview'); // 'overview' | 'timer' | 'subjects' | 'plan' | 'notes' | 'cards'
 
-  // Estado para criação de matéria
+  // Etapa 2: Matérias
   const [newSubjName, setNewSubjName] = useState('');
   const [newSubjColor, setNewSubjColor] = useState(STUDY_SUBJECT_COLORS[0]);
   const [newSubjIcon, setNewSubjIcon] = useState(STUDY_SUBJECT_ICONS[0]);
   const [newSubjPriority, setNewSubjPriority] = useState('medium');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'paused' | 'completed'
-
-  // Estado para capítulos e tópicos por matéria
+  const [statusFilter, setStatusFilter] = useState('all');
   const [chapterDrafts, setChapterDrafts] = useState({});
   const [topicDrafts, setTopicDrafts] = useState({});
   const [expandedSubjectId, setExpandedSubjectId] = useState('');
 
-  // Registro manual rápido de sessão
+  // Etapa 3: Manual
   const [manualMinutes, setManualMinutes] = useState('30');
   const [manualSubjectId, setManualSubjectId] = useState('');
+
+  // Etapa 5: Planejamento (Tarefas, Provas e Semana)
+  const [planSubTab, setPlanSubTab] = useState('tasks'); // 'tasks' | 'exams' | 'week'
+  const [taskTitleDraft, setTaskTitleDraft] = useState('');
+  const [taskSubjectDraft, setTaskSubjectDraft] = useState('');
+  const [taskDateDraft, setTaskDateDraft] = useState(() => getTodayKey());
+  const [taskRepeatDraft, setTaskRepeatDraft] = useState('none');
+  const [taskPriorityDraft, setTaskPriorityDraft] = useState('high');
+
+  const [examTitleDraft, setExamTitleDraft] = useState('');
+  const [examSubjectDraft, setExamSubjectDraft] = useState('');
+  const [examDateDraft, setExamDateDraft] = useState(() => getTodayKey());
+  const [examTimeDraft, setExamTimeDraft] = useState('08:00');
+  const [examNoteDraft, setExamNoteDraft] = useState('');
+
+  const [blockDayDraft, setBlockDayDraft] = useState(1);
+  const [blockSubjectDraft, setBlockSubjectDraft] = useState('');
+  const [blockStartDraft, setBlockStartDraft] = useState('19:00');
+  const [blockDurationDraft, setBlockDurationDraft] = useState('60');
+  const [blockLabelDraft, setBlockLabelDraft] = useState('');
+
+  // Etapa 6: Anotações
+  const [selectedFolder, setSelectedFolder] = useState('all');
+  const [noteSearch, setNoteSearch] = useState('');
+  const [newFolderDraft, setNewFolderDraft] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState('');
+  const [noteTitleDraft, setNoteTitleDraft] = useState('');
+  const [noteFolderDraft, setNoteFolderDraft] = useState('Geral');
+  const [noteSubjectDraft, setNoteSubjectDraft] = useState('');
+  const [noteBodyDraft, setNoteBodyDraft] = useState('');
+  const [notePreviewMode, setNotePreviewMode] = useState(false);
+  const noteTextareaRef = useRef(null);
+
+  // Etapa 7: Flashcards & Revisão Espaçada
+  const [cardsMode, setCardsMode] = useState('review'); // 'review' | 'manage'
+  const [cardSubjectFilter, setCardSubjectFilter] = useState('all');
+  const [cardFrontDraft, setCardFrontDraft] = useState('');
+  const [cardBackDraft, setCardBackDraft] = useState('');
+  const [cardSubjectDraft, setCardSubjectDraft] = useState('');
+  const [flippedCardId, setFlippedCardId] = useState('');
+
+  const subjectMap = useMemo(() => {
+    const map = {};
+    (studies.subjects || []).forEach((s) => {
+      map[s.id] = s;
+    });
+    return map;
+  }, [studies.subjects]);
 
   const filteredSubjects = useMemo(() => {
     const list = Array.isArray(studies.subjects) ? studies.subjects : [];
     const base = statusFilter === 'all' ? list : list.filter((s) => s.status === statusFilter);
     return [...base].sort((a, b) => (STUDY_PRIORITY_META[b.priority]?.rank || 2) - (STUDY_PRIORITY_META[a.priority]?.rank || 2));
   }, [studies.subjects, statusFilter]);
+
+  const maxBarMinutes = useMemo(() => {
+    const vals = dashboardMetrics.last7Days.map((d) => d.minutes);
+    return Math.max(dashboardMetrics.goalMinutes || 60, ...vals, 15);
+  }, [dashboardMetrics]);
+
+  const filteredNotes = useMemo(() => {
+    const q = noteSearch.trim().toLowerCase();
+    return (studies.notes || []).filter((n) => {
+      if (selectedFolder !== 'all' && n.folder !== selectedFolder) return false;
+      if (!q) return true;
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.body.toLowerCase().includes(q) ||
+        n.folder.toLowerCase().includes(q)
+      );
+    });
+  }, [studies.notes, selectedFolder, noteSearch]);
+
+  const todayKey = getTodayKey();
+  const dueCardsQueue = useMemo(() => {
+    return (studies.flashcards || []).filter((c) => {
+      if (cardSubjectFilter !== 'all' && c.subjectId !== cardSubjectFilter) return false;
+      return (c.dueDateKey || todayKey) <= todayKey;
+    });
+  }, [studies.flashcards, cardSubjectFilter, todayKey]);
+
+  const filteredAllCards = useMemo(() => {
+    return (studies.flashcards || []).filter((c) =>
+      cardSubjectFilter === 'all' ? true : c.subjectId === cardSubjectFilter
+    );
+  }, [studies.flashcards, cardSubjectFilter]);
 
   const handleCreateSubject = (e) => {
     e.preventDefault();
@@ -92,24 +229,54 @@ export default function StudiesTab({ studiesApi }) {
       priority: newSubjPriority,
       status: 'active'
     });
-    if (ok) {
-      setNewSubjName('');
-    }
+    if (ok) setNewSubjName('');
   };
 
-  const maxBarMinutes = useMemo(() => {
-    const vals = dashboardMetrics.last7Days.map((d) => d.minutes);
-    return Math.max(dashboardMetrics.goalMinutes || 60, ...vals, 15);
-  }, [dashboardMetrics]);
+  const applyNoteSnippet = (prefix, suffix = '') => {
+    const el = noteTextareaRef.current;
+    if (!el) {
+      setNoteBodyDraft((prev) => `${prev}${prefix}texto${suffix}`.slice(0, STUDY_TEXT_LIMITS.noteBody));
+      return;
+    }
+    const start = el.selectionStart || 0;
+    const end = el.selectionEnd || 0;
+    const selected = noteBodyDraft.slice(start, end) || 'texto';
+    const next = (noteBodyDraft.slice(0, start) + prefix + selected + suffix + noteBodyDraft.slice(end)).slice(
+      0,
+      STUDY_TEXT_LIMITS.noteBody
+    );
+    setNoteBodyDraft(next);
+  };
+
+  const startEditingNote = (note) => {
+    setEditingNoteId(note.id);
+    setNoteTitleDraft(note.title);
+    setNoteFolderDraft(note.folder || 'Geral');
+    setNoteSubjectDraft(note.subjectId || '');
+    setNoteBodyDraft(note.body || '');
+    setNotePreviewMode(false);
+  };
+
+  const resetNoteEditor = () => {
+    setEditingNoteId('');
+    setNoteTitleDraft('');
+    setNoteFolderDraft(selectedFolder !== 'all' ? selectedFolder : 'Geral');
+    setNoteSubjectDraft('');
+    setNoteBodyDraft('');
+    setNotePreviewMode(false);
+  };
 
   return (
     <div className="space-y-4 min-w-0">
-      {/* Navegação interna de Estudos (Etapas 2, 3 e 4) */}
+      {/* Navegação interna de Estudos (Etapas 2 a 7) */}
       <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
         {[
           { id: 'overview', label: 'Painel' },
           { id: 'timer', label: 'Cronômetro' },
-          { id: 'subjects', label: 'Matérias' }
+          { id: 'subjects', label: 'Matérias' },
+          { id: 'plan', label: 'Plano' },
+          { id: 'notes', label: 'Notas' },
+          { id: 'cards', label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}` }
         ].map((tab) => {
           const active = section === tab.id;
           return (
@@ -187,17 +354,19 @@ export default function StudiesTab({ studiesApi }) {
             </div>
 
             <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3.5 space-y-1 min-w-0">
-              <span className="text-[10px] font-bold text-zinc-400 uppercase block">Conteúdo</span>
+              <span className="text-[10px] font-bold text-zinc-400 uppercase block">Revisão &amp; Provas</span>
               <strong className="text-sm font-extrabold text-zinc-100 tabular-nums block">
-                {dashboardMetrics.activeSubjectsCount}/{dashboardMetrics.subjectsCount} matérias ativas
+                {dashboardMetrics.dueFlashcardsCount} card(s) p/ revisar
               </strong>
-              <span className="text-[11px] text-zinc-400 tabular-nums block">
-                {dashboardMetrics.doneTopics}/{dashboardMetrics.totalTopics} tópicos concluídos
+              <span className="text-[11px] text-zinc-400 truncate block">
+                {dashboardMetrics.nextExam
+                  ? `Próxima prova: ${dashboardMetrics.nextExam.dateKey}`
+                  : 'Nenhuma prova agendada'}
               </span>
             </div>
           </div>
 
-          {/* Mini-gráfico semanal em barras */}
+          {/* Mini-gráfico semanal */}
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-zinc-200">Ritmo nos últimos 7 dias</span>
@@ -223,61 +392,65 @@ export default function StudiesTab({ studiesApi }) {
             </div>
           </section>
 
-          {/* Ação rápida para ir ao cronômetro ou matérias */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => setSection('timer')}
-              className="py-2.5 px-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs transition"
+              className="py-2.5 px-2 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] transition truncate"
             >
-              Abrir Cronômetro
+              Cronômetro
             </button>
             <button
               type="button"
-              onClick={() => setSection('subjects')}
-              className="py-2.5 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs transition"
+              onClick={() => setSection('plan')}
+              className="py-2.5 px-2 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-[11px] transition truncate"
             >
-              Gerenciar Matérias
+              Planejamento
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('cards')}
+              className="py-2.5 px-2 rounded-2xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 font-bold text-[11px] transition truncate"
+            >
+              Revisar Cards
             </button>
           </div>
         </div>
       )}
 
-      {/* ETAPA 3: CRONÔMETRO (LIVRE E POMODORO) */}
+      {/* ETAPA 3: CRONÔMETRO */}
       {section === 'timer' && (
         <div className="space-y-3.5 min-w-0">
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 flex-1">
-                <button
-                  type="button"
-                  onClick={() => setTimerMode('pomodoro')}
-                  className={
-                    'py-1.5 px-2 rounded-lg text-xs font-bold transition ' +
-                    (timer.mode === 'pomodoro' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
-                  }
-                >
-                  Pomodoro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTimerMode('free')}
-                  className={
-                    'py-1.5 px-2 rounded-lg text-xs font-bold transition ' +
-                    (timer.mode === 'free' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
-                  }
-                >
-                  Cronômetro livre
-                </button>
-              </div>
+            <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80">
+              <button
+                type="button"
+                onClick={() => setTimerMode('pomodoro')}
+                className={
+                  'py-1.5 px-2 rounded-lg text-xs font-bold transition ' +
+                  (timer.mode === 'pomodoro' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
+                }
+              >
+                Pomodoro
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimerMode('free')}
+                className={
+                  'py-1.5 px-2 rounded-lg text-xs font-bold transition ' +
+                  (timer.mode === 'free' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
+                }
+              >
+                Cronômetro livre
+              </button>
             </div>
 
             {timer.mode === 'pomodoro' && (
               <div className="grid grid-cols-3 gap-1.5">
                 {[
                   { id: 'focus', label: `Foco (${timer.focusMinutes}m)` },
-                  { id: 'shortBreak', label: `Pausa curta (${timer.shortBreakMinutes}m)` },
-                  { id: 'longBreak', label: `Pausa longa (${timer.longBreakMinutes}m)` }
+                  { id: 'shortBreak', label: `Curta (${timer.shortBreakMinutes}m)` },
+                  { id: 'longBreak', label: `Longa (${timer.longBreakMinutes}m)` }
                 ].map((ph) => (
                   <button
                     key={ph.id}
@@ -296,7 +469,6 @@ export default function StudiesTab({ studiesApi }) {
               </div>
             )}
 
-            {/* Seleção da matéria */}
             <label className="block space-y-1">
               <span className="text-[11px] font-bold text-zinc-400">Matéria da sessão</span>
               <select
@@ -313,7 +485,6 @@ export default function StudiesTab({ studiesApi }) {
               </select>
             </label>
 
-            {/* Mostrador principal */}
             <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-4 text-center space-y-1">
               <span className="text-[11px] font-bold text-zinc-400 block">
                 {timer.mode === 'free'
@@ -328,11 +499,10 @@ export default function StudiesTab({ studiesApi }) {
                 {formatClockFromMs(displayMs)}
               </div>
               <span className="text-[10px] text-zinc-500 tabular-nums block">
-                Ciclos concluídos: {timer.completedFocusCycles || 0} • Salva em segundo plano via horário exato
+                Ciclos concluídos: {timer.completedFocusCycles || 0} • Continua em segundo plano
               </span>
             </div>
 
-            {/* Controles de iniciar / pausar / zerar / salvar */}
             <div className="grid grid-cols-2 gap-2">
               {timer.status !== 'running' ? (
                 <button
@@ -374,7 +544,6 @@ export default function StudiesTab({ studiesApi }) {
             </button>
           </section>
 
-          {/* Configuração de durações */}
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <span className="text-xs font-bold text-zinc-200 block">Configuração de tempos (minutos)</span>
             <div className="grid grid-cols-3 gap-2">
@@ -416,7 +585,6 @@ export default function StudiesTab({ studiesApi }) {
             </div>
           </section>
 
-          {/* Registro manual rápido de sessão */}
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-emerald-400" />
@@ -453,31 +621,6 @@ export default function StudiesTab({ studiesApi }) {
               Salvar minutos estudados
             </button>
           </section>
-
-          {/* Sessões recentes */}
-          {studies.sessions.length > 0 && (
-            <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2 min-w-0">
-              <span className="text-xs font-bold text-zinc-200 block">Sessões recentes</span>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
-                {studies.sessions.slice(0, 12).map((ses) => (
-                  <div
-                    key={ses.id}
-                    className="flex items-center justify-between gap-2 bg-zinc-950/80 border border-zinc-800/70 rounded-xl px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-bold text-zinc-100 block truncate">{ses.subjectName}</span>
-                      <span className="text-[10px] text-zinc-400 tabular-nums">
-                        {ses.dateKey} • {ses.mode === 'free' ? 'Livre' : 'Pomodoro'}
-                      </span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold tabular-nums shrink-0">
-                      +{ses.minutes} min
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       )}
 
@@ -555,7 +698,6 @@ export default function StudiesTab({ studiesApi }) {
             </button>
           </form>
 
-          {/* Filtro por status */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {[
               { id: 'all', label: 'Todas' },
@@ -579,7 +721,6 @@ export default function StudiesTab({ studiesApi }) {
             ))}
           </div>
 
-          {/* Lista de matérias */}
           {filteredSubjects.length === 0 ? (
             <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
               Nenhuma matéria cadastrada neste filtro ainda.
@@ -650,7 +791,6 @@ export default function StudiesTab({ studiesApi }) {
                       </div>
                     </div>
 
-                    {/* Capítulos e tópicos */}
                     {isExp && (
                       <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -722,7 +862,6 @@ export default function StudiesTab({ studiesApi }) {
                                     </button>
                                   </div>
 
-                                  {/* Tópicos do capítulo */}
                                   <div className="pl-2 space-y-1">
                                     {cap.topics.map((tp) => (
                                       <div key={tp.id} className="flex items-center justify-between gap-2 text-[11px]">
@@ -793,6 +932,922 @@ export default function StudiesTab({ studiesApi }) {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ETAPA 5: PLANEJAMENTO E TAREFAS (REUSO DE TAREFAS + PROVAS + SEMANA) */}
+      {section === 'plan' && (
+        <div className="space-y-3.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-2.5">
+            <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 flex-1">
+              {[
+                { id: 'tasks', label: `Tarefas (${studyTodos.filter((t) => !t.completed).length})` },
+                { id: 'exams', label: `Provas (${studies.exams.length})` },
+                { id: 'week', label: 'Semana' }
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setPlanSubTab(st.id)}
+                  className={
+                    'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
+                    (planSubTab === st.id ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
+                  }
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            {typeof onOpenCalendar === 'function' && (
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                title="Abrir calendário geral"
+                className="p-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-emerald-400 shrink-0 transition"
+              >
+                <Calendar className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {planSubTab === 'tasks' && (
+            <div className="space-y-3 min-w-0">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const ok = addStudyTask({
+                    title: taskTitleDraft,
+                    subjectId: taskSubjectDraft,
+                    dueDate: taskDateDraft,
+                    priority: taskPriorityDraft,
+                    repeat: taskRepeatDraft
+                  });
+                  if (ok) setTaskTitleDraft('');
+                }}
+                className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
+              >
+                <span className="text-xs font-bold text-zinc-100 block">Nova tarefa de estudo (sincronizada com Tarefas)</span>
+                <input
+                  type="text"
+                  maxLength={STUDY_TEXT_LIMITS.taskTitle}
+                  value={taskTitleDraft}
+                  onChange={(e) => setTaskTitleDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.taskTitle))}
+                  placeholder="Ex: Resolver lista de exercícios cap. 3..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={taskSubjectDraft}
+                    onChange={(e) => setTaskSubjectDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    <option value="">Sem matéria vinculada</option>
+                    {studies.subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={taskDateDraft}
+                    onChange={(e) => setTaskDateDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={taskRepeatDraft}
+                    onChange={(e) => setTaskRepeatDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    <option value="none">Sem recorrência</option>
+                    <option value="daily">Diária</option>
+                    <option value="weekdays">Dias úteis</option>
+                    <option value="weekly">Semanal</option>
+                  </select>
+                  <select
+                    value={taskPriorityDraft}
+                    onChange={(e) => setTaskPriorityDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    <option value="high">Prioridade: Alta</option>
+                    <option value="medium">Prioridade: Média</option>
+                    <option value="low">Prioridade: Baixa</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                >
+                  Adicionar tarefa de estudo
+                </button>
+              </form>
+
+              {studyTodos.length === 0 ? (
+                <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
+                  Nenhuma tarefa na área de Estudos ainda.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {studyTodos.map((td) => {
+                    const subj = td.studySubjectId ? subjectMap[td.studySubjectId] : null;
+                    return (
+                      <div
+                        key={td.id}
+                        className="flex items-start justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl px-3 py-2.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => typeof onToggleTodo === 'function' && onToggleTodo(td.id)}
+                          className="flex items-start gap-2.5 text-left min-w-0 flex-1"
+                        >
+                          {td.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <span
+                              className={
+                                'text-xs font-bold leading-snug break-words block ' +
+                                (td.completed ? 'line-through text-zinc-500' : 'text-zinc-100')
+                              }
+                            >
+                              {td.title}
+                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                              {subj && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-950 border border-zinc-800"
+                                  style={{ color: subj.color }}
+                                >
+                                  {subj.name}
+                                </span>
+                              )}
+                              {td.dueDate && (
+                                <span className="text-[10px] text-zinc-400 tabular-nums">{td.dueDate}</span>
+                              )}
+                              {td.repeat && td.repeat !== 'none' && (
+                                <span className="text-[10px] text-sky-400 font-semibold">• Recorrente</span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {planSubTab === 'exams' && (
+            <div className="space-y-3 min-w-0">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const ok = addExam({
+                    title: examTitleDraft,
+                    subjectId: examSubjectDraft,
+                    dateKey: examDateDraft,
+                    time: examTimeDraft,
+                    note: examNoteDraft
+                  });
+                  if (ok) {
+                    setExamTitleDraft('');
+                    setExamNoteDraft('');
+                  }
+                }}
+                className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
+              >
+                <span className="text-xs font-bold text-zinc-100 block">Agendar prova / avaliação</span>
+                <input
+                  type="text"
+                  maxLength={STUDY_TEXT_LIMITS.examTitle}
+                  value={examTitleDraft}
+                  onChange={(e) => setExamTitleDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.examTitle))}
+                  placeholder="Ex: Prova P1 - Protocolos de Roteamento"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={examSubjectDraft}
+                    onChange={(e) => setExamSubjectDraft(e.target.value)}
+                    className="col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    <option value="">Matéria</option>
+                    {studies.subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={examDateDraft}
+                    onChange={(e) => setExamDateDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-100 focus:outline-none"
+                  />
+                  <input
+                    type="time"
+                    value={examTimeDraft}
+                    onChange={(e) => setExamTimeDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-100 focus:outline-none"
+                  />
+                </div>
+                <input
+                  type="text"
+                  maxLength={STUDY_TEXT_LIMITS.examNote}
+                  value={examNoteDraft}
+                  onChange={(e) => setExamNoteDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.examNote))}
+                  placeholder="Conteúdo cobrado ou observação (opcional)..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-3 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-extrabold text-xs transition"
+                >
+                  Salvar data de prova
+                </button>
+              </form>
+
+              {studies.exams.length === 0 ? (
+                <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
+                  Nenhuma prova cadastrada ainda.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {studies.exams.map((ex) => {
+                    const subj = ex.subjectId ? subjectMap[ex.subjectId] : null;
+                    return (
+                      <div
+                        key={ex.id}
+                        className="flex items-start justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl px-3.5 py-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleExamCompleted(ex.id)}
+                          className="flex items-start gap-2.5 text-left min-w-0 flex-1"
+                        >
+                          {ex.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-rose-400 mt-0.5 shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <span
+                              className={
+                                'text-xs font-extrabold leading-snug break-words block ' +
+                                (ex.completed ? 'line-through text-zinc-500' : 'text-zinc-100')
+                              }
+                            >
+                              {ex.title}
+                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-zinc-400 tabular-nums">
+                              <span>{ex.dateKey}{ex.time ? ` às ${ex.time}` : ''}</span>
+                              {subj && (
+                                <span style={{ color: subj.color }} className="font-bold">
+                                  • {subj.name}
+                                </span>
+                              )}
+                            </div>
+                            {ex.note && (
+                              <p className="text-[11px] text-zinc-400 leading-snug break-words">{ex.note}</p>
+                            )}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteExam(ex.id)}
+                          className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {planSubTab === 'week' && (
+            <div className="space-y-3 min-w-0">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const ok = addWeeklyBlock({
+                    dayOfWeek: blockDayDraft,
+                    subjectId: blockSubjectDraft,
+                    startTime: blockStartDraft,
+                    durationMinutes: blockDurationDraft,
+                    label: blockLabelDraft
+                  });
+                  if (ok) setBlockLabelDraft('');
+                }}
+                className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
+              >
+                <span className="text-xs font-bold text-zinc-100 block">Grade semanal recorrente</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={blockDayDraft}
+                    onChange={(e) => setBlockDayDraft(Number(e.target.value))}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    {STUDY_WEEKDAYS.map((wd) => (
+                      <option key={wd.id} value={wd.id}>
+                        {wd.full}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="time"
+                    value={blockStartDraft}
+                    onChange={(e) => setBlockStartDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-100 focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={10}
+                    max={360}
+                    value={blockDurationDraft}
+                    onChange={(e) => setBlockDurationDraft(e.target.value)}
+                    placeholder="Min"
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-zinc-100 tabular-nums focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={blockSubjectDraft}
+                    onChange={(e) => setBlockSubjectDraft(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  >
+                    <option value="">Matéria</option>
+                    {studies.subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    maxLength={STUDY_TEXT_LIMITS.chapterOrTopic}
+                    value={blockLabelDraft}
+                    onChange={(e) => setBlockLabelDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.chapterOrTopic))}
+                    placeholder="Foco (ex: Revisão, Exercícios)"
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                >
+                  Adicionar bloco semanal
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                {STUDY_WEEKDAYS.map((wd) => {
+                  const blocks = (studies.weeklyBlocks || []).filter((b) => b.dayOfWeek === wd.id);
+                  if (blocks.length === 0) return null;
+                  return (
+                    <div
+                      key={wd.id}
+                      className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3 space-y-2"
+                    >
+                      <span className="text-[11px] font-extrabold text-emerald-400 uppercase block">{wd.full}</span>
+                      <div className="space-y-1.5">
+                        {blocks.map((blk) => {
+                          const subj = blk.subjectId ? subjectMap[blk.subjectId] : null;
+                          return (
+                            <div
+                              key={blk.id}
+                              className="flex items-center justify-between gap-2 bg-zinc-950/90 border border-zinc-800/75 rounded-xl px-3 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-bold text-zinc-100 tabular-nums">{blk.startTime}</span>
+                                <span className="text-zinc-400 tabular-nums"> ({blk.durationMinutes}m)</span>
+                                <span className="font-semibold text-zinc-200 block truncate">
+                                  {subj ? subj.name : 'Estudo livre'}
+                                  {blk.label ? ` • ${blk.label}` : ''}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => deleteWeeklyBlock(blk.id)}
+                                className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+                {studies.weeklyBlocks.length === 0 && (
+                  <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
+                    Nenhum bloco semanal configurado ainda.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ETAPA 6: ANOTAÇÕES (PASTAS, EDITOR COM FORMATAÇÃO E BUSCA) */}
+      {section === 'notes' && (
+        <div className="space-y-3.5 min-w-0">
+          {/* Pastas */}
+          <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-3.5 space-y-2.5 min-w-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <button
+                type="button"
+                onClick={() => setSelectedFolder('all')}
+                className={
+                  'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition ' +
+                  (selectedFolder === 'all'
+                    ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400')
+                }
+              >
+                Todas ({studies.notes.length})
+              </button>
+              {studies.noteFolders.map((fld) => (
+                <button
+                  key={fld}
+                  type="button"
+                  onClick={() => {
+                    setSelectedFolder(fld);
+                    if (!editingNoteId) setNoteFolderDraft(fld);
+                  }}
+                  className={
+                    'px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition ' +
+                    (selectedFolder === fld
+                      ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-400')
+                  }
+                >
+                  {fld}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                maxLength={STUDY_TEXT_LIMITS.folderName}
+                value={newFolderDraft}
+                onChange={(e) => setNewFolderDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.folderName))}
+                placeholder="Nova pasta (até 24 chars)..."
+                className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (createNoteFolder(newFolderDraft)) {
+                    setNoteFolderDraft(newFolderDraft.trim());
+                    setNewFolderDraft('');
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 shrink-0"
+              >
+                + Pasta
+              </button>
+            </div>
+          </div>
+
+          {/* Editor de anotação */}
+          <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-zinc-100">
+                {editingNoteId ? 'Editando anotação' : 'Nova anotação'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setNotePreviewMode((p) => !p)}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-sky-300"
+                >
+                  {notePreviewMode ? 'Editar' : 'Visualizar'}
+                </button>
+                {editingNoteId && (
+                  <button
+                    type="button"
+                    onClick={resetNoteEditor}
+                    className="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400"
+                  >
+                    Nova
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <input
+              type="text"
+              maxLength={STUDY_TEXT_LIMITS.noteTitle}
+              value={noteTitleDraft}
+              onChange={(e) => setNoteTitleDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.noteTitle))}
+              placeholder="Título da anotação (até 60 caracteres)..."
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-100 focus:outline-none"
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={noteFolderDraft}
+                onChange={(e) => setNoteFolderDraft(e.target.value)}
+                className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none"
+              >
+                {studies.noteFolders.map((fld) => (
+                  <option key={fld} value={fld}>
+                    Pasta: {fld}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={noteSubjectDraft}
+                onChange={(e) => setNoteSubjectDraft(e.target.value)}
+                className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none"
+              >
+                <option value="">Sem matéria</option>
+                {studies.subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Barra de formatação básica */}
+            {!notePreviewMode && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => applyNoteSnippet('**', '**')}
+                  title="Negrito"
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1"
+                >
+                  <Bold className="w-3 h-3" />
+                  <span>Negrito</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNoteSnippet('_', '_')}
+                  title="Itálico"
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1"
+                >
+                  <Italic className="w-3 h-3" />
+                  <span>Itálico</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNoteSnippet('\n## ', '')}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200"
+                >
+                  Título
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNoteSnippet('\n- ', '')}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1"
+                >
+                  <List className="w-3 h-3" />
+                  <span>Lista</span>
+                </button>
+              </div>
+            )}
+
+            {notePreviewMode ? (
+              <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 min-h-[110px] space-y-1">
+                {noteBodyDraft.trim() ? (
+                  renderFormattedNoteBody(noteBodyDraft)
+                ) : (
+                  <span className="text-xs text-zinc-500">Nada para visualizar ainda.</span>
+                )}
+              </div>
+            ) : (
+              <textarea
+                ref={noteTextareaRef}
+                rows={5}
+                maxLength={STUDY_TEXT_LIMITS.noteBody}
+                value={noteBodyDraft}
+                onChange={(e) => setNoteBodyDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.noteBody))}
+                placeholder="Escreva seu resumo... Use **negrito**, _itálico_, ## Título ou - item."
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-xs text-zinc-100 leading-relaxed focus:outline-none focus:border-emerald-500/60"
+              />
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-zinc-500 tabular-nums">
+                {noteBodyDraft.length}/{STUDY_TEXT_LIMITS.noteBody}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const savedId = saveStudyNote({
+                    id: editingNoteId,
+                    folder: noteFolderDraft,
+                    subjectId: noteSubjectDraft,
+                    title: noteTitleDraft,
+                    body: noteBodyDraft
+                  });
+                  if (savedId) resetNoteEditor();
+                }}
+                className="py-2 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+              >
+                {editingNoteId ? 'Atualizar nota' : 'Salvar nota'}
+              </button>
+            </div>
+          </div>
+
+          {/* Busca e lista de notas */}
+          <div className="space-y-2 min-w-0">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={noteSearch}
+                onChange={(e) => setNoteSearch(e.target.value)}
+                placeholder="Buscar nas anotações..."
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-2xl pl-8 pr-3 py-2 text-xs text-zinc-100 focus:outline-none"
+              />
+            </div>
+
+            {filteredNotes.length === 0 ? (
+              <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 text-center text-xs text-zinc-400">
+                Nenhuma anotação encontrada.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredNotes.map((nt) => {
+                  const subj = nt.subjectId ? subjectMap[nt.subjectId] : null;
+                  return (
+                    <div
+                      key={nt.id}
+                      className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3.5 space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startEditingNote(nt)}
+                          className="text-left min-w-0 flex-1 space-y-1"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span className="text-xs font-extrabold text-zinc-100 truncate">{nt.title}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-zinc-400">
+                            <span className="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800">{nt.folder}</span>
+                            {subj && (
+                              <span style={{ color: subj.color }} className="font-bold">
+                                • {subj.name}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteStudyNote(nt.id)}
+                          className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {nt.body && (
+                        <p className="text-[11px] text-zinc-400 line-clamp-2 leading-snug break-words">
+                          {nt.body}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ETAPA 7: FLASHCARDS E REVISÃO ESPAÇADA (SM-2) */}
+      {section === 'cards' && (
+        <div className="space-y-3.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-2.5">
+            <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 flex-1">
+              <button
+                type="button"
+                onClick={() => setCardsMode('review')}
+                className={
+                  'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
+                  (cardsMode === 'review' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
+                }
+              >
+                Revisar hoje ({dueCardsQueue.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardsMode('manage')}
+                className={
+                  'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
+                  (cardsMode === 'manage' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
+                }
+              >
+                Criar / Baralho ({studies.flashcards.length})
+              </button>
+            </div>
+
+            <select
+              value={cardSubjectFilter}
+              onChange={(e) => setCardSubjectFilter(e.target.value)}
+              className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200 focus:outline-none max-w-[120px]"
+            >
+              <option value="all">Todas</option>
+              {studies.subjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {cardsMode === 'review' && (
+            <div className="space-y-3 min-w-0">
+              {dueCardsQueue.length === 0 ? (
+                <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-5 text-center space-y-2">
+                  <Layers className="w-6 h-6 text-emerald-400 mx-auto" />
+                  <p className="text-xs font-bold text-zinc-100">Nenhuma revisão pendente para hoje!</p>
+                  <p className="text-[11px] text-zinc-400">
+                    Crie novos flashcards ou aguarde o próximo intervalo espaçado.
+                  </p>
+                </div>
+              ) : (
+                (() => {
+                  const currentCard = dueCardsQueue[0];
+                  const isFlipped = flippedCardId === currentCard.id;
+                  const subj = currentCard.subjectId ? subjectMap[currentCard.subjectId] : null;
+                  return (
+                    <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                        <span className="font-bold text-violet-300">
+                          {subj ? subj.name : 'Geral'}
+                        </span>
+                        <span className="tabular-nums">
+                          Restantes: {dueCardsQueue.length} • Rep.: {currentCard.repetitions || 0}
+                        </span>
+                      </div>
+
+                      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 min-h-[130px] flex flex-col justify-center space-y-2">
+                        <span className="text-[10px] font-bold uppercase text-zinc-500">
+                          {isFlipped ? 'Resposta (Verso)' : 'Pergunta (Frente)'}
+                        </span>
+                        <p className="text-sm font-bold text-zinc-100 leading-relaxed break-words">
+                          {isFlipped ? currentCard.back : currentCard.front}
+                        </p>
+                      </div>
+
+                      {!isFlipped ? (
+                        <button
+                          type="button"
+                          onClick={() => setFlippedCardId(currentCard.id)}
+                          className="w-full py-2.5 px-3 rounded-2xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 font-extrabold text-xs transition"
+                        >
+                          Mostrar resposta
+                        </button>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] text-zinc-400 block text-center">
+                            Como foi lembrar desta resposta?
+                          </span>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {[
+                              { id: 'again', label: 'De novo', sub: '1d', cls: 'bg-rose-500/15 border-rose-500/35 text-rose-300' },
+                              { id: 'hard', label: 'Difícil', sub: 'Curto', cls: 'bg-amber-500/15 border-amber-500/35 text-amber-300' },
+                              { id: 'good', label: 'Bom', sub: 'Normal', cls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' },
+                              { id: 'easy', label: 'Fácil', sub: 'Longo', cls: 'bg-sky-500/15 border-sky-500/35 text-sky-300' }
+                            ].map((btn) => (
+                              <button
+                                key={btn.id}
+                                type="button"
+                                onClick={() => {
+                                  reviewFlashcard(currentCard.id, btn.id);
+                                  setFlippedCardId('');
+                                }}
+                                className={`py-2 px-1 rounded-xl border text-center transition ${btn.cls}`}
+                              >
+                                <span className="text-[11px] font-extrabold block">{btn.label}</span>
+                                <span className="text-[9px] opacity-80 block">{btn.sub}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
+              )}
+            </div>
+          )}
+
+          {cardsMode === 'manage' && (
+            <div className="space-y-3 min-w-0">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const ok = addFlashcard({
+                    subjectId: cardSubjectDraft,
+                    front: cardFrontDraft,
+                    back: cardBackDraft
+                  });
+                  if (ok) {
+                    setCardFrontDraft('');
+                    setCardBackDraft('');
+                  }
+                }}
+                className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-zinc-100">Novo flashcard</span>
+                  <span className="text-[10px] text-zinc-400 tabular-nums">
+                    {studies.flashcards.length}/{STUDY_COUNT_LIMITS.maxFlashcards}
+                  </span>
+                </div>
+
+                <select
+                  value={cardSubjectDraft}
+                  onChange={(e) => setCardSubjectDraft(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                >
+                  <option value="">Sem matéria vinculada</option>
+                  {studies.subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+
+                <textarea
+                  rows={2}
+                  maxLength={STUDY_TEXT_LIMITS.flashcardFront}
+                  value={cardFrontDraft}
+                  onChange={(e) => setCardFrontDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.flashcardFront))}
+                  placeholder="Frente / Pergunta (até 200 caracteres)..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 focus:outline-none"
+                />
+
+                <textarea
+                  rows={3}
+                  maxLength={STUDY_TEXT_LIMITS.flashcardBack}
+                  value={cardBackDraft}
+                  onChange={(e) => setCardBackDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.flashcardBack))}
+                  placeholder="Verso / Resposta (até 500 caracteres)..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 focus:outline-none"
+                />
+
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                >
+                  Adicionar flashcard
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                {filteredAllCards.map((fc) => {
+                  const subj = fc.subjectId ? subjectMap[fc.subjectId] : null;
+                  return (
+                    <div
+                      key={fc.id}
+                      className="flex items-start justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <span className="text-xs font-bold text-zinc-100 leading-snug break-words block">
+                          {fc.front}
+                        </span>
+                        <span className="text-[11px] text-zinc-400 line-clamp-1 block">{fc.back}</span>
+                        <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 tabular-nums">
+                          <span>Próx. revisão: {fc.dueDateKey}</span>
+                          {subj && (
+                            <span style={{ color: subj.color }} className="font-bold">
+                              • {subj.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteFlashcard(fc.id)}
+                        className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
