@@ -8,8 +8,7 @@ export const STUDY_TEXT_LIMITS = {
   taskTitle: 80,
   folderName: 24,
   examTitle: 60,
-  examNote: 160,
-  mockTitle: 60
+  examNote: 160
 };
 
 export const STUDY_COUNT_LIMITS = {
@@ -21,8 +20,7 @@ export const STUDY_COUNT_LIMITS = {
   maxFlashcards: 1000,
   maxExams: 60,
   maxWeeklyBlocks: 42,
-  maxRecentSessions: 120,
-  maxMockResults: 120
+  maxRecentSessions: 120
 };
 
 export const STUDY_TIME_LIMITS = {

@@ -38,8 +38,6 @@ export const DEFAULT_STUDIES_STATE = {
   noteFolders: ['Geral'],
   notes: [],        // { id, folder, subjectId, title, body, updatedAt, createdAt }
   flashcards: [],   // { id, subjectId, front, back, intervalDays, easeFactor, repetitions, lapses, dueDateKey, lastReviewedAt, createdAt }
-  mockResults: [],  // { id, subjectId, title, totalQuestions, correctQuestions, dateKey, createdAt }
-  reviewStats: { totalReviews: 0, correctReviews: 0 },
   timer: { ...DEFAULT_STUDIES_TIMER }
 };
 
@@ -211,27 +209,6 @@ export function normalizeFlashcardItem(raw, idx = 0) {
   };
 }
 
-
-export function normalizeMockResultItem(raw, idx = 0) {
-  const obj = raw && typeof raw === 'object' ? raw : {};
-  const title = cleanStr(obj.title || '', STUDY_TEXT_LIMITS.mockTitle);
-  if (!title) return null;
-  const totalQuestions = clampNum(obj.totalQuestions, 1, 500, 10);
-  const correctQuestions = clampNum(obj.correctQuestions, 0, totalQuestions, 0);
-  const dateKey = typeof obj.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dateKey)
-    ? obj.dateKey
-    : getTodayKey();
-  return {
-    id: cleanStr(obj.id || `mock_${idx}_${Date.now().toString(36)}`, 48) || `mock_${idx}`,
-    subjectId: cleanStr(obj.subjectId || '', 40),
-    title,
-    totalQuestions,
-    correctQuestions,
-    dateKey,
-    createdAt: Number.isFinite(Number(obj.createdAt)) ? Number(obj.createdAt) : Date.now()
-  };
-}
-
 export function normalizeStudiesState(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const subjects = (Array.isArray(src.subjects) ? src.subjects : [])
@@ -290,15 +267,6 @@ export function normalizeStudiesState(raw) {
     .filter(Boolean)
     .slice(0, STUDY_COUNT_LIMITS.maxFlashcards);
 
-  const mockResults = (Array.isArray(src.mockResults) ? src.mockResults : [])
-    .map((m, idx) => normalizeMockResultItem(m, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxMockResults);
-
-  const rawStats = src.reviewStats && typeof src.reviewStats === 'object' ? src.reviewStats : {};
-  const totalReviews = clampNum(rawStats.totalReviews, 0, 100000, 0);
-  const correctReviews = clampNum(rawStats.correctReviews, 0, totalReviews, 0);
-
   const rawTimer = src.timer && typeof src.timer === 'object' ? src.timer : {};
   const mode = rawTimer.mode === 'free' ? 'free' : 'pomodoro';
   const phase = ['focus', 'shortBreak', 'longBreak'].includes(rawTimer.phase) ? rawTimer.phase : 'focus';
@@ -346,8 +314,6 @@ export function normalizeStudiesState(raw) {
     noteFolders: Array.from(folderSet),
     notes,
     flashcards,
-    mockResults,
-    reviewStats: { totalReviews, correctReviews },
     timer
   };
 }
