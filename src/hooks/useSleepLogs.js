@@ -26,9 +26,7 @@ export function useSleepLogs(ctx) {
     sleepQualityDraft,
     sleepWakeTimeDraft,
     state,
-    triggerToast,
-    handleSetAmbientStopInMinutes,
-    handleToggleAmbientWithTimer
+    triggerToast
   } = ctx;
 
   const handleSyncSleepWithAlarms = (opts = {}) => {
@@ -182,26 +180,8 @@ export function useSleepLogs(ctx) {
     triggerToast('Registro de sono removido');
   };
 
-  // "Boa noite": sincroniza os alarmes do Sono e liga o som com timer.
-  const handleGoodNight = () => {
-    const info = handleSyncSleepWithAlarms({ quiet: true });
-    const amb = state.ambientSound || DEFAULT_STATE.ambientSound;
-    let soundTxt = '';
-    if (typeof handleToggleAmbientWithTimer === 'function' && typeof handleSetAmbientStopInMinutes === 'function') {
-      if (amb.stopTime) {
-        handleToggleAmbientWithTimer(true);
-        soundTxt = ` • som até ${amb.stopTime}`;
-      } else {
-        handleSetAmbientStopInMinutes(45);
-        soundTxt = ' • som por 45 min';
-      }
-    }
-    const warn = info.otherWake ? ` Atenção: "${info.otherWake.label}" (${info.otherWake.time}) também está ativo.` : '';
-    triggerToast(`Boa noite! Acordar ${info.wakeTime} • aviso ${info.bedPrepTime}${soundTxt}.${warn}`);
-  };
 
   return {
-    handleGoodNight,
     handleSyncSleepWithAlarms,
     handleFillWakeTimeFromAlarm,
     handleOpenSleepDayInCalendar,
