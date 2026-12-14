@@ -2554,10 +2554,20 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 StepCounterForegroundService.seedFromAppIfNeeded(ctx, appDateKey, appSteps);
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && act != null) {
+            // Permissão de atividade física: só é solicitada quando o JS pede explicitamente
+            // (requestPermission = true), nunca ao abrir o app.
+            boolean wantsPermission = call.getBoolean("requestPermission", false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACTIVITY_RECOGNITION)
                         != PackageManager.PERMISSION_GRANTED) {
-                    ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, 701);
+                    if (wantsPermission && act != null) {
+                        ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, 701);
+                    }
+                    JSObject needed = new JSObject();
+                    needed.put("available", false);
+                    needed.put("permissionNeeded", true);
+                    call.resolve(needed);
+                    return;
                 }
             }
 
@@ -3467,7 +3477,6 @@ public class MainActivity extends BridgeActivity {
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
-        requestFirstLaunchPermissionsIfNeeded();
         StepCounterForegroundService.ensureStarted(this);
 
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
@@ -3528,37 +3537,6 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
-    }
-
-    private void requestFirstLaunchPermissionsIfNeeded() {
-        try {
-            android.content.SharedPreferences sp = getSharedPreferences("apexpulse_first_launch_perms", MODE_PRIVATE);
-            if (sp.getBoolean("requested_v1", false)) return;
-            sp.edit().putBoolean("requested_v1", true).apply();
-
-            java.util.List<String> needed = new java.util.ArrayList<>();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(
-                        this, android.Manifest.permission.POST_NOTIFICATIONS)
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    needed.add(android.Manifest.permission.POST_NOTIFICATIONS);
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(
-                        this, android.Manifest.permission.ACTIVITY_RECOGNITION)
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    needed.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
-                }
-            }
-            if (!needed.isEmpty()) {
-                androidx.core.app.ActivityCompat.requestPermissions(
-                    this,
-                    needed.toArray(new String[0]),
-                    710
-                );
-            }
-        } catch (Exception ignored) {}
     }
 }
 `;
