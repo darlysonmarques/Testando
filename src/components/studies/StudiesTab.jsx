@@ -197,6 +197,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [chapterDrafts, setChapterDrafts] = useState({});
   const [topicDrafts, setTopicDrafts] = useState({});
   const [expandedSubjectId, setExpandedSubjectId] = useState('');
+  const [templatesExpanded, setTemplatesExpanded] = useState(false);
 
   // Cronômetro & Sessão Manual
   const [manualMinutes, setManualMinutes] = useState('30');
@@ -903,12 +904,66 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           {/* Templates prontos das matérias mais comuns */}
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5">
+              <div className="inline-flex items-center gap-1.5 min-w-0">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="text-xs font-extrabold text-zinc-100">Templates prontos de matérias</span>
+                <span className="text-xs font-extrabold text-zinc-100 truncate">Matérias</span>
               </div>
-              <span className="text-[10px] text-zinc-400">Toque para adicionar</span>
+              <button
+                type="button"
+                onClick={() => setTemplatesExpanded((prev) => !prev)}
+                className="min-h-[30px] px-3 py-1 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-emerald-300 transition inline-flex items-center gap-1 shrink-0"
+              >
+                <span>Adicionar</span>
+                <ChevronDown
+                  className={
+                    'w-3.5 h-3.5 text-zinc-400 transition-transform ' +
+                    (templatesExpanded ? 'rotate-180' : '')
+                  }
+                />
+              </button>
             </div>
+
+            {templatesExpanded && (
+              <div className="bg-zinc-950/85 border border-zinc-800/80 rounded-2xl p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    Histórico de matérias criadas
+                  </span>
+                  <span className="text-[10px] text-zinc-500 tabular-nums">
+                    {(studies.subjects || []).length} criadas
+                  </span>
+                </div>
+                {(studies.subjects || []).length === 0 ? (
+                  <p className="text-[11px] text-zinc-500">Nenhuma matéria criada ainda.</p>
+                ) : (
+                  <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                    {[...(studies.subjects || [])].reverse().map((createdSubj) => {
+                      const stMeta = STUDY_STATUS_META[createdSubj.status] || STUDY_STATUS_META.active;
+                      const prMeta = STUDY_PRIORITY_META[createdSubj.priority] || STUDY_PRIORITY_META.medium;
+                      return (
+                        <div
+                          key={createdSubj.id}
+                          className="flex items-center justify-between gap-2 bg-zinc-900/90 border border-zinc-800/70 rounded-xl px-2.5 py-1.5 text-[11px]"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: createdSubj.color }}
+                            />
+                            <span className="font-bold text-zinc-200 truncate">{createdSubj.name}</span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0 text-[10px] text-zinc-400">
+                            <span>{stMeta.label}</span>
+                            <span>•</span>
+                            <span>{prMeta.label}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 flex-wrap">
               {STUDY_COMMON_TEMPLATES.map((tpl) => {
@@ -1054,49 +1109,62 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       className="pointer-events-none absolute left-0 top-2 bottom-2 w-1 rounded-r-full"
                     />
 
-                    <div className="flex flex-col gap-2.5 min-w-0">
+                    <div className="space-y-3 min-w-0">
                       <button
                         type="button"
                         onClick={() => setExpandedSubjectId(isExp ? '' : subj.id)}
-                        className="flex items-start gap-2.5 text-left min-w-0 w-full"
+                        className="flex items-center gap-2.5 text-left min-w-0 w-full"
                       >
-                        <BookOpen className="w-4 h-4 mt-0.5 shrink-0" style={{ color: subj.color }} />
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="text-xs font-extrabold text-zinc-100 leading-snug break-words">
-                            {subj.name}
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${statusMeta.badgeClass}`}>
-                              {statusMeta.label}
-                            </span>
-                            <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${prioMeta.badgeClass}`}>
-                              {prioMeta.label}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] text-zinc-400 tabular-nums">
-                              {subj.chapters.length} cap.
-                            </span>
-                          </div>
-                        </div>
+                        <BookOpen className="w-5 h-5 shrink-0" style={{ color: subj.color }} />
+                        <span className="text-sm font-extrabold text-zinc-100 leading-snug truncate">
+                          {subj.name}
+                        </span>
                       </button>
 
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <div className="flex-1 max-w-[180px]">
-                          <StudySelect
-                            compact
-                            ariaLabel={`Status de ${subj.name}`}
-                            value={subj.status}
-                            onChange={(e) => updateSubject(subj.id, { status: e.target.value })}
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <div className="relative inline-flex items-center shrink-0">
+                            <select
+                              aria-label={`Status de ${subj.name}`}
+                              value={subj.status}
+                              onChange={(e) => updateSubject(subj.id, { status: e.target.value })}
+                              className={
+                                'appearance-none rounded-full border pl-3.5 pr-8 py-1.5 text-xs font-extrabold focus:outline-none cursor-pointer transition ' +
+                                statusMeta.badgeClass
+                              }
+                            >
+                              <option value="active" className="bg-zinc-900 text-zinc-100">
+                                Ativa
+                              </option>
+                              <option value="paused" className="bg-zinc-900 text-zinc-100">
+                                Pausada
+                              </option>
+                              <option value="completed" className="bg-zinc-900 text-zinc-100">
+                                Concluída
+                              </option>
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-80" />
+                          </div>
+
+                          <span
+                            className={
+                              'px-3 py-1.5 rounded-full border text-xs font-bold leading-none shrink-0 ' +
+                              prioMeta.badgeClass
+                            }
                           >
-                            <option value="active">Status: Ativa</option>
-                            <option value="paused">Status: Pausada</option>
-                            <option value="completed">Status: Concluída</option>
-                          </StudySelect>
+                            {prioMeta.label}
+                          </span>
+
+                          <span className="px-3 py-1.5 rounded-full bg-zinc-950/90 border border-zinc-800 text-xs font-semibold text-zinc-300 leading-none tabular-nums shrink-0">
+                            {subj.chapters.length} cap.
+                          </span>
                         </div>
+
                         <button
                           type="button"
                           onClick={() => deleteSubject(subj.id)}
                           title="Excluir matéria"
-                          className="px-3 py-2 rounded-full bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition inline-flex items-center gap-1 text-[11px] font-bold shrink-0"
+                          className="px-3.5 py-1.5 rounded-full bg-zinc-950/90 hover:bg-rose-500/15 border border-zinc-800 text-zinc-300 hover:text-rose-400 transition inline-flex items-center gap-1.5 text-xs font-bold leading-none shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Excluir</span>
