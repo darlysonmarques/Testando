@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
-import { AlarmClock, ArrowDownRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Flame, Footprints, HelpCircle, ListChecks, Mic, Minus, Moon, Pause, Pencil, Play, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, Wallet, X } from 'lucide-react';
+import { AlarmClock, ArrowDownRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, HelpCircle, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
 import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SUBSCRIPTION_PRESETS } from '../data/constants.js';
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '../components/icons.jsx';
@@ -10,6 +10,7 @@ import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
+import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
 
@@ -70,76 +71,7 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2 space-y-1.5">
-              <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
-                <button
-                  type="button"
-                  onClick={() => setTodaySubTab('overview')}
-                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
-                    todaySubTab === 'overview'
-                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  <Flame className="w-3.5 h-3.5 shrink-0" />
-                  <span>Hoje</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTodaySubTab('tasks')}
-                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
-                    todaySubTab === 'tasks'
-                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  <CheckSquare className="w-3.5 h-3.5 shrink-0" />
-                  <span>Tarefas</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTodaySubTab('finance')}
-                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
-                    todaySubTab === 'finance'
-                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  <Wallet className="w-3.5 h-3.5 shrink-0" />
-                  <span>Finanças</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
-                <button
-                  type="button"
-                  onClick={() => setTodaySubTab('rest')}
-                  className={'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
-                    todaySubTab === 'rest'
-                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  <Moon className="w-3.5 h-3.5 shrink-0" />
-                  <span>Descanso</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTodaySubTab('studies')}
-                  className={'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
-                    todaySubTab === 'studies'
-                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  )}
-                >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                  <span>Estudos</span>
-                </button>
-              </div>
-            </section>
+            <PrimaryTabSelector value={todaySubTab} onChange={setTodaySubTab} />
 
             {todaySubTab === 'studies' && (
               <StudiesTab
