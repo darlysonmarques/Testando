@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NativeAlarm } from '../native.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { requestNotificationPermissionOnDemand } from '../utils/permissionDemand.js';
 import { STOPWATCH_NOTIF_ID, TIMER_ACTIVE_NOTIF_ID, TIMER_DONE_NOTIF_ID } from '../utils/notificationHelpers.js';
 import { logSoft } from '../log.js';
 import { formatCompactClock, formatFinishClock } from '../utils/formatters.js';
@@ -68,10 +69,8 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
     } catch (e) { logSoft('stopwatch-notif-cancel', e); }
     if (!running) return;
     try {
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm?.display !== 'granted') {
-        await LocalNotifications.requestPermissions();
-      }
+      const granted = await requestNotificationPermissionOnDemand('clock_timers');
+      if (!granted) return;
       const elapsedStr = formatCompactClock(elapsedMsNow);
       const lapsSuffix = lapsCount > 0 ? ` • ${lapsCount} ${lapsCount === 1 ? 'volta' : 'voltas'}` : '';
       await LocalNotifications.schedule({
@@ -112,10 +111,8 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
     } catch (e) { logSoft('timer-notif-cancel', e); }
     if (!running || !endsAtTs || endsAtTs <= Date.now()) return;
     try {
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm?.display !== 'granted') {
-        await LocalNotifications.requestPermissions();
-      }
+      const granted = await requestNotificationPermissionOnDemand('clock_timers');
+      if (!granted) return;
       const remMs = Math.max(0, endsAtTs - Date.now());
       const remStr = formatCompactClock(remMs);
       const finishStr = formatFinishClock(endsAtTs);

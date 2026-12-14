@@ -178,16 +178,7 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
     setShowScheduleEditor(false);
   };
 
-  useEffect(() => {
-    try {
-      const alreadyAsked = localStorage.getItem('apexpulse_first_open_perm_v1');
-      if (alreadyAsked === 'true') return;
-      localStorage.setItem('apexpulse_first_open_perm_v1', 'true');
-      if (typeof LocalNotifications !== 'undefined' && LocalNotifications.requestPermissions) {
-        LocalNotifications.requestPermissions().catch(() => {});
-      }
-    } catch {}
-  }, []);
+
 
   const refreshPermissionsStatus = async (showFeedback = false) => {
     if (showFeedback) setRefreshingPerms(true);
