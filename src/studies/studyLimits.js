@@ -49,12 +49,34 @@ export const STUDY_SUBJECT_COLORS = [
 export const STUDY_SUBJECT_ICONS = [
   'book',
   'code',
+  'network',
   'cpu',
+  'calculator',
+  'atom',
   'flask',
+  'landmark',
   'globe',
+  'languages',
+  'dna',
   'layers',
   'pen'
 ];
+
+export const STUDY_ICON_LABELS = {
+  book: 'Livro',
+  code: 'Programação',
+  network: 'Redes',
+  cpu: 'Hardware',
+  calculator: 'Matemática',
+  atom: 'Física',
+  flask: 'Química',
+  landmark: 'História',
+  globe: 'Geografia',
+  languages: 'Idiomas',
+  dna: 'Biologia',
+  layers: 'Revisão',
+  pen: 'Redação'
+};
 
 export const STUDY_STATUS_META = {
   active: { id: 'active', label: 'Ativa', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
@@ -76,27 +98,4 @@ export const STUDY_WEEKDAYS = [
   { id: 5, short: 'Sex', full: 'Sexta' },
   { id: 6, short: 'Sáb', full: 'Sábado' },
   { id: 0, short: 'Dom', full: 'Domingo' }
-];
-
-export const STUDY_ICON_LABELS = {
-  book: 'Livro',
-  code: 'Código',
-  cpu: 'Hardware / Redes',
-  flask: 'Ciências / Lab',
-  globe: 'Geografia / Idiomas',
-  layers: 'Blocos / Revisão',
-  pen: 'Redação / Resumo'
-};
-
-export const STUDY_COMMON_TEMPLATES = [
-  { id: 'math', name: 'Matemática', color: '#38BDF8', icon: 'book', priority: 'high' },
-  { id: 'portuguese', name: 'Português', color: '#F59E0B', icon: 'pen', priority: 'high' },
-  { id: 'networks', name: 'Redes de Computadores', color: '#10B981', icon: 'cpu', priority: 'high' },
-  { id: 'programming', name: 'Programação', color: '#A78BFA', icon: 'code', priority: 'high' },
-  { id: 'physics', name: 'Física', color: '#2DD4BF', icon: 'flask', priority: 'medium' },
-  { id: 'chemistry', name: 'Química', color: '#F43F5E', icon: 'flask', priority: 'medium' },
-  { id: 'history', name: 'História', color: '#FB923C', icon: 'book', priority: 'medium' },
-  { id: 'geography', name: 'Geografia', color: '#38BDF8', icon: 'globe', priority: 'medium' },
-  { id: 'biology', name: 'Biologia', color: '#10B981', icon: 'layers', priority: 'medium' },
-  { id: 'english', name: 'Inglês', color: '#A78BFA', icon: 'globe', priority: 'low' }
 ];
