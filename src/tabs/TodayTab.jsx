@@ -224,81 +224,33 @@ export default function TodayTab({ ctx }) {
                 maximumFractionDigits: 1
               });
 
+              const stepsCountSafe = Number(state.steps) || 0;
+              const stepsGoalSafe = Number(state.stepsGoal) || 8000;
+              const stepsDistKm = ((stepsCountSafe * 0.72) / 1000).toFixed(2).replace('.', ',');
+              const stepsEstKcal = Math.round(stepsCountSafe * 0.04);
+
               return (
-                <div className="grid grid-cols-4 gap-1.5 min-w-0">
-                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
-                    {renderProgressRing(
-                      waterPctSafe,
-                      waterStroke,
-                      <Droplets className="w-4 h-4" style={{ color: waterStroke }} />
-                    )}
-                    <div className="min-w-0 w-full space-y-0.5">
-                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
-                        {waterPctSafe}%
-                      </div>
-                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
-                        Água
-                      </div>
-                      <div className="text-[10px] text-zinc-400 tabular-nums truncate leading-tight">
-                        {waterShortCurrent}/{waterShortGoal} L
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNutritionSubTab('water');
-                        setActiveTab('nutrition');
-                      }}
-                      className="w-full py-1.5 px-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold text-[11px] leading-none transition truncate"
-                    >
-                      Abrir
-                    </button>
-                  </section>
-
-                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
-                    {renderProgressRing(
-                      caloriesPctSafe,
-                      caloriesStroke,
-                      <Utensils className="w-4 h-4 text-orange-400" />
-                    )}
-                    <div className="min-w-0 w-full space-y-0.5">
-                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
-                        {caloriesPctSafe}%
-                      </div>
-                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
-                        Calorias
-                      </div>
-                      <div className="text-[10px] text-zinc-400 tabular-nums truncate leading-tight">
-                        {Number(totalCaloriesToday) || 0} kcal
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNutritionSubTab('calories');
-                        setActiveTab('nutrition');
-                      }}
-                      className="w-full py-1.5 px-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/35 text-orange-300 font-semibold text-[11px] leading-none transition truncate"
-                    >
-                      Abrir
-                    </button>
-                  </section>
-
-                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
-                    {renderProgressRing(
-                      stepsPctSafe,
-                      stepsStroke,
-                      <Footprints className="w-4 h-4 text-emerald-400" />
-                    )}
-                    <div className="min-w-0 w-full space-y-0.5">
-                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
+                <div className="grid grid-cols-2 gap-3 min-w-0">
+                  <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 flex flex-col justify-between gap-3.5 min-w-0">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      {renderProgressRing(
+                        stepsPctSafe,
+                        stepsStroke,
+                        <Footprints className="w-4 h-4 text-emerald-400" />
+                      )}
+                      <span className="text-xs font-extrabold text-emerald-300 tabular-nums shrink-0">
                         {stepsPctSafe}%
-                      </div>
-                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
+                      </span>
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="text-sm font-bold text-zinc-100 leading-snug break-words">
                         Passos
                       </div>
-                      <div className="text-[10px] text-zinc-400 tabular-nums truncate leading-tight">
-                        {(Number(state.steps) || 0).toLocaleString('pt-BR')}
+                      <div className="text-xs font-semibold text-zinc-300 tabular-nums leading-snug break-words">
+                        {stepsCountSafe.toLocaleString('pt-BR')} / {stepsGoalSafe.toLocaleString('pt-BR')}
+                      </div>
+                      <div className="text-[11px] text-zinc-400 tabular-nums leading-snug break-words">
+                        ≈ {stepsDistKm} km • {stepsEstKcal.toLocaleString('pt-BR')} kcal
                       </div>
                     </div>
                     <button
@@ -308,26 +260,31 @@ export default function TodayTab({ ctx }) {
                         setStepsGoalDraft(String(state.stepsGoal || 8000));
                         setStepsModuleOpen(true);
                       }}
-                      className="w-full py-1.5 px-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold text-[11px] leading-none transition truncate"
+                      className="w-full py-2 px-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold text-xs leading-none transition"
                     >
                       Abrir
                     </button>
                   </section>
 
-                  <section className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-between gap-2 text-center min-w-0">
-                    {renderProgressRing(
-                      selfCarePercent,
-                      careStroke,
-                      <Sparkles className="w-4 h-4 text-sky-300" />
-                    )}
-                    <div className="min-w-0 w-full space-y-0.5">
-                      <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight">
+                  <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 flex flex-col justify-between gap-3.5 min-w-0">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      {renderProgressRing(
+                        selfCarePercent,
+                        careStroke,
+                        <Sparkles className="w-4 h-4 text-sky-300" />
+                      )}
+                      <span className="text-xs font-extrabold text-sky-300 tabular-nums shrink-0">
                         {careMetricLabel}
+                      </span>
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="text-sm font-bold text-zinc-100 leading-snug break-words">
+                        Autocuidado
                       </div>
-                      <div className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
-                        Rotinas
+                      <div className="text-xs font-semibold text-zinc-300 leading-snug break-words">
+                        Skincare e capilar
                       </div>
-                      <div className="text-[10px] text-zinc-400 truncate leading-tight">
+                      <div className="text-[11px] text-zinc-400 leading-snug break-words">
                         {careSubLabel}
                       </div>
                     </div>
@@ -337,7 +294,7 @@ export default function TodayTab({ ctx }) {
                         setSelfCareSubTab('routines');
                         setSelfCareModuleOpen(true);
                       }}
-                      className="w-full py-1.5 px-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold text-[11px] leading-none transition truncate"
+                      className="w-full py-2 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold text-xs leading-none transition"
                     >
                       Abrir
                     </button>
