@@ -1,5 +1,6 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { isNativeAndroid } from './device.js';
+import { requestNotificationPermissionOnDemand } from './permissionDemand.js';
 
 export const STOPWATCH_NOTIF_ID = 9201;
 
@@ -14,11 +15,8 @@ export const syncWeightReminderNotification = async (enabled, nextReminderAtMs =
     if (!isNativeAndroid()) return;
     await LocalNotifications.cancel({ notifications: [{ id: WEIGHT_REMINDER_7D_NOTIF_ID }] }).catch(() => {});
     if (!enabled) return;
-    const perm = await LocalNotifications.checkPermissions();
-    if (perm.display !== 'granted') {
-      const req = await LocalNotifications.requestPermissions();
-      if (req.display !== 'granted') return;
-    }
+    const granted = await requestNotificationPermissionOnDemand('weight_reminder_7d');
+    if (!granted) return;
     const targetMs = Number(nextReminderAtMs) || (Date.now() + 7 * 86400000);
     if (targetMs <= Date.now()) return;
     await LocalNotifications.schedule({
