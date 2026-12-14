@@ -210,110 +210,119 @@ export function normalizeFlashcardItem(raw, idx = 0) {
 }
 
 export function normalizeStudiesState(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const subjects = (Array.isArray(src.subjects) ? src.subjects : [])
-    .map((s, idx) => normalizeSubjectItem(s, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxSubjects);
+  try {
 
-  const validIds = new Set(subjects.map((s) => s.id));
-  const sessions = (Array.isArray(src.sessions) ? src.sessions : [])
-    .map((ses, idx) => normalizeSessionItem(ses, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxRecentSessions);
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const subjects = (Array.isArray(src.subjects) ? src.subjects : [])
+      .map((s, idx) => normalizeSubjectItem(s, idx))
+      .filter(Boolean)
+      .slice(0, STUDY_COUNT_LIMITS.maxSubjects);
 
-  const rollups = {};
-  if (src.dailyRollups && typeof src.dailyRollups === 'object') {
-    Object.entries(src.dailyRollups).forEach(([dk, val]) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || !val || typeof val !== 'object') return;
-      const mins = clampNum(val.minutes, 0, 1440, 0);
-      const cnt = clampNum(val.sessionCount, 0, 200, 0);
-      if (mins > 0 || cnt > 0) {
-        rollups[dk] = { minutes: mins, sessionCount: cnt };
+    const validIds = new Set(subjects.map((s) => s.id));
+    const sessions = (Array.isArray(src.sessions) ? src.sessions : [])
+      .map((ses, idx) => normalizeSessionItem(ses, idx))
+      .filter(Boolean)
+      .slice(0, STUDY_COUNT_LIMITS.maxRecentSessions);
+
+    const rollups = {};
+    if (src.dailyRollups && typeof src.dailyRollups === 'object') {
+      Object.entries(src.dailyRollups).forEach(([dk, val]) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || !val || typeof val !== 'object') return;
+        const mins = clampNum(val.minutes, 0, 1440, 0);
+        const cnt = clampNum(val.sessionCount, 0, 200, 0);
+        if (mins > 0 || cnt > 0) {
+          rollups[dk] = { minutes: mins, sessionCount: cnt };
+        }
+      });
+    }
+
+    const exams = (Array.isArray(src.exams) ? src.exams : [])
+      .map((ex, idx) => normalizeExamItem(ex, idx))
+      .filter(Boolean)
+      .slice(0, STUDY_COUNT_LIMITS.maxExams);
+
+    const weeklyBlocks = (Array.isArray(src.weeklyBlocks) ? src.weeklyBlocks : [])
+      .map((blk, idx) => normalizeWeeklyBlockItem(blk, idx))
+      .filter(Boolean)
+      .slice(0, STUDY_COUNT_LIMITS.maxWeeklyBlocks);
+
+    const notes = (Array.isArray(src.notes) ? src.notes : [])
+      .map((nt, idx) => normalizeStudyNoteItem(nt, idx))
+      .filter(Boolean)
+      .slice(0, STUDY_COUNT_LIMITS.maxNotes);
+
+    const folderSet = new Set(['Geral']);
+    (Array.isArray(src.noteFolders) ? src.noteFolders : []).forEach((fn) => {
+      const clean = cleanStr(fn, STUDY_TEXT_LIMITS.folderName);
+      if (clean && folderSet.size < STUDY_COUNT_LIMITS.maxNoteFolders) {
+        folderSet.add(clean);
       }
     });
+    notes.forEach((nt) => {
+      if (nt.folder && folderSet.size < STUDY_COUNT_LIMITS.maxNoteFolders) {
+        folderSet.add(nt.folder);
+      }
+    });
+
+    const flashcards = (Array.isArray(src.flashcards) ? src.flashcards : [])
+      .map((fc, idx) => normalizeFlashcardItem(fc, idx))
+      .filter(Boolean)
+      .slice(0, STUDY_COUNT_LIMITS.maxFlashcards);
+
+    const rawTimer = src.timer && typeof src.timer === 'object' ? src.timer : {};
+    const mode = rawTimer.mode === 'free' ? 'free' : 'pomodoro';
+    const phase = ['focus', 'shortBreak', 'longBreak'].includes(rawTimer.phase) ? rawTimer.phase : 'focus';
+    const status = ['idle', 'running', 'paused'].includes(rawTimer.status) ? rawTimer.status : 'idle';
+    const selectedSubjectId =
+      rawTimer.selectedSubjectId && validIds.has(rawTimer.selectedSubjectId)
+        ? rawTimer.selectedSubjectId
+        : (subjects[0]?.id || '');
+
+    const timer = {
+      mode,
+      phase,
+      status,
+      selectedSubjectId,
+      focusMinutes: clampNum(rawTimer.focusMinutes, STUDY_TIME_LIMITS.focusMin, STUDY_TIME_LIMITS.focusMax, 25),
+      shortBreakMinutes: clampNum(rawTimer.shortBreakMinutes, STUDY_TIME_LIMITS.shortBreakMin, STUDY_TIME_LIMITS.shortBreakMax, 5),
+      longBreakMinutes: clampNum(rawTimer.longBreakMinutes, STUDY_TIME_LIMITS.longBreakMin, STUDY_TIME_LIMITS.longBreakMax, 15),
+      cyclesBeforeLongBreak: clampNum(rawTimer.cyclesBeforeLongBreak, 2, 8, 4),
+      completedFocusCycles: clampNum(rawTimer.completedFocusCycles, 0, 100, 0),
+      startedAt: typeof rawTimer.startedAt === 'number' && Number.isFinite(rawTimer.startedAt) ? rawTimer.startedAt : null,
+      endsAt: typeof rawTimer.endsAt === 'number' && Number.isFinite(rawTimer.endsAt) ? rawTimer.endsAt : null,
+      pausedRemainingMs:
+        typeof rawTimer.pausedRemainingMs === 'number' && Number.isFinite(rawTimer.pausedRemainingMs)
+          ? Math.max(0, rawTimer.pausedRemainingMs)
+          : null,
+      elapsedAccumulatedMs:
+        typeof rawTimer.elapsedAccumulatedMs === 'number' && Number.isFinite(rawTimer.elapsedAccumulatedMs)
+          ? Math.max(0, rawTimer.elapsedAccumulatedMs)
+          : 0
+    };
+
+    return {
+      version: 2,
+      dailyGoalMinutes: clampNum(src.dailyGoalMinutes, STUDY_TIME_LIMITS.dailyGoalMinMinutes, STUDY_TIME_LIMITS.dailyGoalMaxMinutes, 60),
+      streakCount: clampNum(src.streakCount, 0, 3650, 0),
+      lastQualifiedDateKey:
+        typeof src.lastQualifiedDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.lastQualifiedDateKey)
+          ? src.lastQualifiedDateKey
+          : '',
+      subjects,
+      sessions,
+      dailyRollups: rollups,
+      exams,
+      weeklyBlocks,
+      noteFolders: Array.from(folderSet),
+      notes,
+      flashcards,
+      timer
+    };
+  } catch (_) {
+    return {
+      ...DEFAULT_STUDIES_STATE,
+      noteFolders: ['Geral'],
+      timer: { ...DEFAULT_STUDIES_TIMER }
+    };
   }
-
-  const exams = (Array.isArray(src.exams) ? src.exams : [])
-    .map((ex, idx) => normalizeExamItem(ex, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxExams);
-
-  const weeklyBlocks = (Array.isArray(src.weeklyBlocks) ? src.weeklyBlocks : [])
-    .map((blk, idx) => normalizeWeeklyBlockItem(blk, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxWeeklyBlocks);
-
-  const notes = (Array.isArray(src.notes) ? src.notes : [])
-    .map((nt, idx) => normalizeStudyNoteItem(nt, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxNotes);
-
-  const folderSet = new Set(['Geral']);
-  (Array.isArray(src.noteFolders) ? src.noteFolders : []).forEach((fn) => {
-    const clean = cleanStr(fn, STUDY_TEXT_LIMITS.folderName);
-    if (clean && folderSet.size < STUDY_COUNT_LIMITS.maxNoteFolders) {
-      folderSet.add(clean);
-    }
-  });
-  notes.forEach((nt) => {
-    if (nt.folder && folderSet.size < STUDY_COUNT_LIMITS.maxNoteFolders) {
-      folderSet.add(nt.folder);
-    }
-  });
-
-  const flashcards = (Array.isArray(src.flashcards) ? src.flashcards : [])
-    .map((fc, idx) => normalizeFlashcardItem(fc, idx))
-    .filter(Boolean)
-    .slice(0, STUDY_COUNT_LIMITS.maxFlashcards);
-
-  const rawTimer = src.timer && typeof src.timer === 'object' ? src.timer : {};
-  const mode = rawTimer.mode === 'free' ? 'free' : 'pomodoro';
-  const phase = ['focus', 'shortBreak', 'longBreak'].includes(rawTimer.phase) ? rawTimer.phase : 'focus';
-  const status = ['idle', 'running', 'paused'].includes(rawTimer.status) ? rawTimer.status : 'idle';
-  const selectedSubjectId =
-    rawTimer.selectedSubjectId && validIds.has(rawTimer.selectedSubjectId)
-      ? rawTimer.selectedSubjectId
-      : (subjects[0]?.id || '');
-
-  const timer = {
-    mode,
-    phase,
-    status,
-    selectedSubjectId,
-    focusMinutes: clampNum(rawTimer.focusMinutes, STUDY_TIME_LIMITS.focusMin, STUDY_TIME_LIMITS.focusMax, 25),
-    shortBreakMinutes: clampNum(rawTimer.shortBreakMinutes, STUDY_TIME_LIMITS.shortBreakMin, STUDY_TIME_LIMITS.shortBreakMax, 5),
-    longBreakMinutes: clampNum(rawTimer.longBreakMinutes, STUDY_TIME_LIMITS.longBreakMin, STUDY_TIME_LIMITS.longBreakMax, 15),
-    cyclesBeforeLongBreak: clampNum(rawTimer.cyclesBeforeLongBreak, 2, 8, 4),
-    completedFocusCycles: clampNum(rawTimer.completedFocusCycles, 0, 100, 0),
-    startedAt: typeof rawTimer.startedAt === 'number' && Number.isFinite(rawTimer.startedAt) ? rawTimer.startedAt : null,
-    endsAt: typeof rawTimer.endsAt === 'number' && Number.isFinite(rawTimer.endsAt) ? rawTimer.endsAt : null,
-    pausedRemainingMs:
-      typeof rawTimer.pausedRemainingMs === 'number' && Number.isFinite(rawTimer.pausedRemainingMs)
-        ? Math.max(0, rawTimer.pausedRemainingMs)
-        : null,
-    elapsedAccumulatedMs:
-      typeof rawTimer.elapsedAccumulatedMs === 'number' && Number.isFinite(rawTimer.elapsedAccumulatedMs)
-        ? Math.max(0, rawTimer.elapsedAccumulatedMs)
-        : 0
-  };
-
-  return {
-    version: 2,
-    dailyGoalMinutes: clampNum(src.dailyGoalMinutes, STUDY_TIME_LIMITS.dailyGoalMinMinutes, STUDY_TIME_LIMITS.dailyGoalMaxMinutes, 60),
-    streakCount: clampNum(src.streakCount, 0, 3650, 0),
-    lastQualifiedDateKey:
-      typeof src.lastQualifiedDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.lastQualifiedDateKey)
-        ? src.lastQualifiedDateKey
-        : '',
-    subjects,
-    sessions,
-    dailyRollups: rollups,
-    exams,
-    weeklyBlocks,
-    noteFolders: Array.from(folderSet),
-    notes,
-    flashcards,
-    timer
-  };
 }
