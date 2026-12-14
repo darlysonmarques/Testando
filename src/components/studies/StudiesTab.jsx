@@ -1,22 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  Atom,
   Award,
   BarChart2,
   Bold,
   BookOpen,
-  Calculator,
   CalendarCheck,
-  Code2,
-  Cpu,
-  Dna,
-  FlaskConical,
-  Globe,
   GripVertical,
-  Landmark,
-  Languages,
-  Network,
-  PenTool,
   Timer,
   Calendar,
   Check,
@@ -56,6 +45,30 @@ import {
   STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
 
+const SUBJECT_ICON_OPTIONS = [
+  { id: 'book', label: 'Livro' },
+  { id: 'code', label: 'Código' },
+  { id: 'redes', label: 'Redes' },
+  { id: 'flask', label: 'Ciências' },
+  { id: 'globe', label: 'Geografia' },
+  { id: 'layers', label: 'Revisão' },
+  { id: 'pen', label: 'Redação' },
+  { id: 'calculator', label: 'Matemática' },
+  { id: 'languages', label: 'Idiomas' },
+  { id: 'landmark', label: 'História' },
+  { id: 'atom', label: 'Física' },
+  { id: 'microscope', label: 'Biologia' },
+  { id: 'network', label: 'Infraestrutura' },
+  { id: 'terminal', label: 'Algoritmos' }
+];
+
+const getSubjectIconLabel = (ic) => {
+  const found = SUBJECT_ICON_OPTIONS.find((item) => item.id === ic);
+  if (found) return found.label;
+  if (ic === 'cpu') return 'Redes';
+  return STUDY_ICON_LABELS[ic] || ic;
+};
+
 const formatClockFromMs = (ms) => {
   const safeSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
   const hrs = Math.floor(safeSec / 3600);
@@ -65,38 +78,6 @@ const formatClockFromMs = (ms) => {
     return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-};
-
-const SubjectIcon = ({ iconId, className = 'w-4 h-4', style }) => {
-  switch (iconId) {
-    case 'code':
-      return <Code2 className={className} style={style} />;
-    case 'network':
-      return <Network className={className} style={style} />;
-    case 'cpu':
-      return <Cpu className={className} style={style} />;
-    case 'calculator':
-      return <Calculator className={className} style={style} />;
-    case 'atom':
-      return <Atom className={className} style={style} />;
-    case 'flask':
-      return <FlaskConical className={className} style={style} />;
-    case 'landmark':
-      return <Landmark className={className} style={style} />;
-    case 'globe':
-      return <Globe className={className} style={style} />;
-    case 'languages':
-      return <Languages className={className} style={style} />;
-    case 'dna':
-      return <Dna className={className} style={style} />;
-    case 'layers':
-      return <Layers className={className} style={style} />;
-    case 'pen':
-      return <PenTool className={className} style={style} />;
-    case 'book':
-    default:
-      return <BookOpen className={className} style={style} />;
-  }
 };
 
 function StudySelect({ value, onChange, children, ariaLabel, compact = false }) {
@@ -248,12 +229,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [materiasSectionOpen, setMateriasSectionOpen] = useState(true);
   const [historySortMode, setHistorySortMode] = useState('custom');
   const [customHistoryOrder, setCustomHistoryOrder] = useState([]);
-  const [armedHistoryKey, setArmedHistoryKey] = useState('');
   const [draggedHistoryKey, setDraggedHistoryKey] = useState('');
   const [dragOverHistoryKey, setDragOverHistoryKey] = useState('');
-  const holdTimerRef = useRef(null);
-  const holdStartPosRef = useRef({ x: 0, y: 0 });
-  const activeDragKeyRef = useRef('');
+  const touchDragKeyRef = useRef('');
 
   // Cronômetro & Sessão Manual
   const [manualMinutes, setManualMinutes] = useState('30');
@@ -723,44 +701,12 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       setHistorySortMode('custom');
                     };
 
-                    const clearHoldTimer = () => {
-                      if (holdTimerRef.current) {
-                        clearTimeout(holdTimerRef.current);
-                        holdTimerRef.current = null;
-                      }
-                    };
-
-                    const cancelHistoryDrag = () => {
-                      clearHoldTimer();
-                      activeDragKeyRef.current = '';
-                      setArmedHistoryKey('');
-                      setDraggedHistoryKey('');
-                      setDragOverHistoryKey('');
-                    };
-
-                    const beginHoldHistory = (itemKey, clientX, clientY) => {
-                      clearHoldTimer();
-                      holdStartPosRef.current = { x: clientX, y: clientY };
-                      setArmedHistoryKey(itemKey);
-                      holdTimerRef.current = setTimeout(() => {
-                        activeDragKeyRef.current = itemKey;
-                        setDraggedHistoryKey(itemKey);
-                        setDragOverHistoryKey(itemKey);
-                      }, 400);
-                    };
-
-                    const moveHistoryByPoint = (clientX, clientY) => {
-                      if (holdTimerRef.current && !activeDragKeyRef.current) {
-                        const dx = Math.abs(clientX - holdStartPosRef.current.x);
-                        const dy = Math.abs(clientY - holdStartPosRef.current.y);
-                        if (dx > 8 || dy > 8) {
-                          cancelHistoryDrag();
-                          return;
-                        }
-                      }
-                      const activeKey = activeDragKeyRef.current;
+                    const handleTouchMoveHistory = (e) => {
+                      const activeKey = touchDragKeyRef.current;
                       if (!activeKey) return;
-                      const el = document.elementFromPoint(clientX, clientY);
+                      const touch = e.touches && e.touches[0];
+                      if (!touch) return;
+                      const el = document.elementFromPoint(touch.clientX, touch.clientY);
                       const rowEl = el && el.closest ? el.closest('[data-history-key]') : null;
                       const hoverKey = rowEl ? rowEl.getAttribute('data-history-key') : '';
                       if (hoverKey && hoverKey !== activeKey) {
@@ -769,20 +715,21 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       }
                     };
 
+                    const handleTouchEndHistory = () => {
+                      touchDragKeyRef.current = '';
+                      setDraggedHistoryKey('');
+                      setDragOverHistoryKey('');
+                    };
+
                     return (
                       <div
-                        className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5 select-none"
-                        onPointerMove={(e) => {
-                          if (activeDragKeyRef.current || holdTimerRef.current) {
-                            moveHistoryByPoint(e.clientX, e.clientY);
-                          }
-                        }}
-                        onPointerUp={cancelHistoryDrag}
-                        onPointerCancel={cancelHistoryDrag}
+                        className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"
+                        onTouchMove={handleTouchMoveHistory}
+                        onTouchEnd={handleTouchEndHistory}
+                        onTouchCancel={handleTouchEndHistory}
                       >
                         {ordered.map((item) => {
                           const isDragging = draggedHistoryKey === item.key;
-                          const isArmed = armedHistoryKey === item.key && !isDragging;
                           const isDragOver = dragOverHistoryKey === item.key && !isDragging;
                           return (
                             <div
@@ -791,12 +738,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                               className={
                                 'flex items-center justify-between gap-2 bg-zinc-900/90 border rounded-xl px-2.5 py-2 text-xs transition ' +
                                 (isDragging
-                                  ? 'border-emerald-500/60 bg-zinc-800/90'
-                                  : isArmed
-                                    ? 'border-zinc-500'
-                                    : isDragOver
-                                      ? 'border-zinc-600'
-                                      : 'border-zinc-800/80')
+                                  ? 'border-zinc-500 opacity-80'
+                                  : isDragOver
+                                    ? 'border-zinc-500 bg-zinc-800/80'
+                                    : 'border-zinc-800/80')
                               }
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
@@ -809,23 +754,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
                               <button
                                 type="button"
-                                aria-label={`Segure para mover ${item.name}`}
-                                title="Clique e segure para mover"
-                                onPointerDown={(e) => {
+                                aria-label={`Mover ${item.name}`}
+                                title="Segure e arraste para reordenar"
+                                onTouchStart={(e) => {
                                   e.stopPropagation();
-                                  try {
-                                    e.currentTarget.setPointerCapture(e.pointerId);
-                                  } catch (_) {}
-                                  beginHoldHistory(item.key, e.clientX, e.clientY);
+                                  touchDragKeyRef.current = item.key;
+                                  setDraggedHistoryKey(item.key);
+                                  setDragOverHistoryKey(item.key);
                                 }}
-                                className={
-                                  'w-7 h-7 rounded-full border inline-flex items-center justify-center touch-none shrink-0 transition ' +
-                                  (isDragging
-                                    ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                                    : isArmed
-                                      ? 'bg-zinc-800 border-zinc-500 text-zinc-100'
-                                      : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                                }
+                                className="w-7 h-7 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 inline-flex items-center justify-center cursor-grab active:cursor-grabbing touch-none shrink-0"
                               >
                                 <GripVertical className="w-3.5 h-3.5" />
                               </button>
@@ -875,26 +812,22 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1 min-w-0">
-                      <span className="text-[11px] font-bold text-zinc-400 block px-1">
-                        Ícone
-                      </span>
+                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Ícone</span>
                       <StudySelect
                         ariaLabel="Ícone da matéria"
                         value={newSubjIcon}
                         onChange={(e) => setNewSubjIcon(e.target.value)}
                       >
-                        {STUDY_SUBJECT_ICONS.map((ic) => (
-                          <option key={ic} value={ic}>
-                            {STUDY_ICON_LABELS[ic] || ic}
+                        {SUBJECT_ICON_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
                           </option>
                         ))}
                       </StudySelect>
                     </div>
 
                     <div className="space-y-1 min-w-0">
-                      <span className="text-[11px] font-bold text-zinc-400 block px-1">
-                        Prioridade
-                      </span>
+                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Prioridade</span>
                       <StudySelect
                         ariaLabel="Prioridade da matéria"
                         value={newSubjPriority}
@@ -1481,30 +1414,36 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <StudySelect
-                      ariaLabel="Ícone da matéria"
-                      value={newSubjIcon}
-                      onChange={(e) => setNewSubjIcon(e.target.value)}
-                    >
-                      {STUDY_SUBJECT_ICONS.map((ic) => (
-                        <option key={ic} value={ic}>
-                          {STUDY_ICON_LABELS[ic] || ic}
-                        </option>
-                      ))}
-                    </StudySelect>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1 min-w-0">
+                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Ícone</span>
+                      <StudySelect
+                        ariaLabel="Ícone da matéria"
+                        value={newSubjIcon}
+                        onChange={(e) => setNewSubjIcon(e.target.value)}
+                      >
+                        {SUBJECT_ICON_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </StudySelect>
+                    </div>
 
-                    <StudySelect
-                      ariaLabel="Prioridade da matéria"
-                      value={newSubjPriority}
-                      onChange={(e) => setNewSubjPriority(e.target.value)}
-                    >
-                      {Object.values(STUDY_PRIORITY_META).map((pr) => (
-                        <option key={pr.id} value={pr.id}>
-                          {pr.label}
-                        </option>
-                      ))}
-                    </StudySelect>
+                    <div className="space-y-1 min-w-0">
+                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Prioridade</span>
+                      <StudySelect
+                        ariaLabel="Prioridade da matéria"
+                        value={newSubjPriority}
+                        onChange={(e) => setNewSubjPriority(e.target.value)}
+                      >
+                        {Object.values(STUDY_PRIORITY_META).map((pr) => (
+                          <option key={pr.id} value={pr.id}>
+                            {pr.label}
+                          </option>
+                        ))}
+                      </StudySelect>
+                    </div>
                   </div>
 
                   <button
@@ -1571,7 +1510,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         onClick={() => setExpandedSubjectId(isExp ? '' : subj.id)}
                         className="flex items-center gap-2.5 text-left min-w-0 w-full"
                       >
-                        <SubjectIcon iconId={subj.icon} className="w-5 h-5 shrink-0" style={{ color: subj.color }} />
+                        <BookOpen className="w-5 h-5 shrink-0" style={{ color: subj.color }} />
                         <span className="text-sm font-extrabold text-zinc-100 leading-snug truncate">
                           {subj.name}
                         </span>
@@ -1873,9 +1812,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={taskPriorityDraft}
                     onChange={(e) => setTaskPriorityDraft(e.target.value)}
                   >
-                    <option value="high">Prioridade: Alta</option>
-                    <option value="medium">Prioridade: Média</option>
-                    <option value="low">Prioridade: Baixa</option>
+                    <option value="high">Alta</option>
+                    <option value="medium">Média</option>
+                    <option value="low">Baixa</option>
                   </StudySelect>
                 </div>
                 <button
