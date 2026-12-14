@@ -98,8 +98,25 @@ export default function CalendarModal({ ctx }) {
                 }
               ]
             : [];
+          const studyExamsList = Array.isArray(state.studies?.exams) ? state.studies.exams : [];
+          const studySubjectsList = Array.isArray(state.studies?.subjects) ? state.studies.subjects : [];
+          const studyExamEvents = studyExamsList
+            .filter((ex) => ex && ex.dateKey === dateKey)
+            .map((ex) => {
+              const subj = studySubjectsList.find((s) => s.id === ex.subjectId);
+              return {
+                id: 'stexam_' + ex.id,
+                date: dateKey,
+                title: `Prova: ${ex.title}`,
+                time: ex.time || '08:00',
+                note: [subj ? subj.name : '', ex.note || ''].filter(Boolean).join(' • ') || 'Agenda de Estudos',
+                isBirthdayAuto: true
+              };
+            });
+
           const dayEvents = [
             ...birthdayVirtualEvents,
+            ...studyExamEvents,
             ...calEventsList.filter((ev) => ev && ev.date === dateKey)
           ];
           const dayTodos = todosList.filter((t) => t && t.dueDate === dateKey);
