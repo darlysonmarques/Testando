@@ -1,12 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  Award,
   Bold,
   BookOpen,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   Circle,
   Clock,
+  Copy,
   FileText,
   Flame,
   FolderPlus,
@@ -20,12 +23,15 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Target,
   Trash2
 } from 'lucide-react';
 import { getTodayKey } from '../../utils/dates.js';
 import {
+  STUDY_COMMON_TEMPLATES,
   STUDY_COUNT_LIMITS,
+  STUDY_ICON_LABELS,
   STUDY_PRIORITY_META,
   STUDY_STATUS_META,
   STUDY_SUBJECT_COLORS,
@@ -65,37 +71,77 @@ function StudySelect({ value, onChange, children, ariaLabel, compact = false }) 
   );
 }
 
+const renderInlineFormatting = (text) => {
+  const str = String(text || '');
+  const tokenRegex = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|_[^_\n]+_)/g;
+  const parts = str.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('***') && part.endsWith('***') && part.length > 6) {
+      return (
+        <strong key={idx} className="font-extrabold italic text-zinc-50">
+          {part.slice(3, -3)}
+        </strong>
+      );
+    }
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-extrabold text-zinc-50">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (
+      (part.startsWith('*') && part.endsWith('*') && part.length > 2) ||
+      (part.startsWith('_') && part.endsWith('_') && part.length > 2)
+    ) {
+      return (
+        <em key={idx} className="italic text-sky-200">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+};
+
 const renderFormattedNoteBody = (rawText) => {
   const lines = String(rawText || '').split('\n');
   return lines.map((line, idx) => {
     const trimmed = line.trim();
+    if (trimmed.startsWith('### ')) {
+      return (
+        <h5 key={idx} className="text-xs font-extrabold text-teal-300 pt-1">
+          {renderInlineFormatting(trimmed.slice(4))}
+        </h5>
+      );
+    }
     if (trimmed.startsWith('## ')) {
       return (
-        <h4 key={idx} className="text-xs font-extrabold text-emerald-300 pt-1">
-          {trimmed.slice(3)}
+        <h4 key={idx} className="text-sm font-extrabold text-emerald-300 pt-1">
+          {renderInlineFormatting(trimmed.slice(3))}
         </h4>
       );
     }
-    if (trimmed.startsWith('- ')) {
+    if (trimmed.startsWith('# ')) {
       return (
-        <div key={idx} className="flex items-start gap-1.5 text-xs text-zinc-200 pl-1">
-          <span className="text-emerald-400 font-bold">•</span>
-          <span className="leading-relaxed break-words">{trimmed.slice(2)}</span>
+        <h3 key={idx} className="text-sm font-black text-emerald-400 pt-1">
+          {renderInlineFormatting(trimmed.slice(2))}
+        </h3>
+      );
+    }
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      return (
+        <div key={idx} className="flex items-start gap-2 text-xs text-zinc-200 pl-1">
+          <span className="text-emerald-400 font-bold mt-0.5">•</span>
+          <span className="leading-relaxed break-words flex-1">{renderInlineFormatting(trimmed.slice(2))}</span>
         </div>
       );
     }
-    const parts = line.split(/(\*\*[^*]+\*\*|_[^_]+_)/g);
     return (
       <p key={idx} className="text-xs text-zinc-200 leading-relaxed break-words min-h-[1rem]">
-        {parts.map((part, pIdx) => {
-          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-            return <strong key={pIdx} className="font-extrabold text-zinc-50">{part.slice(2, -2)}</strong>;
-          }
-          if (part.startsWith('_') && part.endsWith('_') && part.length > 2) {
-            return <em key={pIdx} className="italic text-sky-200">{part.slice(1, -1)}</em>;
-          }
-          return <span key={pIdx}>{part}</span>;
-        })}
+        {renderInlineFormatting(line)}
       </p>
     );
   });
@@ -142,6 +188,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
   const [section, setSection] = useState('overview');
 
+  // Matérias & Templates
   const [newSubjName, setNewSubjName] = useState('');
   const [newSubjColor, setNewSubjColor] = useState(STUDY_SUBJECT_COLORS[0]);
   const [newSubjIcon, setNewSubjIcon] = useState(STUDY_SUBJECT_ICONS[0]);
@@ -151,9 +198,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [topicDrafts, setTopicDrafts] = useState({});
   const [expandedSubjectId, setExpandedSubjectId] = useState('');
 
+  // Cronômetro & Sessão Manual
   const [manualMinutes, setManualMinutes] = useState('30');
   const [manualSubjectId, setManualSubjectId] = useState('');
 
+  // Planejamento
   const [planSubTab, setPlanSubTab] = useState('tasks');
   const [taskTitleDraft, setTaskTitleDraft] = useState('');
   const [taskSubjectDraft, setTaskSubjectDraft] = useState('');
@@ -173,6 +222,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [blockDurationDraft, setBlockDurationDraft] = useState('60');
   const [blockLabelDraft, setBlockLabelDraft] = useState('');
 
+  // Anotações
   const [selectedFolder, setSelectedFolder] = useState('all');
   const [noteSearch, setNoteSearch] = useState('');
   const [newFolderDraft, setNewFolderDraft] = useState('');
@@ -184,6 +234,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [notePreviewMode, setNotePreviewMode] = useState(false);
   const noteTextareaRef = useRef(null);
 
+  // Flashcards
   const [cardsMode, setCardsMode] = useState('review');
   const [cardSubjectFilter, setCardSubjectFilter] = useState('all');
   const [cardFrontDraft, setCardFrontDraft] = useState('');
@@ -191,8 +242,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [cardSubjectDraft, setCardSubjectDraft] = useState('');
   const [flippedCardId, setFlippedCardId] = useState('');
 
+  // Etapa 8, 9 e 10: Histórico, Busca, Insights/Metas Semanais & Exportação
   const [historySubjectFilter, setHistorySubjectFilter] = useState('all');
   const [globalStudyQuery, setGlobalStudyQuery] = useState('');
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   const subjectMap = useMemo(() => {
     const map = {};
@@ -200,6 +253,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
       map[s.id] = s;
     });
     return map;
+  }, [studies.subjects]);
+
+  const existingSubjectNamesLower = useMemo(() => {
+    return new Set((studies.subjects || []).map((s) => String(s.name || '').trim().toLowerCase()));
   }, [studies.subjects]);
 
   const filteredSubjects = useMemo(() => {
@@ -270,6 +327,27 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     };
   }, [studies.sessions, historySubjectFilter, subjectMap]);
 
+  // Etapa 9: Metas semanais e insights de foco
+  const weeklyInsights = useMemo(() => {
+    const weeklyGoal = (dashboardMetrics.goalMinutes || 60) * 7;
+    const weekMin = dashboardMetrics.weekMinutes || 0;
+    const weeklyPct = Math.min(100, Math.round((weekMin / Math.max(1, weeklyGoal)) * 100));
+    const activeDays = dashboardMetrics.last7Days.filter((d) => d.minutes > 0).length;
+    const avgDaily = Math.round(weekMin / 7);
+    const topSubject = sessionStats.totalsBySubject[0] || null;
+    const pendingTasks = (studyTodos || []).filter((t) => !t.completed).length;
+
+    return {
+      weeklyGoal,
+      weekMin,
+      weeklyPct,
+      activeDays,
+      avgDaily,
+      topSubject,
+      pendingTasks
+    };
+  }, [dashboardMetrics, sessionStats.totalsBySubject, studyTodos]);
+
   const globalSearchResults = useMemo(() => {
     const q = globalStudyQuery.trim().toLowerCase();
     if (!q) return null;
@@ -301,20 +379,60 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     if (ok) setNewSubjName('');
   };
 
-  const applyNoteSnippet = (prefix, suffix = '') => {
-    const el = noteTextareaRef.current;
-    if (!el) {
-      setNoteBodyDraft((prev) => `${prev}${prefix}texto${suffix}`.slice(0, STUDY_TEXT_LIMITS.noteBody));
+  const handleQuickAddTemplate = (tpl) => {
+    if (!tpl) return;
+    if (existingSubjectNamesLower.has(tpl.name.toLowerCase())) {
+      setNewSubjName(tpl.name);
+      setNewSubjColor(tpl.color);
+      setNewSubjIcon(tpl.icon);
+      setNewSubjPriority(tpl.priority);
       return;
     }
-    const start = el.selectionStart || 0;
-    const end = el.selectionEnd || 0;
-    const selected = noteBodyDraft.slice(start, end) || 'texto';
-    const next = (noteBodyDraft.slice(0, start) + prefix + selected + suffix + noteBodyDraft.slice(end)).slice(
+    addSubject({
+      name: tpl.name,
+      color: tpl.color,
+      icon: tpl.icon,
+      priority: tpl.priority,
+      status: 'active'
+    });
+  };
+
+  const applyNoteFormatting = (kind) => {
+    setNotePreviewMode(false);
+    const snippets = {
+      bold: { prefix: '**', suffix: '**', placeholder: 'texto em negrito' },
+      italic: { prefix: '*', suffix: '*', placeholder: 'texto em itálico' },
+      heading: { prefix: '## ', suffix: '', placeholder: 'Subtítulo' },
+      list: { prefix: '- ', suffix: '', placeholder: 'Item da lista' }
+    };
+    const cfg = snippets[kind] || snippets.bold;
+    const el = noteTextareaRef.current;
+
+    if (!el) {
+      setNoteBodyDraft((prev) =>
+        `${prev}${prev && !prev.endsWith('\n') ? '\n' : ''}${cfg.prefix}${cfg.placeholder}${cfg.suffix}`.slice(
+          0,
+          STUDY_TEXT_LIMITS.noteBody
+        )
+      );
+      return;
+    }
+
+    const start = el.selectionStart ?? noteBodyDraft.length;
+    const end = el.selectionEnd ?? noteBodyDraft.length;
+    const selected = noteBodyDraft.slice(start, end) || cfg.placeholder;
+    const inserted = `${cfg.prefix}${selected}${cfg.suffix}`;
+    const next = (noteBodyDraft.slice(0, start) + inserted + noteBodyDraft.slice(end)).slice(
       0,
       STUDY_TEXT_LIMITS.noteBody
     );
     setNoteBodyDraft(next);
+
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursorPos = Math.min(next.length, start + inserted.length);
+      el.setSelectionRange(cursorPos, cursorPos);
+    });
   };
 
   const startEditingNote = (note) => {
@@ -335,21 +453,55 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     setNotePreviewMode(false);
   };
 
+  // Etapa 10: Resumo formatado para copiar/exportar
+  const buildStudyExportText = () => {
+    const lines = [
+      `Resumo de Estudos (${todayKey})`,
+      `• Hoje: ${dashboardMetrics.todayMinutes}/${dashboardMetrics.goalMinutes} min | Ofensiva: ${dashboardMetrics.streakCount}d`,
+      `• Últimos 7 dias: ${weeklyInsights.weekMin}/${weeklyInsights.weeklyGoal} min (${weeklyInsights.weeklyPct}%)`,
+      `• Matérias cadastradas: ${(studies.subjects || []).length} | Notas: ${(studies.notes || []).length} | Cards p/ revisar: ${dashboardMetrics.dueFlashcardsCount}`
+    ];
+    if (sessionStats.totalsBySubject.length > 0) {
+      lines.push('• Tempo por matéria:');
+      sessionStats.totalsBySubject.slice(0, 6).forEach((item) => {
+        lines.push(`  - ${item.label}: ${item.minutes} min (${item.count} sessões)`);
+      });
+    }
+    return lines.join('\n');
+  };
+
+  const handleCopySummary = async () => {
+    const text = buildStudyExportText();
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedSummary(true);
+        setTimeout(() => setCopiedSummary(false), 2000);
+      }
+    } catch (_) {
+      setCopiedSummary(false);
+    }
+  };
+
+  const mainTabs = [
+    { id: 'overview', label: 'Painel' },
+    { id: 'timer', label: 'Cronômetro' },
+    { id: 'subjects', label: 'Matérias' },
+    { id: 'plan', label: 'Plano' },
+    { id: 'notes', label: 'Notas' },
+    {
+      id: 'cards',
+      label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}`
+    },
+    { id: 'history', label: 'Histórico' }
+  ];
+
   return (
     <div className="space-y-4 min-w-0">
-      <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2 space-y-2">
-        <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1.5 rounded-3xl border border-zinc-800/80">
-          {[
-            { id: 'overview', label: 'Painel' },
-            { id: 'timer', label: 'Cronômetro' },
-            { id: 'subjects', label: 'Matérias' },
-            { id: 'plan', label: 'Plano' },
-            { id: 'notes', label: 'Notas' },
-            {
-              id: 'cards',
-              label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}`
-            }
-          ].map((tab) => {
+      {/* Pílulas padronizadas e simétricas de navegação da aba Estudos */}
+      <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-3xl border border-zinc-800/80">
+          {mainTabs.map((tab) => {
             const active = section === tab.id;
             return (
               <button
@@ -357,31 +509,19 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 type="button"
                 onClick={() => setSection(tab.id)}
                 className={
-                  'min-h-[38px] py-2 px-3 rounded-full text-xs font-bold transition truncate ' +
+                  'min-h-[38px] py-2 px-3 rounded-full text-xs font-bold transition truncate inline-flex items-center justify-center gap-1.5 ' +
                   (active ? 'bg-emerald-400 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200')
                 }
               >
-                {tab.label}
+                {tab.id === 'history' && <History className="w-3.5 h-3.5 shrink-0" />}
+                <span className="truncate">{tab.label}</span>
               </button>
             );
           })}
         </div>
-
-        <button
-          type="button"
-          onClick={() => setSection('history')}
-          className={
-            'w-full min-h-[36px] py-1.5 px-4 rounded-full text-xs font-bold border transition inline-flex items-center justify-center gap-1.5 ' +
-            (section === 'history'
-              ? 'bg-emerald-400 border-emerald-400 text-zinc-950'
-              : 'bg-zinc-950/80 border-zinc-800/80 text-zinc-300 hover:text-zinc-100')
-          }
-        >
-          <History className="w-3.5 h-3.5 shrink-0" />
-          <span>Histórico &amp; Busca Rápida</span>
-        </button>
       </div>
 
+      {/* ETAPA 4 + ETAPA 9: PAINEL PRINCIPAL & METAS SEMANAIS */}
       {section === 'overview' && (
         <div className="space-y-3.5 min-w-0">
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3 min-w-0">
@@ -426,6 +566,48 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 className="w-24 bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-1.5 text-xs font-bold text-zinc-100 tabular-nums text-right focus:outline-none focus:border-emerald-500/60"
               />
             </div>
+          </section>
+
+          {/* Etapa 9: Meta Semanal & Insight de Foco */}
+          <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5">
+                <Award className="w-4 h-4 text-sky-400 shrink-0" />
+                <span className="text-xs font-extrabold text-zinc-100">Meta Semanal de Estudos</span>
+              </div>
+              <span className="text-xs font-extrabold text-sky-300 tabular-nums">
+                {weeklyInsights.weekMin} / {weeklyInsights.weeklyGoal} min ({weeklyInsights.weeklyPct}%)
+              </span>
+            </div>
+
+            <div className="w-full h-2 rounded-full bg-zinc-950 border border-zinc-800 overflow-hidden">
+              <div
+                className="h-full bg-sky-400 transition-all duration-300"
+                style={{ width: `${weeklyInsights.weeklyPct}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+              <div className="bg-zinc-950/85 border border-zinc-800/75 rounded-2xl p-2">
+                <span className="text-[10px] text-zinc-400 block">Dias ativos</span>
+                <strong className="text-xs font-extrabold text-zinc-100 tabular-nums">{weeklyInsights.activeDays}/7</strong>
+              </div>
+              <div className="bg-zinc-950/85 border border-zinc-800/75 rounded-2xl p-2">
+                <span className="text-[10px] text-zinc-400 block">Média/dia</span>
+                <strong className="text-xs font-extrabold text-zinc-100 tabular-nums">{weeklyInsights.avgDaily}m</strong>
+              </div>
+              <div className="bg-zinc-950/85 border border-zinc-800/75 rounded-2xl p-2">
+                <span className="text-[10px] text-zinc-400 block">Tarefas abertas</span>
+                <strong className="text-xs font-extrabold text-zinc-100 tabular-nums">{weeklyInsights.pendingTasks}</strong>
+              </div>
+            </div>
+
+            {weeklyInsights.topSubject && (
+              <p className="text-[11px] text-zinc-400">
+                Matéria com maior tempo acumulado:{' '}
+                <strong className="text-zinc-200">{weeklyInsights.topSubject.label}</strong> ({weeklyInsights.topSubject.minutes} min).
+              </p>
+            )}
           </section>
 
           <div className="grid grid-cols-2 gap-2.5 min-w-0">
@@ -503,6 +685,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
         </div>
       )}
 
+      {/* ETAPA 3: CRONÔMETRO */}
       {section === 'timer' && (
         <div className="space-y-3.5 min-w-0">
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3.5 min-w-0">
@@ -714,14 +897,52 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
         </div>
       )}
 
+      {/* ETAPA 2: MATÉRIAS, TEMPLATES PRONTOS, CAPÍTULOS E TÓPICOS */}
       {section === 'subjects' && (
         <div className="space-y-3.5 min-w-0">
+          {/* Templates prontos das matérias mais comuns */}
+          <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="text-xs font-extrabold text-zinc-100">Templates prontos de matérias</span>
+              </div>
+              <span className="text-[10px] text-zinc-400">Toque para adicionar</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {STUDY_COMMON_TEMPLATES.map((tpl) => {
+                const alreadyAdded = existingSubjectNamesLower.has(tpl.name.toLowerCase());
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleQuickAddTemplate(tpl)}
+                    className={
+                      'min-h-[32px] px-3 py-1 rounded-full text-[11px] font-bold border transition inline-flex items-center gap-1.5 ' +
+                      (alreadyAdded
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-zinc-950 hover:bg-zinc-800 border-zinc-800 text-zinc-200')
+                    }
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: tpl.color }}
+                    />
+                    <span>{tpl.name}</span>
+                    {alreadyAdded && <Check className="w-3 h-3 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <form
             onSubmit={handleCreateSubject}
             className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3 min-w-0"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-zinc-100">Nova matéria</span>
+              <span className="text-xs font-bold text-zinc-100">Nova matéria personalizada</span>
               <span className="text-[10px] text-zinc-400 tabular-nums">
                 {studies.subjects.length}/{STUDY_COUNT_LIMITS.maxSubjects}
               </span>
@@ -760,7 +981,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               >
                 {STUDY_SUBJECT_ICONS.map((ic) => (
                   <option key={ic} value={ic}>
-                    Ícone: {ic}
+                    Ícone: {STUDY_ICON_LABELS[ic] || ic}
                   </option>
                 ))}
               </StudySelect>
@@ -833,51 +1054,52 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       className="pointer-events-none absolute left-0 top-2 bottom-2 w-1 rounded-r-full"
                     />
 
-                    <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="flex flex-col gap-2.5 min-w-0">
                       <button
                         type="button"
                         onClick={() => setExpandedSubjectId(isExp ? '' : subj.id)}
-                        className="flex items-start gap-2.5 text-left min-w-0 flex-1"
+                        className="flex items-start gap-2.5 text-left min-w-0 w-full"
                       >
                         <BookOpen className="w-4 h-4 mt-0.5 shrink-0" style={{ color: subj.color }} />
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="text-xs font-extrabold text-zinc-100 leading-snug break-words">
                             {subj.name}
                           </div>
-                          <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${statusMeta.badgeClass}`}>
                               {statusMeta.label}
                             </span>
                             <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${prioMeta.badgeClass}`}>
                               {prioMeta.label}
                             </span>
-                            <span className="text-[10px] text-zinc-400 tabular-nums">
+                            <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] text-zinc-400 tabular-nums">
                               {subj.chapters.length} cap.
                             </span>
                           </div>
                         </div>
                       </button>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="w-28">
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex-1 max-w-[180px]">
                           <StudySelect
                             compact
                             ariaLabel={`Status de ${subj.name}`}
                             value={subj.status}
                             onChange={(e) => updateSubject(subj.id, { status: e.target.value })}
                           >
-                            <option value="active">Ativa</option>
-                            <option value="paused">Pausada</option>
-                            <option value="completed">Concluída</option>
+                            <option value="active">Status: Ativa</option>
+                            <option value="paused">Status: Pausada</option>
+                            <option value="completed">Status: Concluída</option>
                           </StudySelect>
                         </div>
                         <button
                           type="button"
                           onClick={() => deleteSubject(subj.id)}
                           title="Excluir matéria"
-                          className="p-2 rounded-full bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition"
+                          className="px-3 py-2 rounded-full bg-zinc-950 hover:bg-rose-500/15 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition inline-flex items-center gap-1 text-[11px] font-bold shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                          <span>Excluir</span>
                         </button>
                       </div>
                     </div>
@@ -1028,6 +1250,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
         </div>
       )}
 
+      {/* ETAPA 5: PLANEJAMENTO E TAREFAS */}
       {section === 'plan' && (
         <div className="space-y-3.5 min-w-0">
           <div className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2">
@@ -1468,6 +1691,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
         </div>
       )}
 
+      {/* ETAPA 6: ANOTAÇÕES COM FORMATAÇÃO FUNCIONAL E PRÉVIA */}
       {section === 'notes' && (
         <div className="space-y-3.5 min-w-0">
           <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-3.5 space-y-2.5 min-w-0">
@@ -1537,9 +1761,14 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 <button
                   type="button"
                   onClick={() => setNotePreviewMode((p) => !p)}
-                  className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-sky-300"
+                  className={
+                    'px-3 py-1 rounded-full border text-[11px] font-bold transition ' +
+                    (notePreviewMode
+                      ? 'bg-sky-500/20 border-sky-500/45 text-sky-200'
+                      : 'bg-zinc-950 border-zinc-800 text-sky-300')
+                  }
                 >
-                  {notePreviewMode ? 'Editar' : 'Visualizar'}
+                  {notePreviewMode ? 'Voltar a editar' : 'Visualizar formatado'}
                 </button>
                 {editingNoteId && (
                   <button
@@ -1588,44 +1817,42 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </StudySelect>
             </div>
 
-            {!notePreviewMode && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => applyNoteSnippet('**', '**')}
-                  className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1"
-                >
-                  <Bold className="w-3 h-3" />
-                  <span>Negrito</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNoteSnippet('_', '_')}
-                  className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1"
-                >
-                  <Italic className="w-3 h-3" />
-                  <span>Itálico</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNoteSnippet('\n## ', '')}
-                  className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200"
-                >
-                  Título
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNoteSnippet('\n- ', '')}
-                  className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1"
-                >
-                  <List className="w-3 h-3" />
-                  <span>Lista</span>
-                </button>
-              </div>
-            )}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => applyNoteFormatting('bold')}
+                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
+              >
+                <Bold className="w-3 h-3 text-emerald-400" />
+                <span>Negrito</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyNoteFormatting('italic')}
+                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
+              >
+                <Italic className="w-3 h-3 text-sky-300" />
+                <span>Itálico</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyNoteFormatting('heading')}
+                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 transition"
+              >
+                Título
+              </button>
+              <button
+                type="button"
+                onClick={() => applyNoteFormatting('list')}
+                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
+              >
+                <List className="w-3 h-3 text-amber-300" />
+                <span>Lista</span>
+              </button>
+            </div>
 
             {notePreviewMode ? (
-              <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 min-h-[110px] space-y-1">
+              <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 min-h-[120px] space-y-1.5">
                 {noteBodyDraft.trim() ? (
                   renderFormattedNoteBody(noteBodyDraft)
                 ) : (
@@ -1633,15 +1860,25 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 )}
               </div>
             ) : (
-              <textarea
-                ref={noteTextareaRef}
-                rows={5}
-                maxLength={STUDY_TEXT_LIMITS.noteBody}
-                value={noteBodyDraft}
-                onChange={(e) => setNoteBodyDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.noteBody))}
-                placeholder="Escreva seu resumo... Use **negrito**, _itálico_, ## Título ou - item."
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-xs text-zinc-100 leading-relaxed focus:outline-none focus:border-emerald-500/60"
-              />
+              <div className="space-y-2">
+                <textarea
+                  ref={noteTextareaRef}
+                  rows={5}
+                  maxLength={STUDY_TEXT_LIMITS.noteBody}
+                  value={noteBodyDraft}
+                  onChange={(e) => setNoteBodyDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.noteBody))}
+                  placeholder="Escreva seu resumo... Use **negrito**, *itálico*, ## Título ou - item."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-xs text-zinc-100 leading-relaxed focus:outline-none focus:border-emerald-500/60"
+                />
+                {noteBodyDraft.trim() && (
+                  <div className="bg-zinc-950/70 border border-zinc-800/70 rounded-2xl p-3 space-y-1">
+                    <span className="text-[10px] font-bold uppercase text-zinc-500 block">
+                      Prévia ao vivo
+                    </span>
+                    {renderFormattedNoteBody(noteBodyDraft)}
+                  </div>
+                )}
+              </div>
             )}
 
             <div className="flex items-center justify-between gap-2">
@@ -1722,7 +1959,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         </button>
                       </div>
                       {nt.body && (
-                        <p className="text-[11px] text-zinc-400 line-clamp-2 leading-snug break-words">{nt.body}</p>
+                        <div className="pt-1 space-y-0.5 max-h-24 overflow-hidden">
+                          {renderFormattedNoteBody(nt.body.slice(0, 220))}
+                        </div>
                       )}
                     </div>
                   );
@@ -1733,6 +1972,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
         </div>
       )}
 
+      {/* ETAPA 7: FLASHCARDS E REVISÃO ESPAÇADA */}
       {section === 'cards' && (
         <div className="space-y-3.5 min-w-0">
           <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2.5 space-y-2">
@@ -1971,6 +2211,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
         </div>
       )}
 
+      {/* ETAPA 8 + ETAPA 10: HISTÓRICO, BUSCA RÁPIDA & EXPORTAÇÃO DE RESUMO */}
       {section === 'history' && (
         <div className="space-y-3.5 min-w-0">
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
@@ -2032,7 +2273,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-zinc-100">Tempo acumulado por matéria</span>
-              <span className="text-xs font-extrabold text-emerald-400 tabular-nums">
+              <span className="text-xs font-extrabold text-emerald-400 tabular-nums shrink-0">
                 {sessionStats.totalMinutes} min no filtro
               </span>
             </div>
@@ -2044,16 +2285,16 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 {sessionStats.totalsBySubject.map((item) => (
                   <div
                     key={item.key}
-                    className="flex items-center justify-between gap-2 bg-zinc-950/90 border border-zinc-800/75 rounded-2xl px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 bg-zinc-950/90 border border-zinc-800/75 rounded-2xl px-3.5 py-2.5 text-xs min-w-0"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: item.color }}
                       />
                       <span className="font-bold text-zinc-200 truncate">{item.label}</span>
                     </div>
-                    <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                    <span className="text-[11px] font-semibold text-zinc-400 tabular-nums shrink-0">
                       {item.minutes} min ({item.count}x)
                     </span>
                   </div>
@@ -2063,9 +2304,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           </section>
 
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <span className="text-xs font-bold text-zinc-100">Sessões recentes</span>
-              <div className="w-40">
+              <div className="w-full sm:w-44">
                 <StudySelect
                   compact
                   ariaLabel="Filtrar histórico por matéria"
@@ -2107,6 +2348,24 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 ))}
               </div>
             )}
+          </section>
+
+          {/* Etapa 10: Exportar / Copiar Resumo de Estudos */}
+          <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-zinc-100">Exportar resumo de estudos</span>
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="min-h-[34px] px-3.5 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition shrink-0"
+              >
+                {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedSummary ? 'Copiado!' : 'Copiar resumo'}</span>
+              </button>
+            </div>
+            <pre className="bg-zinc-950 border border-zinc-800/80 rounded-2xl p-3 text-[11px] text-zinc-300 whitespace-pre-wrap break-words font-sans">
+              {buildStudyExportText()}
+            </pre>
           </section>
         </div>
       )}
