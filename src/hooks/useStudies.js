@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatIsoDateKey, getTodayKey, parseLocalDateKey } from '../utils/dates.js';
+import { randSuffix } from '../ids.js';
 import {
-  DEFAULT_STUDIES_STATE,
-  DEFAULT_STUDIES_TIMER,
   normalizeStudiesState
 } from '../studies/studyMigration.js';
 import {
@@ -19,6 +18,12 @@ const getYesterdayKey = (dateKey) => {
   const dt = parseLocalDateKey(dateKey) || new Date();
   const prev = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - 1);
   return formatIsoDateKey(prev.getFullYear(), prev.getMonth(), prev.getDate());
+};
+
+const addDaysToDateKey = (dateKey, deltaDays) => {
+  const dt = parseLocalDateKey(dateKey) || new Date();
+  const next = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + Math.round(deltaDays));
+  return formatIsoDateKey(next.getFullYear(), next.getMonth(), next.getDate());
 };
 
 const getPhaseDurationMs = (timer, phaseOverride = null) => {
@@ -83,7 +88,6 @@ function appendStudySessionToState(prevStudies, { subjectId, subjectName, mode, 
   let nextSessions = [newSession, ...clean.sessions];
   const nextRollups = { ...clean.dailyRollups };
 
-  // Quando ultrapassa o limite de sessões detalhadas, resume as mais antigas por dia.
   if (nextSessions.length > STUDY_COUNT_LIMITS.maxRecentSessions) {
     const overflow = nextSessions.slice(STUDY_COUNT_LIMITS.maxRecentSessions);
     nextSessions = nextSessions.slice(0, STUDY_COUNT_LIMITS.maxRecentSessions);
@@ -97,7 +101,6 @@ function appendStudySessionToState(prevStudies, { subjectId, subjectName, mode, 
     });
   }
 
-  // Atualiza streak e data qualificada (quando atinge a meta diária de estudo).
   const todayMinutes =
     nextSessions.filter((s) => s.dateKey === dateKey).reduce((acc, s) => acc + (s.minutes || 0), 0) +
     (nextRollups[dateKey]?.minutes || 0);
@@ -142,7 +145,6 @@ export function useStudies({ setState, state, triggerToast }) {
     });
   };
 
-  // Mantém relógio sincronizado ao voltar do segundo plano ou enquanto o cronômetro roda.
   useEffect(() => {
     setNowMs(Date.now());
     const onVis = () => {
@@ -161,7 +163,6 @@ export function useStudies({ setState, state, triggerToast }) {
     };
   }, [timer.status]);
 
-  // Conclui automaticamente ciclos Pomodoro vencidos (mesmo após o app ficar em segundo plano).
   useEffect(() => {
     if (timer.status !== 'running' || timer.mode !== 'pomodoro' || !timer.endsAt) return;
     if (nowMs < Number(timer.endsAt)) return;
@@ -433,7 +434,7 @@ export function useStudies({ setState, state, triggerToast }) {
     }));
   };
 
-  // --- Etapa 3: Cronômetro (Livre e Pomodoro, pausas, por matéria, resiliente em segundo plano) ---
+  // --- Etapa 3: Cronômetro ---
   const setTimerSubject = (subjectId) => {
     mutateStudies((cur) => ({
       ...cur,
@@ -677,6 +678,322 @@ export function useStudies({ setState, state, triggerToast }) {
     return true;
   };
 
+  // --- Etapa 5: Planejamento, Tarefas (reuso de state.todos), Provas e Grade Semanal ---
+  const studyTodos = useMemo(() => {
+    const list = Array.isArray(state?.todos) ? state.todos : [];
+    return list.filter((t) => t && t.area === 'estudos');
+  }, [state?.todos]);
+
+  const addStudyTask = ({ title, subjectId = '', dueDate = '', priority = 'high', repeat = 'none' }) => {
+    const clean = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.taskTitle);
+    if (!clean) {
+      if (typeof triggerToast === 'function') triggerToast('Digite o título da tarefa de estudo.');
+      return false;
+    }
+    const todayKey = getTodayKey();
+    const resolvedDue = /^\d{4}-\d{2}-\d{2}$/.test(String(dueDate || '').trim()) ? String(dueDate).trim() : todayKey;
+    const validRepeat = ['none', 'daily', 'weekdays', 'weekly'].includes(repeat) ? repeat : 'none';
+    const validPrio = ['high', 'medium', 'low'].includes(priority) ? priority : 'high';
+    const subj = studies.subjects.find((s) => s.id === subjectId);
+
+    const newTodo = {
+      id: 'todo_' + Date.now() + '_' + randSuffix(6),
+      title: clean,
+      area: 'estudos',
+      studySubjectId: subj ? subj.id : '',
+      studySubjectName: subj ? subj.name : '',
+      priority: validPrio,
+      dueDate: resolvedDue,
+      dueTime: '',
+      alarmEnabled: false,
+      myDay: resolvedDue === todayKey,
+      repeat: validRepeat,
+      completed: false,
+      completedDate: '',
+      subtasks: [],
+      createdAt: Date.now()
+    };
+
+    setState((prev) => ({
+      ...prev,
+      todos: [newTodo, ...(Array.isArray(prev.todos) ? prev.todos : [])]
+    }));
+
+    if (typeof triggerToast === 'function') triggerToast('Tarefa adicionada ao planejamento de estudos.');
+    return true;
+  };
+
+  const addExam = ({ title, subjectId = '', dateKey, time = '', note = '' }) => {
+    const cleanTitle = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.examTitle);
+    if (!cleanTitle) {
+      if (typeof triggerToast === 'function') triggerToast('Digite o nome da prova ou avaliação.');
+      return false;
+    }
+    if (studies.exams.length >= STUDY_COUNT_LIMITS.maxExams) {
+      if (typeof triggerToast === 'function') triggerToast(`Limite de ${STUDY_COUNT_LIMITS.maxExams} provas atingido.`);
+      return false;
+    }
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || '').trim())
+      ? String(dateKey).trim()
+      : getTodayKey();
+    const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || '').trim())
+      ? String(time).trim()
+      : '';
+
+    const newExam = {
+      id: `exm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: cleanTitle,
+      subjectId: studies.subjects.some((s) => s.id === subjectId) ? subjectId : '',
+      dateKey: validDate,
+      time: validTime,
+      note: String(note || '').trim().slice(0, STUDY_TEXT_LIMITS.examNote),
+      completed: false,
+      createdAt: Date.now()
+    };
+
+    mutateStudies((cur) => ({
+      ...cur,
+      exams: [newExam, ...cur.exams].sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Prova agendada no calendário de estudos.');
+    return true;
+  };
+
+  const toggleExamCompleted = (examId) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      exams: cur.exams.map((ex) => (ex.id === examId ? { ...ex, completed: !ex.completed } : ex))
+    }));
+  };
+
+  const deleteExam = (examId) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      exams: cur.exams.filter((ex) => ex.id !== examId)
+    }));
+  };
+
+  const addWeeklyBlock = ({ dayOfWeek, subjectId = '', startTime = '19:00', durationMinutes = 60, label = '' }) => {
+    if (studies.weeklyBlocks.length >= STUDY_COUNT_LIMITS.maxWeeklyBlocks) {
+      if (typeof triggerToast === 'function') {
+        triggerToast(`Limite de ${STUDY_COUNT_LIMITS.maxWeeklyBlocks} blocos semanais atingido.`);
+      }
+      return false;
+    }
+    const dow = Number(dayOfWeek);
+    const validDow = Number.isInteger(dow) && dow >= 0 && dow <= 6 ? dow : 1;
+    const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(startTime || '').trim())
+      ? String(startTime).trim()
+      : '19:00';
+    const dur = Math.min(360, Math.max(10, Math.round(Number(durationMinutes) || 60)));
+
+    const block = {
+      id: `blk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dayOfWeek: validDow,
+      subjectId: studies.subjects.some((s) => s.id === subjectId) ? subjectId : '',
+      startTime: validTime,
+      durationMinutes: dur,
+      label: String(label || '').trim().slice(0, STUDY_TEXT_LIMITS.chapterOrTopic)
+    };
+
+    mutateStudies((cur) => ({
+      ...cur,
+      weeklyBlocks: [...cur.weeklyBlocks, block].sort((a, b) => a.startTime.localeCompare(b.startTime))
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Bloco adicionado à grade semanal.');
+    return true;
+  };
+
+  const deleteWeeklyBlock = (blockId) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      weeklyBlocks: cur.weeklyBlocks.filter((b) => b.id !== blockId)
+    }));
+  };
+
+  // --- Etapa 6: Anotações (pastas, editor com formatação básica e busca) ---
+  const createNoteFolder = (folderName) => {
+    const clean = String(folderName || '').trim().slice(0, STUDY_TEXT_LIMITS.folderName);
+    if (!clean) return false;
+    if (studies.noteFolders.includes(clean)) return true;
+    if (studies.noteFolders.length >= STUDY_COUNT_LIMITS.maxNoteFolders) {
+      if (typeof triggerToast === 'function') {
+        triggerToast(`Limite de ${STUDY_COUNT_LIMITS.maxNoteFolders} pastas atingido.`);
+      }
+      return false;
+    }
+    mutateStudies((cur) => ({
+      ...cur,
+      noteFolders: [...cur.noteFolders, clean]
+    }));
+    if (typeof triggerToast === 'function') triggerToast(`Pasta "${clean}" criada.`);
+    return true;
+  };
+
+  const saveStudyNote = ({ id = '', folder = 'Geral', subjectId = '', title = '', body = '' }) => {
+    const cleanTitle = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.noteTitle);
+    const cleanBody = String(body || '').slice(0, STUDY_TEXT_LIMITS.noteBody);
+    if (!cleanTitle && !cleanBody.trim()) {
+      if (typeof triggerToast === 'function') triggerToast('Escreva um título ou conteúdo para salvar a nota.');
+      return null;
+    }
+    const cleanFolder = String(folder || 'Geral').trim().slice(0, STUDY_TEXT_LIMITS.folderName) || 'Geral';
+    const validSubjId = studies.subjects.some((s) => s.id === subjectId) ? subjectId : '';
+    const now = Date.now();
+    let savedId = id;
+
+    if (!id && studies.notes.length >= STUDY_COUNT_LIMITS.maxNotes) {
+      if (typeof triggerToast === 'function') {
+        triggerToast(`Limite de ${STUDY_COUNT_LIMITS.maxNotes} anotações atingido.`);
+      }
+      return null;
+    }
+
+    mutateStudies((cur) => {
+      const nextFolders = cur.noteFolders.includes(cleanFolder)
+        ? cur.noteFolders
+        : [...cur.noteFolders, cleanFolder].slice(0, STUDY_COUNT_LIMITS.maxNoteFolders);
+
+      if (id && cur.notes.some((n) => n.id === id)) {
+        return {
+          ...cur,
+          noteFolders: nextFolders,
+          notes: cur.notes.map((n) =>
+            n.id === id
+              ? {
+                  ...n,
+                  folder: cleanFolder,
+                  subjectId: validSubjId,
+                  title: cleanTitle || n.title,
+                  body: cleanBody,
+                  updatedAt: now
+                }
+              : n
+          )
+        };
+      }
+
+      savedId = `snote_${now}_${Math.random().toString(36).slice(2, 6)}`;
+      const created = {
+        id: savedId,
+        folder: cleanFolder,
+        subjectId: validSubjId,
+        title: cleanTitle || 'Nota sem título',
+        body: cleanBody,
+        createdAt: now,
+        updatedAt: now
+      };
+      return {
+        ...cur,
+        noteFolders: nextFolders,
+        notes: [created, ...cur.notes]
+      };
+    });
+
+    if (typeof triggerToast === 'function') triggerToast('Anotação salva.');
+    return savedId;
+  };
+
+  const deleteStudyNote = (noteId) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      notes: cur.notes.filter((n) => n.id !== noteId)
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Anotação excluída.');
+  };
+
+  // --- Etapa 7: Flashcards e Revisão Espaçada (SM-2) ---
+  const addFlashcard = ({ subjectId = '', front, back }) => {
+    const cleanFront = String(front || '').trim().slice(0, STUDY_TEXT_LIMITS.flashcardFront);
+    const cleanBack = String(back || '').trim().slice(0, STUDY_TEXT_LIMITS.flashcardBack);
+    if (!cleanFront || !cleanBack) {
+      if (typeof triggerToast === 'function') triggerToast('Preencha a frente e o verso do flashcard.');
+      return false;
+    }
+    if (studies.flashcards.length >= STUDY_COUNT_LIMITS.maxFlashcards) {
+      if (typeof triggerToast === 'function') {
+        triggerToast(`Limite de ${STUDY_COUNT_LIMITS.maxFlashcards} flashcards atingido.`);
+      }
+      return false;
+    }
+
+    const todayKey = getTodayKey();
+    const card = {
+      id: `fc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      subjectId: studies.subjects.some((s) => s.id === subjectId) ? subjectId : '',
+      front: cleanFront,
+      back: cleanBack,
+      intervalDays: 0,
+      easeFactor: 2.5,
+      repetitions: 0,
+      lapses: 0,
+      dueDateKey: todayKey,
+      lastReviewedAt: null,
+      createdAt: Date.now()
+    };
+
+    mutateStudies((cur) => ({
+      ...cur,
+      flashcards: [card, ...cur.flashcards]
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Flashcard criado.');
+    return true;
+  };
+
+  // rating: 'again' (1) | 'hard' (3) | 'good' (4) | 'easy' (5)
+  const reviewFlashcard = (cardId, rating) => {
+    const todayKey = getTodayKey();
+    const now = Date.now();
+    const qualityMap = { again: 1, hard: 3, good: 4, easy: 5 };
+    const q = qualityMap[rating] || 4;
+
+    mutateStudies((cur) => ({
+      ...cur,
+      flashcards: cur.flashcards.map((card) => {
+        if (card.id !== cardId) return card;
+
+        let ease = Number(card.easeFactor) || 2.5;
+        let reps = Number(card.repetitions) || 0;
+        let interval = Number(card.intervalDays) || 0;
+        let lapses = Number(card.lapses) || 0;
+
+        if (q < 3) {
+          reps = 0;
+          interval = 1;
+          lapses += 1;
+        } else {
+          if (reps === 0) interval = 1;
+          else if (reps === 1) interval = 6;
+          else interval = Math.max(1, Math.round(interval * ease));
+
+          if (rating === 'hard') interval = Math.max(1, Math.round(interval * 0.8));
+          if (rating === 'easy') interval = Math.max(2, Math.round(interval * 1.3));
+          reps += 1;
+        }
+
+        ease = Math.min(3.5, Math.max(1.3, Number((ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2))));
+
+        return {
+          ...card,
+          easeFactor: ease,
+          repetitions: reps,
+          intervalDays: interval,
+          lapses,
+          dueDateKey: addDaysToDateKey(todayKey, interval),
+          lastReviewedAt: now
+        };
+      })
+    }));
+  };
+
+  const deleteFlashcard = (cardId) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      flashcards: cur.flashcards.filter((c) => c.id !== cardId)
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Flashcard removido.');
+  };
+
   // Tempo exibido em tempo real (ms)
   const displayMs = useMemo(() => {
     if (timer.mode === 'free') {
@@ -693,7 +1010,6 @@ export function useStudies({ setState, state, triggerToast }) {
     return phaseTotal;
   }, [timer, nowMs]);
 
-  // --- Etapa 4: Painel Principal (métricas, hábito e streak) ---
   const dashboardMetrics = useMemo(() => {
     const todayKey = getTodayKey();
     const todaySessions = studies.sessions.filter((s) => s.dateKey === todayKey);
@@ -704,7 +1020,6 @@ export function useStudies({ setState, state, triggerToast }) {
     const goalMins = Math.max(1, studies.dailyGoalMinutes || 60);
     const goalPercent = Math.min(100, Math.round((todayMinutes / goalMins) * 100));
 
-    // Últimos 7 dias (incluindo hoje)
     const last7Days = [];
     const baseDt = parseLocalDateKey(todayKey) || new Date();
     for (let i = 6; i >= 0; i -= 1) {
@@ -737,6 +1052,11 @@ export function useStudies({ setState, state, triggerToast }) {
       });
     });
 
+    const dueFlashcardsCount = studies.flashcards.filter((c) => (c.dueDateKey || todayKey) <= todayKey).length;
+    const upcomingExams = studies.exams
+      .filter((ex) => !ex.completed && ex.dateKey >= todayKey)
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
     const selectedSubject =
       studies.subjects.find((s) => s.id === timer.selectedSubjectId) || studies.subjects[0] || null;
 
@@ -756,6 +1076,11 @@ export function useStudies({ setState, state, triggerToast }) {
       doneChapters,
       totalTopics,
       doneTopics,
+      dueFlashcardsCount,
+      upcomingExamsCount: upcomingExams.length,
+      nextExam: upcomingExams[0] || null,
+      notesCount: studies.notes.length,
+      flashcardsCount: studies.flashcards.length,
       selectedSubject
     };
   }, [studies, timer.selectedSubjectId]);
@@ -765,6 +1090,7 @@ export function useStudies({ setState, state, triggerToast }) {
     timer,
     displayMs,
     dashboardMetrics,
+    studyTodos,
     addSubject,
     updateSubject,
     deleteSubject,
@@ -781,6 +1107,18 @@ export function useStudies({ setState, state, triggerToast }) {
     startTimer,
     pauseTimer,
     resetTimer,
-    finishAndSaveSession
+    finishAndSaveSession,
+    addStudyTask,
+    addExam,
+    toggleExamCompleted,
+    deleteExam,
+    addWeeklyBlock,
+    deleteWeeklyBlock,
+    createNoteFolder,
+    saveStudyNote,
+    deleteStudyNote,
+    addFlashcard,
+    reviewFlashcard,
+    deleteFlashcard
   };
 }
