@@ -122,8 +122,8 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             <BarChart3 className="w-5 h-5" strokeWidth={2} />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-zinc-100 truncate">Sua evolução</h3>
-            <span className="text-[11px] text-zinc-400 block truncate tabular-nums">{subtitle}</span>
+            <h3 className="text-sm font-bold text-zinc-100 leading-snug">Sua evolução</h3>
+            <span className="text-[11px] text-zinc-400 block leading-snug break-words tabular-nums">{subtitle}</span>
           </div>
         </div>
         <button
@@ -171,7 +171,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             })}
           </div>
 
-          <p className="px-1 text-[10px] text-zinc-500 tabular-nums truncate">
+          <p className="px-1 text-[10px] text-zinc-500 leading-snug break-words tabular-nums">
             Comparando com {previousText}
           </p>
 
@@ -281,8 +281,8 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                         key={hl.id}
                         className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 min-w-0"
                       >
-                        <span className="text-[10px] text-zinc-400 block truncate">{hl.label}</span>
-                        <strong className="text-xs font-bold text-zinc-100 tabular-nums block truncate">
+                        <span className="text-[10px] text-zinc-400 block leading-snug break-words">{hl.label}</span>
+                        <strong className="text-xs font-bold text-zinc-100 tabular-nums block leading-snug break-words">
                           {hl.value}
                         </strong>
                       </div>
