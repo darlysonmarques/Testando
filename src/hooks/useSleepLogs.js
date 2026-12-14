@@ -26,13 +26,21 @@ export function useSleepLogs(ctx) {
     sleepQualityDraft,
     sleepWakeTimeDraft,
     state,
-    triggerToast
+    triggerToast,
+    handleSetAmbientStopInMinutes,
+    handleToggleAmbientWithTimer
   } = ctx;
 
-  const handleSyncSleepWithAlarms = () => {
+  const handleSyncSleepWithAlarms = (opts = {}) => {
+    const quiet = Boolean(opts && opts.quiet === true);
     const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
     const wakeTime = sleepData.targetWakeTime || '07:00';
-    const bedPrepTime = subtractMinutesHHMM(sleepData.targetBedtime || '23:00', 30);
+    const warnMin = Math.max(5, Math.min(120, Number(sleepData.bedtimeWarningMinutes) || 30));
+    const bedPrepTime = subtractMinutesHHMM(sleepData.targetBedtime || '23:00', warnMin);
+    // Não mexe em alarmes seus: só avisa se existir outro alarme de acordar ativo.
+    const otherWake = (Array.isArray(state.alarms) ? state.alarms : []).find(
+      (a) => a && !a.sleepSyncRole && a.enabled && /despertar|acordar/i.test(String(a.label || ''))
+    );
     setState((prev) => {
       const existing = Array.isArray(prev.alarms) ? [...prev.alarms] : [];
       const maxNotiId = existing.reduce((mx, a) => Math.max(mx, Number(a?.notiId) || 1000), 1000);
@@ -72,7 +80,11 @@ export function useSleepLogs(ctx) {
         alarms: existing
       };
     });
-    triggerToast(`Alarmes sincronizados: dormir ${bedPrepTime} e acordar ${wakeTime}`);
+    if (!quiet) {
+      const warn = otherWake ? ` Atenção: "${otherWake.label}" (${otherWake.time}) também está ativo.` : '';
+      triggerToast(`Alarmes sincronizados: dormir ${bedPrepTime} e acordar ${wakeTime}.${warn}`);
+    }
+    return { wakeTime, bedPrepTime, otherWake: otherWake || null };
   };
 
   const handleFillWakeTimeFromAlarm = () => {
@@ -170,7 +182,26 @@ export function useSleepLogs(ctx) {
     triggerToast('Registro de sono removido');
   };
 
+  // "Boa noite": sincroniza os alarmes do Sono e liga o som com timer.
+  const handleGoodNight = () => {
+    const info = handleSyncSleepWithAlarms({ quiet: true });
+    const amb = state.ambientSound || DEFAULT_STATE.ambientSound;
+    let soundTxt = '';
+    if (typeof handleToggleAmbientWithTimer === 'function' && typeof handleSetAmbientStopInMinutes === 'function') {
+      if (amb.stopTime) {
+        handleToggleAmbientWithTimer(true);
+        soundTxt = ` • som até ${amb.stopTime}`;
+      } else {
+        handleSetAmbientStopInMinutes(45);
+        soundTxt = ' • som por 45 min';
+      }
+    }
+    const warn = info.otherWake ? ` Atenção: "${info.otherWake.label}" (${info.otherWake.time}) também está ativo.` : '';
+    triggerToast(`Boa noite! Acordar ${info.wakeTime} • aviso ${info.bedPrepTime}${soundTxt}.${warn}`);
+  };
+
   return {
+    handleGoodNight,
     handleSyncSleepWithAlarms,
     handleFillWakeTimeFromAlarm,
     handleOpenSleepDayInCalendar,

@@ -212,5 +212,27 @@ export function useAmbientSound({ setState, state, triggerToast }) {
     }));
   };
 
-  return { ambientNotifWasShownRef, handleSetAmbientStopTime, handleToggleAmbientWithTimer };
+  // Liga o som e agenda o desligamento daqui a N minutos (atalhos 15/30/45/60/90).
+  const handleSetAmbientStopInMinutes = (mins) => {
+    const m = Math.max(1, Math.min(480, Math.round(Number(mins) || 0)));
+    if (!m) return;
+    ambientNotifWasShownRef.current = true;
+    setState((prev) => ({
+      ...prev,
+      ambientSound: {
+        ...(prev.ambientSound || DEFAULT_STATE.ambientSound),
+        enabled: true,
+        stopTime: '',
+        stopAtMillis: Date.now() + m * 60000
+      }
+    }));
+    triggerToast(`Som ambiente ligado por ${m} min`);
+  };
+
+  return {
+    ambientNotifWasShownRef,
+    handleSetAmbientStopTime,
+    handleSetAmbientStopInMinutes,
+    handleToggleAmbientWithTimer
+  };
 }

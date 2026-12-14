@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { NativeAlarm } from '../native.js';
 import { logSoft } from '../log.js';
-import { Capacitor } from '@capacitor/core';
 import { isMinutesInRange, parseTimeToMinutes } from '../utils/timeMath.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { requestDeviceAuth, isNativeAndroid } from '../utils/device.js';
@@ -93,29 +92,6 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
       refreshStorageUsage();
     }
   }, [showAppSettingsPanel]);
-
-  const handleRequestAndroidSilentPolicy = async () => {
-    setState((prev) => ({
-      ...prev,
-      restMode: {
-        ...(prev.restMode && typeof prev.restMode === 'object' ? prev.restMode : {}),
-        silentRemindersEnabled: true,
-        dndRequested: true
-      }
-    }));
-
-    try {
-      if (Capacitor.isNativePlatform && Capacitor.isNativePlatform()) {
-        if (typeof NativeAlarm?.requestDoNotDisturbPermission === 'function') {
-          await NativeAlarm.requestDoNotDisturbPermission();
-        } else if (typeof NativeAlarm?.openNotificationPolicySettings === 'function') {
-          await NativeAlarm.openNotificationPolicySettings();
-        }
-      }
-    } catch (err) {
-      logSoft('restMode.dndPolicy', err);
-    }
-  };
 
   const [themeMode, setThemeMode] = useState(() => {
     try {
@@ -410,7 +386,6 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
     setUnlockErrorMsg,
     permStatus,
     refreshStorageUsage,
-    handleRequestAndroidSilentPolicy,
     autoResolvedMode,
     nightMode,
     applyThemeChoice,
