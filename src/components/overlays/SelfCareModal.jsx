@@ -1,5 +1,6 @@
 import React from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { requestNotificationPermissionOnDemand } from '../../utils/permissionDemand.js';
 import { logSoft } from '../../log.js';
 import { randSuffix } from '../../ids.js';
 import { Calendar, Sparkles, Check, X, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play } from 'lucide-react';
@@ -644,10 +645,7 @@ export default function SelfCareModal({ ctx }) {
                                       setSelfCareReminderDraft(nextVal);
                                       if (nextVal) {
                                         try {
-                                          const perm = await LocalNotifications.checkPermissions();
-                                          if (perm?.display !== 'granted') {
-                                            await LocalNotifications.requestPermissions();
-                                          }
+                                          await requestNotificationPermissionOnDemand('selfcare_reminder');
                                         } catch (e) { logSoft('notif-permission', e); }
                                       }
                                     }}
