@@ -1136,11 +1136,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
           visibility: 1,
           vibration: true
         });
-        const perm = await LocalNotifications.checkPermissions();
-        if (perm.display !== 'granted') {
-          await LocalNotifications.requestPermissions();
+        if (typeof LocalNotifications?.checkPermissions === 'function') {
+          await LocalNotifications.checkPermissions().catch(() => {});
         }
-        await NativeAlarm.requestOverlayPermissionIfNeeded().catch(() => {});
       } catch (e) {
         console.error('Erro ao configurar notificações nativas:', e);
       }
