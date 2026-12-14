@@ -10,16 +10,23 @@ import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
-import RestModeView from '../components/RestModeView.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
+
+const AMBIENT_TIMER_PRESETS = [15, 30, 45, 60, 90];
+const BEDTIME_WARNING_PRESETS = [10, 15, 20, 30];
+
+const formatClockFromMillis = (ms) => {
+  const d = new Date(Number(ms));
+  if (Number.isNaN(d.getTime())) return '';
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+};
 
 export default function TodayTab({ ctx }) {
   const { handleOpenGlobalSearchResult, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
     handleMarkSubscriptionPaid,
-    restModeSummary,
-    handleUpdateRestModeConfig,
-    handleToggleRestModeActive,
-    handleRequestAndroidSilentPolicy, handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
+    handleGoodNight,
+    handleSetAmbientStopInMinutes,
+    handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
   const [showGlobalTimelineCard, setShowGlobalTimelineCard] = useState(false);
@@ -28,8 +35,6 @@ export default function TodayTab({ ctx }) {
     setShowWeeklySummaryCard(false);
     setShowGlobalTimelineCard(false);
   });
-
-  const [openRestModeScreen, setOpenRestModeScreen] = useState(false);
 
   return (
 <div className="space-y-5">
@@ -495,54 +500,11 @@ export default function TodayTab({ ctx }) {
 
             {todaySubTab === 'rest' && (
               <div className="space-y-4 min-w-0">
-            {/* Modo Descanso (acesso compacto + tela dedicada) */}
-            <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2.5 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/35 text-sky-300 flex items-center justify-center shrink-0">
-                    <Moon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-zinc-100 truncate">Modo Descanso</h3>
-                    <span className="text-[11px] text-zinc-400 block truncate tabular-nums">
-                      {restModeSummary?.enabled
-                        ? `Ativo • Acordar ${restModeSummary.wakeTime}`
-                        : `Acordar ${restModeSummary?.wakeTime || '07:00'} • Descanso`}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOpenRestModeScreen((prev) => !prev)}
-                  className={'px-3 py-1.5 rounded-xl border text-xs font-semibold transition shrink-0 ' + (
-                    openRestModeScreen
-                      ? 'bg-zinc-950/90 hover:bg-zinc-800/90 border-zinc-800 text-zinc-200'
-                      : 'bg-zinc-950/90 hover:bg-zinc-800/90 border-zinc-800 text-zinc-200'
-                  )}
-                >
-                  {openRestModeScreen ? 'Ocultar' : 'Abrir'}
-                </button>
-              </div>
-
-              {openRestModeScreen && (
-                <div className="pt-2.5 border-t border-zinc-800/80 min-w-0">
-                  <RestModeView
-                    state={state}
-                    summary={restModeSummary}
-                    onToggleActive={handleToggleRestModeActive}
-                    onUpdateConfig={handleUpdateRestModeConfig}
-                    onRequestAndroidSilentPolicy={handleRequestAndroidSilentPolicy}
-                    onNavigateTab={(tabId) => {
-                      if (typeof setActiveTab === 'function') setActiveTab(tabId);
-                    }}
-                  />
-                </div>
-              )}
-            </section>
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
             {(() => {
               const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
               const targetHours = clampRange(Number(sleepData.targetHours), 4, 12, 8);
+              const warnMins = clampRange(Number(sleepData.bedtimeWarningMinutes), 5, 120, 30);
               const targetMinutes = targetHours * 60;
               const targetBedtime = sleepData.targetBedtime || '23:00';
               const targetWakeTime = sleepData.targetWakeTime || '07:00';
@@ -861,6 +823,49 @@ export default function TodayTab({ ctx }) {
                             </div>
                           </div>
 
+                          {/* Boa noite: junta alarmes do Sono + som com timer + rotina noturna */}
+                          <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/30 space-y-2.5">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-zinc-100 block">Boa noite</span>
+                                <span className="text-[10px] text-zinc-400 block leading-snug">
+                                  Alarme de acordar ({targetWakeTime}), aviso de dormir e som com timer.
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleGoodNight}
+                                className="px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-extrabold shrink-0 transition inline-flex items-center gap-1.5"
+                              >
+                                <Moon className="w-3.5 h-3.5" />
+                                <span>Ativar</span>
+                              </button>
+                            </div>
+                            {(() => {
+                              const nightCount = (Array.isArray(state.selfCareItems) ? state.selfCareItems : []).filter(
+                                (it) => it && it.period === 'night'
+                              ).length;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelfCareSubTab('routines');
+                                    setSelfCareModuleOpen(true);
+                                  }}
+                                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-950/70 border border-zinc-800 text-[11px] font-semibold text-zinc-300 hover:text-zinc-100 transition"
+                                >
+                                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                                    <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                    <span className="truncate">
+                                      {nightCount > 0 ? `Rotina noturna (${nightCount})` : 'Criar rotina noturna'}
+                                    </span>
+                                  </span>
+                                  <span className="text-sky-300 shrink-0">Abrir</span>
+                                </button>
+                              );
+                            })()}
+                          </div>
+
                           {/* Atalho Som para dormir (com seletor de horário para desligar) */}
                           <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2">
                             <div className="flex items-center justify-between gap-2">
@@ -887,6 +892,27 @@ export default function TodayTab({ ctx }) {
                               >
                                 {state.ambientSound?.enabled ? 'Ligado' : 'Ligar som'}
                               </button>
+                            </div>
+
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-bold text-zinc-400 block">Ligar e desligar em</span>
+                              <div className="grid grid-cols-5 gap-1.5">
+                                {AMBIENT_TIMER_PRESETS.map((mins) => (
+                                  <button
+                                    key={mins}
+                                    type="button"
+                                    onClick={() => handleSetAmbientStopInMinutes(mins)}
+                                    className="h-8 rounded-lg border text-[11px] font-bold tabular-nums transition whitespace-nowrap bg-zinc-900/90 border-zinc-800 text-zinc-300 hover:text-zinc-100"
+                                  >
+                                    {mins}m
+                                  </button>
+                                ))}
+                              </div>
+                              {state.ambientSound?.enabled && Number(state.ambientSound?.stopAtMillis) > Date.now() && (
+                                <span className="text-[10px] text-zinc-500 block tabular-nums">
+                                  Desliga às {formatClockFromMillis(state.ambientSound.stopAtMillis)}
+                                </span>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-1.5">
@@ -1452,17 +1478,46 @@ export default function TodayTab({ ctx }) {
                             </label>
                           </div>
 
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-zinc-400 block">Aviso para se preparar antes de dormir</span>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {BEDTIME_WARNING_PRESETS.map((mins) => (
+                                <button
+                                  key={mins}
+                                  type="button"
+                                  onClick={() =>
+                                    setState((prev) => ({
+                                      ...prev,
+                                      sleepTracker: {
+                                        ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
+                                        bedtimeWarningMinutes: mins
+                                      }
+                                    }))
+                                  }
+                                  className={
+                                    'h-8 rounded-lg border text-[11px] font-bold tabular-nums transition whitespace-nowrap ' +
+                                    (warnMins === mins
+                                      ? 'bg-sky-400 text-zinc-950 border-sky-300'
+                                      : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                                  }
+                                >
+                                  {mins} min
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
                           <div className="pt-1 border-t border-zinc-800/80 space-y-1.5">
                             <button
                               type="button"
-                              onClick={handleSyncSleepWithAlarms}
+                              onClick={() => handleSyncSleepWithAlarms()}
                               className="w-full py-2.5 px-3 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-xs font-extrabold text-violet-200 flex items-center justify-center gap-1.5 transition"
                             >
                               <AlarmClock className="w-3.5 h-3.5" />
                               <span>Sincronizar com Alarmes</span>
                             </button>
                             <p className="text-[10px] text-zinc-500 text-center">
-                              Cria/atualiza o alarme de acordar ({targetWakeTime}) e o aviso 30 min antes de dormir ({subtractMinutesHHMM(targetBedtime, 30)}).
+                              Cria/atualiza o alarme de acordar ({targetWakeTime}) e o aviso {warnMins} min antes de dormir ({subtractMinutesHHMM(targetBedtime, warnMins)}).
                             </p>
                           </div>
                         </div>
@@ -1605,6 +1660,30 @@ export default function TodayTab({ ctx }) {
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
+                    <div className="space-y-1">
+                              <span className="text-[10px] font-bold text-zinc-400 block">Ligar e desligar em</span>
+                              <div className="grid grid-cols-5 gap-1.5">
+                                {AMBIENT_TIMER_PRESETS.map((mins) => (
+                                  <button
+                                    key={mins}
+                                    type="button"
+                                    onClick={() => handleSetAmbientStopInMinutes(mins)}
+                                    className="h-8 rounded-lg border text-[11px] font-bold tabular-nums transition whitespace-nowrap bg-zinc-900/90 border-zinc-800 text-zinc-300 hover:text-zinc-100"
+                                  >
+                                    {mins}m
+                                  </button>
+                                ))}
+                              </div>
+                              {state.ambientSound?.enabled && Number(state.ambientSound?.stopAtMillis) > Date.now() && (
+                                <span className="text-[10px] text-zinc-500 block tabular-nums">
+                                  Desliga às {formatClockFromMillis(state.ambientSound.stopAtMillis)}
+                                </span>
+                              )}
+                            </div>
+
                   </div>
 
                   <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-2">
