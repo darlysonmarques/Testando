@@ -723,6 +723,14 @@ export function useStudies({ setState, state, triggerToast }) {
     return true;
   };
 
+  const deleteStudyTask = (todoId) => {
+    setState((prev) => ({
+      ...prev,
+      todos: (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => t.id !== todoId)
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Tarefa removida.');
+  };
+
   const addExam = ({ title, subjectId = '', dateKey, time = '', note = '' }) => {
     const cleanTitle = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.examTitle);
     if (!cleanTitle) {
@@ -1109,6 +1117,7 @@ export function useStudies({ setState, state, triggerToast }) {
     resetTimer,
     finishAndSaveSession,
     addStudyTask,
+    deleteStudyTask,
     addExam,
     toggleExamCompleted,
     deleteExam,
