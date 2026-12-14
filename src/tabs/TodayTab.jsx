@@ -223,82 +223,102 @@ export default function TodayTab({ ctx }) {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 1
               });
+              const careCompactMetric =
+                todayActiveItems.length > 0 ? `${selfCarePercent}%` : '0%';
+              const careCompactSub =
+                allItems.length === 0
+                  ? 'rotina'
+                  : todayActiveItems.length === 0
+                  ? 'pausa'
+                  : `${doneTodayCount}/${todayActiveItems.length}`;
 
-              const stepsCountSafe = Number(state.steps) || 0;
-              const stepsGoalSafe = Number(state.stepsGoal) || 8000;
-              const stepsDistKm = ((stepsCountSafe * 0.72) / 1000).toFixed(2).replace('.', ',');
-              const stepsEstKcal = Math.round(stepsCountSafe * 0.04);
+              const quickTiles = [
+                {
+                  id: 'water',
+                  label: 'Água',
+                  pctText: `${waterPctSafe}%`,
+                  subText: `${waterShortCurrent}/${waterShortGoal} L`,
+                  icon: <Droplets className="w-4 h-4" style={{ color: waterStroke }} />,
+                  stripeStyle: { backgroundColor: waterStroke },
+                  onOpen: () => {
+                    setNutritionSubTab('water');
+                    setActiveTab('nutrition');
+                  }
+                },
+                {
+                  id: 'calories',
+                  label: 'Calorias',
+                  pctText: `${caloriesPctSafe}%`,
+                  subText: `${Number(totalCaloriesToday) || 0} kcal`,
+                  icon: <Utensils className="w-4 h-4 text-orange-400" />,
+                  stripeStyle: { backgroundColor: '#FB923C' },
+                  onOpen: () => {
+                    setNutritionSubTab('calories');
+                    setActiveTab('nutrition');
+                  }
+                },
+                {
+                  id: 'steps',
+                  label: 'Passos',
+                  pctText: `${stepsPctSafe}%`,
+                  subText: `${(Number(state.steps) || 0).toLocaleString('pt-BR')}`,
+                  icon: <Footprints className="w-4 h-4 text-emerald-400" />,
+                  stripeStyle: { backgroundColor: '#34D399' },
+                  onOpen: () => {
+                    setStepsSubTab('overview');
+                    setStepsGoalDraft(String(state.stepsGoal || 8000));
+                    setStepsModuleOpen(true);
+                  }
+                },
+                {
+                  id: 'selfcare',
+                  label: 'Rotinas',
+                  pctText: careCompactMetric,
+                  subText: careCompactSub,
+                  icon: <Sparkles className="w-4 h-4 text-violet-400" />,
+                  stripeStyle: { backgroundColor: '#A78BFA' },
+                  onOpen: () => {
+                    setSelfCareSubTab('routines');
+                    setSelfCareModuleOpen(true);
+                  }
+                }
+              ];
 
               return (
-                <div className="grid grid-cols-2 gap-3 min-w-0">
-                  <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 flex flex-col justify-between gap-3.5 min-w-0">
-                    <div className="flex items-start justify-between gap-2 min-w-0">
-                      {renderProgressRing(
-                        stepsPctSafe,
-                        stepsStroke,
-                        <Footprints className="w-4 h-4 text-emerald-400" />
-                      )}
-                      <span className="text-xs font-extrabold text-emerald-300 tabular-nums shrink-0">
-                        {stepsPctSafe}%
-                      </span>
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <div className="text-sm font-bold text-zinc-100 leading-snug break-words">
-                        Passos
-                      </div>
-                      <div className="text-xs font-semibold text-zinc-300 tabular-nums leading-snug break-words">
-                        {stepsCountSafe.toLocaleString('pt-BR')} / {stepsGoalSafe.toLocaleString('pt-BR')}
-                      </div>
-                      <div className="text-[11px] text-zinc-400 tabular-nums leading-snug break-words">
-                        ≈ {stepsDistKm} km • {stepsEstKcal.toLocaleString('pt-BR')} kcal
-                      </div>
-                    </div>
+                <div className="grid grid-cols-4 gap-2 min-w-0">
+                  {quickTiles.map((tile) => (
                     <button
+                      key={tile.id}
                       type="button"
-                      onClick={() => {
-                        setStepsSubTab('overview');
-                        setStepsGoalDraft(String(state.stepsGoal || 8000));
-                        setStepsModuleOpen(true);
-                      }}
-                      className="w-full py-2 px-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold text-xs leading-none transition"
+                      onClick={tile.onOpen}
+                      className="group relative overflow-hidden bg-zinc-900/80 hover:bg-zinc-900 border border-zinc-800/90 hover:border-zinc-700 rounded-2xl pl-3 pr-2 py-2.5 flex flex-col justify-between gap-2.5 text-left min-w-0 transition active:scale-[0.99]"
                     >
-                      Abrir
+                      <span
+                        aria-hidden="true"
+                        style={tile.stripeStyle}
+                        className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full opacity-90"
+                      />
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <span className="shrink-0 flex items-center justify-center">
+                          {tile.icon}
+                        </span>
+                      </div>
+                      <div className="flex items-end justify-between gap-1 min-w-0">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight truncate">
+                            {tile.pctText}
+                          </div>
+                          <div className="text-[11px] font-semibold text-zinc-200 leading-tight truncate">
+                            {tile.label}
+                          </div>
+                          <div className="text-[10px] text-zinc-400 tabular-nums leading-tight truncate">
+                            {tile.subText}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0 transition" />
+                      </div>
                     </button>
-                  </section>
-
-                  <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 flex flex-col justify-between gap-3.5 min-w-0">
-                    <div className="flex items-start justify-between gap-2 min-w-0">
-                      {renderProgressRing(
-                        selfCarePercent,
-                        careStroke,
-                        <Sparkles className="w-4 h-4 text-sky-300" />
-                      )}
-                      <span className="text-xs font-extrabold text-sky-300 tabular-nums shrink-0">
-                        {careMetricLabel}
-                      </span>
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <div className="text-sm font-bold text-zinc-100 leading-snug break-words">
-                        Autocuidado
-                      </div>
-                      <div className="text-xs font-semibold text-zinc-300 leading-snug break-words">
-                        Skincare e capilar
-                      </div>
-                      <div className="text-[11px] text-zinc-400 leading-snug break-words">
-                        {careSubLabel}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelfCareSubTab('routines');
-                        setSelfCareModuleOpen(true);
-                      }}
-                      className="w-full py-2 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold text-xs leading-none transition"
-                    >
-                      Abrir
-                    </button>
-                  </section>
+                  ))}
                 </div>
               );
             })()}
