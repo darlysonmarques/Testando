@@ -37,6 +37,12 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
   const [stepsSelectedDayKey, setStepsSelectedDayKey] = useState(() => getTodayKey());
 
   const lastAccelPeakRef = useRef(0);
+  const requestStepsPermissionRef = useRef(null);
+
+  // Abrir o módulo de Passos é o uso explícito que justifica pedir a permissão de atividade física.
+  useEffect(() => {
+    if (stepsModuleOpen && requestStepsPermissionRef.current) requestStepsPermissionRef.current();
+  }, [stepsModuleOpen]);
 
   useEffect(() => {
     let pollTimer = null;
@@ -227,10 +233,12 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
       }
     };
 
-    const startNativeStepSensor = async () => {
+    // Retorna true (sensor ativo), 'needs_permission' (falta atividade física) ou false.
+    // A permissão só é solicitada quando askPermission = true (uso explícito do módulo de Passos).
+    const startNativeStepSensor = async (askPermission = false) => {
       if (!isNativeAndroid()) return false;
       try {
-        if (typeof NativeAlarm.addListener === 'function') {
+        if (typeof NativeAlarm.addListener === 'function' && !stepDetectedHandle) {
           stepDetectedHandle = await NativeAlarm.addListener('stepDetected', (ev) => {
             const d = ev && typeof ev.delta === 'number' && ev.delta > 0 ? ev.delta : 1;
             liveDetectorSinceSync += d;
@@ -249,8 +257,10 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
         const todayKeyInit = getTodayKey();
         const status = await NativeAlarm.startStepSensor({
           dateKey: todayKeyInit,
-          currentSteps: latestStateRef.current.lastStepDate === todayKeyInit ? Number(latestStateRef.current.steps) || 0 : 0
+          currentSteps: latestStateRef.current.lastStepDate === todayKeyInit ? Number(latestStateRef.current.steps) || 0 : 0,
+          requestPermission: Boolean(askPermission)
         });
+        if (status && status.permissionNeeded) return 'needs_permission';
         if (status && status.available) {
           setState((prev) => ({ ...prev, sensorActive: true }));
           reconcileHardwareCounter(
@@ -288,11 +298,42 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
       motionListener = () => window.removeEventListener('devicemotion', onMotion);
     };
 
-    startNativeStepSensor().then((started) => {
-      if (!started) startWebMotionFallback();
-    });
+    let nativeStarted = false;
+    let awaitingPermission = false;
+
+    const applyStartResult = (result) => {
+      if (result === true) {
+        nativeStarted = true;
+        awaitingPermission = false;
+        if (motionListener) { motionListener(); motionListener = null; }
+      } else if (result === 'needs_permission') {
+        awaitingPermission = true;
+      } else if (!nativeStarted && !motionListener) {
+        startWebMotionFallback();
+      }
+    };
+
+    // Chamado pelo módulo de Passos (pedido explícito do usuário): aqui sim aparece o diálogo.
+    requestStepsPermissionRef.current = async () => {
+      if (nativeStarted) return;
+      applyStartResult(await startNativeStepSensor(true));
+    };
+
+    // Ao voltar para o app (ex.: depois do diálogo ou das configurações) tenta ativar, sem pedir nada.
+    const retryAfterPermission = async () => {
+      if (!awaitingPermission || nativeStarted) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      applyStartResult(await startNativeStepSensor(false));
+    };
+    if (typeof window !== 'undefined') window.addEventListener('focus', retryAfterPermission);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', retryAfterPermission);
+
+    startNativeStepSensor(false).then(applyStartResult);
 
     return () => {
+      requestStepsPermissionRef.current = null;
+      if (typeof window !== 'undefined') window.removeEventListener('focus', retryAfterPermission);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', retryAfterPermission);
       if (pollTimer) clearInterval(pollTimer);
       if (motionListener) motionListener();
       if (stepDetectedHandle && typeof stepDetectedHandle.remove === 'function') {
