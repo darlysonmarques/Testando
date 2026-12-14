@@ -72,46 +72,72 @@ export default function TodayTab({ ctx }) {
 
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-2 space-y-1.5">
               <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
-                {[
-                  { id: 'overview', label: 'Hoje', Icon: Flame },
-                  { id: 'tasks', label: 'Tarefas', Icon: CheckSquare },
-                  { id: 'finance', label: 'Finanças', Icon: Wallet }
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTodaySubTab(id)}
-                    className={'h-10 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap min-w-0 ' + (
-                      todaySubTab === id
-                        ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    )}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('overview')}
+                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'overview'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span>Hoje</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('tasks')}
+                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'tasks'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tarefas</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('finance')}
+                  className={'py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'finance'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Wallet className="w-3.5 h-3.5 shrink-0" />
+                  <span>Finanças</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800/80">
-                {[
-                  { id: 'rest', label: 'Descanso', Icon: Moon },
-                  { id: 'studies', label: 'Estudos', Icon: BookOpen }
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTodaySubTab(id)}
-                    className={'w-full h-10 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap min-w-0 ' + (
-                      todaySubTab === id
-                        ? 'bg-emerald-400 text-zinc-950 shadow-sm'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    )}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('rest')}
+                  className={'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'rest'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <Moon className="w-3.5 h-3.5 shrink-0" />
+                  <span>Descanso</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTodaySubTab('studies')}
+                  className={'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap ' + (
+                    todaySubTab === 'studies'
+                      ? 'bg-emerald-400 text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>Estudos</span>
+                </button>
               </div>
             </section>
 
