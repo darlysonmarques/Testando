@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatIsoDateKey, getTodayKey, parseLocalDateKey } from '../utils/dates.js';
 import { randSuffix } from '../ids.js';
 import {
-  normalizeMockResultItem,
   normalizeStudiesState
 } from '../studies/studyMigration.js';
 import {
@@ -948,13 +947,9 @@ export function useStudies({ setState, state, triggerToast }) {
     const qualityMap = { again: 1, hard: 3, good: 4, easy: 5 };
     const q = qualityMap[rating] || 4;
 
-    mutateStudies((cur) => {
-      const prevStats = cur.reviewStats || { totalReviews: 0, correctReviews: 0 };
-      const nextStats = {
-        totalReviews: (prevStats.totalReviews || 0) + 1,
-        correctReviews: (prevStats.correctReviews || 0) + (rating !== 'again' ? 1 : 0)
-      };
-      const nextFlashcards = cur.flashcards.map((card) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      flashcards: cur.flashcards.map((card) => {
         if (card.id !== cardId) return card;
 
         let ease = Number(card.easeFactor) || 2.5;
@@ -987,13 +982,8 @@ export function useStudies({ setState, state, triggerToast }) {
           dueDateKey: addDaysToDateKey(todayKey, interval),
           lastReviewedAt: now
         };
-      });
-      return {
-        ...cur,
-        reviewStats: nextStats,
-        flashcards: nextFlashcards
-      };
-    });
+      })
+    }));
   };
 
   const deleteFlashcard = (cardId) => {
@@ -1070,85 +1060,6 @@ export function useStudies({ setState, state, triggerToast }) {
     const selectedSubject =
       studies.subjects.find((s) => s.id === timer.selectedSubjectId) || studies.subjects[0] || null;
 
-    const minsBySubject = new Map();
-    studies.sessions.forEach((s) => {
-      const key = s.subjectId || '__general__';
-      const subj = s.subjectId ? studies.subjects.find((x) => x.id === s.subjectId) : null;
-      const curItem = minsBySubject.get(key) || {
-        subjectId: s.subjectId || '',
-        name: subj?.name || s.subjectName || 'Geral',
-        color: subj?.color || '#10B981',
-        minutes: 0
-      };
-      curItem.minutes += Number(s.minutes) || 0;
-      minsBySubject.set(key, curItem);
-    });
-    const totalTrackedSessionMinutes = Array.from(minsBySubject.values()).reduce((a, b) => a + b.minutes, 0);
-    const subjectTimeRanking = Array.from(minsBySubject.values())
-      .sort((a, b) => b.minutes - a.minutes)
-      .map((row) => ({
-        ...row,
-        percent: totalTrackedSessionMinutes > 0 ? Math.round((row.minutes / totalTrackedSessionMinutes) * 100) : 0
-      }));
-
-    const dailyAverage7d = Math.round(weekMinutes / 7);
-    const revStats = studies.reviewStats || { totalReviews: 0, correctReviews: 0 };
-    const retentionRate =
-      revStats.totalReviews > 0 ? Math.round((revStats.correctReviews / revStats.totalReviews) * 100) : null;
-
-    const mockList = Array.isArray(studies.mockResults) ? studies.mockResults : [];
-    const totalMockQuestions = mockList.reduce((acc, m) => acc + (Number(m.totalQuestions) || 0), 0);
-    const totalMockCorrect = mockList.reduce((acc, m) => acc + (Number(m.correctQuestions) || 0), 0);
-    const mockAccuracyRate =
-      totalMockQuestions > 0 ? Math.round((totalMockCorrect / totalMockQuestions) * 100) : null;
-
-    const revisionQueue = [];
-    studies.flashcards
-      .filter((c) => (c.dueDateKey || todayKey) <= todayKey)
-      .slice(0, 8)
-      .forEach((c) => {
-        const subj = studies.subjects.find((s) => s.id === c.subjectId);
-        revisionQueue.push({
-          id: `rev_fc_${c.id}`,
-          type: 'flashcard',
-          badge: 'Flashcard vencido',
-          title: c.front,
-          meta: `${subj?.name || 'Geral'} • Venceu ${c.dueDateKey}`,
-          targetSection: 'cards'
-        });
-      });
-    upcomingExams.slice(0, 6).forEach((ex) => {
-      const subj = studies.subjects.find((s) => s.id === ex.subjectId);
-      revisionQueue.push({
-        id: `rev_ex_${ex.id}`,
-        type: 'exam',
-        badge: 'Prova próxima',
-        title: ex.title,
-        meta: `${subj?.name || 'Geral'} • ${ex.dateKey}${ex.time ? ` ${ex.time}` : ''}`,
-        targetSection: 'plan',
-        subjectId: ex.subjectId || ''
-      });
-    });
-    studies.subjects
-      .filter((s) => s.status === 'active')
-      .forEach((s) => {
-        const pendingTopics = (s.chapters || []).reduce(
-          (acc, ch) => acc + (ch.topics || []).filter((tp) => !tp.completed).length,
-          0
-        );
-        if (pendingTopics > 0) {
-          revisionQueue.push({
-            id: `rev_tp_${s.id}`,
-            type: 'topic',
-            badge: 'Tópicos abertos',
-            title: s.name,
-            meta: `${pendingTopics} tópico(s) pendente(s) no programa`,
-            targetSection: 'subjects',
-            subjectId: s.id
-          });
-        }
-      });
-
     return {
       todayKey,
       todayMinutes,
@@ -1170,12 +1081,6 @@ export function useStudies({ setState, state, triggerToast }) {
       nextExam: upcomingExams[0] || null,
       notesCount: studies.notes.length,
       flashcardsCount: studies.flashcards.length,
-      mockResultsCount: mockList.length,
-      subjectTimeRanking,
-      dailyAverage7d,
-      retentionRate,
-      mockAccuracyRate,
-      revisionQueue,
       selectedSubject
     };
   }, [studies, timer.selectedSubjectId]);
@@ -1214,9 +1119,6 @@ export function useStudies({ setState, state, triggerToast }) {
     deleteStudyNote,
     addFlashcard,
     reviewFlashcard,
-    deleteFlashcard,
-    deleteSession,
-    addMockResult,
-    deleteMockResult
+    deleteFlashcard
   };
 }
