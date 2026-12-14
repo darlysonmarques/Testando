@@ -30,12 +30,10 @@ import {
   Sparkles,
   Target,
   Trash2
-, Flame , CheckSquare , Wallet , Moon } from 'lucide-react';
+} from 'lucide-react';
 import { getTodayKey } from '../../utils/dates.js';
 import {
-  STUDY_COMMON_TEMPLATES,
   STUDY_COUNT_LIMITS,
-  STUDY_ICON_LABELS,
   STUDY_PRIORITY_META,
   STUDY_STATUS_META,
   STUDY_SUBJECT_COLORS,
@@ -44,6 +42,11 @@ import {
   STUDY_TIME_LIMITS,
   STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
+import * as StudyLimits from '../../studies/studyLimits.js';
+
+// Tolerante: se studyLimits.js não exportar estes itens, a tela continua funcionando.
+const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
+const STUDY_ICON_LABELS = 'STUDY_ICON_LABELS' in StudyLimits ? StudyLimits['STUDY_ICON_LABELS'] || {} : {};
 
 const formatClockFromMs = (ms) => {
   const safeSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
@@ -611,13 +614,21 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   ];
 
   return (
-        {/* Seletor de abas em grade 3 + 2 com pílulas */}
-      <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-3xl p-2.5 space-y-2">
-        <div className="grid grid-cols-3 gap-2">
+    <div className="space-y-4 min-w-0">
+      {/* Navegação padronizada das subabas de Estudos */}
+      <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2.5 space-y-2">
+        <div className="grid grid-cols-2 gap-2">
           {[
-            { id: 'overview', label: 'Hoje', Icon: Flame },
-            { id: 'plan', label: 'Tarefas', Icon: CheckSquare },
-            { id: 'notes', label: 'Finanças', Icon: Wallet }
+            { id: 'overview', label: 'Painel', Icon: BarChart2 },
+            { id: 'timer', label: 'Cronômetro', Icon: Timer },
+            { id: 'subjects', label: 'Matérias', Icon: BookOpen },
+            { id: 'plan', label: 'Plano', Icon: CalendarCheck },
+            { id: 'notes', label: 'Notas', Icon: FileText },
+            {
+              id: 'cards',
+              label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}`,
+              Icon: Layers
+            }
           ].map(({ id, label, Icon }) => {
             const active = section === id;
             return (
@@ -626,10 +637,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 type="button"
                 onClick={() => setSection(id)}
                 className={
-                  'min-h-[42px] py-2 px-3 rounded-full text-xs font-bold border transition inline-flex items-center justify-center gap-2 min-w-0 ' +
+                  'min-h-[44px] py-2.5 px-4 rounded-full text-xs font-extrabold border transition inline-flex items-center justify-center gap-2 ' +
                   (active
                     ? 'bg-emerald-400 border-emerald-400 text-zinc-950 shadow-sm'
-                    : 'bg-zinc-900/90 border-zinc-800/90 text-zinc-100 hover:border-zinc-700')
+                    : 'bg-zinc-950/90 border-zinc-800/90 text-zinc-200 hover:border-zinc-700')
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -639,31 +650,18 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           })}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { id: 'timer', label: 'Descanso', Icon: Moon },
-            { id: 'subjects', label: 'Estudos', Icon: BookOpen }
-          ].map(({ id, label, Icon }) => {
-            const active = section === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSection(id)}
-                className={
-                  'min-h-[42px] py-2 px-3.5 rounded-full text-xs font-bold border transition inline-flex items-center justify-center gap-2 min-w-0 ' +
-                  (active
-                    ? 'bg-emerald-400 border-emerald-400 text-zinc-950 shadow-sm'
-                    : 'bg-zinc-900/90 border-zinc-800/90 text-zinc-100 hover:border-zinc-700')
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>/span>
+        <button
+          type="button"
+          onClick={() => setSection('history')}
+          className={
+            'w-full min-h-[44px] py-2.5 px-4 rounded-full text-xs font-extrabold border transition inline-flex items-center justify-center gap-2 ' +
+            (section === 'history'
+              ? 'bg-emerald-400 border-emerald-400 text-zinc-950 shadow-sm'
+              : 'bg-zinc-950/90 border-zinc-800/90 text-zinc-200 hover:border-zinc-700')
+          }
+        >
+          <History className="w-4 h-4 shrink-0" />
+          <span>Histórico</span>
         </button>
       </div>
 
