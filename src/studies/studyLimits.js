@@ -6,7 +6,9 @@ export const STUDY_TEXT_LIMITS = {
   flashcardFront: 200,
   flashcardBack: 500,
   taskTitle: 80,
-  folderName: 24
+  folderName: 24,
+  examTitle: 60,
+  examNote: 160
 };
 
 export const STUDY_COUNT_LIMITS = {
@@ -14,7 +16,10 @@ export const STUDY_COUNT_LIMITS = {
   maxChaptersPerSubject: 40,
   maxTopicsPerChapter: 80,
   maxNotes: 300,
+  maxNoteFolders: 30,
   maxFlashcards: 1000,
+  maxExams: 60,
+  maxWeeklyBlocks: 42,
   maxRecentSessions: 120
 };
 
@@ -62,3 +67,13 @@ export const STUDY_PRIORITY_META = {
   medium: { id: 'medium', label: 'Média', rank: 2, badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
   low: { id: 'low', label: 'Baixa', rank: 1, badgeClass: 'bg-zinc-800 text-zinc-300 border-zinc-700' }
 };
+
+export const STUDY_WEEKDAYS = [
+  { id: 1, short: 'Seg', full: 'Segunda' },
+  { id: 2, short: 'Ter', full: 'Terça' },
+  { id: 3, short: 'Qua', full: 'Quarta' },
+  { id: 4, short: 'Qui', full: 'Quinta' },
+  { id: 5, short: 'Sex', full: 'Sexta' },
+  { id: 6, short: 'Sáb', full: 'Sábado' },
+  { id: 0, short: 'Dom', full: 'Domingo' }
+];

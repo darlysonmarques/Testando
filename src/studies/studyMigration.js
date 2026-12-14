@@ -26,13 +26,18 @@ export const DEFAULT_STUDIES_TIMER = {
 };
 
 export const DEFAULT_STUDIES_STATE = {
-  version: 1,
+  version: 2,
   dailyGoalMinutes: 60,
   streakCount: 0,
   lastQualifiedDateKey: '',
   subjects: [],
   sessions: [],
   dailyRollups: {}, // { [dateKey]: { minutes: number, sessionCount: number } }
+  exams: [],        // { id, title, subjectId, dateKey, time, note, completed }
+  weeklyBlocks: [], // { id, dayOfWeek, subjectId, startTime, durationMinutes, label }
+  noteFolders: ['Geral'],
+  notes: [],        // { id, folder, subjectId, title, body, updatedAt, createdAt }
+  flashcards: [],   // { id, subjectId, front, back, intervalDays, easeFactor, repetitions, lapses, dueDateKey, lastReviewedAt, createdAt }
   timer: { ...DEFAULT_STUDIES_TIMER }
 };
 
@@ -40,6 +45,12 @@ const clampNum = (val, min, max, fallback) => {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.round(n)));
+};
+
+const clampFloat = (val, min, max, fallback) => {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Number(n.toFixed(2))));
 };
 
 const cleanStr = (val, maxLen, fallback = '') => {
@@ -117,6 +128,87 @@ export function normalizeSessionItem(raw, idx = 0) {
   };
 }
 
+export function normalizeExamItem(raw, idx = 0) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const title = cleanStr(obj.title || '', STUDY_TEXT_LIMITS.examTitle);
+  if (!title) return null;
+  const dateKey = typeof obj.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dateKey)
+    ? obj.dateKey
+    : getTodayKey();
+  const time = typeof obj.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.time.trim())
+    ? obj.time.trim()
+    : '';
+  return {
+    id: cleanStr(obj.id || `exm_${idx}_${Date.now().toString(36)}`, 48) || `exm_${idx}`,
+    title,
+    subjectId: cleanStr(obj.subjectId || '', 40),
+    dateKey,
+    time,
+    note: cleanStr(obj.note || '', STUDY_TEXT_LIMITS.examNote),
+    completed: Boolean(obj.completed),
+    createdAt: Number.isFinite(Number(obj.createdAt)) ? Number(obj.createdAt) : Date.now()
+  };
+}
+
+export function normalizeWeeklyBlockItem(raw, idx = 0) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const dow = Number(obj.dayOfWeek);
+  const dayOfWeek = Number.isInteger(dow) && dow >= 0 && dow <= 6 ? dow : 1;
+  const startTime = typeof obj.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.startTime.trim())
+    ? obj.startTime.trim()
+    : '19:00';
+  return {
+    id: cleanStr(obj.id || `blk_${idx}_${Date.now().toString(36)}`, 48) || `blk_${idx}`,
+    dayOfWeek,
+    subjectId: cleanStr(obj.subjectId || '', 40),
+    startTime,
+    durationMinutes: clampNum(obj.durationMinutes, 10, 360, 60),
+    label: cleanStr(obj.label || '', STUDY_TEXT_LIMITS.chapterOrTopic)
+  };
+}
+
+export function normalizeStudyNoteItem(raw, idx = 0) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const title = cleanStr(obj.title || '', STUDY_TEXT_LIMITS.noteTitle);
+  const body = typeof obj.body === 'string' ? obj.body.slice(0, STUDY_TEXT_LIMITS.noteBody) : '';
+  if (!title && !body.trim()) return null;
+  const folder = cleanStr(obj.folder || 'Geral', STUDY_TEXT_LIMITS.folderName) || 'Geral';
+  const now = Date.now();
+  return {
+    id: cleanStr(obj.id || `snote_${idx}_${now.toString(36)}`, 48) || `snote_${idx}`,
+    folder,
+    subjectId: cleanStr(obj.subjectId || '', 40),
+    title: title || 'Nota sem título',
+    body,
+    createdAt: Number.isFinite(Number(obj.createdAt)) ? Number(obj.createdAt) : now,
+    updatedAt: Number.isFinite(Number(obj.updatedAt)) ? Number(obj.updatedAt) : now
+  };
+}
+
+export function normalizeFlashcardItem(raw, idx = 0) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const front = cleanStr(obj.front || '', STUDY_TEXT_LIMITS.flashcardFront);
+  const back = cleanStr(obj.back || '', STUDY_TEXT_LIMITS.flashcardBack);
+  if (!front || !back) return null;
+  const todayKey = getTodayKey();
+  const dueDateKey = typeof obj.dueDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dueDateKey)
+    ? obj.dueDateKey
+    : todayKey;
+  return {
+    id: cleanStr(obj.id || `fc_${idx}_${Date.now().toString(36)}`, 48) || `fc_${idx}`,
+    subjectId: cleanStr(obj.subjectId || '', 40),
+    front,
+    back,
+    intervalDays: clampNum(obj.intervalDays, 0, 3650, 0),
+    easeFactor: clampFloat(obj.easeFactor, 1.3, 3.5, 2.5),
+    repetitions: clampNum(obj.repetitions, 0, 500, 0),
+    lapses: clampNum(obj.lapses, 0, 500, 0),
+    dueDateKey,
+    lastReviewedAt: Number.isFinite(Number(obj.lastReviewedAt)) ? Number(obj.lastReviewedAt) : null,
+    createdAt: Number.isFinite(Number(obj.createdAt)) ? Number(obj.createdAt) : Date.now()
+  };
+}
+
 export function normalizeStudiesState(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const subjects = (Array.isArray(src.subjects) ? src.subjects : [])
@@ -141,6 +233,39 @@ export function normalizeStudiesState(raw) {
       }
     });
   }
+
+  const exams = (Array.isArray(src.exams) ? src.exams : [])
+    .map((ex, idx) => normalizeExamItem(ex, idx))
+    .filter(Boolean)
+    .slice(0, STUDY_COUNT_LIMITS.maxExams);
+
+  const weeklyBlocks = (Array.isArray(src.weeklyBlocks) ? src.weeklyBlocks : [])
+    .map((blk, idx) => normalizeWeeklyBlockItem(blk, idx))
+    .filter(Boolean)
+    .slice(0, STUDY_COUNT_LIMITS.maxWeeklyBlocks);
+
+  const notes = (Array.isArray(src.notes) ? src.notes : [])
+    .map((nt, idx) => normalizeStudyNoteItem(nt, idx))
+    .filter(Boolean)
+    .slice(0, STUDY_COUNT_LIMITS.maxNotes);
+
+  const folderSet = new Set(['Geral']);
+  (Array.isArray(src.noteFolders) ? src.noteFolders : []).forEach((fn) => {
+    const clean = cleanStr(fn, STUDY_TEXT_LIMITS.folderName);
+    if (clean && folderSet.size < STUDY_COUNT_LIMITS.maxNoteFolders) {
+      folderSet.add(clean);
+    }
+  });
+  notes.forEach((nt) => {
+    if (nt.folder && folderSet.size < STUDY_COUNT_LIMITS.maxNoteFolders) {
+      folderSet.add(nt.folder);
+    }
+  });
+
+  const flashcards = (Array.isArray(src.flashcards) ? src.flashcards : [])
+    .map((fc, idx) => normalizeFlashcardItem(fc, idx))
+    .filter(Boolean)
+    .slice(0, STUDY_COUNT_LIMITS.maxFlashcards);
 
   const rawTimer = src.timer && typeof src.timer === 'object' ? src.timer : {};
   const mode = rawTimer.mode === 'free' ? 'free' : 'pomodoro';
@@ -174,7 +299,7 @@ export function normalizeStudiesState(raw) {
   };
 
   return {
-    version: 1,
+    version: 2,
     dailyGoalMinutes: clampNum(src.dailyGoalMinutes, STUDY_TIME_LIMITS.dailyGoalMinMinutes, STUDY_TIME_LIMITS.dailyGoalMaxMinutes, 60),
     streakCount: clampNum(src.streakCount, 0, 3650, 0),
     lastQualifiedDateKey:
@@ -184,6 +309,11 @@ export function normalizeStudiesState(raw) {
     subjects,
     sessions,
     dailyRollups: rollups,
+    exams,
+    weeklyBlocks,
+    noteFolders: Array.from(folderSet),
+    notes,
+    flashcards,
     timer
   };
 }
