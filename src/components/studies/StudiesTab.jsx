@@ -1,8 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BarChart2,
   Bold,
   BookOpen,
+  CalendarCheck,
+  GripVertical,
+  Timer,
   Calendar,
   Check,
   CheckCircle2,
@@ -201,6 +205,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [materiasSectionOpen, setMateriasSectionOpen] = useState(true);
   const [historySortMode, setHistorySortMode] = useState('custom');
   const [customHistoryOrder, setCustomHistoryOrder] = useState([]);
+  const [draggedHistoryKey, setDraggedHistoryKey] = useState('');
+  const [dragOverHistoryKey, setDragOverHistoryKey] = useState('');
+  const touchDragKeyRef = useRef('');
 
   // Cronômetro & Sessão Manual
   const [manualMinutes, setManualMinutes] = useState('30');
@@ -502,74 +509,335 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
   return (
     <div className="space-y-4 min-w-0">
-      {/* Pílulas padronizadas e simétricas de navegação da aba Estudos */}
-      <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-3xl border border-zinc-800/80">
-          {mainTabs.map((tab) => {
-            const active = section === tab.id;
+      {/* Navegação padronizada das subabas de Estudos */}
+      <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2.5 space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { id: 'overview', label: 'Painel', Icon: BarChart2 },
+            { id: 'timer', label: 'Cronômetro', Icon: Timer },
+            { id: 'subjects', label: 'Matérias', Icon: BookOpen },
+            { id: 'plan', label: 'Plano', Icon: CalendarCheck },
+            { id: 'notes', label: 'Notas', Icon: FileText },
+            {
+              id: 'cards',
+              label: `Cards${dashboardMetrics.dueFlashcardsCount > 0 ? ` (${dashboardMetrics.dueFlashcardsCount})` : ''}`,
+              Icon: Layers
+            }
+          ].map(({ id, label, Icon }) => {
+            const active = section === id;
             return (
               <button
-                key={tab.id}
+                key={id}
                 type="button"
-                onClick={() => setSection(tab.id)}
+                onClick={() => setSection(id)}
                 className={
-                  'min-h-[38px] py-2 px-3 rounded-full text-xs font-bold transition truncate inline-flex items-center justify-center gap-1.5 ' +
-                  (active ? 'bg-emerald-400 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200')
+                  'min-h-[44px] py-2.5 px-4 rounded-full text-xs font-extrabold border transition inline-flex items-center justify-center gap-2 ' +
+                  (active
+                    ? 'bg-emerald-400 border-emerald-400 text-zinc-950 shadow-sm'
+                    : 'bg-zinc-950/90 border-zinc-800/90 text-zinc-200 hover:border-zinc-700')
                 }
               >
-                {tab.id === 'history' && <History className="w-3.5 h-3.5 shrink-0" />}
-                <span className="truncate">{tab.label}</span>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setSection('history')}
+          className={
+            'w-full min-h-[44px] py-2.5 px-4 rounded-full text-xs font-extrabold border transition inline-flex items-center justify-center gap-2 ' +
+            (section === 'history'
+              ? 'bg-emerald-400 border-emerald-400 text-zinc-950 shadow-sm'
+              : 'bg-zinc-950/90 border-zinc-800/90 text-zinc-200 hover:border-zinc-700')
+          }
+        >
+          <History className="w-4 h-4 shrink-0" />
+          <span>Histórico</span>
+        </button>
       </div>
 
       {/* ETAPA 4 + ETAPA 9: PAINEL PRINCIPAL & METAS SEMANAIS */}
       {section === 'overview' && (
         <div className="space-y-3.5 min-w-0">
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3 min-w-0">
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
-                  Hábito &amp; Meta Diária
-                </span>
-                <h3 className="text-base font-extrabold text-zinc-100 tabular-nums leading-snug">
-                  {dashboardMetrics.todayMinutes} / {dashboardMetrics.goalMinutes} min hoje
-                </h3>
-                <p className="text-[11px] text-zinc-400 leading-snug break-words">
-                  {dashboardMetrics.habitCompletedToday
-                    ? 'Meta diária batida hoje.'
-                    : `Faltam ${Math.max(0, dashboardMetrics.goalMinutes - dashboardMetrics.todayMinutes)} min para bater a meta.`}
-                </p>
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="text-xs font-extrabold text-zinc-100 truncate">Matérias</span>
               </div>
-              <div className="px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold tabular-nums inline-flex items-center gap-1 shrink-0">
-                <Flame className="w-3.5 h-3.5" />
-                <span>{dashboardMetrics.streakCount}d</span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setMateriasSectionOpen((prev) => !prev)}
+                className="min-h-[32px] px-3.5 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-bold text-zinc-200 transition inline-flex items-center gap-1.5 shrink-0"
+              >
+                <span>{materiasSectionOpen ? 'Ocultar' : 'Abrir'}</span>
+                <ChevronDown
+                  className={
+                    'w-3.5 h-3.5 text-zinc-400 transition-transform ' +
+                    (materiasSectionOpen ? 'rotate-180' : '')
+                  }
+                />
+              </button>
             </div>
 
-            <div className="w-full h-2.5 rounded-full bg-zinc-950 border border-zinc-800 overflow-hidden">
-              <div
-                className="h-full bg-emerald-400 transition-all duration-300"
-                style={{ width: `${dashboardMetrics.goalPercent}%` }}
-              />
-            </div>
+            {materiasSectionOpen && (
+              <div className="space-y-3 pt-0.5">
+                <div className="bg-zinc-950/85 border border-zinc-800/80 rounded-2xl p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      Histórico de matérias
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setHistorySortMode('custom')}
+                        className={
+                          'px-2.5 py-1 rounded-full text-[10px] font-bold border transition ' +
+                          (historySortMode === 'custom'
+                            ? 'bg-zinc-800 border-zinc-600 text-zinc-100'
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                        }
+                      >
+                        Ordem livre
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHistorySortMode('alpha')}
+                        className={
+                          'px-2.5 py-1 rounded-full text-[10px] font-bold border transition ' +
+                          (historySortMode === 'alpha'
+                            ? 'bg-zinc-800 border-zinc-600 text-zinc-100'
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                        }
+                      >
+                        A–Z
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHistorySortMode('created_first')}
+                        className={
+                          'px-2.5 py-1 rounded-full text-[10px] font-bold border transition ' +
+                          (historySortMode === 'created_first'
+                            ? 'bg-zinc-800 border-zinc-600 text-zinc-100'
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                        }
+                      >
+                        Criadas
+                      </button>
+                    </div>
+                  </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <label className="inline-flex items-center gap-2 text-[11px] text-zinc-400">
-                <Target className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Meta (min/dia):</span>
-              </label>
-              <input
-                type="number"
-                min={STUDY_TIME_LIMITS.dailyGoalMinMinutes}
-                max={STUDY_TIME_LIMITS.dailyGoalMaxMinutes}
-                value={studies.dailyGoalMinutes}
-                onChange={(e) => updateTimerConfig({ dailyGoalMinutes: e.target.value })}
-                className="w-24 bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-1.5 text-xs font-bold text-zinc-100 tabular-nums text-right focus:outline-none focus:border-emerald-500/60"
-              />
-            </div>
+                  {(() => {
+                    const createdList = (studies.subjects || []).map((s, idx) => ({
+                      key: `created-${s.id}`,
+                      name: s.name,
+                      color: s.color,
+                      isPreset: false,
+                      orderIdx: idx,
+                    }));
+                    const existingNames = new Set(createdList.map((c) => c.name.trim().toLowerCase()));
+                    const presetList = STUDY_COMMON_TEMPLATES
+                      .filter((t) => !existingNames.has(t.name.trim().toLowerCase()))
+                      .map((t, idx) => ({
+                        key: `preset-${t.id || t.name}`,
+                        name: t.name,
+                        color: t.color,
+                        isPreset: true,
+                        orderIdx: createdList.length + idx,
+                      }));
+                    const combined = [...createdList, ...presetList];
+
+                    const rankMap = new Map(customHistoryOrder.map((k, i) => [k, i]));
+                    const ordered = [...combined].sort((a, b) => {
+                      if (historySortMode === 'alpha') {
+                        return a.name.localeCompare(b.name, 'pt-BR');
+                      }
+                      if (historySortMode === 'created_first') {
+                        if (a.isPreset !== b.isPreset) return a.isPreset ? 1 : -1;
+                        return a.orderIdx - b.orderIdx;
+                      }
+                      const ra = rankMap.has(a.key) ? rankMap.get(a.key) : 1000 + a.orderIdx;
+                      const rb = rankMap.has(b.key) ? rankMap.get(b.key) : 1000 + b.orderIdx;
+                      return ra - rb;
+                    });
+
+                    const reorderKeys = (sourceKey, targetKey) => {
+                      if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+                      const keys = ordered.map((x) => x.key);
+                      const fromIdx = keys.indexOf(sourceKey);
+                      const toIdx = keys.indexOf(targetKey);
+                      if (fromIdx === -1 || toIdx === -1) return;
+                      const next = [...keys];
+                      const [moved] = next.splice(fromIdx, 1);
+                      next.splice(toIdx, 0, moved);
+                      setCustomHistoryOrder(next);
+                      setHistorySortMode('custom');
+                    };
+
+                    const handleTouchMoveHistory = (e) => {
+                      const activeKey = touchDragKeyRef.current;
+                      if (!activeKey) return;
+                      const touch = e.touches && e.touches[0];
+                      if (!touch) return;
+                      const el = document.elementFromPoint(touch.clientX, touch.clientY);
+                      const rowEl = el && el.closest ? el.closest('[data-history-key]') : null;
+                      const hoverKey = rowEl ? rowEl.getAttribute('data-history-key') : '';
+                      if (hoverKey && hoverKey !== activeKey) {
+                        setDragOverHistoryKey(hoverKey);
+                        reorderKeys(activeKey, hoverKey);
+                      }
+                    };
+
+                    const handleTouchEndHistory = () => {
+                      touchDragKeyRef.current = '';
+                      setDraggedHistoryKey('');
+                      setDragOverHistoryKey('');
+                    };
+
+                    return (
+                      <div
+                        className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"
+                        onTouchMove={handleTouchMoveHistory}
+                        onTouchEnd={handleTouchEndHistory}
+                        onTouchCancel={handleTouchEndHistory}
+                      >
+                        {ordered.map((item) => {
+                          const isDragging = draggedHistoryKey === item.key;
+                          const isDragOver = dragOverHistoryKey === item.key && !isDragging;
+                          return (
+                            <div
+                              key={item.key}
+                              data-history-key={item.key}
+                              draggable
+                              onDragStart={() => {
+                                setDraggedHistoryKey(item.key);
+                                setDragOverHistoryKey(item.key);
+                              }}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                if (draggedHistoryKey && draggedHistoryKey !== item.key) {
+                                  setDragOverHistoryKey(item.key);
+                                  reorderKeys(draggedHistoryKey, item.key);
+                                }
+                              }}
+                              onDragEnd={() => {
+                                setDraggedHistoryKey('');
+                                setDragOverHistoryKey('');
+                              }}
+                              className={
+                                'flex items-center justify-between gap-2 bg-zinc-900/90 border rounded-xl px-2.5 py-2 text-xs transition ' +
+                                (isDragging
+                                  ? 'border-zinc-500 opacity-80'
+                                  : isDragOver
+                                    ? 'border-zinc-500 bg-zinc-800/80'
+                                    : 'border-zinc-800/80')
+                              }
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: item.color }}
+                                />
+                                <span className="font-bold text-zinc-200 truncate">{item.name}</span>
+                              </div>
+
+                              <button
+                                type="button"
+                                aria-label={`Mover ${item.name}`}
+                                title="Segure e arraste para reordenar"
+                                onTouchStart={(e) => {
+                                  e.stopPropagation();
+                                  touchDragKeyRef.current = item.key;
+                                  setDraggedHistoryKey(item.key);
+                                  setDragOverHistoryKey(item.key);
+                                }}
+                                className="w-7 h-7 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 inline-flex items-center justify-center cursor-grab active:cursor-grabbing touch-none shrink-0"
+                              >
+                                <GripVertical className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <form
+                  onSubmit={handleCreateSubject}
+                  className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3.5 space-y-3 min-w-0"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-zinc-100">Nova matéria personalizada</span>
+                    <span className="text-[10px] text-zinc-400 tabular-nums">
+                      {studies.subjects.length}/{STUDY_COUNT_LIMITS.maxSubjects}
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    maxLength={STUDY_TEXT_LIMITS.subjectName}
+                    value={newSubjName}
+                    onChange={(e) => setNewSubjName(e.target.value.slice(0, STUDY_TEXT_LIMITS.subjectName))}
+                    placeholder="Ex: Redes de Computadores, Cálculo..."
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none"
+                  />
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {STUDY_SUBJECT_COLORS.map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => setNewSubjColor(col)}
+                        aria-label={`Cor ${col}`}
+                        className={
+                          'w-6 h-6 rounded-full border transition ' +
+                          (newSubjColor === col ? 'border-white scale-110' : 'border-zinc-700 opacity-75')
+                        }
+                        style={{ backgroundColor: col }}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <StudySelect
+                      ariaLabel="Ícone da matéria"
+                      value={newSubjIcon}
+                      onChange={(e) => setNewSubjIcon(e.target.value)}
+                    >
+                      {STUDY_SUBJECT_ICONS.map((ic) => (
+                        <option key={ic} value={ic}>
+                          Ícone: {STUDY_ICON_LABELS[ic] || ic}
+                        </option>
+                      ))}
+                    </StudySelect>
+
+                    <StudySelect
+                      ariaLabel="Prioridade da matéria"
+                      value={newSubjPriority}
+                      onChange={(e) => setNewSubjPriority(e.target.value)}
+                    >
+                      {Object.values(STUDY_PRIORITY_META).map((pr) => (
+                        <option key={pr.id} value={pr.id}>
+                          Prioridade: {pr.label}
+                        </option>
+                      ))}
+                    </StudySelect>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full min-h-[40px] py-2.5 px-4 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Adicionar matéria</span>
+                  </button>
+                </form>
+              </div>
+            )}
           </section>
 
           {/* Etapa 9: Meta Semanal & Insight de Foco */}
