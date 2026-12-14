@@ -1,5 +1,6 @@
 import { computeCalculatedPhaseTargets } from '../utils/nutrition.js';
 import { getTodayKey } from '../utils/dates.js';
+import { DEFAULT_STUDIES_STATE } from '../studies/studyMigration.js';
 import { DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS } from './constants.js';
 
 export const DEFAULT_ALARMS = [
@@ -168,5 +169,6 @@ export const DEFAULT_STATE = {
     weight: 68.0,
     avatarUrl: '',
     avatarGradient: 'from-emerald-500 to-teal-700'
-  }
+  },
+  studies: DEFAULT_STUDIES_STATE
 };
