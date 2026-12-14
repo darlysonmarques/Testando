@@ -78,6 +78,22 @@ export const STUDY_ICON_LABELS = {
   pen: 'Redação'
 };
 
+// Matérias comuns sugeridas (usadas no histórico e nos atalhos de criação).
+export const STUDY_COMMON_TEMPLATES = [
+  { id: 'tpl-ingles', name: 'Inglês', color: '#A78BFA', icon: 'languages', priority: 'medium' },
+  { id: 'tpl-fisica', name: 'Física', color: '#2DD4BF', icon: 'atom', priority: 'medium' },
+  { id: 'tpl-portugues', name: 'Português', color: '#F59E0B', icon: 'pen', priority: 'medium' },
+  { id: 'tpl-matematica', name: 'Matemática', color: '#38BDF8', icon: 'calculator', priority: 'high' },
+  { id: 'tpl-quimica', name: 'Química', color: '#10B981', icon: 'flask', priority: 'medium' },
+  { id: 'tpl-biologia', name: 'Biologia', color: '#FB923C', icon: 'dna', priority: 'medium' },
+  { id: 'tpl-historia', name: 'História', color: '#F43F5E', icon: 'landmark', priority: 'medium' },
+  { id: 'tpl-geografia', name: 'Geografia', color: '#2DD4BF', icon: 'globe', priority: 'low' },
+  { id: 'tpl-redacao', name: 'Redação', color: '#F59E0B', icon: 'pen', priority: 'high' },
+  { id: 'tpl-programacao', name: 'Programação', color: '#10B981', icon: 'code', priority: 'medium' },
+  { id: 'tpl-redes', name: 'Redes', color: '#38BDF8', icon: 'network', priority: 'medium' },
+  { id: 'tpl-hardware', name: 'Hardware', color: '#A78BFA', icon: 'cpu', priority: 'low' }
+];
+
 export const STUDY_STATUS_META = {
   active: { id: 'active', label: 'Ativa', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
   paused: { id: 'paused', label: 'Pausada', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
