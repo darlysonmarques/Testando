@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BarChart2,
@@ -45,30 +45,6 @@ import {
   STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
 
-const SUBJECT_ICON_OPTIONS = [
-  { id: 'book', label: 'Livro' },
-  { id: 'code', label: 'Código' },
-  { id: 'redes', label: 'Redes' },
-  { id: 'flask', label: 'Ciências' },
-  { id: 'globe', label: 'Geografia' },
-  { id: 'layers', label: 'Revisão' },
-  { id: 'pen', label: 'Redação' },
-  { id: 'calculator', label: 'Matemática' },
-  { id: 'languages', label: 'Idiomas' },
-  { id: 'landmark', label: 'História' },
-  { id: 'atom', label: 'Física' },
-  { id: 'microscope', label: 'Biologia' },
-  { id: 'network', label: 'Infraestrutura' },
-  { id: 'terminal', label: 'Algoritmos' }
-];
-
-const getSubjectIconLabel = (ic) => {
-  const found = SUBJECT_ICON_OPTIONS.find((item) => item.id === ic);
-  if (found) return found.label;
-  if (ic === 'cpu') return 'Redes';
-  return STUDY_ICON_LABELS[ic] || ic;
-};
-
 const formatClockFromMs = (ms) => {
   const safeSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
   const hrs = Math.floor(safeSec / 3600);
@@ -80,24 +56,48 @@ const formatClockFromMs = (ms) => {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
-function StudySelect({ value, onChange, children, ariaLabel, compact = false }) {
+function StudySelect({ value, onChange, children, ariaLabel, label, compact = false }) {
   return (
-    <div className="relative w-full min-w-0">
-      <select
-        aria-label={ariaLabel}
-        value={value}
-        onChange={onChange}
-        className={
-          'w-full min-w-0 appearance-none bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl pl-3.5 pr-10 text-xs font-semibold text-zinc-100 truncate focus:outline-none ' +
-          (compact ? 'py-2' : 'py-2.5')
-        }
-      >
-        {children}
-      </select>
-      <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 shrink-0" />
+    <div className="min-w-0 w-full">
+      {label ? (
+        <span className="block mb-1 pl-1 text-[10px] font-bold uppercase tracking-wide text-zinc-400">
+          {label}
+        </span>
+      ) : null}
+      <div className="relative w-full min-w-0">
+        <select
+          aria-label={ariaLabel}
+          value={value}
+          onChange={onChange}
+          className={
+            'w-full min-w-0 appearance-none bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl pl-3.5 pr-10 text-xs font-semibold text-zinc-100 truncate focus:outline-none ' +
+            (compact ? 'py-2' : 'py-2.5')
+          }
+        >
+          {children}
+        </select>
+        <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 shrink-0" />
+      </div>
     </div>
   );
 }
+
+// Rótulos de ícone mais enxutos (um nome só, sem "A / B").
+const ICON_LABEL_OVERRIDES = {
+  'Hardware / Redes': 'Redes',
+  'Ciências / Lab': 'Ciências',
+  'Geografia / Idiomas': 'Geografia',
+  'Blocos / Revisão': 'Revisão',
+  'Redação / Resumo': 'Redação'
+};
+const getIconLabel = (ic) => {
+  const raw = String((STUDY_ICON_LABELS && STUDY_ICON_LABELS[ic]) || ic || '');
+  return ICON_LABEL_OVERRIDES[raw] || raw.split('/')[0].trim();
+};
+
+// Arrastar matérias: precisa segurar o botão por este tempo antes de começar.
+const HISTORY_LONG_PRESS_MS = 350;
+const HISTORY_MOVE_TOLERANCE_PX = 8;
 
 const renderInlineFormatting = (text) => {
   const str = String(text || '');
@@ -231,7 +231,86 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [customHistoryOrder, setCustomHistoryOrder] = useState([]);
   const [draggedHistoryKey, setDraggedHistoryKey] = useState('');
   const [dragOverHistoryKey, setDragOverHistoryKey] = useState('');
-  const touchDragKeyRef = useRef('');
+  const historyListRef = useRef(null);
+  const historyReorderRef = useRef(() => {});
+  const historyPressRef = useRef({ key: '', timer: null, active: false, x: 0, y: 0, pointerId: null });
+
+  // Durante o arrasto ativo, bloqueia a rolagem da página (listener não-passivo).
+  useEffect(() => {
+    const blockScrollWhileDragging = (e) => {
+      if (historyPressRef.current.active && e.cancelable) e.preventDefault();
+    };
+    document.addEventListener('touchmove', blockScrollWhileDragging, { passive: false });
+    return () => document.removeEventListener('touchmove', blockScrollWhileDragging);
+  }, []);
+
+  const startHistoryPress = (e, key) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const press = historyPressRef.current;
+    if (press.timer) clearTimeout(press.timer);
+    press.key = key;
+    press.active = false;
+    press.x = e.clientX;
+    press.y = e.clientY;
+    press.pointerId = e.pointerId;
+
+    const finish = () => {
+      if (press.timer) clearTimeout(press.timer);
+      press.timer = null;
+      press.key = '';
+      press.active = false;
+      press.pointerId = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      setDraggedHistoryKey('');
+      setDragOverHistoryKey('');
+    };
+
+    const onMove = (ev) => {
+      if (ev.pointerId !== press.pointerId) return;
+      if (!press.active) {
+        // Moveu antes de completar o "segurar": cancela (deixa rolar normalmente).
+        const dx = Math.abs(ev.clientX - press.x);
+        const dy = Math.abs(ev.clientY - press.y);
+        if (dx > HISTORY_MOVE_TOLERANCE_PX || dy > HISTORY_MOVE_TOLERANCE_PX) finish();
+        return;
+      }
+      if (ev.cancelable) ev.preventDefault();
+
+      // Rolagem automática perto das bordas da lista.
+      const listEl = historyListRef.current;
+      if (listEl) {
+        const rect = listEl.getBoundingClientRect();
+        if (ev.clientY < rect.top + 24) listEl.scrollTop -= 10;
+        else if (ev.clientY > rect.bottom - 24) listEl.scrollTop += 10;
+      }
+
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const rowEl = el && el.closest ? el.closest('[data-history-key]') : null;
+      const hoverKey = rowEl ? rowEl.getAttribute('data-history-key') : '';
+      if (hoverKey && hoverKey !== press.key) {
+        setDragOverHistoryKey(hoverKey);
+        historyReorderRef.current(press.key, hoverKey);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+
+    press.timer = setTimeout(() => {
+      press.timer = null;
+      press.active = true;
+      setDraggedHistoryKey(key);
+      setDragOverHistoryKey(key);
+      try {
+        if (navigator.vibrate) navigator.vibrate(15);
+      } catch {
+        /* ignore */
+      }
+    }, HISTORY_LONG_PRESS_MS);
+  };
 
   // Cronômetro & Sessão Manual
   const [manualMinutes, setManualMinutes] = useState('30');
@@ -701,33 +780,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       setHistorySortMode('custom');
                     };
 
-                    const handleTouchMoveHistory = (e) => {
-                      const activeKey = touchDragKeyRef.current;
-                      if (!activeKey) return;
-                      const touch = e.touches && e.touches[0];
-                      if (!touch) return;
-                      const el = document.elementFromPoint(touch.clientX, touch.clientY);
-                      const rowEl = el && el.closest ? el.closest('[data-history-key]') : null;
-                      const hoverKey = rowEl ? rowEl.getAttribute('data-history-key') : '';
-                      if (hoverKey && hoverKey !== activeKey) {
-                        setDragOverHistoryKey(hoverKey);
-                        reorderKeys(activeKey, hoverKey);
-                      }
-                    };
-
-                    const handleTouchEndHistory = () => {
-                      touchDragKeyRef.current = '';
-                      setDraggedHistoryKey('');
-                      setDragOverHistoryKey('');
-                    };
+                    historyReorderRef.current = reorderKeys;
 
                     return (
-                      <div
-                        className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"
-                        onTouchMove={handleTouchMoveHistory}
-                        onTouchEnd={handleTouchEndHistory}
-                        onTouchCancel={handleTouchEndHistory}
-                      >
+                      <div ref={historyListRef} className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                         {ordered.map((item) => {
                           const isDragging = draggedHistoryKey === item.key;
                           const isDragOver = dragOverHistoryKey === item.key && !isDragging;
@@ -738,7 +794,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                               className={
                                 'flex items-center justify-between gap-2 bg-zinc-900/90 border rounded-xl px-2.5 py-2 text-xs transition ' +
                                 (isDragging
-                                  ? 'border-zinc-500 opacity-80'
+                                  ? 'border-emerald-400/70 bg-zinc-800 scale-[1.02] shadow-lg shadow-black/40 relative z-10'
                                   : isDragOver
                                     ? 'border-zinc-500 bg-zinc-800/80'
                                     : 'border-zinc-800/80')
@@ -756,13 +812,18 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                 type="button"
                                 aria-label={`Mover ${item.name}`}
                                 title="Segure e arraste para reordenar"
-                                onTouchStart={(e) => {
+                                onPointerDown={(e) => {
                                   e.stopPropagation();
-                                  touchDragKeyRef.current = item.key;
-                                  setDraggedHistoryKey(item.key);
-                                  setDragOverHistoryKey(item.key);
+                                  startHistoryPress(e, item.key);
                                 }}
-                                className="w-7 h-7 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 inline-flex items-center justify-center cursor-grab active:cursor-grabbing touch-none shrink-0"
+                                onContextMenu={(e) => e.preventDefault()}
+                                style={{
+                                  touchAction: 'pan-y',
+                                  WebkitUserSelect: 'none',
+                                  userSelect: 'none',
+                                  WebkitTouchCallout: 'none'
+                                }}
+                                className="w-7 h-7 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200 inline-flex items-center justify-center cursor-grab active:cursor-grabbing select-none shrink-0"
                               >
                                 <GripVertical className="w-3.5 h-3.5" />
                               </button>
@@ -810,36 +871,32 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1 min-w-0">
-                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Ícone</span>
-                      <StudySelect
-                        ariaLabel="Ícone da matéria"
-                        value={newSubjIcon}
-                        onChange={(e) => setNewSubjIcon(e.target.value)}
-                      >
-                        {SUBJECT_ICON_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </StudySelect>
-                    </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <StudySelect
+                      label="Ícone"
+                      ariaLabel="Ícone da matéria"
+                      value={newSubjIcon}
+                      onChange={(e) => setNewSubjIcon(e.target.value)}
+                    >
+                      {STUDY_SUBJECT_ICONS.map((ic) => (
+                        <option key={ic} value={ic}>
+                          {getIconLabel(ic)}
+                        </option>
+                      ))}
+                    </StudySelect>
 
-                    <div className="space-y-1 min-w-0">
-                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Prioridade</span>
-                      <StudySelect
-                        ariaLabel="Prioridade da matéria"
-                        value={newSubjPriority}
-                        onChange={(e) => setNewSubjPriority(e.target.value)}
-                      >
-                        {Object.values(STUDY_PRIORITY_META).map((pr) => (
-                          <option key={pr.id} value={pr.id}>
-                            {pr.label}
-                          </option>
-                        ))}
-                      </StudySelect>
-                    </div>
+                    <StudySelect
+                      label="Prioridade"
+                      ariaLabel="Prioridade da matéria"
+                      value={newSubjPriority}
+                      onChange={(e) => setNewSubjPriority(e.target.value)}
+                    >
+                      {Object.values(STUDY_PRIORITY_META).map((pr) => (
+                        <option key={pr.id} value={pr.id}>
+                          {pr.label}
+                        </option>
+                      ))}
+                    </StudySelect>
                   </div>
 
                   <button
@@ -1414,36 +1471,32 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1 min-w-0">
-                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Ícone</span>
-                      <StudySelect
-                        ariaLabel="Ícone da matéria"
-                        value={newSubjIcon}
-                        onChange={(e) => setNewSubjIcon(e.target.value)}
-                      >
-                        {SUBJECT_ICON_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </StudySelect>
-                    </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <StudySelect
+                      label="Ícone"
+                      ariaLabel="Ícone da matéria"
+                      value={newSubjIcon}
+                      onChange={(e) => setNewSubjIcon(e.target.value)}
+                    >
+                      {STUDY_SUBJECT_ICONS.map((ic) => (
+                        <option key={ic} value={ic}>
+                          {getIconLabel(ic)}
+                        </option>
+                      ))}
+                    </StudySelect>
 
-                    <div className="space-y-1 min-w-0">
-                      <span className="block text-[11px] font-bold text-zinc-400 px-1">Prioridade</span>
-                      <StudySelect
-                        ariaLabel="Prioridade da matéria"
-                        value={newSubjPriority}
-                        onChange={(e) => setNewSubjPriority(e.target.value)}
-                      >
-                        {Object.values(STUDY_PRIORITY_META).map((pr) => (
-                          <option key={pr.id} value={pr.id}>
-                            {pr.label}
-                          </option>
-                        ))}
-                      </StudySelect>
-                    </div>
+                    <StudySelect
+                      label="Prioridade"
+                      ariaLabel="Prioridade da matéria"
+                      value={newSubjPriority}
+                      onChange={(e) => setNewSubjPriority(e.target.value)}
+                    >
+                      {Object.values(STUDY_PRIORITY_META).map((pr) => (
+                        <option key={pr.id} value={pr.id}>
+                          {pr.label}
+                        </option>
+                      ))}
+                    </StudySelect>
                   </div>
 
                   <button
@@ -1812,9 +1865,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={taskPriorityDraft}
                     onChange={(e) => setTaskPriorityDraft(e.target.value)}
                   >
-                    <option value="high">Alta</option>
-                    <option value="medium">Média</option>
-                    <option value="low">Baixa</option>
+                    <option value="high">Prioridade: Alta</option>
+                    <option value="medium">Prioridade: Média</option>
+                    <option value="low">Prioridade: Baixa</option>
                   </StudySelect>
                 </div>
                 <button
