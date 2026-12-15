@@ -9,6 +9,73 @@ import { estimateDrinkMetrics } from '../utils/nutrition.js';
 const QUICK_AMOUNTS = [100, 200, 300, 500];
 const MAX_DRINK_PRESETS = 40;
 
+/** Registro rápido de água: botões de volume e valor livre. Fica acima das médias diárias. */
+export function QuickWaterLog({ ctx }) {
+  const { consumeDrink, triggerHaptic, triggerToast } = ctx;
+  const [customMl, setCustomMl] = useState('');
+
+  const registerWater = (ml) => {
+    triggerHaptic?.(15);
+    consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
+  };
+
+  const registerCustom = () => {
+    const ml = Math.round(Number(customMl) || 0);
+    if (ml < MIN_DRINK_ML) {
+      triggerToast?.(`Informe pelo menos ${MIN_DRINK_ML} ml`);
+      return;
+    }
+    registerWater(clampRange(ml, MIN_DRINK_ML, MAX_DRINK_ML, MIN_DRINK_ML));
+    setCustomMl('');
+  };
+
+  return (
+      <div className="rounded-[1.75rem] border border-zinc-800/80 bg-gradient-to-b from-zinc-900/80 to-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] p-3 space-y-2.5">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+          <Zap className="w-3.5 h-3.5 text-sky-400" />
+          Registro rápido
+        </span>
+        <div className="grid grid-cols-4 gap-2">
+          {QUICK_AMOUNTS.map((ml) => (
+            <button
+              key={ml}
+              type="button"
+              onClick={() => registerWater(ml)}
+              className="py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200 flex items-baseline justify-center gap-1 leading-none active:scale-95 transition"
+            >
+              <span className="text-[13px] font-extrabold tabular-nums">+{ml}</span>
+              <span className="text-[10px] font-semibold text-sky-300/80">ml</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0 flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-sky-500 rounded-full px-3.5">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={customMl}
+              placeholder="Outro valor"
+              onChange={(e) => setCustomMl(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') registerCustom();
+              }}
+              className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none placeholder:font-medium placeholder:text-zinc-600"
+            />
+            <span className="text-[11px] text-zinc-400 ml-1">ml</span>
+          </div>
+          <button
+            type="button"
+            onClick={registerCustom}
+            className="px-4 py-2 rounded-full bg-gradient-to-b from-sky-300 to-sky-500 text-zinc-950 font-extrabold text-xs active:scale-95 transition shrink-0"
+          >
+            Registrar
+          </button>
+        </div>
+      </div>
+  );
+}
+
 /** Bebidas rápidas: registro rápido de água, cartões, editor (bottom sheet) e horário do registro. */
 export default function QuickDrinksSection({ ctx }) {
   const {
@@ -28,26 +95,9 @@ export default function QuickDrinksSection({ ctx }) {
     visiblePresets
   } = ctx;
 
-  const [customMl, setCustomMl] = useState('');
-
   const goal = Number(state.waterGoal) || 0;
   const presets = Array.isArray(state.drinkPresets) ? state.drinkPresets : [];
   const editingPreset = editingPresetId ? presets.find((p) => p.id === editingPresetId) || null : null;
-
-  const registerWater = (ml) => {
-    triggerHaptic?.(15);
-    consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
-  };
-
-  const registerCustom = () => {
-    const ml = Math.round(Number(customMl) || 0);
-    if (ml < MIN_DRINK_ML) {
-      triggerToast?.(`Informe pelo menos ${MIN_DRINK_ML} ml`);
-      return;
-    }
-    registerWater(clampRange(ml, MIN_DRINK_ML, MAX_DRINK_ML, MIN_DRINK_ML));
-    setCustomMl('');
-  };
 
   const registerPreset = (preset) => {
     triggerHaptic?.(15);
@@ -95,51 +145,6 @@ export default function QuickDrinksSection({ ctx }) {
           <Heart className={'w-3.5 h-3.5 ' + (onlyFavorites ? 'fill-rose-400 text-rose-400' : '')} />
           <span>Favoritos</span>
         </button>
-      </div>
-
-      {/* Registro rápido de água */}
-      <div className="rounded-[1.75rem] border border-zinc-800/80 bg-gradient-to-b from-zinc-900/80 to-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] p-3 space-y-2.5">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-          <Zap className="w-3.5 h-3.5 text-sky-400" />
-          Registro rápido
-        </span>
-        <div className="grid grid-cols-4 gap-2">
-          {QUICK_AMOUNTS.map((ml) => (
-            <button
-              key={ml}
-              type="button"
-              onClick={() => registerWater(ml)}
-              className="py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200 flex items-baseline justify-center gap-1 leading-none active:scale-95 transition"
-            >
-              <span className="text-[13px] font-extrabold tabular-nums">+{ml}</span>
-              <span className="text-[10px] font-semibold text-sky-300/80">ml</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex-1 min-w-0 flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-sky-500 rounded-full px-3.5">
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={4}
-              value={customMl}
-              placeholder="Outro valor"
-              onChange={(e) => setCustomMl(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') registerCustom();
-              }}
-              className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none placeholder:font-medium placeholder:text-zinc-600"
-            />
-            <span className="text-[11px] text-zinc-400 ml-1">ml</span>
-          </div>
-          <button
-            type="button"
-            onClick={registerCustom}
-            className="px-4 py-2 rounded-full bg-gradient-to-b from-sky-300 to-sky-500 text-zinc-950 font-extrabold text-xs active:scale-95 transition shrink-0"
-          >
-            Registrar
-          </button>
-        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
