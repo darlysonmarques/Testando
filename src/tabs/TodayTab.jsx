@@ -34,12 +34,14 @@ export default function TodayTab({ ctx }) {
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
   const [showGlobalTimelineCard, setShowGlobalTimelineCard] = useState(false);
+  const [showWorkoutPeek, setShowWorkoutPeek] = useState(false);
   const [activeDiaryEntryId, setActiveDiaryEntryId] = useState(null);
   const [diaryModalEditing, setDiaryModalEditing] = useState(false);
 
   useCollapseOnBackground(() => {
     setShowWeeklySummaryCard(false);
     setShowGlobalTimelineCard(false);
+    setShowWorkoutPeek(false);
   });
 
   return (
@@ -433,12 +435,61 @@ export default function TodayTab({ ctx }) {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('workout')}
+                onClick={() => {
+                  if (activeRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
+                  else setActiveTab('workout');
+                }}
                 className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
               >
                 <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
                 <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
               </button>
+
+              <BottomSheet
+                open={showWorkoutPeek}
+                onClose={() => setShowWorkoutPeek(false)}
+                title={activeRoutine ? activeRoutine.name : 'Treino de hoje'}
+                subtitle={activeRoutine && activeRoutine.focus ? activeRoutine.focus : undefined}
+              >
+                <div className="space-y-3">
+                  {state.workoutCompletedToday && (
+                    <p className="text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
+                      Treino de hoje concluído.
+                    </p>
+                  )}
+                  {activeRoutine && (Array.isArray(activeRoutine.exercises) ? activeRoutine.exercises : []).length > 0 ? (
+                    <div className="space-y-1.5">
+                      {activeRoutine.exercises.map((ex, exIdx) => {
+                        const exSets = Array.isArray(ex.sets) ? ex.sets : [];
+                        const firstReps = exSets[0] && Number(exSets[0].reps) > 0 ? Number(exSets[0].reps) : null;
+                        return (
+                          <div
+                            key={ex.id || 'peek_ex_' + exIdx}
+                            className="flex items-center justify-between gap-3 bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2"
+                          >
+                            <span className="text-xs font-semibold text-zinc-100 truncate min-w-0">{ex.name}</span>
+                            <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                              {exSets.length > 0 ? exSets.length + (firstReps ? ' × ' + firstReps : ' séries') : '—'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-400">Nenhum exercício neste treino ainda.</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowWorkoutPeek(false);
+                      setActiveTab('workout');
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-violet-500 text-zinc-950 font-bold text-xs"
+                  >
+                    Ir para Treino
+                  </button>
+                </div>
+              </BottomSheet>
             </section>
 
               </>

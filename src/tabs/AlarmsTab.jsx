@@ -20,6 +20,7 @@ export default function AlarmsTab({ ctx }) {
     editAlarmDates,
     editAlarmLabel,
     editAlarmMode,
+    editAlarmRotative,
     editAlarmTime,
     editingAlarmId,
     formatBRL,
@@ -47,6 +48,7 @@ export default function AlarmsTab({ ctx }) {
     setEditAlarmDates,
     setEditAlarmLabel,
     setEditAlarmMode,
+    setEditAlarmRotative,
     setEditAlarmTime,
     setEditingAlarmId,
     setFinanceMonthFilter,
@@ -755,8 +757,29 @@ export default function AlarmsTab({ ctx }) {
                           />
                         ) : (
                           <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-xs text-zinc-300 leading-snug">
+                                Ativar modo rotativo
+                              </span>
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={editAlarmRotative}
+                                onClick={() => setEditAlarmRotative((prev) => !prev)}
+                                className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
+                                  editAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
+                                )}
+                              >
+                                <span
+                                  className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
+                                    editAlarmRotative ? 'translate-x-4' : 'translate-x-0'
+                                  )}
+                                />
+                              </button>
+                            </div>
+
                             <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block">
-                              Dias da semana na edição
+                              {editAlarmRotative ? 'Dias na Semana A' : 'Dias da semana na edição'}
                             </span>
                             <div className="grid grid-cols-7 gap-1">
                               {DAYS_SHORT.map((d, idx) => {
@@ -778,6 +801,34 @@ export default function AlarmsTab({ ctx }) {
                                 );
                               })}
                             </div>
+
+                            {editAlarmRotative && (
+                              <>
+                                <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block pt-1">
+                                  Dias na Semana B
+                                </span>
+                                <div className="grid grid-cols-7 gap-1">
+                                  {DAYS_SHORT.map((d, idx) => {
+                                    const active = (al.weekBDays || []).includes(idx);
+                                    return (
+                                      <button
+                                        key={'edit_wkb_' + d + '_' + idx}
+                                        type="button"
+                                        onClick={() => toggleAlarmDay(al.id, 'B', idx)}
+                                        className={
+                                          'py-1.5 rounded-lg text-[11px] font-semibold transition ' +
+                                          (active
+                                            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                                            : 'bg-zinc-900 text-zinc-500 border border-zinc-800')
+                                        }
+                                      >
+                                        {d}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </>
+                            )}
                           </div>
                         )}
 
