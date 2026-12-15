@@ -454,7 +454,7 @@ export default function TodayTab({ ctx }) {
               );
               const latestLog = sortedLogs[0] || null;
               const latestPct = latestLog
-                ? computeSleepScore(latestLog, targetMinutes)
+                ? computeSleepScore(latestLog, targetMinutes, { targetBedtime })
                 : 0;
 
               const QUALITY_LABELS = {
@@ -522,7 +522,7 @@ export default function TodayTab({ ctx }) {
                 const found = sortedLogs.find((l) => l.dateKey === dk);
                 const hasLog = Boolean(found);
                 const mins = hasLog ? Number(found.durationMinutes || 0) : 0;
-                const goalPct = hasLog ? computeSleepScore(found, targetMinutes) : 0;
+                const goalPct = hasLog ? computeSleepScore(found, targetMinutes, { targetBedtime }) : 0;
                 const fillPct = hasLog ? Math.min(100, Math.max(10, goalPct)) : 0;
                 const qKey = hasLog ? found.quality || 'boa' : '';
                 const qStyle = qKey ? QUALITY_STYLES[qKey] || QUALITY_STYLES.boa : null;
@@ -569,11 +569,17 @@ export default function TodayTab({ ctx }) {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-zinc-400">
-                          {latestLog
-                            ? `${latestLog.bedTime} → ${latestLog.wakeTime} • Meta ${targetHours}h`
-                            : `Meta diária de ${targetHours}h • Cuide do seu descanso`}
-                        </p>
+                        {latestLog ? (
+                          <p className="text-xs text-zinc-400">
+                            {`${latestLog.bedTime} → ${latestLog.wakeTime} • Meta ${targetHours}h`}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-zinc-400 leading-snug">
+                            {`Meta de ${targetHours} horas de sono`}
+                            <br />
+                            Cuide do seu descanso.
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -711,7 +717,7 @@ export default function TodayTab({ ctx }) {
                                   </span>
                                 </div>
                                 <p className="text-[10px] text-zinc-400 leading-relaxed">
-                                  <strong className="text-zinc-200">Nota do sono (%):</strong> 50% duração vs. meta + 20% qualidade + 30% resumo da noite (10% por item marcado). Toque em uma barra para ver os detalhes no calendário.
+                                  <strong className="text-zinc-200">Nota do sono (%):</strong> 40% duração vs. meta (dormir muito acima da meta também desconta) + 15% qualidade + 15% pontualidade (quão perto do horário ideal de dormir) + 30% resumo da noite (10% por item marcado). Toque em uma barra para ver os detalhes no calendário.
                                 </p>
                               </div>
                             )}
@@ -1024,7 +1030,7 @@ export default function TodayTab({ ctx }) {
                             dayNum,
                             dateKey: dk,
                             log: lg,
-                            score: lg ? computeSleepScore(lg, targetMinutes) : 0,
+                            score: lg ? computeSleepScore(lg, targetMinutes, { targetBedtime }) : 0,
                             qStyle: lg ? QUALITY_STYLES[lg.quality] || QUALITY_STYLES.boa : null,
                             isToday: dk === todayKeyRef,
                             isSelected: dk === sleepSelectedDateKey
@@ -1032,7 +1038,7 @@ export default function TodayTab({ ctx }) {
                         }
 
                         const selectedLog = logsByDate[sleepSelectedDateKey] || null;
-                        const selectedScore = selectedLog ? computeSleepScore(selectedLog, targetMinutes) : 0;
+                        const selectedScore = selectedLog ? computeSleepScore(selectedLog, targetMinutes, { targetBedtime }) : 0;
                         const selectedQStyle = selectedLog
                           ? QUALITY_STYLES[selectedLog.quality] || QUALITY_STYLES.boa
                           : null;
@@ -1228,7 +1234,7 @@ export default function TodayTab({ ctx }) {
                                   Registros recentes
                                 </span>
                                 {sortedLogs.slice(0, 10).map((item) => {
-                                  const itemScore = computeSleepScore(item, targetMinutes);
+                                  const itemScore = computeSleepScore(item, targetMinutes, { targetBedtime });
                                   const itemQStyle = QUALITY_STYLES[item.quality] || QUALITY_STYLES.boa;
                                   const isSel = item.dateKey === sleepSelectedDateKey;
                                   return (
@@ -1564,23 +1570,35 @@ export default function TodayTab({ ctx }) {
                   </div>
 
                   <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-zinc-200 block">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold text-zinc-200 block whitespace-nowrap">
                         Desligar automaticamente às
                       </span>
-                      <span className="text-[10px] text-zinc-500 block">
+                      <span className="text-[10px] text-zinc-500 block truncate">
                         {state.ambientSound?.stopTime
                           ? `Programado para ${state.ambientSound.stopTime}`
                           : 'Opcional • Escolha um horário'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <input
-                        type="time"
-                        value={state.ambientSound?.stopTime || ''}
-                        onChange={(e) => handleSetAmbientStopTime(e.target.value)}
-                        className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none"
-                      />
+                      <div className="relative flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-xl pl-3 pr-3 py-1.5 w-[92px]">
+                        <span
+                          className={
+                            'text-xs font-extrabold tabular-nums ' +
+                            (state.ambientSound?.stopTime ? 'text-zinc-100' : 'text-zinc-500')
+                          }
+                        >
+                          {state.ambientSound?.stopTime || formatClockFromMillis(Date.now())}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        <input
+                          type="time"
+                          value={state.ambientSound?.stopTime || ''}
+                          onChange={(e) => handleSetAmbientStopTime(e.target.value)}
+                          aria-label="Horário para desligar o som"
+                          className="apx-time-input opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                        />
+                      </div>
                       {state.ambientSound?.stopTime && (
                         <button
                           type="button"
