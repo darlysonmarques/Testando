@@ -142,14 +142,14 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
   return (
     <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 min-w-0">
       <div className="flex items-center justify-between gap-3 min-w-0">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0">
-            <BarChart3 className="w-6 h-6" strokeWidth={2.2} />
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0">
+            <BarChart3 className="w-5 h-5" strokeWidth={2} />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[15px] font-bold text-zinc-100 leading-tight">Sua evolução</h3>
-            <div className="flex items-center gap-1.5 mt-1 min-w-0">
-              {!open && <CalendarDays className="w-3.5 h-3.5 text-zinc-500 shrink-0" strokeWidth={1.9} />}
+            <h3 className="text-sm font-bold text-zinc-100 leading-snug">Sua evolução</h3>
+            <div className="flex items-center gap-1 min-w-0">
+              {!open && <CalendarDays className="w-3 h-3 text-zinc-500 shrink-0" strokeWidth={1.9} />}
               <span className="text-[11px] text-zinc-400 leading-snug tabular-nums min-w-0 truncate">
                 {subtitleText}
               </span>
@@ -160,36 +160,36 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
         >
           {open ? 'Ocultar' : 'Abrir'}
           {open ? (
-            <ChevronUp className="w-3.5 h-3.5" strokeWidth={2.4} />
+            <ChevronUp className="w-3.5 h-3.5" strokeWidth={2.2} />
           ) : (
-            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.2} />
           )}
         </button>
       </div>
 
       {/* Resumo: no card recolhido fica abaixo de um divisor, junto com os valores */}
-      <div className={'min-w-0 mt-3 ' + (open ? '' : 'pt-3 border-t border-zinc-800/80')}>
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className={'min-w-0 mt-2.5 ' + (open ? '' : 'pt-2.5 border-t border-zinc-800/80')}>
+        <div className="flex items-center gap-2 min-w-0">
           <TrendingUp
-            className={'w-5 h-5 shrink-0 ' + (HEADLINE_ICON_CLASS[headlineTone] || HEADLINE_ICON_CLASS.neutral)}
+            className={'w-4 h-4 shrink-0 ' + (HEADLINE_ICON_CLASS[headlineTone] || HEADLINE_ICON_CLASS.neutral)}
             strokeWidth={2.4}
           />
-          <p className={'text-[13px] font-semibold leading-snug min-w-0 ' + (HEADLINE_TONE_CLASS[headlineTone] || HEADLINE_TONE_CLASS.neutral)}>
+          <p className={'text-xs font-semibold leading-snug min-w-0 ' + (HEADLINE_TONE_CLASS[headlineTone] || HEADLINE_TONE_CLASS.neutral)}>
             {summary.headline}
           </p>
         </div>
         {!open && factItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 min-w-0">
             {factItems.map((ind) => {
               const FactIcon = CATEGORY_ICONS[ind.category] || Activity;
               return (
-                <div key={ind.id} className="flex items-center gap-2.5 min-w-0">
-                  <FactIcon className="w-5 h-5 text-zinc-400 shrink-0" strokeWidth={1.8} />
-                  <span className="text-[13px] text-zinc-400 tabular-nums leading-snug truncate">{ind.short}</span>
+                <div key={ind.id} className="flex items-center gap-2 min-w-0">
+                  <FactIcon className="w-4 h-4 text-zinc-400 shrink-0" strokeWidth={1.8} />
+                  <span className="text-[11px] text-zinc-400 tabular-nums leading-snug truncate">{ind.short}</span>
                 </div>
               );
             })}
@@ -198,7 +198,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
       </div>
 
       {open && (
-        <div className="mt-3 space-y-3 min-w-0">
+        <div className="mt-2.5 space-y-2.5 min-w-0">
           <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-full border border-zinc-800/80">
             {PERIOD_TABS.map((tab) => {
               const active = periodMode === tab.id;
@@ -212,7 +212,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                     setShowAll(false);
                   }}
                   className={
-                    'py-2.5 px-2 rounded-full text-sm font-bold transition truncate ' +
+                    'py-1.5 px-2 rounded-full text-[11px] font-bold transition truncate ' +
                     (active ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-300 hover:text-zinc-100')
                   }
                 >
@@ -222,7 +222,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             })}
           </div>
 
-          <p className="px-1 text-xs text-zinc-400 leading-snug break-words tabular-nums">
+          <p className="px-1 text-[10px] text-zinc-500 leading-snug break-words tabular-nums">
             Comparando com {previousText}
           </p>
 
@@ -259,14 +259,14 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                         aria-expanded={isExpanded}
                         className="w-full flex items-stretch text-left min-w-0"
                       >
-                        <div className="flex items-center gap-3 flex-1 min-w-0 pl-3 py-3">
-                          <div className="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center shrink-0">
-                            <Icon className="w-5 h-5" strokeWidth={1.8} />
+                        <div className="flex items-center gap-2.5 flex-1 min-w-0 pl-3 py-2">
+                          <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center shrink-0">
+                            <Icon className="w-4 h-4" strokeWidth={1.9} />
                           </div>
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm text-zinc-300 truncate leading-tight">{ind.label}</span>
+                              <span className="text-[11px] text-zinc-400 truncate leading-tight">{ind.label}</span>
                               {badge && (
                                 <span
                                   className={
@@ -281,7 +281,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                             </div>
 
                             <div className="flex items-baseline justify-between gap-2 mt-0.5">
-                              <strong className="text-xl font-extrabold text-zinc-50 tabular-nums truncate leading-tight">
+                              <strong className="text-sm font-bold text-zinc-100 tabular-nums truncate leading-tight">
                                 {ind.formattedCurrent}
                               </strong>
                               {hasPrevious && (
@@ -293,11 +293,11 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                           </div>
                         </div>
 
-                        <div className="flex items-center shrink-0 py-3">
+                        <div className="flex items-center shrink-0 py-2">
                           <div className="w-px self-stretch bg-zinc-800 mx-1" />
-                          <div className="w-10 flex items-center justify-center">
+                          <div className="w-8 flex items-center justify-center">
                             <ChevronDown
-                              className={'w-5 h-5 text-zinc-300 transition-transform ' + (isExpanded ? 'rotate-180' : '')}
+                              className={'w-3.5 h-3.5 text-zinc-400 transition-transform ' + (isExpanded ? 'rotate-180' : '')}
                               strokeWidth={2}
                             />
                           </div>
@@ -305,10 +305,10 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                       </button>
 
                       {isExpanded && (
-                        <div className="mx-3 pt-2.5 pb-3 border-t border-zinc-800/80 space-y-1.5 text-xs text-zinc-300">
+                        <div className="mx-3 pt-2 pb-2.5 border-t border-zinc-800/80 space-y-1 text-[11px] text-zinc-400">
                           {detailLines.map((line, i) => (
-                            <div key={i} className="flex items-center gap-2.5 min-w-0">
-                              <Info className="w-4 h-4 text-zinc-400 shrink-0" strokeWidth={1.8} />
+                            <div key={i} className="flex items-center gap-2 min-w-0">
+                              <Info className="w-3.5 h-3.5 text-zinc-500 shrink-0" strokeWidth={1.8} />
                               <p className="tabular-nums break-words min-w-0">{line}</p>
                             </div>
                           ))}
@@ -351,9 +351,9 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                 </div>
               )}
 
-              <div className="flex items-start gap-2.5 px-1 pt-0.5">
-                <Leaf className="w-4 h-4 text-zinc-500 shrink-0 mt-px" strokeWidth={1.8} />
-                <p className="text-[11px] italic leading-snug text-zinc-500">
+              <div className="flex items-start gap-1.5 px-1">
+                <Leaf className="w-3 h-3 text-zinc-500 shrink-0 mt-px" strokeWidth={1.8} />
+                <p className="text-[10px] italic leading-snug text-zinc-500">
                   Verde = melhorou · Âmbar = piorou · Cinza = neutro.
                   {summary.todayExcluded ? ' Médias não contam o dia de hoje, que ainda está em andamento.' : ''}
                 </p>
