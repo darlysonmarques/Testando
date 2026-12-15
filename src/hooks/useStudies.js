@@ -888,6 +888,7 @@ export function useStudies({ setState, state, triggerToast }) {
         subjectId: validSubjId,
         title: cleanTitle || 'Nota sem título',
         body: cleanBody,
+        pinned: false,
         createdAt: now,
         updatedAt: now
       };
@@ -900,6 +901,13 @@ export function useStudies({ setState, state, triggerToast }) {
 
     if (typeof triggerToast === 'function') triggerToast('Anotação salva.');
     return savedId;
+  };
+
+  const togglePinStudyNote = (noteId) => {
+    mutateStudies((cur) => ({
+      ...cur,
+      notes: cur.notes.map((n) => (n.id === noteId ? { ...n, pinned: !n.pinned } : n))
+    }));
   };
 
   const deleteStudyNote = (noteId) => {
@@ -1125,6 +1133,7 @@ export function useStudies({ setState, state, triggerToast }) {
     deleteWeeklyBlock,
     createNoteFolder,
     saveStudyNote,
+    togglePinStudyNote,
     deleteStudyNote,
     addFlashcard,
     reviewFlashcard,
