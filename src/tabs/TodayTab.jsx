@@ -2497,7 +2497,7 @@ export default function TodayTab({ ctx }) {
 
                   {showDiaryPanel && (
                     <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {[
                           { id: 'today', label: 'Registros' },
                           { id: 'milestones', label: 'Marcos' },
@@ -2509,10 +2509,10 @@ export default function TodayTab({ ctx }) {
                             type="button"
                             onClick={() => setDiarySubTab(tabItem.id)}
                             className={
-                              'py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition whitespace-nowrap ' +
+                              'py-1.5 px-2 rounded-full border text-[11px] font-extrabold transition whitespace-nowrap truncate ' +
                               (diarySubTab === tabItem.id
-                                ? 'bg-amber-400 text-zinc-950'
-                                : 'text-zinc-400 hover:text-zinc-200')
+                                ? 'bg-amber-400 border-amber-400 text-zinc-950'
+                                : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100')
                             }
                           >
                             {tabItem.label}
@@ -2594,7 +2594,7 @@ export default function TodayTab({ ctx }) {
                                       key={draftPlayKey}
                                       className="p-2.5 rounded-xl bg-zinc-900 border border-emerald-500/35 flex items-center justify-between gap-2"
                                     >
-                                      <div className="min-w-0">
+                                      <div className="min-w-0 flex-1">
                                         <span className="text-xs font-bold text-zinc-100 block truncate">
                                           {audItem.title || 'Áudio anexado'}
                                         </span>
@@ -2755,7 +2755,7 @@ export default function TodayTab({ ctx }) {
                                             : 'bg-zinc-950/90 hover:bg-zinc-950 border-zinc-800 text-zinc-200')
                                         }
                                       >
-                                        <span className="text-[11px] font-bold truncate">
+                                        <span className="text-[11px] font-bold truncate min-w-0 flex-1 text-left">
                                           {recItem.title || 'Gravação de voz'}
                                         </span>
                                         <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
