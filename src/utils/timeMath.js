@@ -53,22 +53,53 @@ export const computeSleepMinutes = (bedStr, wakeStr) => {
   return Math.max(15, Math.min(1440, diff));
 };
 
-export const computeSleepScore = (log, targetMin = 480) => {
+// Diferença circular (em minutos) entre dois horários do dia, considerando a virada da meia-noite.
+const circularDiffMin = (aMin, bMin) => {
+  const d = Math.abs(aMin - bMin) % 1440;
+  return Math.min(d, 1440 - d);
+};
+
+/**
+ * Nota do sono (0-100):
+ *  - 40 pts Duração vs. meta (dormir demais também desconta, a partir de 1h acima da meta)
+ *  - 15 pts Qualidade registrada
+ *  - 15 pts Pontualidade: quão perto o horário de dormir ficou do horário ideal (objetivo, calculado)
+ *  - 30 pts Resumo da noite (10 por item marcado)
+ * opts.targetBedtime: "HH:MM" do horário ideal de dormir (sem ele, a pontualidade vale um valor neutro).
+ */
+export const computeSleepScore = (log, targetMin = 480, opts = {}) => {
   if (!log) return 0;
   const safeTarget = Math.max(60, Number(targetMin) || 480);
   const mins = Math.max(0, Number(log.durationMinutes || 0));
-  // 50% Duração vs. Meta
-  const durationPts = Math.min(50, Math.round((mins / safeTarget) * 50));
-  // 20% Qualidade registrada
-  const qualityMap = { excelente: 20, boa: 15, regular: 10, ruim: 4 };
-  const qualityPts = qualityMap[log.quality] ?? 15;
-  // 30% Resumo da noite (+10% cada item marcado)
+
+  // Duração (40): proporcional até a meta; excesso > 60 min perde até 12 pts (chega ao máximo em +3h)
+  let durationPts = Math.min(40, (mins / safeTarget) * 40);
+  const over = mins - safeTarget - 60;
+  if (over > 0) durationPts -= Math.min(12, (over / 120) * 12);
+  durationPts = Math.max(0, Math.round(durationPts));
+
+  // Qualidade (15)
+  const qualityMap = { excelente: 15, boa: 11, regular: 7, ruim: 3 };
+  const qualityPts = qualityMap[log.quality] ?? 11;
+
+  // Pontualidade (15): até 15 min de diferença = nota cheia; 2h ou mais = zero
+  let punctualityPts = 10;
+  const bedMin = parseTimeToMinutes(log.bedTime, null);
+  const targetBedMin = parseTimeToMinutes(opts && opts.targetBedtime, null);
+  if (bedMin !== null && targetBedMin !== null) {
+    const dev = circularDiffMin(bedMin, targetBedMin);
+    const ratio = Math.max(0, Math.min(1, 1 - (dev - 15) / 105));
+    punctualityPts = Math.round(15 * ratio);
+  }
+
+  // Resumo da noite (30)
   const checks = log.hygieneChecks || {};
   const hygienePts =
     (checks.idealBedtime ? 10 : 0) +
     (checks.wokeWithAlarm ? 10 : 0) +
     (checks.consistentSchedule ? 10 : 0);
-  return Math.max(0, Math.min(100, durationPts + qualityPts + hygienePts));
+
+  return Math.max(0, Math.min(100, durationPts + qualityPts + punctualityPts + hygienePts));
 };
 
 export const getTomorrowKey = () => {
