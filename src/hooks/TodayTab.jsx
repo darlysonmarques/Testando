@@ -4811,8 +4811,20 @@ export default function TodayTab({ ctx }) {
                     const baseMonthIdx = (Number(baseParts[1]) || (new Date().getMonth() + 1)) - 1;
                     const monthNamesPt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
+                    // Assinaturas ativas são mensais por natureza: entram em todos os meses da previsão.
+                    const activeSubsForecast = (Array.isArray(state.subscriptions) ? state.subscriptions : []).filter(
+                      (s) => s && s.active !== false
+                    );
+                    const activeSubIds = new Set(activeSubsForecast.map((s) => s.id));
+                    const subscriptionsMonthlyTotal = activeSubsForecast.reduce(
+                      (acc, s) => acc + (Math.abs(Number(s.amount)) || 0),
+                      0
+                    );
+                    // Lançamentos ligados a uma assinatura ativa já estão contados acima (evita contar em dobro).
+                    const isCoveredBySub = (it) => Boolean(it && it.subscriptionId && activeSubIds.has(it.subscriptionId));
+
                     const recurringExpenses = allEntries.filter(
-                      (it) => it && it.kind === 'expense' && Boolean(it.recurring)
+                      (it) => it && it.kind === 'expense' && Boolean(it.recurring) && !isCoveredBySub(it)
                     );
                     const recurringTotal = recurringExpenses.reduce(
                       (acc, it) => acc + (Number(it.amount) || 0),
@@ -4832,14 +4844,16 @@ export default function TodayTab({ ctx }) {
                             it &&
                             it.kind === 'expense' &&
                             !it.recurring &&
+                            !isCoveredBySub(it) &&
                             (it.monthKey === mKey || String(it.dueDate || '').startsWith(mKey))
                         )
                         .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
 
-                      const totalProjected = recurringTotal + scheduledOneOff;
+                      const totalProjected = recurringTotal + subscriptionsMonthlyTotal + scheduledOneOff;
                       return {
                         mKey,
                         label,
+                        subscriptionsMonthlyTotal,
                         recurringTotal,
                         scheduledOneOff,
                         totalProjected
@@ -4907,7 +4921,9 @@ export default function TodayTab({ ctx }) {
                                     ? 'Sem gastos'
                                     : fm.scheduledOneOff > 0
                                       ? '+ Avulsos'
-                                      : 'Fixas'}
+                                      : fm.subscriptionsMonthlyTotal > 0 && fm.recurringTotal <= 0
+                                        ? 'Assinaturas'
+                                        : 'Fixas'}
                                 </span>
                               </div>
                             );
