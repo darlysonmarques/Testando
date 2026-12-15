@@ -43,6 +43,7 @@ import {
 } from '../../studies/studyLimits.js';
 import * as StudyLimits from '../../studies/studyLimits.js';
 import NoteRichEditor from './NoteRichEditor.jsx';
+import BottomSheet from '../BottomSheet.jsx';
 
 // Tolerante: se studyLimits.js não exportar estes itens, a tela continua funcionando.
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
@@ -230,7 +231,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [topicDrafts, setTopicDrafts] = useState({});
   const [expandedSubjectId, setExpandedSubjectId] = useState('');
   const [templatesExpanded, setTemplatesExpanded] = useState(false);
-  const [materiasSectionOpen, setMateriasSectionOpen] = useState(true);
+  const [materiasSectionOpen, setMateriasSectionOpen] = useState(false);
   const [historySortMode, setHistorySortMode] = useState('custom');
   const [customHistoryOrder, setCustomHistoryOrder] = useState([]);
   const [draggedHistoryKey, setDraggedHistoryKey] = useState('');
@@ -1015,20 +1016,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </div>
               <button
                 type="button"
-                onClick={() => setMateriasSectionOpen((prev) => !prev)}
+                onClick={() => setMateriasSectionOpen(true)}
                 className="min-h-[32px] px-3.5 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-bold text-zinc-200 transition inline-flex items-center gap-1.5 shrink-0"
               >
-                <span>{materiasSectionOpen ? 'Ocultar' : 'Abrir'}</span>
-                <ChevronDown
-                  className={
-                    'w-3.5 h-3.5 text-zinc-400 transition-transform ' +
-                    (materiasSectionOpen ? 'rotate-180' : '')
-                  }
-                />
+                <span>Abrir</span>
+                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
               </button>
             </div>
 
-            {materiasSectionOpen && (
+            <BottomSheet open={materiasSectionOpen} onClose={() => setMateriasSectionOpen(false)} title="Matérias">
               <div className="space-y-3 pt-0.5">
                 <div className="bg-zinc-950/85 border border-zinc-800/80 rounded-2xl p-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1253,7 +1249,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   </button>
                 </form>
               </div>
-            )}
+            </BottomSheet>
           </section>
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
