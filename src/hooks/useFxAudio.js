@@ -52,6 +52,21 @@ export function useFxAudio() {
           // Confirmação curta e limpa ao marcar série como concluída
           scheduleTone(659.25, 0.0, 0.075, 0.14, 'triangle');
           scheduleTone(987.77, 0.055, 0.11, 0.16, 'sine');
+        } else if (type === 'water') {
+          // Efeito sonoro curto e suave de gota/água ao registrar bebida
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.085);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.15, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+          scheduleTone(1046.5, 0.04, 0.07, 0.06, 'sine');
         } else if (type === 'rest_tick') {
           // Pulso curto de contagem regressiva (3, 2, 1) no fim do descanso
           scheduleTone(740.0, 0.0, 0.09, 0.16, 'sine');
