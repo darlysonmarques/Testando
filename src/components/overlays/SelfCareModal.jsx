@@ -1388,7 +1388,10 @@ export default function SelfCareModal({ ctx }) {
                               onClick={() => setShowUpcomingSelfCare((prev) => !prev)}
                               className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-300 hover:text-zinc-100 transition shrink-0"
                             >
-                              {showUpcomingSelfCare ? 'Ocultar' : 'Ver'}
+                              <span className="inline-flex items-center gap-1">
+                                <span>Ver</span>
+                                <ChevronDown className={'w-3 h-3 transition-transform ' + (showUpcomingSelfCare ? 'rotate-180' : '')} />
+                              </span>
                             </button>
                           </div>
 
