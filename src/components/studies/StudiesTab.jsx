@@ -469,12 +469,14 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     const filtered =
       historySubjectFilter === 'all'
         ? sessions
-        : sessions.filter((s) => s.subjectId === historySubjectFilter);
+        : historySubjectFilter === '__geral__'
+          ? sessions.filter((s) => !s.subjectId)
+          : sessions.filter((s) => s.subjectId === historySubjectFilter);
 
     const bySubject = {};
     sessions.forEach((s) => {
       const key = s.subjectId || '__geral__';
-      const label = s.subjectId ? subjectMap[s.subjectId]?.name || s.subjectName || 'Geral' : 'Geral';
+      const label = s.subjectId ? subjectMap[s.subjectId]?.name || s.subjectName || 'Sem matéria' : 'Sem matéria';
       if (!bySubject[key]) {
         bySubject[key] = { key, label, minutes: 0, count: 0, color: subjectMap[s.subjectId]?.color || '#10B981' };
       }
@@ -706,7 +708,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 <strong className="text-xs font-extrabold text-zinc-100 tabular-nums">{weeklyInsights.activeDays}/7</strong>
               </div>
               <div className="bg-zinc-950/85 border border-zinc-800/75 rounded-2xl p-2">
-                <span className="text-[10px] text-zinc-400 block">Média/dia</span>
+                <span className="text-[10px] text-zinc-400 block">Média por dia</span>
                 <strong className="text-xs font-extrabold text-zinc-100 tabular-nums">{weeklyInsights.avgDaily}m</strong>
               </div>
               <div className="bg-zinc-950/85 border border-zinc-800/75 rounded-2xl p-2">
@@ -828,9 +830,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
             {timer.mode === 'pomodoro' && (
               <div className="grid grid-cols-3 gap-1.5">
                 {[
-                  { id: 'focus', label: `Foco (${timer.focusMinutes}m)` },
-                  { id: 'shortBreak', label: `Curta (${timer.shortBreakMinutes}m)` },
-                  { id: 'longBreak', label: `Longa (${timer.longBreakMinutes}m)` }
+                  { id: 'focus', label: 'Foco' },
+                  { id: 'shortBreak', label: 'Curta' },
+                  { id: 'longBreak', label: 'Longa' }
                 ].map((ph) => (
                   <button
                     key={ph.id}
@@ -978,7 +980,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 value={manualSubjectId || timer.selectedSubjectId || ''}
                 onChange={(e) => pickSubject(e.target.value, setManualSubjectId)}
               >
-                <option value="">Geral</option>
+                <option value="">Sem matéria</option>
                 {renderSubjectOptions()}
               </StudySelect>
               <input
@@ -2311,9 +2313,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               onChange={(e) => setCardSubjectFilter(e.target.value)}
             >
               <option value="all">Todas as matérias</option>
-              {(studies.subjects || []).map((sj) => (
-                <option key={sj.id} value={sj.id}>{sj.name}</option>
-              ))}
+              {renderSubjectOptions()}
             </StudySelect>
           </div>
 
@@ -2335,7 +2335,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   return (
                     <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3.5 min-w-0">
                       <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                        <span className="font-bold text-violet-300 truncate">{subj ? subj.name : 'Geral'}</span>
+                        <span className="font-bold text-violet-300 truncate">{subj ? subj.name : 'Sem matéria'}</span>
                         <span className="tabular-nums shrink-0">
                           Restantes: {dueCardsQueue.length} • Rep.: {currentCard.repetitions || 0}
                         </span>
@@ -2613,10 +2613,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   onChange={(e) => setHistorySubjectFilter(e.target.value)}
                 >
                   <option value="all">Todas as matérias</option>
-                  <option value="__geral__">Geral</option>
-                  {(studies.subjects || []).map((sj) => (
-                    <option key={sj.id} value={sj.id}>{sj.name}</option>
-                  ))}
+                  <option value="__geral__">Sem matéria</option>
+                  {renderSubjectOptions()}
                 </StudySelect>
               </div>
             </div>
@@ -2633,7 +2631,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     className="flex items-center justify-between gap-2 bg-zinc-950/85 border border-zinc-800/75 rounded-2xl px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <span className="font-bold text-zinc-100 truncate block">{ses.subjectName || 'Geral'}</span>
+                      <span className="font-bold text-zinc-100 truncate block">{ses.subjectName || 'Sem matéria'}</span>
                       <span className="text-[10px] text-zinc-400 tabular-nums">
                         {ses.dateKey} • {ses.mode === 'free' ? 'Cronômetro livre' : 'Pomodoro'}
                       </span>
