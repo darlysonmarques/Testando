@@ -718,6 +718,7 @@ export default function App() {
     setShowAmbientPanel(false);
     setShowSelfCarePanel(false);
     setShowFastingPanel(false);
+    setShowWaterGoalCard(false);
     setShowUpcomingSelfCare(false);
     setShowSelfCareManager(false);
     setEditingSelfCareId(null);
