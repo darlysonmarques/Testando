@@ -4855,8 +4855,16 @@ export default function TodayTab({ ctx }) {
                     const baseMonthIdx = (Number(baseParts[1]) || (new Date().getMonth() + 1)) - 1;
                     const monthNamesPt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
+                    // Assinaturas ativas são mensais: entram em TODOS os meses da previsão.
+                    const activeSubsForecast = (Array.isArray(state.subscriptions) ? state.subscriptions : []).filter(
+                      (sb) => sb && sb.active !== false && Number(sb.amount) > 0
+                    );
+                    const subscriptionsMonthlyTotal = activeSubsForecast.reduce(
+                      (acc, sb) => acc + (Number(sb.amount) || 0),
+                      0
+                    );
                     const recurringExpenses = allEntries.filter(
-                      (it) => it && it.kind === 'expense' && Boolean(it.recurring)
+                      (it) => it && it.kind === 'expense' && Boolean(it.recurring) && !it.subscriptionId
                     );
                     const recurringTotal = recurringExpenses.reduce(
                       (acc, it) => acc + (Number(it.amount) || 0),
@@ -4876,15 +4884,17 @@ export default function TodayTab({ ctx }) {
                             it &&
                             it.kind === 'expense' &&
                             !it.recurring &&
+                            !it.subscriptionId &&
                             (it.monthKey === mKey || String(it.dueDate || '').startsWith(mKey))
                         )
                         .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
 
-                      const totalProjected = recurringTotal + scheduledOneOff;
+                      const totalProjected = recurringTotal + subscriptionsMonthlyTotal + scheduledOneOff;
                       return {
                         mKey,
                         label,
                         recurringTotal,
+                        subscriptionsTotal: subscriptionsMonthlyTotal,
                         scheduledOneOff,
                         totalProjected
                       };
@@ -4906,7 +4916,7 @@ export default function TodayTab({ ctx }) {
                               Previsão: próximos 3 meses
                             </h3>
                             <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês) e vencimentos futuros agendados
+                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês), assinaturas ({formatBRL(subscriptionsMonthlyTotal)}/mês) e vencimentos futuros agendados
                             </p>
                           </div>
                           <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-extrabold tabular-nums shrink-0">
@@ -4951,7 +4961,9 @@ export default function TodayTab({ ctx }) {
                                     ? 'Sem gastos'
                                     : fm.scheduledOneOff > 0
                                       ? '+ Avulsos'
-                                      : 'Fixas'}
+                                      : fm.subscriptionsTotal > 0 && fm.recurringTotal <= 0
+                                        ? 'Assinaturas'
+                                        : 'Fixas'}
                                 </span>
                               </div>
                             );

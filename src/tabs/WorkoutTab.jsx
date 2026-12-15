@@ -6,6 +6,7 @@ import { MAX_REST_SEC, MIN_REST_SEC, WORKOUT_ROUTINE_CATEGORIES } from '../data/
 import { estimateOneRepMaxEpley, evaluateExerciseProgression, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
 import TrendChart from '../components/TrendChart.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
+import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
 
 export default function WorkoutTab({ ctx }) {
   const {
@@ -370,7 +371,7 @@ export default function WorkoutTab({ ctx }) {
                             maxLength={32}
                             value={cardioTemplateLabelDraft}
                             onChange={(e) => setCardioTemplateLabelDraft(e.target.value)}
-                            placeholder="Ex: Treino de tiros ou esteira ritmo médio"
+                            placeholder="Ex: Treino de tiros ou sparring 3 rounds"
                             className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/50"
                           />
                         </div>
@@ -545,7 +546,7 @@ export default function WorkoutTab({ ctx }) {
                     const applyTemplateToForm = (tpl) => {
                       if (!tpl) return;
                       triggerHaptic(14);
-                      setCardioTypeDraft(tpl.modality || 'Corrida');
+                      setCardioTypeDraft(resolveCardioModalityId(tpl.modality) || 'Corrida');
                       setCardioIntensityDraft(tpl.intensity || 'Moderado');
                       setCardioDurationMinDraft(String(tpl.durationMin || 30));
                       setCardioDistanceKmDraft(String(tpl.distanceKm || 0));
@@ -651,7 +652,7 @@ export default function WorkoutTab({ ctx }) {
                                       triggerHaptic(14);
                                       setEditingCardioTemplateId(tpl.id);
                                       setCardioTemplateLabelDraft(tpl.label || '');
-                                      setCardioTypeDraft(tpl.modality || 'Corrida');
+                                      setCardioTypeDraft(resolveCardioModalityId(tpl.modality) || 'Corrida');
                                       setCardioIntensityDraft(tpl.intensity || 'Moderado');
                                       setCardioDurationMinDraft(String(tpl.durationMin || 30));
                                       setCardioDistanceKmDraft(String(tpl.distanceKm || 0));
@@ -1697,7 +1698,7 @@ export default function WorkoutTab({ ctx }) {
                     className="px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
                   >
                     <Dumbbell className="w-3.5 h-3.5 shrink-0" />
-                    <span>Banco</span>
+                    <span>Catálogo</span>
                   </button>
                   <button
                     type="button"
@@ -1922,7 +1923,7 @@ export default function WorkoutTab({ ctx }) {
                             </div>
                           ) : (
                             <p className="text-[11px] text-zinc-500">
-                              Nenhum exercício adicionado a este treino ainda. Crie acima ou escolha do seu banco abaixo.
+                              Nenhum exercício adicionado a este treino ainda. Crie acima ou escolha do seu catálogo abaixo.
                             </p>
                           )}
                         </div>
@@ -1930,7 +1931,7 @@ export default function WorkoutTab({ ctx }) {
                         {availableBankExercises.length > 0 && (
                           <div className="pt-2 border-t border-zinc-800/80">
                             <span className="text-[11px] text-zinc-400 block mb-1.5">
-                              Adicionar do banco de exercícios ({availableBankExercises.length}):
+                              Adicionar do catálogo de exercícios ({availableBankExercises.length}):
                             </span>
                             <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                               {availableBankExercises.map((item) => (
@@ -2028,7 +2029,7 @@ export default function WorkoutTab({ ctx }) {
                         onClick={() => setShowExerciseManagerModal(true)}
                         className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
                       >
-                        Gerenciar banco ({state.userExercises.length})
+                        Gerenciar catálogo ({state.userExercises.length})
                       </button>
                     </div>
                     {state.userExercises.length > 0 ? (
