@@ -1,5 +1,5 @@
-// Cárdio (8 modalidades)
-// 'Esteira' foi substituída por 'Sparring' (lutas); registros/fichas antigos de esteira passam a valer como Corrida.
+// Cárdio (9 modalidades)
+// 'Esteira' foi substituída por 'Sparring'; registros antigos continuam válidos (calculados como Corrida).
 export const resolveCardioModalityId = (id) => (id === 'Esteira' ? 'Corrida' : id);
 
 export const CARDIO_MODALITIES = [
