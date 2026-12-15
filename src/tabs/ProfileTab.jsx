@@ -6,6 +6,7 @@ import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightK
 import { getBmiMacroTargets } from '../utils/nutrition.js';
 import BackupSection from '../BackupSection.jsx';
 import ProgressSection from '../components/ProgressSection.jsx';
+import BottomSheet from '../components/BottomSheet.jsx';
 
 export default function ProfileTab({ ctx }) {
   const {
@@ -730,8 +731,8 @@ export default function ProfileTab({ ctx }) {
                 onToggle={() => setShowBiometricsSection((prev) => !prev)}
               />
 
-              {showBiometricsSection && (
-              <>
+              <BottomSheet open={showBiometricsSection} onClose={() => setShowBiometricsSection(false)} title="Dados Biométricos">
+<>
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 space-y-2">
                 <span className="text-[11px] text-zinc-400 block">Gênero</span>
                 <div className="grid grid-cols-2 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800/80">
@@ -1251,7 +1252,7 @@ export default function ProfileTab({ ctx }) {
                 </p>
               </div>
               </>
-              )}
+</BottomSheet>
             </section>
             <ProgressSection state={state} setState={setState} nightMode={nightMode} triggerToast={triggerToast} saveWeightDraft={saveWeightDraft} />
             <BackupSection nightMode={nightMode} triggerToast={triggerToast} />

@@ -7,6 +7,7 @@ import { estimateOneRepMaxEpley, evaluateExerciseProgression, normalizeWorkoutRo
 import TrendChart from '../components/TrendChart.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
+import BottomSheet from '../components/BottomSheet.jsx';
 
 export default function WorkoutTab({ ctx }) {
   const {
@@ -1301,12 +1302,12 @@ export default function WorkoutTab({ ctx }) {
                           onClick={() => setShowExercisePrCard((prev) => !prev)}
                           className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                         >
-                          {showExercisePrCard ? 'Ocultar' : 'Abrir'}
+                          Abrir
                         </button>
                       </div>
 
-                      {showExercisePrCard && (
-                        <div className="space-y-3 pt-1 border-t border-zinc-800/80">
+                      <BottomSheet open={showExercisePrCard} onClose={() => setShowExercisePrCard(false)} title="Recordes (PR) e 1RM estimado">
+<div className="space-y-3 pt-1 border-t border-zinc-800/80">
                           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                             {exerciseKeys.map((k) => {
                               const labelName = histMap[k]?.exerciseName || k;
@@ -1392,7 +1393,7 @@ export default function WorkoutTab({ ctx }) {
                             />
                           </div>
                         </div>
-                      )}
+</BottomSheet>
                     </section>
                   );
                 })()}

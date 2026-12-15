@@ -15,6 +15,7 @@ import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
 import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
+import BottomSheet from '../components/BottomSheet.jsx';
 
 const BEDTIME_WARNING_PRESETS = [10, 15, 20, 30];
 
@@ -593,12 +594,12 @@ export default function TodayTab({ ctx }) {
                       onClick={() => setShowSleepPanel((prev) => !prev)}
                       className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
                     >
-                      {showSleepPanel ? 'Ocultar' : 'Abrir'}
+                      Abrir
                     </button>
                   </div>
 
-                  {showSleepPanel && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                  <BottomSheet open={showSleepPanel} onClose={() => setShowSleepPanel(false)} title="Sono">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
                         {[
                           { id: 'overview', label: 'Visão Geral' },
@@ -1435,7 +1436,7 @@ export default function TodayTab({ ctx }) {
                         </div>
                       )}
                     </div>
-                  )}
+</BottomSheet>
                 </section>
               );
             })()}
@@ -1476,13 +1477,13 @@ export default function TodayTab({ ctx }) {
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
                     className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                   >
-                    {showAmbientPanel ? 'Ocultar' : 'Abrir'}
+                    Abrir
                   </button>
                 </div>
               </div>
 
-              {showAmbientPanel && (
-                <div className="pt-3 border-t border-zinc-800/80 space-y-3">
+              <BottomSheet open={showAmbientPanel} onClose={() => setShowAmbientPanel(false)} title="Som ambiente">
+<div className="pt-3 border-t border-zinc-800/80 space-y-3">
                   <div className="grid grid-cols-2 gap-2">
                     {AMBIENT_SOUNDS.map((snd) => {
                       const selected = state.ambientSound.soundId === snd.id;
@@ -1617,7 +1618,7 @@ export default function TodayTab({ ctx }) {
                     </div>
                   </div>
                 </div>
-              )}
+</BottomSheet>
             </section>
               </div>
             )}
@@ -2112,12 +2113,12 @@ export default function TodayTab({ ctx }) {
                             onClick={() => setShowNewNoteCard((prev) => !prev)}
                             className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                           >
-                            {showNewNoteCard ? 'Ocultar' : 'Abrir'}
+                            Abrir
                           </button>
                         </div>
 
-                        {showNewNoteCard && (
-                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                        <BottomSheet open={showNewNoteCard} onClose={() => setShowNewNoteCard(false)} title="Nova nota">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                         <input
                           type="text"
                           maxLength={50} value={noteTitle}
@@ -2165,7 +2166,7 @@ export default function TodayTab({ ctx }) {
                           </button>
                         </div>
                           </div>
-                        )}
+</BottomSheet>
                       </form>
 
                       <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -2554,12 +2555,12 @@ export default function TodayTab({ ctx }) {
                       onClick={() => setShowDiaryPanel((prev) => !prev)}
                       className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
                     >
-                      {showDiaryPanel ? 'Ocultar' : 'Abrir'}
+                      Abrir
                     </button>
                   </div>
 
-                  {showDiaryPanel && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                  <BottomSheet open={showDiaryPanel} onClose={() => setShowDiaryPanel(false)} title="Diário">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {[
                           { id: 'today', label: 'Registros' },
@@ -2984,7 +2985,7 @@ export default function TodayTab({ ctx }) {
                         </div>
                       )}
                     </div>
-                  )}
+</BottomSheet>
                 </section>
               );
             })()}
@@ -3079,12 +3080,12 @@ export default function TodayTab({ ctx }) {
                         onClick={() => setShowNewTaskCard((prev) => !prev)}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                       >
-                        {showNewTaskCard ? 'Ocultar' : 'Abrir'}
+                        Abrir
                       </button>
                     </div>
 
-                    {showNewTaskCard && (
-                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                    <BottomSheet open={showNewTaskCard} onClose={() => setShowNewTaskCard(false)} title="Nova tarefa">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                     <input
                       type="text"
                       maxLength={60} value={todoTitle}
@@ -3293,7 +3294,7 @@ export default function TodayTab({ ctx }) {
                       </button>
                     </div>
                       </div>
-                    )}
+</BottomSheet>
                   </form>
 
                   {/* Filtros e Lista */}
@@ -4115,12 +4116,12 @@ export default function TodayTab({ ctx }) {
                             }}
                             className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                           >
-                            {showSubscriptionsCard ? 'Ocultar' : 'Abrir'}
+                            Abrir
                           </button>
                         </div>
 
-                        {showSubscriptionsCard && (
-                          <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
+                        <BottomSheet open={showSubscriptionsCard} onClose={() => setShowSubscriptionsCard(false)} title="Assinaturas">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
                             <div className="grid grid-cols-2 gap-2">
                               <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 min-w-0">
                                 <span className="text-[10px] text-zinc-400 block truncate">
@@ -4451,7 +4452,7 @@ export default function TodayTab({ ctx }) {
                               </div>
                             )}
                           </div>
-                        )}
+</BottomSheet>
                       </section>
                     );
                   })()}
@@ -4470,12 +4471,12 @@ export default function TodayTab({ ctx }) {
                         onClick={() => setShowNewEntryCard((prev) => !prev)}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
                       >
-                        {showNewEntryCard ? 'Ocultar' : 'Abrir'}
+                        Abrir
                       </button>
                     </div>
 
-                    {showNewEntryCard && (
-                      <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
+                    <BottomSheet open={showNewEntryCard} onClose={() => setShowNewEntryCard(false)} title="Novo lançamento">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                         <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                           <button
                             type="button"
@@ -4845,7 +4846,7 @@ export default function TodayTab({ ctx }) {
                       </button>
                     </div>
                       </div>
-                    )}
+</BottomSheet>
                   </form>
 
                   {/* Previsão Financeira (Próximos 3 meses) */}

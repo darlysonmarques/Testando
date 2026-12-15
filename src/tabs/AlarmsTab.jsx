@@ -3,6 +3,7 @@ import { AlarmCalendarPicker } from '../components/AlarmCalendarPicker.jsx';
 import { DAYS_SHORT } from '../data/constants.js';
 import { formatShortDatePt } from '../utils/dates.js';
 import { FinanceCategoryIcon } from '../components/icons.jsx';
+import BottomSheet from '../components/BottomSheet.jsx';
 
 export default function AlarmsTab({ ctx }) {
   const {
@@ -472,12 +473,12 @@ export default function AlarmsTab({ ctx }) {
                     : 'bg-zinc-900 border-zinc-800 text-emerald-400'
                 )}
               >
-                <span>{showAddAlarm ? 'Ocultar' : 'Novo Alarme'}</span>
+                <span>Novo Alarme</span>
               </button>
             </div>
 
-            {showAddAlarm && (
-              <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-4">
+            <BottomSheet open={showAddAlarm} onClose={() => setShowAddAlarm(false)} title="Novo alarme">
+<div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-4">
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -627,7 +628,7 @@ export default function AlarmsTab({ ctx }) {
                   Salvar Alarme
                 </button>
               </div>
-            )}
+</BottomSheet>
 
             <div className="space-y-3">
               {state.alarms.filter((al) => !al.linkedTodoId).map((al) => {
@@ -694,7 +695,7 @@ export default function AlarmsTab({ ctx }) {
                       </div>
                     </div>
 
-                    {isEditing && (
+                    <BottomSheet open={isEditing} onClose={() => setEditingAlarmId(null)} title="Editar alarme">
                       <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
                         <div className="flex items-center gap-2">
                           <div className="relative w-28 shrink-0">
@@ -795,7 +796,7 @@ export default function AlarmsTab({ ctx }) {
                           </button>
                         </div>
                       </div>
-                    )}
+                    </BottomSheet>
 
                     {isCalendarAlarm ? (
                       <div className="space-y-1.5">
@@ -881,7 +882,7 @@ export default function AlarmsTab({ ctx }) {
                           }
                           className="text-xs text-emerald-400 hover:underline font-medium"
                         >
-                          {isEditing ? 'Fechar' : 'Editar'}
+                          Editar
                         </button>
                         <button
                           onClick={() => deleteAlarm(al.id)}

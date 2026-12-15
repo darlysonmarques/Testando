@@ -9,6 +9,7 @@ import { MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_MEAL_KCAL, REMINDER_
 import { DrinkIcon, MealIcon, SupplementBrandBadge } from '../components/icons.jsx';
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { evaluateAdaptiveTdee, evaluateFastingSupplementWorkout, evaluateSupplementStock } from '../utils/nutritionInsights.js';
+import BottomSheet from '../components/BottomSheet.jsx';
 
 export default function NutritionTab({ ctx }) {
   const {
@@ -506,62 +507,7 @@ export default function NutritionTab({ ctx }) {
                     </div>
                   </div>
 
-                  {showWaterGoalCard && (
-                    <div className="pt-3 border-t border-zinc-800/80 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-zinc-200">Meta diária de hidratação</span>
-                        <span className="text-xs font-extrabold tabular-nums text-sky-300">
-                          {formatVolumeLabel(state.waterGoal)}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {[2000, 2500, 3000, 3500].map((targetMl) => {
-                          const activeTarget = Number(state.waterGoal) === targetMl;
-                          return (
-                            <button
-                              key={targetMl}
-                              type="button"
-                              onClick={() =>
-                                setState((prev) => ({
-                                  ...prev,
-                                  waterGoal: targetMl
-                                }))
-                              }
-                              className={
-                                'py-1.5 px-2 rounded-xl text-[11px] font-bold tabular-nums border transition ' +
-                                (activeTarget
-                                  ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
-                                  : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                              }
-                            >
-                              {(targetMl / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="space-y-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                          Registrar água rápido
-                        </span>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {[200, 300, 500].map((ml) => (
-                            <button
-                              key={'water_card_' + ml}
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic?.(15);
-                                playWorkoutSoundFx?.('water');
-                                consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
-                              }}
-                              className="py-1.5 px-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-[11px] font-extrabold tabular-nums active:scale-95 transition"
-                            >
-                              +{ml} ml
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  
                 </section>
               );
             })()}
@@ -712,12 +658,12 @@ export default function NutritionTab({ ctx }) {
                   onClick={() => setShowCalorieGoalCard((prev) => !prev)}
                   className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
                 >
-                  {showCalorieGoalCard ? 'Ocultar' : 'Abrir'}
+                  Abrir
                 </button>
               </div>
 
-              {showCalorieGoalCard && (
-              <div className="space-y-3 pt-2.5 border-t border-zinc-800/80">
+              <BottomSheet open={showCalorieGoalCard} onClose={() => setShowCalorieGoalCard(false)} title="Meta de calorias">
+<div className="space-y-3 pt-2.5 border-t border-zinc-800/80">
               {renderPhaseTargetsAndActivityBlock()}
 
               <div className="pt-2 border-t border-zinc-800/80 space-y-2">
@@ -768,7 +714,7 @@ export default function NutritionTab({ ctx }) {
                 )}
               </div>
               </div>
-              )}
+</BottomSheet>
             </section>
 
             <QuickMealsSection ctx={ctx} />
@@ -867,11 +813,11 @@ export default function NutritionTab({ ctx }) {
                   onClick={() => setShowSupplementsCard((prev) => !prev)}
                   className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
                 >
-                  {showSupplementsCard ? 'Ocultar' : 'Abrir'}
+                  Abrir
                 </button>
               </div>
-              {showSupplementsCard && (
-                <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
+              <BottomSheet open={showSupplementsCard} onClose={() => setShowSupplementsCard(false)} title="Suplementação">
+<div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] text-zinc-400">
                       {activeSupplements.length > 0
@@ -1170,7 +1116,7 @@ export default function NutritionTab({ ctx }) {
                     </div>
                   )}
                 </div>
-              )}
+</BottomSheet>
             </section>
 
 
@@ -1330,12 +1276,12 @@ export default function NutritionTab({ ctx }) {
                       onClick={() => setShowFastingPanel((prev) => !prev)}
                       className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
                     >
-                      {showFastingPanel ? 'Ocultar' : 'Abrir'}
+                      Abrir
                     </button>
                   </div>
 
-                  {showFastingPanel && (
-                    <div className="pt-2 border-t border-zinc-800/80 space-y-3">
+                  <BottomSheet open={showFastingPanel} onClose={() => setShowFastingPanel(false)} title="Jejum">
+<div className="pt-2 border-t border-zinc-800/80 space-y-3">
                       <button
                         type="button"
                         onClick={() => {
@@ -1687,7 +1633,7 @@ export default function NutritionTab({ ctx }) {
                         )}
                       </div>
                     </div>
-                  )}
+</BottomSheet>
                 </section>
               );
             })()}
@@ -2232,8 +2178,64 @@ export default function NutritionTab({ ctx }) {
                       onClick={() => setShowWaterGoalCard((prev) => !prev)}
                       className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
                     >
-                      {showWaterGoalCard ? 'Ocultar' : 'Abrir'}
+                      Abrir
                     </button>
+<BottomSheet open={showWaterGoalCard} onClose={() => setShowWaterGoalCard(false)} title="Meta de hidratação">
+<div className="pt-3 border-t border-zinc-800/80 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-zinc-200">Meta diária de hidratação</span>
+                        <span className="text-xs font-extrabold tabular-nums text-sky-300">
+                          {formatVolumeLabel(state.waterGoal)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[2000, 2500, 3000, 3500].map((targetMl) => {
+                          const activeTarget = Number(state.waterGoal) === targetMl;
+                          return (
+                            <button
+                              key={targetMl}
+                              type="button"
+                              onClick={() =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  waterGoal: targetMl
+                                }))
+                              }
+                              className={
+                                'py-1.5 px-2 rounded-xl text-[11px] font-bold tabular-nums border transition ' +
+                                (activeTarget
+                                  ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                                  : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                              }
+                            >
+                              {(targetMl / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                          Registrar água rápido
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[200, 300, 500].map((ml) => (
+                            <button
+                              key={'water_card_' + ml}
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic?.(15);
+                                playWorkoutSoundFx?.('water');
+                                consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
+                              }}
+                              className="py-1.5 px-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-[11px] font-extrabold tabular-nums active:scale-95 transition"
+                            >
+                              +{ml} ml
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+</BottomSheet>
                   </div>
 
                   <div className="flex items-center gap-3.5">
