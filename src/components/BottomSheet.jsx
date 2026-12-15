@@ -1,7 +1,13 @@
-import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
-/** Componente base reutilizável no padrão Bottom Sheet para sheets, formulários e edições. */
+const CLOSE_DISTANCE_PX = 90;
+const CLOSE_VELOCITY_PX_MS = 0.6;
+const TAP_TOLERANCE_PX = 6;
+
+/**
+ * Componente base reutilizável no padrão Bottom Sheet para sheets, formulários e edições.
+ * Não há botão "X": a barrinha no topo é a alça — arraste para baixo (ou toque nela) para fechar.
+ */
 export default function BottomSheet({
   open,
   onClose,
@@ -14,6 +20,11 @@ export default function BottomSheet({
   hideHandle = false,
   headerRight = null
 }) {
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const dragRef = useRef(null);
+
   useEffect(() => {
     if (!open || !onClose) return;
     const handleKeyDown = (e) => {
@@ -23,49 +34,115 @@ export default function BottomSheet({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (open) {
+      setDragY(0);
+      setDragging(false);
+      setClosing(false);
+      dragRef.current = null;
+    }
+  }, [open]);
+
   if (!open) return null;
+
+  const finishClose = () => {
+    if (!onClose) return;
+    setClosing(true);
+    setDragging(false);
+    setDragY(window.innerHeight);
+    window.setTimeout(() => onClose(), 180);
+  };
+
+  const handlePointerDown = (e) => {
+    if (!onClose || closing) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragRef.current = { startY: e.clientY, lastY: e.clientY, lastT: e.timeStamp, velocity: 0, moved: 0 };
+    setDragging(true);
+  };
+
+  const handlePointerMove = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dy = e.clientY - d.startY;
+    const dt = Math.max(1, e.timeStamp - d.lastT);
+    d.velocity = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    d.moved = Math.max(d.moved, Math.abs(dy));
+    setDragY(Math.max(0, dy));
+  };
+
+  const handlePointerEnd = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    const dy = Math.max(0, e.clientY - d.startY);
+    const isTap = d.moved <= TAP_TOLERANCE_PX;
+    if (e.type === 'pointercancel') {
+      setDragging(false);
+      setDragY(0);
+      return;
+    }
+    if (isTap || dy >= CLOSE_DISTANCE_PX || d.velocity >= CLOSE_VELOCITY_PX_MS) {
+      finishClose();
+    } else {
+      setDragging(false);
+      setDragY(0);
+    }
+  };
+
+  const showHeader = Boolean(title || subtitle || headerRight);
+  const backdropOpacity = closing ? 0 : Math.max(0.35, 1 - dragY / 500);
 
   return (
     <div
-      onClick={onClose}
-      className={`fixed inset-0 ${zIndexClass} bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4`}
+      onClick={() => onClose?.()}
+      style={{ backgroundColor: `rgba(0,0,0,${0.8 * backdropOpacity})`, transition: dragging ? 'none' : 'background-color 180ms ease' }}
+      className={`fixed inset-0 ${zIndexClass} backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className={`w-full ${maxWidthClass} max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-[2rem] sm:rounded-[2rem] bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 shadow-[0_-10px_40px_rgba(0,0,0,0.65)] p-4 pb-6 space-y-4`}
+        style={{
+          transform: dragY ? `translateY(${dragY}px)` : undefined,
+          transition: dragging ? 'none' : 'transform 180ms ease'
+        }}
+        className={`w-full ${maxWidthClass} max-h-[92vh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2rem] bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 shadow-[0_-10px_40px_rgba(0,0,0,0.65)]`}
       >
         {!hideHandle && (
-          <div className="w-10 h-1 rounded-full bg-zinc-700/80 mx-auto sm:hidden" />
-        )}
-
-        {(title || subtitle || headerRight || onClose) && (
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              {title && <h3 className="font-bold text-base text-zinc-100 truncate">{title}</h3>}
-              {subtitle && <p className="text-xs text-zinc-400 mt-0.5">{subtitle}</p>}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {headerRight}
-              {onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  title="Fechar"
-                  aria-label="Fechar"
-                  className="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+          <div
+            role="button"
+            tabIndex={-1}
+            aria-label="Arraste para baixo para fechar"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            style={{ touchAction: 'none' }}
+            className={`shrink-0 pt-3 pb-3 flex justify-center select-none ${onClose ? 'cursor-grab active:cursor-grabbing' : ''}`}
+          >
+            <div className="w-10 h-1 rounded-full bg-zinc-700/80" />
           </div>
         )}
 
-        <div>{children}</div>
+        <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-6 space-y-4 ${hideHandle ? 'pt-4' : ''}`}>
+          {showHeader && (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                {title && <h3 className="font-bold text-base text-zinc-100 truncate">{title}</h3>}
+                {subtitle && <p className="text-xs text-zinc-400 mt-0.5">{subtitle}</p>}
+              </div>
+              {headerRight && <div className="flex items-center gap-2 shrink-0">{headerRight}</div>}
+            </div>
+          )}
 
-        {footer && <div className="pt-2 border-t border-zinc-800/80">{footer}</div>}
+          <div>{children}</div>
+
+          {footer && <div className="pt-2 border-t border-zinc-800/80">{footer}</div>}
+        </div>
       </div>
     </div>
   );

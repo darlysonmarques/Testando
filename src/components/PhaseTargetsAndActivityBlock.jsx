@@ -1,5 +1,6 @@
 import { CALORIE_PHASES, CARDIO_FREQUENCY_OPTIONS, METABOLISM_RATE_OPTIONS, WORKOUT_FREQUENCY_OPTIONS } from '../data/constants.js';
 import { HelpCircle, Pencil, SlidersHorizontal } from 'lucide-react';
+import BottomSheet from './BottomSheet.jsx';
 
 /** Bloco de metas da fase (calorias/água) e atividade, usado nas abas de nutrição e perfil. */
 export default function PhaseTargetsAndActivityBlock({ ctx }) {
@@ -25,6 +26,13 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
     updateActivityAndMetabolism
   } = ctx;
 
+  const cancelPhaseEditor = () => {
+    setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
+    setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
+    setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
+    setEditingPhaseTargets(false);
+  };
+
   return (
     <>
     <div className="space-y-2.5">
@@ -42,27 +50,23 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
 
         <button
           type="button"
-          onClick={() => {
-            if (editingPhaseTargets) {
-              saveCustomPhaseTargetsDrafts();
-            } else {
-              openPhaseEditor();
-            }
-          }}
-          className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 ' + (
-            editingPhaseTargets
-              ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-              : 'bg-zinc-900 text-orange-300 border-zinc-800'
-          )}
+          onClick={openPhaseEditor}
+          className="text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 bg-zinc-900 text-orange-300 border-zinc-800"
         >
           <Pencil className="w-3 h-3" />
-          <span>{editingPhaseTargets ? 'Salvar médias' : 'Editar médias'}</span>
+          <span>Editar médias</span>
         </button>
       </div>
 
       {/* Edição direta dos valores médios de Cutting, Manutenção e Bulking */}
-      {editingPhaseTargets && (
-        <div className="bg-zinc-950 border border-orange-500/40 rounded-2xl p-3 space-y-2.5">
+      <BottomSheet
+        open={Boolean(editingPhaseTargets)}
+        onClose={cancelPhaseEditor}
+        title="Editar médias"
+        subtitle="Metas de calorias por fase"
+        maxWidthClass="max-w-sm"
+      >
+        <div className="space-y-2.5">
           <span className="text-[10px] font-semibold text-zinc-400 block">
             Editar valores de Cutting, Manutenção e Bulking (kcal):
           </span>
@@ -113,12 +117,7 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => {
-                setCuttingTargetDraft(String(state.phaseCalorieTargets.cutting));
-                setMaintenanceTargetDraft(String(state.phaseCalorieTargets.maintenance));
-                setBulkingTargetDraft(String(state.phaseCalorieTargets.bulking));
-                setEditingPhaseTargets(false);
-              }}
+              onClick={cancelPhaseEditor}
               className="text-[11px] text-zinc-400 hover:text-zinc-200 px-2 py-1"
             >
               Cancelar
@@ -132,7 +131,7 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
             </button>
           </div>
         </div>
-      )}
+      </BottomSheet>
 
       {/* Calibrador de ritmo metabólico, frequência de treino e cárdio */}
       {showActivityCalibrator && (

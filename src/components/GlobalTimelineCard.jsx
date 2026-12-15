@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Clock, Droplet, Dumbbell, Flame, Footprints, Moon, NotebookPen, Sparkles, Wallet, CheckSquare, Timer, ChevronRight } from 'lucide-react';
+import BottomSheet from './BottomSheet.jsx';
 import { getTodayKey } from '../utils/dates.js';
 import { buildGlobalTimelineEvents, TIMELINE_CATEGORY_META } from '../utils/globalTimeline.js';
 
@@ -47,17 +48,12 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
   const totalToday = timeline.todayEvents.length;
 
   return (
-    <section
-      className={
-        'bg-zinc-900/75 border border-zinc-800/80 px-4 py-2.5 min-w-0 ' +
-        (open ? 'rounded-3xl' : 'rounded-full')
-      }
-    >
+    <section className="bg-zinc-900/75 border border-zinc-800/80 px-4 py-2.5 min-w-0 rounded-full">
       <div className="flex items-center justify-between gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggle}
-          aria-expanded={open}
+          aria-haspopup="dialog"
           className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
         >
           <Clock className="w-4 h-4 text-cyan-400 shrink-0" strokeWidth={2} />
@@ -67,25 +63,25 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
         <button
           type="button"
           onClick={onToggle}
-          aria-expanded={open}
+          aria-haspopup="dialog"
           className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition shrink-0 whitespace-nowrap tabular-nums"
         >
           <span>
-            {open
-              ? 'Ocultar'
-              : totalToday > 0
+            {totalToday > 0
               ? `${totalToday} ${totalToday === 1 ? 'registro hoje' : 'registros hoje'}`
               : 'Sem registros hoje'}
           </span>
-          <ChevronRight
-            className={'w-3.5 h-3.5 text-zinc-500 transition-transform ' + (open ? 'rotate-90' : '')}
-            strokeWidth={2}
-          />
+          <ChevronRight className="w-3.5 h-3.5 text-zinc-500" strokeWidth={2} />
         </button>
       </div>
 
-      {open && (
-        <div className="mt-2.5 pt-2.5 border-t border-zinc-800/80 space-y-2">
+      <BottomSheet
+        open={Boolean(open)}
+        onClose={() => onToggle?.()}
+        title="Linha do tempo"
+        subtitle={totalToday > 0 ? `${totalToday} ${totalToday === 1 ? 'registro hoje' : 'registros hoje'}` : 'Sem registros hoje'}
+      >
+        <div className="space-y-2">
           {recentItems.length === 0 ? (
             <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl px-3 py-2.5 text-center">
               <p className="text-xs text-zinc-400">Nenhum acontecimento registrado hoje ainda.</p>
@@ -135,7 +131,10 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
                         {typeof onNavigateEvent === 'function' && (
                           <button
                             type="button"
-                            onClick={() => onNavigateEvent(ev)}
+                            onClick={() => {
+                              onToggle?.();
+                              onNavigateEvent(ev);
+                            }}
                             className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-200 shrink-0 transition"
                           >
                             Ir
@@ -156,7 +155,10 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
               </span>
               <button
                 type="button"
-                onClick={onOpenFullTimeline}
+                onClick={() => {
+                  onToggle?.();
+                  onOpenFullTimeline();
+                }}
                 className="px-3 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-200 transition shrink-0"
               >
                 Histórico
@@ -164,7 +166,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
             </div>
           )}
         </div>
-      )}
+      </BottomSheet>
     </section>
   );
 }
