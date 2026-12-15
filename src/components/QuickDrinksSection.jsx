@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Clock, Droplets, Heart, Pencil, Plus, Zap } from 'lucide-react';
+import { Droplets, Heart, Pencil, Plus, Zap } from 'lucide-react';
 import { DrinkIcon } from './icons.jsx';
 import DrinkPresetEditor from './DrinkPresetEditor.jsx';
 import { MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
-import { clampRange, formatVolumeLabel } from '../utils/dates.js';
+import { clampRange } from '../utils/dates.js';
 import { estimateDrinkMetrics } from '../utils/nutrition.js';
 
 const QUICK_AMOUNTS = [100, 200, 300, 500];
@@ -23,36 +23,20 @@ export default function QuickDrinksSection({ ctx }) {
     showCustomDrinkForm,
     state,
     toggleFavoritePreset,
-    totalWaterMl,
     triggerHaptic,
     triggerToast,
     visiblePresets
   } = ctx;
 
-  const [drinkTime, setDrinkTime] = useState('');
-  const [showTime, setShowTime] = useState(false);
   const [customMl, setCustomMl] = useState('');
 
   const goal = Number(state.waterGoal) || 0;
-  const remaining = Math.max(0, Math.round(goal - (Number(totalWaterMl) || 0)));
   const presets = Array.isArray(state.drinkPresets) ? state.drinkPresets : [];
   const editingPreset = editingPresetId ? presets.find((p) => p.id === editingPresetId) || null : null;
 
-  // Horário escolhido (vazio = agora). Horário futuro cai para "agora".
-  const resolveTime = () => {
-    if (!drinkTime) return undefined;
-    const now = new Date();
-    const nowHm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    if (drinkTime > nowHm) {
-      triggerToast?.('Horário no futuro: registrado agora');
-      return undefined;
-    }
-    return drinkTime;
-  };
-
   const registerWater = (ml) => {
     triggerHaptic?.(15);
-    consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8', time: resolveTime() });
+    consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
   };
 
   const registerCustom = () => {
@@ -67,7 +51,7 @@ export default function QuickDrinksSection({ ctx }) {
 
   const registerPreset = (preset) => {
     triggerHaptic?.(15);
-    consumeDrink({ ...preset, time: resolveTime() });
+    consumeDrink({ ...preset });
   };
 
   const closeEditor = () => {
@@ -113,56 +97,6 @@ export default function QuickDrinksSection({ ctx }) {
         </button>
       </div>
 
-      <p className="px-1 text-[11px] text-zinc-400 tabular-nums">
-        {remaining > 0 ? (
-          <>
-            Faltam <strong className="text-sky-300">{formatVolumeLabel(remaining)}</strong> para a meta de água
-          </>
-        ) : (
-          <strong className="text-emerald-300">meta de água do dia batida ✓</strong>
-        )}
-      </p>
-
-      {/* Horário do registro */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowTime((v) => !v)}
-          className={
-            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold ' +
-            (drinkTime
-              ? 'bg-sky-500/15 border-sky-500/40 text-sky-200'
-              : 'bg-zinc-900 border-zinc-800 text-zinc-300')
-          }
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>{drinkTime ? `Às ${drinkTime}` : 'Agora'}</span>
-        </button>
-
-        {showTime && (
-          <div className="inline-flex items-center gap-1.5">
-            <input
-              type="time"
-              value={drinkTime}
-              onChange={(e) => setDrinkTime(e.target.value)}
-              className="bg-zinc-950 border border-zinc-800 rounded-full px-3 py-1 text-[11px] font-bold tabular-nums text-zinc-100 focus:outline-none focus:border-sky-500"
-            />
-            {drinkTime && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDrinkTime('');
-                  setShowTime(false);
-                }}
-                className="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-zinc-300"
-              >
-                Voltar p/ agora
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
       {/* Registro rápido de água */}
       <div className="rounded-[1.75rem] border border-zinc-800/80 bg-gradient-to-b from-zinc-900/80 to-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] p-3 space-y-2.5">
         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
@@ -175,10 +109,10 @@ export default function QuickDrinksSection({ ctx }) {
               key={ml}
               type="button"
               onClick={() => registerWater(ml)}
-              className="py-2.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-sky-200 flex flex-col items-center leading-none active:scale-95 transition"
+              className="py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200 flex items-baseline justify-center gap-1 leading-none active:scale-95 transition"
             >
-              <span className="text-sm font-extrabold tabular-nums">+{ml}</span>
-              <span className="text-[10px] font-semibold text-sky-300/80 mt-1">ml</span>
+              <span className="text-[13px] font-extrabold tabular-nums">+{ml}</span>
+              <span className="text-[10px] font-semibold text-sky-300/80">ml</span>
             </button>
           ))}
         </div>

@@ -92,6 +92,10 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
             />
             <span className="text-sm font-bold text-sky-300">ml</span>
           </div>
+          <span className="flex flex-col items-center text-[11px] leading-snug text-zinc-400">
+            <span>Quantidade registrada a cada toque</span>
+            <span>toque no número para personalizar</span>
+          </span>
           <div className="grid grid-cols-4 gap-1.5">
             {STEPS.map((step) => (
               <button
@@ -144,7 +148,7 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
 
         <div className="space-y-1.5">
           <span className="text-[11px] font-semibold text-zinc-400 block">Ícone</span>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
             {DRINK_ICONS.map((ic) => (
               <button
                 key={ic.id}

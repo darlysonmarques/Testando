@@ -1,4 +1,4 @@
-import { Apple, Banana, Bean, Beef, Cake, Candy, Carrot, Cherry, ChefHat, Citrus, CloudRain, Coffee, Cookie, CookingPot, Croissant, CupSoda, Donut, Droplets, Drumstick, Egg, EggFried, Fish, GlassWater, Grape, Milk, Moon, Nut, Package, Pizza, Popcorn, Salad, Sandwich, ShieldCheck, Soup, Sparkles, Sun, Utensils, Vegan, Waves, Wheat, Wind, Zap } from 'lucide-react';
+import { Apple, Banana, Bean, Beef, Cake, Candy, Carrot, Cherry, ChefHat, Citrus, CloudRain, Coffee, Cookie, CookingPot, Croissant, CupSoda, Donut, Droplets, Drumstick, Dumbbell, Egg, EggFried, Fish, FlaskConical, GlassWater, Grape, Leaf, Milk, Moon, Nut, Package, Pizza, Popcorn, Salad, Sandwich, ShieldCheck, Snowflake, Soup, Sparkles, Sun, Utensils, Vegan, Waves, Wheat, Wind, Zap } from 'lucide-react';
 
 export const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.5' }) => {
   if (categoryId === 'rotina') {
@@ -378,12 +378,28 @@ export const renderSelfCareProductIcon = (iconType, className = 'w-4 h-4') => {
   }
 };
 
+const DRINK_ICON_COMPONENTS = {
+  water: GlassWater,
+  bottle: Droplets,
+  coconut: Nut,
+  ice: Snowflake,
+  coffee: Coffee,
+  tea: Leaf,
+  milk: Milk,
+  shake: FlaskConical,
+  juice: Citrus,
+  grape: Grape,
+  smoothie: Banana,
+  soda: CupSoda,
+  energy: Zap,
+  sports: Dumbbell,
+  soup: Soup
+};
+
 export const DrinkIcon = ({ iconId, className = 'w-5 h-5', color }) => {
   const style = color ? { color } : undefined;
-  if (iconId === 'coffee') return <Coffee className={className} style={style} />;
-  if (iconId === 'soda') return <CupSoda className={className} style={style} />;
-  if (iconId === 'bottle') return <Droplets className={className} style={style} />;
-  return <GlassWater className={className} style={style} />;
+  const Icon = DRINK_ICON_COMPONENTS[iconId] || GlassWater;
+  return <Icon className={className} style={style} />;
 };
 
 const MEAL_ICON_COMPONENTS = {
