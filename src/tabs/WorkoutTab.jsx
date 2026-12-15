@@ -349,11 +349,8 @@ export default function WorkoutTab({ ctx }) {
                     >
                       <div>
                         <h4 className="text-xs font-extrabold text-zinc-100">
-                          {editingCardioTemplateId ? 'Editar template de cárdio' : 'Configurar template de cárdio'}
+                          {editingCardioTemplateId ? 'Editar cárdio' : 'Configurar cárdio'}
                         </h4>
-                        <p className="text-[11px] text-zinc-400">
-                          Salva apenas o template para iniciar quando quiser
-                        </p>
                       </div>
                       <ChevronDown
                         className={'w-4 h-4 text-zinc-400 transition-transform ' + (
@@ -366,7 +363,7 @@ export default function WorkoutTab({ ctx }) {
                       <div className="space-y-3 pt-1">
                         <div>
                           <label className="text-[11px] font-semibold text-zinc-400 block mb-1">
-                            Nome do template (opcional)
+                            Nome (opcional)
                           </label>
                           <input
                             type="text"
