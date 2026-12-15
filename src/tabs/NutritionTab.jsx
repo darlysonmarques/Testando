@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, HelpCircle, Minus, Pause, Pencil, Play, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import QuickMealsSection from '../components/QuickMealsSection.jsx';
-import QuickDrinksSection from '../components/QuickDrinksSection.jsx';
+import QuickDrinksSection, { QuickWaterLog } from '../components/QuickDrinksSection.jsx';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import { estimateDrinkMetrics, estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
 import { MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_MEAL_KCAL, REMINDER_FIXED_INTERVALS, SUPPLEMENT_CATEGORIES, SUPPLEMENT_CUSTOM_COLORS, SUPPLEMENT_PRESETS } from '../data/constants.js';
@@ -2264,6 +2264,8 @@ export default function NutritionTab({ ctx }) {
                 </section>
               );
             })()}
+
+            <QuickWaterLog ctx={ctx} />
 
             <WaterGoalEditor state={state} setState={setState} triggerToast={triggerToast} calorieGoalSafe={calorieGoalSafe} />
 
