@@ -2075,8 +2075,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                maxLength={60}
                 value={noteSearch}
-                onChange={(e) => setNoteSearch(e.target.value)}
+                onChange={(e) => setNoteSearch(e.target.value.slice(0, 60))}
                 placeholder="Buscar nas anotações..."
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-2xl pl-9 pr-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none"
               />
@@ -2515,8 +2516,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                maxLength={60}
                 value={globalStudyQuery}
-                onChange={(e) => setGlobalStudyQuery(e.target.value)}
+                onChange={(e) => setGlobalStudyQuery(e.target.value.slice(0, 60))}
                 placeholder="Buscar matérias, tarefas, provas, notas ou cards..."
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-9 pr-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none "
               />
