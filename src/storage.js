@@ -367,6 +367,8 @@ async function externalizeAudio(node) {
 
 export const BACKUP_SETTING_KEYS = [
   'apexpulse_games_match_history',
+  'apexpulse_games_last_session_v1',
+  'apexpulse_ttt_session_v1',
   'apexpulse_checkers_start_mode',
   'apexpulse_checkers_variant',
   'apexpulse_ttt_size',
