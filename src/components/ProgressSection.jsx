@@ -127,6 +127,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
             <input
               type="text"
               inputMode="decimal"
+              maxLength={6}
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6))}
               onKeyDown={(e) => {

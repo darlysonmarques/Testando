@@ -333,8 +333,9 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
                 <input
                   type="text"
                   autoFocus
+                  maxLength={40}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => setQuery(e.target.value.slice(0, 40))}
                   placeholder="Buscar no banco de alimentos"
                   className="w-full bg-transparent py-2 text-xs text-zinc-100 focus:outline-none"
                 />
