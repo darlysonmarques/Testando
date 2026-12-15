@@ -69,6 +69,7 @@ export function useNotes({ setState, state, triggerToast }) {
     }));
     setNoteTitle('');
     setNoteContent('');
+    triggerToast('Nota criada');
   };
 
   const handleTogglePinNote = (noteId) => {

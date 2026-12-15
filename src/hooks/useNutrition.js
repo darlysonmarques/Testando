@@ -72,7 +72,6 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
   const [editMealColor, setEditMealColor] = useState('#FB923C');
 
   const [showFastingPanel, setShowFastingPanel] = useState(false);
-  const [showWaterGoalCard, setShowWaterGoalCard] = useState(false);
   const fastingCardRef = useRef(null);
   const [fastingCustomHoursDraft, setFastingCustomHoursDraft] = useState(() =>
     String(state.intermittentFasting?.customFastHours || 16)
