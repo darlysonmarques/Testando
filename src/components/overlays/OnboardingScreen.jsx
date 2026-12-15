@@ -59,7 +59,7 @@ export default function OnboardingScreen({ ctx }) {
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 block">
-                    ApexPulse • Etapa {onboardingStep} de 2
+                    Axion • Etapa {onboardingStep} de 2
                   </span>
                   <h1 className="text-xl font-extrabold text-zinc-100 mt-0.5">
                     {onboardingStep === 1 ? 'Seus dados corporais' : 'Rotina e metabolismo'}

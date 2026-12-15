@@ -19,7 +19,7 @@ export default function AppLockScreen({ ctx }) {
             <ShieldCheck className="w-8 h-8" />
           </div>
           <div className="space-y-1 max-w-xs">
-            <h2 className="text-lg font-extrabold text-zinc-100">ApexPulse bloqueado</h2>
+            <h2 className="text-lg font-extrabold text-zinc-100">Axion bloqueado</h2>
             <p className="text-xs text-zinc-400">
               Confirme sua impressão digital ou a senha do sistema para continuar.
             </p>
@@ -30,7 +30,7 @@ export default function AppLockScreen({ ctx }) {
           <button
             type="button"
             onClick={async () => {
-              const ok = await requestDeviceAuth('Desbloquear ApexPulse');
+              const ok = await requestDeviceAuth('Desbloquear Axion');
               if (ok) {
                 try {
                   localStorage.removeItem('apexpulse_lock_pending');

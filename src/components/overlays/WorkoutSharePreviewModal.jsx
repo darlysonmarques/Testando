@@ -37,7 +37,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
                   TREINO #{wLog.workoutNumber || 1}
                 </span>
                 <span className="text-[11px] font-bold tracking-wider text-zinc-400">
-                  APEXPULSE
+                  AXION
                 </span>
               </div>
 
@@ -126,7 +126,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
               </div>
 
               <div className="pt-2 border-t border-zinc-800 flex items-center justify-between text-[11px]">
-                <span className="font-extrabold text-emerald-400">ApexPulse</span>
+                <span className="font-extrabold text-emerald-400">Axion</span>
                 <span className="text-zinc-500 font-semibold">Treino concluído • RIR / Heavy Duty</span>
               </div>
             </div>
