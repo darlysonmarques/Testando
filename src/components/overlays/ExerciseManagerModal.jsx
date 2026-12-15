@@ -1,6 +1,6 @@
 import { Pencil, X, ChevronDown, Trash2, Dumbbell } from 'lucide-react';
 
-/** Modal do banco de exercícios salvos. */
+/** Modal do catálogo de exercícios salvos. */
 export default function ExerciseManagerModal({ ctx }) {
   const {
     beginEditSavedExercise,
@@ -63,9 +63,9 @@ export default function ExerciseManagerModal({ ctx }) {
                   <Dumbbell className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-zinc-100">Banco de exercícios</h3>
+                  <h3 className="text-sm font-extrabold text-zinc-100">Catálogo de exercícios</h3>
                   <p className="text-[11px] text-zinc-400">
-                    Crie e gerencie seu banco pessoal ({state.userExercises.length})
+                    Crie e gerencie seu catálogo pessoal ({state.userExercises.length})
                   </p>
                 </div>
               </div>
@@ -81,7 +81,7 @@ export default function ExerciseManagerModal({ ctx }) {
 
             <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3 space-y-2.5">
               <span className="text-xs font-bold text-zinc-200 block">
-                Novo exercício no banco
+                Novo exercício no catálogo
               </span>
               <div className="space-y-2">
                 <input
