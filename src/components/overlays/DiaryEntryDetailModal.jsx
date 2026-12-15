@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Flag, Mic, Trash2, X } from 'lucide-react';
+import { Camera, Flag, Mic, Square, Trash2, X } from 'lucide-react';
 
 const TITLE_MAX = 60;
 const PHOTO_MAX_DIM = 920;
@@ -49,6 +49,10 @@ function DiaryEntryEditForm({
   formatDurationMMSS,
   playingRecId,
   handlePlayDiaryAudio,
+  isRecordingDiaryVoice,
+  diaryRecordingSec,
+  startDiaryVoiceRecording,
+  stopDiaryVoiceRecording,
   onCancel,
   onSave
 }) {
@@ -60,6 +64,40 @@ function DiaryEntryEditForm({
   const [photo, setPhoto] = useState(entry.photoDataUrl || '');
   const [audios, setAudios] = useState(() => (typeof getEntryAudioList === 'function' ? getEntryAudioList(entry) : []));
   const [pickerOpen, setPickerOpen] = useState(false);
+  // true somente quando a gravação em andamento foi iniciada por este formulário
+  const [recordingHere, setRecordingHere] = useState(false);
+  const recordingHereRef = useRef(false);
+  const stopRecRef = useRef(stopDiaryVoiceRecording);
+  stopRecRef.current = stopDiaryVoiceRecording;
+
+  // Se o formulário for fechado durante a gravação, finaliza (o áudio fica salvo na aba Áudio).
+  useEffect(() => {
+    return () => {
+      if (recordingHereRef.current && typeof stopRecRef.current === 'function') stopRecRef.current();
+    };
+  }, []);
+
+  const handleStartRec = async () => {
+    if (typeof startDiaryVoiceRecording !== 'function' || recordingHereRef.current) return;
+    recordingHereRef.current = true;
+    setRecordingHere(true);
+    const ok = await startDiaryVoiceRecording({
+      title: title,
+      onAttach: (item) => setAudios((prev) => [...prev, item])
+    });
+    if (!ok) {
+      recordingHereRef.current = false;
+      setRecordingHere(false);
+    }
+  };
+
+  const handleStopRec = () => {
+    recordingHereRef.current = false;
+    setRecordingHere(false);
+    if (typeof stopDiaryVoiceRecording === 'function') stopDiaryVoiceRecording();
+  };
+
+  const recordingElsewhere = Boolean(isRecordingDiaryVoice) && !recordingHere;
 
   const nearLimit = text.length >= maxText * 0.9;
   const availableRecs = (Array.isArray(recordings) ? recordings : []).filter(
@@ -68,6 +106,7 @@ function DiaryEntryEditForm({
 
   const submit = (e) => {
     e.preventDefault();
+    if (recordingHere) return; // aguarda parar a gravação
     onSave({
       dateKey,
       mood,
@@ -216,6 +255,32 @@ function DiaryEntryEditForm({
           </button>
         </div>
 
+        {recordingHere ? (
+          <button
+            type="button"
+            onClick={handleStopRec}
+            className="w-full px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/45 text-[11px] font-extrabold text-rose-300 flex items-center justify-center gap-1.5 tabular-nums transition"
+          >
+            <Square className="w-3 h-3 fill-current shrink-0" />
+            <span className="truncate">
+              Parar ({formatDurationMMSS ? formatDurationMMSS(diaryRecordingSec) : diaryRecordingSec})
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleStartRec}
+            disabled={recordingElsewhere}
+            className={
+              'w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold flex items-center justify-center gap-1.5 transition ' +
+              (recordingElsewhere ? 'opacity-50 text-zinc-500' : 'hover:bg-zinc-800 text-zinc-200')
+            }
+          >
+            <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span className="truncate">Gravar áudio</span>
+          </button>
+        )}
+
         {availableRecs.length > 0 && (
           <div className="space-y-1.5">
             <button
@@ -270,7 +335,11 @@ function DiaryEntryEditForm({
         >
           Cancelar
         </button>
-        <button type="submit" className="px-4 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-extrabold">
+        <button
+          type="submit"
+          disabled={recordingHere}
+          className="px-4 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-extrabold disabled:opacity-50"
+        >
           Salvar
         </button>
       </div>
@@ -294,6 +363,10 @@ export default function DiaryEntryDetailModal({
   getEntryAudioList,
   formatDurationMMSS,
   handlePlayDiaryAudio,
+  isRecordingDiaryVoice,
+  diaryRecordingSec,
+  startDiaryVoiceRecording,
+  stopDiaryVoiceRecording,
   setDiaryPhotoViewerSrc,
   onClose,
   onStartEdit,
@@ -368,6 +441,10 @@ export default function DiaryEntryDetailModal({
             formatDurationMMSS={formatDurationMMSS}
             playingRecId={playingRecId}
             handlePlayDiaryAudio={handlePlayDiaryAudio}
+            isRecordingDiaryVoice={isRecordingDiaryVoice}
+            diaryRecordingSec={diaryRecordingSec}
+            startDiaryVoiceRecording={startDiaryVoiceRecording}
+            stopDiaryVoiceRecording={stopDiaryVoiceRecording}
             onCancel={onCancelEdit}
             onSave={(patch) => onSave && onSave(entry.id, patch)}
           />
