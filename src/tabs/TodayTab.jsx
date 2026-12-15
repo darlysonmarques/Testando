@@ -9,6 +9,7 @@ import { randSuffix } from '../ids.js';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
+import DiaryEntryDetailModal from '../components/overlays/DiaryEntryDetailModal.jsx';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
 import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
@@ -25,12 +26,13 @@ const formatClockFromMillis = (ms) => {
 export default function TodayTab({ ctx }) {
   const { handleOpenGlobalSearchResult,
     studiesApi,
-    setCalendarOpen, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
+    setCalendarOpen, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleTogglePinDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
     handleMarkSubscriptionPaid,
     handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setPendingScrollTarget, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
   const [showGlobalTimelineCard, setShowGlobalTimelineCard] = useState(false);
+  const [activeDiaryEntryId, setActiveDiaryEntryId] = useState(null);
 
   useCollapseOnBackground(() => {
     setShowWeeklySummaryCard(false);
@@ -2260,6 +2262,12 @@ export default function TodayTab({ ctx }) {
                 return Number(b.createdAt || 0) - Number(a.createdAt || 0);
               });
               const milestonesOnly = sortedDiary.filter((e) => Boolean(e.isMilestone));
+              // Listas exibidas: registros fixados primeiro (mantém a ordem por data dentro de cada grupo).
+              const listDiary = [...sortedDiary].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+              const listMilestones = listDiary.filter((e) => Boolean(e.isMilestone));
+              const activeDiaryEntry = activeDiaryEntryId
+                ? sortedDiary.find((e) => e.id === activeDiaryEntryId) || null
+                : null;
               const photosCount = sortedDiary.filter((e) => Boolean(e.photoDataUrl)).length;
 
               const MOODS = [
@@ -2334,8 +2342,126 @@ export default function TodayTab({ ctx }) {
                 : [];
               const retroFasts = fastingDates.filter((dk) => inRetroWindow(dk));
 
+              // Card resumido do registro: toque abre a tela completa (como nas Notas).
+              const renderDiaryCard = (entry) => {
+                const audioCount = getEntryAudioList(entry).length;
+                return (
+                  <div
+                    key={entry.id}
+                    id={'item-diary-' + entry.id}
+                    onClick={() => setActiveDiaryEntryId(entry.id)}
+                    className={
+                      'scroll-mt-24 rounded-2xl p-3.5 space-y-2 border overflow-hidden cursor-pointer active:scale-[0.99] transition ' +
+                      (entry.pinned
+                        ? 'bg-emerald-950/20 border-emerald-500/35 hover:border-emerald-500/55'
+                        : entry.isMilestone
+                        ? 'bg-amber-500/10 border-amber-500/35 hover:border-amber-500/55'
+                        : 'bg-zinc-950/90 border-zinc-800 hover:border-zinc-700')
+                    }
+                  >
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-bold text-zinc-400 tabular-nums">
+                            {formatDatePt(entry.dateKey)}
+                          </span>
+                          {entry.isMilestone && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[10px] font-extrabold text-amber-300">
+                              Marco
+                            </span>
+                          )}
+                          {entry.mood && (
+                            <span className="px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-zinc-300 capitalize">
+                              {entry.mood}
+                            </span>
+                          )}
+                        </div>
+                        {entry.title && (
+                          <h4 className="text-xs font-extrabold text-zinc-100 mt-1 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug line-clamp-1">
+                            {entry.title}
+                          </h4>
+                        )}
+                        {entry.text && (
+                          <p className="text-xs text-zinc-400 leading-relaxed mt-1 min-w-0 max-w-full [overflow-wrap:anywhere] break-words line-clamp-2">
+                            {entry.text}
+                          </p>
+                        )}
+                        {(audioCount > 0 || entry.photoDataUrl) && (
+                          <div className="flex items-center gap-2.5 mt-2 text-[10px] text-zinc-400 tabular-nums">
+                            {audioCount > 0 && (
+                              <span className="inline-flex items-center gap-1">
+                                <Mic className="w-3 h-3 text-rose-400" />
+                                {audioCount === 1 ? '1 áudio' : audioCount + ' áudios'}
+                              </span>
+                            )}
+                            {entry.photoDataUrl && (
+                              <span className="inline-flex items-center gap-1">
+                                <Camera className="w-3 h-3 text-amber-300" />
+                                Foto
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePinDiaryEntry(entry.id)}
+                          title={entry.pinned ? 'Desafixar registro' : 'Fixar registro'}
+                          className={
+                            'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' +
+                            (entry.pinned
+                              ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                              : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                          }
+                        >
+                          {entry.pinned ? 'Fixado' : 'Fixar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEditDiaryEntry(entry)}
+                          title="Editar registro"
+                          className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-amber-300 transition"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDiaryEntry(entry.id)}
+                          title="Excluir registro"
+                          className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300 transition"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              };
+
               return (
                 <section id="section-diary" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                  <DiaryEntryDetailModal
+                    entry={activeDiaryEntry}
+                    dateLabel={activeDiaryEntry ? formatDatePt(activeDiaryEntry.dateKey) : ''}
+                    nightMode={nightMode}
+                    playingRecId={playingRecId}
+                    getEntryAudioList={getEntryAudioList}
+                    formatDurationMMSS={formatDurationMMSS}
+                    handlePlayDiaryAudio={handlePlayDiaryAudio}
+                    setDiaryPhotoViewerSrc={setDiaryPhotoViewerSrc}
+                    onClose={() => setActiveDiaryEntryId(null)}
+                    onTogglePin={handleTogglePinDiaryEntry}
+                    onEdit={(en) => {
+                      setActiveDiaryEntryId(null);
+                      handleEditDiaryEntry(en);
+                    }}
+                    onDelete={(id) => {
+                      setActiveDiaryEntryId(null);
+                      handleDeleteDiaryEntry(id);
+                    }}
+                  />
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shrink-0">
@@ -2396,7 +2522,7 @@ export default function TodayTab({ ctx }) {
 
                       {diarySubTab === 'today' && (
                         <div className="space-y-3">
-                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                          <div id="diary-form" className="scroll-mt-24 p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
                             <div className="grid grid-cols-2 gap-2">
                               <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
                                 <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
@@ -2674,113 +2800,7 @@ export default function TodayTab({ ctx }) {
                                 Nenhum registro salvo ainda. Comece registrando seu dia acima.
                               </p>
                             ) : (
-                              sortedDiary.slice(0, 12).map((entry) => (
-                                <div
-                                  key={entry.id}
-                                  id={'item-diary-' + entry.id}
-                                  className={
-                                    'scroll-mt-24 p-3 rounded-2xl border space-y-2 ' +
-                                    (entry.isMilestone
-                                      ? 'bg-amber-500/10 border-amber-500/35'
-                                      : 'bg-zinc-950/90 border-zinc-800')
-                                  }
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-[10px] font-bold text-zinc-400 tabular-nums">
-                                          {formatDatePt(entry.dateKey)}
-                                        </span>
-                                        {entry.isMilestone && (
-                                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[10px] font-extrabold text-amber-300">
-                                            Marco
-                                          </span>
-                                        )}
-                                        {entry.mood && (
-                                          <span className="px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-zinc-300 capitalize">
-                                            {entry.mood}
-                                          </span>
-                                        )}
-                                      </div>
-                                      {entry.title && (
-                                        <h4 className="text-xs font-extrabold text-zinc-100 mt-1">
-                                          {entry.title}
-                                        </h4>
-                                      )}
-                                    </div>
-
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleEditDiaryEntry(entry)}
-                                        title="Editar registro"
-                                        className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] font-bold text-zinc-300 hover:text-amber-300 transition"
-                                      >
-                                        Editar
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteDiaryEntry(entry.id)}
-                                        title="Excluir registro"
-                                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-300"
-                                      >
-                                        <Trash2 className="w-3 h-3" />
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {entry.text && (
-                                    <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
-                                      {entry.text}
-                                    </p>
-                                  )}
-
-                                  {getEntryAudioList(entry).length > 0 && (
-                                    <div className="space-y-1.5">
-                                      {getEntryAudioList(entry).map((att, aIdx) => {
-                                        const ePlayKey = 'diary_entry_' + entry.id + '_' + aIdx;
-                                        return (
-                                          <div
-                                            key={ePlayKey}
-                                            className="p-2.5 rounded-xl bg-zinc-900/95 border border-zinc-800 flex items-center justify-between gap-2"
-                                          >
-                                            <div className="flex items-center gap-2 min-w-0">
-                                              <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                                              <span className="text-[11px] font-bold text-zinc-200 truncate">
-                                                {att.title || 'Áudio do diário'}
-                                              </span>
-                                              <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
-                                                ({formatDurationMMSS(att.durationSec)})
-                                              </span>
-                                            </div>
-                                            <button
-                                              type="button"
-                                              onClick={() => handlePlayDiaryAudio(att, ePlayKey)}
-                                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300 shrink-0"
-                                            >
-                                              {playingRecId === ePlayKey ? 'Pausar' : 'Ouvir'}
-                                            </button>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-
-                                  {entry.photoDataUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setDiaryPhotoViewerSrc(entry.photoDataUrl)}
-                                      className="block w-full rounded-xl overflow-hidden border border-zinc-800"
-                                    >
-                                      <img
-                                        src={entry.photoDataUrl}
-                                        alt={entry.title || 'Fotografia'}
-                                        className="w-full max-h-40 object-cover"
-                                      />
-                                    </button>
-                                  )}
-                                </div>
-                              ))
+                              listDiary.slice(0, 12).map((entry) => renderDiaryCard(entry))
                             )}
                           </div>
                         </div>
@@ -2793,46 +2813,7 @@ export default function TodayTab({ ctx }) {
                               Nenhum acontecimento importante marcado ainda. Ative &quot;Acontecimento importante&quot; ao salvar um registro.
                             </p>
                           ) : (
-                            milestonesOnly.map((entry) => (
-                              <div
-                                key={'ms_' + entry.id}
-                                className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-1.5"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-extrabold text-amber-300 tabular-nums">
-                                    {formatDatePt(entry.dateKey)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleEditDiaryEntry(entry)}
-                                    className="text-[10px] font-bold text-zinc-300 hover:text-amber-300"
-                                  >
-                                    Editar
-                                  </button>
-                                </div>
-                                <h4 className="text-xs font-extrabold text-zinc-100">
-                                  {entry.title || 'Acontecimento importante'}
-                                </h4>
-                                {entry.text && (
-                                  <p className="text-xs text-zinc-300 leading-relaxed">
-                                    {entry.text}
-                                  </p>
-                                )}
-                                {entry.photoDataUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDiaryPhotoViewerSrc(entry.photoDataUrl)}
-                                    className="block w-full rounded-xl overflow-hidden border border-amber-500/30 mt-1"
-                                  >
-                                    <img
-                                      src={entry.photoDataUrl}
-                                      alt={entry.title || 'Marco'}
-                                      className="w-full max-h-36 object-cover"
-                                    />
-                                  </button>
-                                )}
-                              </div>
-                            ))
+                            listMilestones.map((entry) => renderDiaryCard(entry))
                           )}
                         </div>
                       )}
