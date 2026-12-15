@@ -159,7 +159,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
                 onClick={onOpenFullTimeline}
                 className="px-3 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-200 transition shrink-0"
               >
-                Histórico completo
+                Histórico
               </button>
             </div>
           )}
