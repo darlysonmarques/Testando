@@ -85,3 +85,21 @@ export const inferNotificationMeta = (msgText) => {
   }
   return { category: 'system', label: 'Sistema', targetTab: 'today', targetRoute: 'today' };
 };
+
+// Mensagens que NUNCA viram notificação: erros, validações, limites, remoções,
+// cancelamentos e avisos transitórios.
+const NOTIFY_BLOCK_RE = /(n[ãa]o\s|erro|falha|inv[aá]lid|indispon|dispon[ií]vel no|informe|digite|escreva|preencha|escolha|defina|permita|toque em|conclua|limite|m[aá]ximo|nenhum|j[aá]\s|futuro|fora da janela|em jejum|removid|exclu[ií]d|descartad|cancelad|pulad|adiad|limpas|editando|carregad|copiad|autentica|sincronizando|registrado\s+[àa]s|registrada\s+[àa]s)/i;
+
+// Apenas criações/salvamentos relevantes com sucesso (nota, diário, alarme, tarefa...).
+const NOTIFY_ALLOW_RE = /\b(adicionad[oa]s?|criad[oa]s?|salv[oa]s?|agendad[oa]s?|registrad[oa]s?|lan[cç]ad[oa]s?|gerad[oa]s?|sincronizad[oa]s?|anexad[oa]s?)\b/i;
+
+/**
+ * Decide se um toast deve virar item da Central de Notificações.
+ * Só entram eventos criados/salvos com sucesso; erros e avisos ficam só no toast.
+ */
+export const shouldRecordNotification = (title, message = '') => {
+  const text = String(title || '').trim();
+  if (!text) return false;
+  if (NOTIFY_BLOCK_RE.test(text)) return false;
+  return NOTIFY_ALLOW_RE.test(text + ' ' + String(message || ''));
+};
