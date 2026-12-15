@@ -208,7 +208,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       />
 
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Backup e armazenamento">
-<>
+<div className="space-y-3">
       <div className="space-y-1.5">
         <div className="flex justify-between text-[11px] text-zinc-400 tabular-nums">
           <span>Dados do app</span>
@@ -337,7 +337,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         entram junto, mas no Android você escolhe incluir ou não, pois deixam o arquivo bem maior. Permissões do
         Android (notificações, alarme exato, microfone, passos) não fazem parte do backup e precisam ser concedidas de novo.
       </p>
-      </>
+      </div>
 </BottomSheet>
 
       {/* Fica por último e sempre montado (display:none não ocupa espaço no layout). Sempre montado: se o painel recolher enquanto o seletor está aberto, o onChange ainda é entregue */}
