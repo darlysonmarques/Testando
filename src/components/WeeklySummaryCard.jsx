@@ -160,7 +160,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-100 transition shrink-0"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
         >
           {open ? 'Ocultar' : 'Abrir'}
           {open ? (
