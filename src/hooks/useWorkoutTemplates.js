@@ -4,69 +4,6 @@ import { buildDefaultSetsFromConfig, createExerciseItem, normalizeWorkoutRoutine
 import { clampRirValue } from '../utils/sanitizers.js';
 import { DEFAULT_MUSCLE_GROUPS } from '../utils/cardioHelpers.js';
 
-const makeDefaultSetRow = (type = 'SV', weight = 20, reps = 10, rir = null, idx = 0) => ({
-  id: 'dset-' + Date.now() + '-' + randSuffix(6) + '-' + idx,
-  type: type === 'AQ' ? 'AQ' : 'SV',
-  weight: Math.max(0, Number(weight) || 0),
-  reps: Math.max(1, Number(reps) || 10),
-  rir: Math.max(0, Math.min(5, Number(rir !== null && rir !== undefined ? rir : (type === 'AQ' ? 3 : 0)) || 0))
-});
-
-const buildInitialDefaultSetRows = (weight = 20, reps = 10, warmupSets = 1, workingSets = 1, rir = 0) => {
-  const w = Math.max(0, Number(weight) || 0);
-  const r = Math.max(1, Number(reps) || 10);
-  const aq = Math.max(0, Math.min(6, Number(warmupSets) || 0));
-  const sv = Math.max(1, Math.min(10, Number(workingSets) || 1));
-  const targetRir = Math.max(0, Math.min(5, Number(rir) || 0));
-  const rows = [];
-  for (let i = 0; i < aq; i++) {
-    rows.push(makeDefaultSetRow('AQ', Math.max(5, Math.round(w * 0.6)), 12, 3, i));
-  }
-  for (let j = 0; j < sv; j++) {
-    rows.push(makeDefaultSetRow('SV', w, r, targetRir, aq + j));
-  }
-  return rows;
-};
-
-const normalizeCatalogDefaultSets = (item) => {
-  if (Array.isArray(item?.defaultSets) && item.defaultSets.length > 0) {
-    return item.defaultSets.map((s, idx) =>
-      makeDefaultSetRow(
-        s?.type === 'AQ' ? 'AQ' : 'SV',
-        s?.weight ?? item?.defaultWeight ?? 20,
-        s?.reps ?? item?.defaultReps ?? 10,
-        s?.rir ?? (s?.type === 'AQ' ? 3 : item?.defaultRir ?? 0),
-        idx
-      )
-    );
-  }
-  return buildInitialDefaultSetRows(
-    item?.defaultWeight ?? 20,
-    item?.defaultReps ?? 10,
-    item?.defaultWarmupSets !== undefined ? Number(item.defaultWarmupSets) : 1,
-    item?.defaultWorkingSets !== undefined ? Number(item.defaultWorkingSets) : 1,
-    item?.defaultRir !== undefined ? Number(item.defaultRir) : 0
-  );
-};
-
-const summarizeDefaultSetsCounts = (rows, fallbackW = 20, fallbackR = 10) => {
-  const list = Array.isArray(rows) && rows.length > 0 ? rows : buildInitialDefaultSetRows(fallbackW, fallbackR, 1, 1, 0);
-  const aq = list.filter((s) => s.type === 'AQ').length;
-  const svCount = list.filter((s) => s.type !== 'AQ').length;
-  const sv = Math.max(1, svCount);
-  const firstSv = list.find((s) => s.type !== 'AQ');
-  const firstAny = list[0];
-  return {
-    defaultSets: list,
-    defaultWarmupSets: aq,
-    defaultWorkingSets: sv,
-    defaultRir: firstSv ? Number(firstSv.rir) || 0 : 0,
-    defaultWeight: firstSv ? Number(firstSv.weight) || 0 : (firstAny ? Number(firstAny.weight) || 0 : Number(fallbackW) || 0),
-    defaultReps: firstSv ? Number(firstSv.reps) || 10 : (firstAny ? Number(firstAny.reps) || 10 : Number(fallbackR) || 10)
-  };
-};
-
-
 /**
  * Catálogo de exercícios e modelos de treino: criar, editar e apagar exercícios salvos; criar, editar e reordenar fichas (exercícios e séries).
  */
@@ -147,12 +84,6 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
 
   const [customExReps, setCustomExReps] = useState(10);
 
-  const [createExCategory, setCreateExCategory] = useState('gym');
-
-  const [createExDefaultSets, setCreateExDefaultSets] = useState(() =>
-    buildInitialDefaultSetRows(20, 10, 1, 1, 0)
-  );
-
   const [createExWarmup, setCreateExWarmup] = useState(1);
 
   const [createExWorking, setCreateExWorking] = useState(1);
@@ -165,10 +96,6 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
 
   const [editSavedMuscle, setEditSavedMuscle] = useState('');
 
-  const [editSavedCategory, setEditSavedCategory] = useState('gym');
-
-  const [editSavedDefaultSets, setEditSavedDefaultSets] = useState([]);
-
   const [editSavedWeight, setEditSavedWeight] = useState(20);
 
   const [editSavedReps, setEditSavedReps] = useState(10);
@@ -179,103 +106,22 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
 
   const [editSavedRir, setEditSavedRir] = useState(0);
 
-  const addCreateDefaultSet = (type = 'SV') => {
-    setCreateExDefaultSets((prev) => {
-      const base = Array.isArray(prev) && prev.length > 0 ? prev : buildInitialDefaultSetRows(createExWeight, createExReps, 0, 1, createExRir);
-      const last = base[base.length - 1] || {};
-      const nextType = type === 'AQ' ? 'AQ' : 'SV';
-      return [
-        ...base,
-        makeDefaultSetRow(
-          nextType,
-          last.weight !== undefined ? last.weight : createExWeight,
-          last.reps !== undefined ? last.reps : createExReps,
-          nextType === 'AQ' ? 3 : (last.rir !== undefined ? last.rir : createExRir),
-          base.length
-        )
-      ];
-    });
-  };
-
-  const updateCreateDefaultSet = (setId, field, value) => {
-    setCreateExDefaultSets((prev) =>
-      prev.map((row) => {
-        if (row.id !== setId) return row;
-        if (field === 'type') {
-          const nextType = value === 'AQ' ? 'AQ' : 'SV';
-          return { ...row, type: nextType, rir: nextType === 'AQ' ? 3 : (row.rir ?? 0) };
-        }
-        if (field === 'weight') return { ...row, weight: Math.max(0, Number(value) || 0) };
-        if (field === 'reps') return { ...row, reps: Math.max(1, Number(value) || 1) };
-        if (field === 'rir') return { ...row, rir: Math.max(0, Math.min(5, Number(value) || 0)) };
-        return row;
-      })
-    );
-  };
-
-  const removeCreateDefaultSet = (setId) => {
-    setCreateExDefaultSets((prev) => {
-      if (!Array.isArray(prev) || prev.length <= 1) return prev;
-      return prev.filter((row) => row.id !== setId);
-    });
-  };
-
-  const addEditDefaultSet = (type = 'SV') => {
-    setEditSavedDefaultSets((prev) => {
-      const base = Array.isArray(prev) && prev.length > 0 ? prev : buildInitialDefaultSetRows(editSavedWeight, editSavedReps, 0, 1, editSavedRir);
-      const last = base[base.length - 1] || {};
-      const nextType = type === 'AQ' ? 'AQ' : 'SV';
-      return [
-        ...base,
-        makeDefaultSetRow(
-          nextType,
-          last.weight !== undefined ? last.weight : editSavedWeight,
-          last.reps !== undefined ? last.reps : editSavedReps,
-          nextType === 'AQ' ? 3 : (last.rir !== undefined ? last.rir : editSavedRir),
-          base.length
-        )
-      ];
-    });
-  };
-
-  const updateEditDefaultSet = (setId, field, value) => {
-    setEditSavedDefaultSets((prev) =>
-      prev.map((row) => {
-        if (row.id !== setId) return row;
-        if (field === 'type') {
-          const nextType = value === 'AQ' ? 'AQ' : 'SV';
-          return { ...row, type: nextType, rir: nextType === 'AQ' ? 3 : (row.rir ?? 0) };
-        }
-        if (field === 'weight') return { ...row, weight: Math.max(0, Number(value) || 0) };
-        if (field === 'reps') return { ...row, reps: Math.max(1, Number(value) || 1) };
-        if (field === 'rir') return { ...row, rir: Math.max(0, Math.min(5, Number(value) || 0)) };
-        return row;
-      })
-    );
-  };
-
-  const removeEditDefaultSet = (setId) => {
-    setEditSavedDefaultSets((prev) => {
-      if (!Array.isArray(prev) || prev.length <= 1) return prev;
-      return prev.filter((row) => row.id !== setId);
-    });
-  };
-
   const createSavedExercise = () => {
     if (!createExName.trim()) return;
-    const summary = summarizeDefaultSetsCounts(createExDefaultSets, createExWeight, createExReps);
-    const cat = createExCategory === 'calisthenics' ? 'calisthenics' : 'gym';
+    const w = Number(createExWeight) || 20;
+    const r = Number(createExReps) || 10;
+    const aq = Math.max(0, Math.min(6, Number(createExWarmup) || 0));
+    const sv = Math.max(1, Math.min(10, Number(createExWorking) || 1));
+    const rir = Math.max(0, Math.min(5, Number(createExRir) || 0));
     const newEx = {
       id: 'uex-' + Date.now() + '-' + randSuffix(6),
       name: createExName.trim(),
       muscle: createExMuscle.trim() || 'Geral',
-      category: cat,
-      defaultWeight: summary.defaultWeight,
-      defaultReps: summary.defaultReps,
-      defaultWarmupSets: summary.defaultWarmupSets,
-      defaultWorkingSets: summary.defaultWorkingSets,
-      defaultRir: summary.defaultRir,
-      defaultSets: summary.defaultSets
+      defaultWeight: w,
+      defaultReps: r,
+      defaultWarmupSets: aq,
+      defaultWorkingSets: sv,
+      defaultRir: rir
     };
     setState((prev) => ({ ...prev, userExercises: [...prev.userExercises, newEx] }));
     setSelectedUserExerciseIds((prev) => [...prev, newEx.id]);
@@ -283,28 +129,22 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
     setCreateExName('');
     setCreateExMuscle('');
     setCreateExMuscleCustomMode(false);
-    setCreateExDefaultSets(buildInitialDefaultSetRows(summary.defaultWeight, summary.defaultReps, 1, 1, 0));
   };
 
   const beginEditSavedExercise = (ex) => {
     if (!ex) return;
-    const rows = normalizeCatalogDefaultSets(ex);
-    const summary = summarizeDefaultSetsCounts(rows, ex.defaultWeight, ex.defaultReps);
     setEditingSavedExId(ex.id);
     setEditSavedName(ex.name || '');
     setEditSavedMuscle(ex.muscle || 'Geral');
-    setEditSavedCategory(ex.category === 'calisthenics' ? 'calisthenics' : 'gym');
-    setEditSavedDefaultSets(rows);
-    setEditSavedWeight(summary.defaultWeight);
-    setEditSavedReps(summary.defaultReps);
-    setEditSavedWarmup(summary.defaultWarmupSets);
-    setEditSavedWorking(summary.defaultWorkingSets);
-    setEditSavedRir(summary.defaultRir);
+    setEditSavedWeight(Number(ex.defaultWeight) || 20);
+    setEditSavedReps(Number(ex.defaultReps) || 10);
+    setEditSavedWarmup(ex.defaultWarmupSets !== undefined ? Number(ex.defaultWarmupSets) : 1);
+    setEditSavedWorking(ex.defaultWorkingSets !== undefined ? Number(ex.defaultWorkingSets) : 1);
+    setEditSavedRir(ex.defaultRir !== undefined ? Number(ex.defaultRir) : 0);
   };
 
   const cancelEditSavedExercise = () => {
     setEditingSavedExId(null);
-    setEditSavedDefaultSets([]);
   };
 
   const saveEditedSavedExercise = (exId) => {
@@ -314,8 +154,11 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       return;
     }
     const cleanMuscle = String(editSavedMuscle || '').trim() || 'Geral';
-    const summary = summarizeDefaultSetsCounts(editSavedDefaultSets, editSavedWeight, editSavedReps);
-    const cat = editSavedCategory === 'calisthenics' ? 'calisthenics' : 'gym';
+    const w = Number(editSavedWeight) || 20;
+    const r = Number(editSavedReps) || 10;
+    const aq = Math.max(0, Math.min(6, Number(editSavedWarmup) || 0));
+    const sv = Math.max(1, Math.min(10, Number(editSavedWorking) || 1));
+    const rir = Math.max(0, Math.min(5, Number(editSavedRir) || 0));
 
     setState((prev) => ({
       ...prev,
@@ -325,19 +168,16 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
               ...u,
               name: cleanName,
               muscle: cleanMuscle,
-              category: cat,
-              defaultWeight: summary.defaultWeight,
-              defaultReps: summary.defaultReps,
-              defaultWarmupSets: summary.defaultWarmupSets,
-              defaultWorkingSets: summary.defaultWorkingSets,
-              defaultRir: summary.defaultRir,
-              defaultSets: summary.defaultSets
+              defaultWeight: w,
+              defaultReps: r,
+              defaultWarmupSets: aq,
+              defaultWorkingSets: sv,
+              defaultRir: rir
             }
           : u
       )
     }));
     setEditingSavedExId(null);
-    setEditSavedDefaultSets([]);
   };
 
   const deleteSavedExercise = (exId) => {
@@ -360,17 +200,15 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
   };
 
   const addSavedExerciseToActiveRoutine = (savedEx) => {
-    const rows = normalizeCatalogDefaultSets(savedEx);
-    const summary = summarizeDefaultSetsCounts(rows, savedEx.defaultWeight, savedEx.defaultReps);
-    const customSets = rows.map((s) => ({
-      type: s.type === 'AQ' ? 'AQ' : 'SV',
-      weight: s.weight,
-      reps: s.reps,
-      rir: s.rir
-    }));
+    const w = Number(savedEx.defaultWeight) || 20;
+    const r = Number(savedEx.defaultReps) || 10;
+    const aq = savedEx.defaultWarmupSets !== undefined ? Number(savedEx.defaultWarmupSets) : 1;
+    const sv = savedEx.defaultWorkingSets !== undefined ? Number(savedEx.defaultWorkingSets) : 1;
+    const rir = savedEx.defaultRir !== undefined ? Number(savedEx.defaultRir) : 0;
+    const customSets = buildDefaultSetsFromConfig(w, r, aq, sv, rir);
     updateActiveRoutineExercises((exercises) => [
       ...exercises,
-      createExerciseItem(savedEx.name, savedEx.muscle, summary.defaultWeight, summary.defaultReps, customSets)
+      createExerciseItem(savedEx.name, savedEx.muscle, w, r, customSets)
     ]);
   };
 
@@ -648,5 +486,5 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
     closeEditRoutineTemplate();
   };
 
-  return { editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode, editTplCustomMuscleIds, setEditTplCustomMuscleIds, showNewRoutineModal, setShowNewRoutineModal, editingRoutineTemplateId, editTemplateName, setEditTemplateName, editTemplateFocus, setEditTemplateFocus, editTemplateExercises, editTplNewExName, setEditTplNewExName, editTplNewExMuscle, setEditTplNewExMuscle, editTplNewExWeight, setEditTplNewExWeight, editTplNewExReps, setEditTplNewExReps, newRoutineName, setNewRoutineName, newRoutineFocus, setNewRoutineFocus, newRoutineCategory, setNewRoutineCategory, selectedUserExerciseIds, setSelectedUserExerciseIds, newRoutineVisibleBankIds, setNewRoutineVisibleBankIds, createExName, setCreateExName, createExMuscle, setCreateExMuscle, createExMuscleCustomMode, setCreateExMuscleCustomMode, createExWeight, setCreateExWeight, createExReps, setCreateExReps, showExercisePicker, setShowExercisePicker, showExerciseManagerModal, setShowExerciseManagerModal, customExName, setCustomExName, customExMuscle, setCustomExMuscle, customExMuscleCustomMode, setCustomExMuscleCustomMode, getAvailableMuscleGroups, customExWeight, setCustomExWeight, customExReps, setCustomExReps, createExWarmup, setCreateExWarmup, createExWorking, setCreateExWorking, createExRir, setCreateExRir, editingSavedExId, editSavedName, setEditSavedName, editSavedMuscle, setEditSavedMuscle, editSavedWeight, setEditSavedWeight, editSavedReps, setEditSavedReps, editSavedWarmup, setEditSavedWarmup, editSavedWorking, setEditSavedWorking, editSavedRir, setEditSavedRir, createExCategory, setCreateExCategory, createExDefaultSets, addCreateDefaultSet, updateCreateDefaultSet, removeCreateDefaultSet, editSavedCategory, setEditSavedCategory, editSavedDefaultSets, addEditDefaultSet, updateEditDefaultSet, removeEditDefaultSet, createSavedExercise, beginEditSavedExercise, cancelEditSavedExercise, saveEditedSavedExercise, deleteSavedExercise, addSavedExerciseToActiveRoutine, addCustomExerciseToActiveRoutine, createCompleteWorkoutRoutine, deleteRoutine, openEditRoutineTemplate, closeEditRoutineTemplate, moveEditTemplateExercise, removeEditTemplateExercise, updateEditTemplateExerciseField, updateEditTemplateSetField, addEditTemplateSet, removeEditTemplateSet, addSavedExerciseToEditTemplate, addCustomExerciseToEditTemplate, saveEditedRoutineTemplate };
+  return { editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode, editTplCustomMuscleIds, setEditTplCustomMuscleIds, showNewRoutineModal, setShowNewRoutineModal, editingRoutineTemplateId, editTemplateName, setEditTemplateName, editTemplateFocus, setEditTemplateFocus, editTemplateExercises, editTplNewExName, setEditTplNewExName, editTplNewExMuscle, setEditTplNewExMuscle, editTplNewExWeight, setEditTplNewExWeight, editTplNewExReps, setEditTplNewExReps, newRoutineName, setNewRoutineName, newRoutineFocus, setNewRoutineFocus, newRoutineCategory, setNewRoutineCategory, selectedUserExerciseIds, setSelectedUserExerciseIds, newRoutineVisibleBankIds, setNewRoutineVisibleBankIds, createExName, setCreateExName, createExMuscle, setCreateExMuscle, createExMuscleCustomMode, setCreateExMuscleCustomMode, createExWeight, setCreateExWeight, createExReps, setCreateExReps, showExercisePicker, setShowExercisePicker, showExerciseManagerModal, setShowExerciseManagerModal, customExName, setCustomExName, customExMuscle, setCustomExMuscle, customExMuscleCustomMode, setCustomExMuscleCustomMode, getAvailableMuscleGroups, customExWeight, setCustomExWeight, customExReps, setCustomExReps, createExWarmup, setCreateExWarmup, createExWorking, setCreateExWorking, createExRir, setCreateExRir, editingSavedExId, editSavedName, setEditSavedName, editSavedMuscle, setEditSavedMuscle, editSavedWeight, setEditSavedWeight, editSavedReps, setEditSavedReps, editSavedWarmup, setEditSavedWarmup, editSavedWorking, setEditSavedWorking, editSavedRir, setEditSavedRir, createSavedExercise, beginEditSavedExercise, cancelEditSavedExercise, saveEditedSavedExercise, deleteSavedExercise, addSavedExerciseToActiveRoutine, addCustomExerciseToActiveRoutine, createCompleteWorkoutRoutine, deleteRoutine, openEditRoutineTemplate, closeEditRoutineTemplate, moveEditTemplateExercise, removeEditTemplateExercise, updateEditTemplateExerciseField, updateEditTemplateSetField, addEditTemplateSet, removeEditTemplateSet, addSavedExerciseToEditTemplate, addCustomExerciseToEditTemplate, saveEditedRoutineTemplate };
 }
