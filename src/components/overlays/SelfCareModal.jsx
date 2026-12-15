@@ -1,4 +1,5 @@
 import React from 'react';
+import BottomSheet from '../BottomSheet.jsx';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { requestNotificationPermissionOnDemand } from '../../utils/permissionDemand.js';
 import { logSoft } from '../../log.js';
@@ -475,13 +476,8 @@ export default function SelfCareModal({ ctx }) {
                         <button
                           type="button"
                           onClick={() => {
-                            if (showSelfCareManager) {
-                              setShowSelfCareManager(false);
-                              resetSelfCareDraftForm();
-                            } else {
-                              resetSelfCareDraftForm();
-                              setShowSelfCareManager(true);
-                            }
+                            resetSelfCareDraftForm();
+                            setShowSelfCareManager(true);
                           }}
                           className={
                             'px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0 ' +
@@ -490,33 +486,15 @@ export default function SelfCareModal({ ctx }) {
                               : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25')
                           }
                         >
-                          {showSelfCareManager ? 'Ocultar' : 'Nova rotina'}
+                          Nova rotina
                         </button>
                       </div>
 
-                      {showSelfCareManager && (
+                      <BottomSheet open={Boolean(showSelfCareManager)} onClose={() => { resetSelfCareDraftForm(); setShowSelfCareManager(false); }} title={editingSelfCareId ? 'Editar rotina' : 'Criar rotina'} zIndexClass="z-[70]">
                         <form
                           onSubmit={handleSaveSelfCareItem}
-                          className="p-3.5 rounded-2xl bg-zinc-950/95 border border-zinc-800 space-y-3.5"
+                          className="space-y-3.5"
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-zinc-200">
-                              {editingSelfCareId ? 'Editar rotina' : 'Criar rotina'}
-                            </span>
-                            {editingSelfCareId && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  resetSelfCareDraftForm();
-                                  setShowSelfCareManager(false);
-                                }}
-                                className="text-[11px] text-zinc-400 hover:text-zinc-200"
-                              >
-                                Cancelar
-                              </button>
-                            )}
-                          </div>
-
                           <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
                               Tipo de rotina
@@ -1096,7 +1074,7 @@ export default function SelfCareModal({ ctx }) {
                             {editingSelfCareId ? 'Salvar alterações' : 'Salvar rotina'}
                           </button>
                         </form>
-                      )}
+                      </BottomSheet>
 
                       {!showSelfCareManager && allRoutines.length > 0 && (
                         <div className="grid grid-cols-5 gap-1">
@@ -1621,24 +1599,19 @@ export default function SelfCareModal({ ctx }) {
                         <button
                           type="button"
                           onClick={() => {
-                            if (showSelfCareProductForm) {
-                              resetSelfCareProductForm();
-                              setShowSelfCareProductForm(false);
-                            } else {
-                              resetSelfCareProductForm();
-                              setShowSelfCareProductForm(true);
-                            }
+                            resetSelfCareProductForm();
+                            setShowSelfCareProductForm(true);
                           }}
                           className="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition"
                         >
-                          {showSelfCareProductForm ? 'Ocultar' : 'Novo produto'}
+                          Novo produto
                         </button>
                       </div>
 
-                      {showSelfCareProductForm && (
+                      <BottomSheet open={Boolean(showSelfCareProductForm)} onClose={() => { resetSelfCareProductForm(); setShowSelfCareProductForm(false); }} title={editingSelfCareProductId ? 'Editar produto' : 'Novo produto'} subtitle="Estoque, validade/PAO e vínculo com rotinas" zIndexClass="z-[70]">
                         <form
                           onSubmit={handleSaveSelfCareProduct}
-                          className="pt-3 border-t border-zinc-800/80 space-y-2.5"
+                          className="space-y-2.5"
                         >
                           <input
                             type="text"
@@ -1881,7 +1854,7 @@ export default function SelfCareModal({ ctx }) {
                             {editingSelfCareProductId ? 'Salvar produto' : 'Salvar no inventário'}
                           </button>
                         </form>
-                      )}
+                      </BottomSheet>
 
                       {allProducts.length === 0 ? (
                         !showSelfCareProductForm && (
