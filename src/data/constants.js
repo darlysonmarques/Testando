@@ -221,10 +221,40 @@ export const DRINK_COLOR_PALETTE = [
 ];
 
 export const MEAL_ICONS = [
-  { id: 'meal', label: 'Refeição' },
-  { id: 'protein', label: 'Proteínas' },
-  { id: 'fruit', label: 'Fruta' },
-  { id: 'snack', label: 'Lanche' }
+  { id: 'meal', label: 'Prato' },
+  { id: 'eggcoffee', label: 'Ovos e café' },
+  { id: 'breadcoffee', label: 'Pão e café' },
+  { id: 'yogurtfruit', label: 'Iogurte e fruta' },
+  { id: 'protein', label: 'Ovo' },
+  { id: 'eggfried', label: 'Ovo frito' },
+  { id: 'coffee', label: 'Café' },
+  { id: 'milk', label: 'Leite' },
+  { id: 'croissant', label: 'Croissant' },
+  { id: 'sandwich', label: 'Sanduíche' },
+  { id: 'salad', label: 'Salada' },
+  { id: 'soup', label: 'Sopa' },
+  { id: 'pot', label: 'Panela' },
+  { id: 'beef', label: 'Carne' },
+  { id: 'drumstick', label: 'Frango' },
+  { id: 'fish', label: 'Peixe' },
+  { id: 'bean', label: 'Feijão' },
+  { id: 'wheat', label: 'Grãos' },
+  { id: 'carrot', label: 'Legumes' },
+  { id: 'vegan', label: 'Vegetais' },
+  { id: 'fruit', label: 'Maçã' },
+  { id: 'banana', label: 'Banana' },
+  { id: 'cherry', label: 'Frutas vermelhas' },
+  { id: 'grape', label: 'Uva' },
+  { id: 'citrus', label: 'Cítricos' },
+  { id: 'nut', label: 'Castanhas' },
+  { id: 'snack', label: 'Biscoito' },
+  { id: 'pizza', label: 'Pizza' },
+  { id: 'popcorn', label: 'Pipoca' },
+  { id: 'cake', label: 'Bolo' },
+  { id: 'donut', label: 'Rosquinha' },
+  { id: 'candy', label: 'Doce' },
+  { id: 'cupsoda', label: 'Bebida' },
+  { id: 'chef', label: 'Receita' }
 ];
 
 export const COMMON_FOODS_100G = [
@@ -289,14 +319,6 @@ export const MEAL_COLOR_PALETTE = [
   { hex: '#D97706', name: 'Caramelo / Aveia' }
 ];
 
-export const DEFAULT_MEAL_PRESETS = [
-  { id: 'mp-1', name: 'Café da manhã', kcal: 380, icon: 'protein', color: '#FACC15', favorite: true },
-  { id: 'mp-2', name: 'Almoço completo', kcal: 680, icon: 'meal', color: '#FB923C', favorite: true },
-  { id: 'mp-3', name: 'Lanche / Aveia', kcal: 260, icon: 'snack', color: '#D97706', favorite: false },
-  { id: 'mp-4', name: 'Fruta / Porção leve', kcal: 110, icon: 'fruit', color: '#22C55E', favorite: false },
-  { id: 'mp-5', name: 'Jantar', kcal: 540, icon: 'meal', color: '#F43F5E', favorite: false },
-  { id: 'mp-6', name: 'Ovos / Proteína', kcal: 210, icon: 'protein', color: '#EF4444', favorite: false }
-];
 
 export const DEFAULT_DRINK_PRESETS = [
   { id: 'pr-1', name: 'Copo d’água', amountMl: 200, icon: 'water', color: '#38BDF8', favorite: true },
@@ -377,8 +399,6 @@ export const SELFCARE_PRODUCT_TYPES = [
 ];
 
 export const BIRTHDAY_NOTIF_ID = 998100;
-
-export const BILL_REMINDER_NOTIF_BASE_ID = 996000;
 
 export const SELFCARE_NOTIF_BASE_ID = 997000;
 

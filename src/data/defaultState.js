@@ -1,7 +1,8 @@
 import { computeCalculatedPhaseTargets } from '../utils/nutrition.js';
 import { getTodayKey } from '../utils/dates.js';
 import { DEFAULT_STUDIES_STATE } from '../studies/studyMigration.js';
-import { DEFAULT_DRINK_PRESETS, DEFAULT_MEAL_PRESETS, DEFAULT_REST_PRESETS } from './constants.js';
+import { DEFAULT_DRINK_PRESETS, DEFAULT_REST_PRESETS } from './constants.js';
+import { DEFAULT_MEAL_PRESETS } from './defaultMealPresets.js';
 
 export const DEFAULT_ALARMS = [
   {
@@ -50,6 +51,9 @@ export const DEFAULT_STATE = {
   calorieDate: getTodayKey(),
   calorieLogs: [],
   mealPresets: DEFAULT_MEAL_PRESETS,
+  mealPresetsSeedV2: true,
+  mealUsage: [],
+  lastDayMeals: null,
   customFoods100g: [],
   calorieRingColorMode: 'segments',
   hydrationReminder: {
