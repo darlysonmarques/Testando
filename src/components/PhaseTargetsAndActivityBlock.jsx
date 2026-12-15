@@ -39,7 +39,7 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
 <div className="flex items-center justify-between gap-2.5 pt-0.5">
         <button
           type="button"
-          onClick={() => setShowActivityCalibrator(!showActivityCalibrator)}
+          onClick={() => setShowActivityCalibrator(true)}
           className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1 min-w-0"
         >
           <SlidersHorizontal className="w-3 h-3 text-orange-400 shrink-0" />
@@ -134,8 +134,8 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
       </BottomSheet>
 
       {/* Calibrador de ritmo metabólico, frequência de treino e cárdio */}
-      {showActivityCalibrator && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-3">
+      <BottomSheet open={Boolean(showActivityCalibrator)} onClose={() => setShowActivityCalibrator(false)} title="Metabolismo e atividade" subtitle="Ajuste o ritmo metabólico e a frequência de treino e cárdio" maxWidthClass="max-w-sm">
+        <div className="space-y-3">
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[10px] font-semibold text-zinc-400">
@@ -257,12 +257,12 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
                 onClick={() => setShowActivityCalibrator(false)}
                 className="px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 transition"
               >
-                Ocultar
+                Fechar
               </button>
             </div>
           </div>
         </div>
-      )}
+      </BottomSheet>
 
       <div className="grid grid-cols-3 gap-1.5">
         {CALORIE_PHASES.map((phase) => {
