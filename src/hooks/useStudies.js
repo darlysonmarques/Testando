@@ -258,7 +258,7 @@ export function useStudies({ setState, state, triggerToast }) {
       }
     }));
     if (typeof triggerToast === 'function') triggerToast(`Matéria "${cleanName}" adicionada.`);
-    return true;
+    return newSubj.id;
   };
 
   const updateSubject = (subjectId, patch = {}) => {
