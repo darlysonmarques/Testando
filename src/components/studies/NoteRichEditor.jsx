@@ -233,17 +233,6 @@ export default function NoteRichEditor({
         <button
           type="button"
           tabIndex={-1}
-          aria-pressed={active.heading}
-          onPointerDown={keepFocus}
-          onMouseDown={keepFocus}
-          onClick={() => run('heading')}
-          className={btnClass(active.heading)}
-        >
-          <span>Título</span>
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
           aria-pressed={active.list}
           onPointerDown={keepFocus}
           onMouseDown={keepFocus}
