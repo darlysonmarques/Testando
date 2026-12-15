@@ -13,6 +13,7 @@ import {
 import { getSoftLogText } from './log.js';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
 import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
+import BottomSheet from './components/BottomSheet.jsx';
 
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
@@ -206,8 +207,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         }}
       />
 
-      {open && (
-      <>
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Backup e armazenamento">
+<>
       <div className="space-y-1.5">
         <div className="flex justify-between text-[11px] text-zinc-400 tabular-nums">
           <span>Dados do app</span>
@@ -337,7 +338,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         Android (notificações, alarme exato, microfone, passos) não fazem parte do backup e precisam ser concedidas de novo.
       </p>
       </>
-      )}
+</BottomSheet>
 
       {/* Fica por último e sempre montado (display:none não ocupa espaço no layout). Sempre montado: se o painel recolher enquanto o seletor está aberto, o onChange ainda é entregue */}
       <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
