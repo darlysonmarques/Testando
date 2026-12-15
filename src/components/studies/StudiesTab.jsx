@@ -43,6 +43,7 @@ import {
   STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
 import * as StudyLimits from '../../studies/studyLimits.js';
+import { applyNoteFormat } from '../../studies/noteFormat.js';
 
 // Tolerante: se studyLimits.js não exportar estes itens, a tela continua funcionando.
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
@@ -325,7 +326,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [taskSubjectDraft, setTaskSubjectDraft] = useState('');
   const [taskDateDraft, setTaskDateDraft] = useState(() => getTodayKey());
   const [taskRepeatDraft, setTaskRepeatDraft] = useState('none');
-  const [taskPriorityDraft, setTaskPriorityDraft] = useState('high');
+  const [taskPriorityDraft, setTaskPriorityDraft] = useState('');
 
   const [examTitleDraft, setExamTitleDraft] = useState('');
   const [examSubjectDraft, setExamSubjectDraft] = useState('');
@@ -375,6 +376,54 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const existingSubjectNamesLower = useMemo(() => {
     return new Set((studies.subjects || []).map((s) => String(s.name || '').trim().toLowerCase()));
   }, [studies.subjects]);
+
+  // Matérias criadas + modelos fixos ainda não criados (escolher um modelo cria a matéria na hora).
+  const pickSubject = (value, setter) => {
+    if (typeof value === 'string' && value.startsWith('preset:')) {
+      const tpl = STUDY_COMMON_TEMPLATES.find((t) => 'preset:' + (t.id || t.name) === value);
+      if (!tpl) return;
+      const existing = (studies.subjects || []).find(
+        (sj) => String(sj.name || '').trim().toLowerCase() === tpl.name.trim().toLowerCase()
+      );
+      if (existing) {
+        setter(existing.id);
+        return;
+      }
+      const newId = addSubject({
+        name: tpl.name,
+        color: tpl.color,
+        icon: tpl.icon,
+        priority: tpl.priority,
+        status: 'active'
+      });
+      if (newId) setter(newId);
+      return;
+    }
+    setter(value);
+  };
+
+  const renderSubjectOptions = () => {
+    const created = Array.isArray(studies.subjects) ? studies.subjects : [];
+    const presets = STUDY_COMMON_TEMPLATES.filter((t) => !existingSubjectNamesLower.has(t.name.trim().toLowerCase()));
+    return (
+      <>
+        {created.map((sj) => (
+          <option key={sj.id} value={sj.id}>
+            {sj.name}
+          </option>
+        ))}
+        {presets.length > 0 && (
+          <optgroup label="Modelos">
+            {presets.map((t) => (
+              <option key={'preset:' + (t.id || t.name)} value={'preset:' + (t.id || t.name)}>
+                {t.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </>
+    );
+  };
 
   const filteredSubjects = useMemo(() => {
     const list = Array.isArray(studies.subjects) ? studies.subjects : [];
@@ -516,41 +565,28 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
   const applyNoteFormatting = (kind) => {
     setNotePreviewMode(false);
-    const snippets = {
-      bold: { prefix: '**', suffix: '**', placeholder: 'texto em negrito' },
-      italic: { prefix: '*', suffix: '*', placeholder: 'texto em itálico' },
-      heading: { prefix: '## ', suffix: '', placeholder: 'Subtítulo' },
-      list: { prefix: '- ', suffix: '', placeholder: 'Item da lista' }
-    };
-    const cfg = snippets[kind] || snippets.bold;
     const el = noteTextareaRef.current;
-
-    if (!el) {
-      setNoteBodyDraft((prev) =>
-        `${prev}${prev && !prev.endsWith('\n') ? '\n' : ''}${cfg.prefix}${cfg.placeholder}${cfg.suffix}`.slice(
-          0,
-          STUDY_TEXT_LIMITS.noteBody
-        )
-      );
-      return;
-    }
-
-    const start = el.selectionStart ?? noteBodyDraft.length;
-    const end = el.selectionEnd ?? noteBodyDraft.length;
-    const selected = noteBodyDraft.slice(start, end) || cfg.placeholder;
-    const inserted = `${cfg.prefix}${selected}${cfg.suffix}`;
-    const next = (noteBodyDraft.slice(0, start) + inserted + noteBodyDraft.slice(end)).slice(
-      0,
+    const hasSel = el && typeof el.selectionStart === 'number';
+    const result = applyNoteFormat(
+      noteBodyDraft,
+      hasSel ? el.selectionStart : noteBodyDraft.length,
+      hasSel ? el.selectionEnd : noteBodyDraft.length,
+      kind,
       STUDY_TEXT_LIMITS.noteBody
     );
-    setNoteBodyDraft(next);
-
+    if (result.overflow) return;
+    setNoteBodyDraft(result.text);
+    if (!el) return;
     requestAnimationFrame(() => {
-      el.focus();
-      const cursorPos = Math.min(next.length, start + inserted.length);
-      el.setSelectionRange(cursorPos, cursorPos);
+      const target = noteTextareaRef.current;
+      if (!target) return;
+      target.focus();
+      target.setSelectionRange(result.selStart, result.selEnd);
     });
   };
+
+  // Mantém o foco e a seleção do texto ao tocar nos botões de formatação.
+  const keepNoteSelection = (e) => e.preventDefault();
 
   const startEditingNote = (note) => {
     setEditingNoteId(note.id);
@@ -717,14 +753,14 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 {dashboardMetrics.weekMinutes} min
               </strong>
               <span className="text-[11px] text-zinc-400 tabular-nums block">
-                {dashboardMetrics.todaySessionsCount} sessão(ões) hoje
+                Sessões hoje: {dashboardMetrics.todaySessionsCount}
               </span>
             </div>
 
             <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3.5 space-y-1 min-w-0">
               <span className="text-[10px] font-bold text-zinc-400 uppercase block">Revisão &amp; Provas</span>
               <strong className="text-sm font-extrabold text-zinc-100 tabular-nums block">
-                {dashboardMetrics.dueFlashcardsCount} card(s) p/ revisar
+                A revisar: {dashboardMetrics.dueFlashcardsCount}
               </strong>
               <span className="text-[11px] text-zinc-400 truncate block">
                 {dashboardMetrics.nextExam
@@ -841,14 +877,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <StudySelect
                 ariaLabel="Matéria da sessão"
                 value={timer.selectedSubjectId || ''}
-                onChange={(e) => setTimerSubject(e.target.value)}
+                onChange={(e) => pickSubject(e.target.value, setTimerSubject)}
               >
                 <option value="">Sem matéria</option>
-                {studies.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                {renderSubjectOptions()}
               </StudySelect>
             </div>
 
@@ -967,14 +999,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <StudySelect
                 ariaLabel="Matéria da sessão manual"
                 value={manualSubjectId || timer.selectedSubjectId || ''}
-                onChange={(e) => setManualSubjectId(e.target.value)}
+                onChange={(e) => pickSubject(e.target.value, setManualSubjectId)}
               >
                 <option value="">Geral</option>
-                {studies.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                {renderSubjectOptions()}
               </StudySelect>
               <input
                 type="number"
@@ -1545,7 +1573,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     title: taskTitleDraft,
                     subjectId: taskSubjectDraft,
                     dueDate: taskDateDraft,
-                    priority: taskPriorityDraft,
+                    priority: taskPriorityDraft || 'medium',
                     repeat: taskRepeatDraft
                   });
                   if (ok) setTaskTitleDraft('');
@@ -1567,14 +1595,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   <StudySelect
                     ariaLabel="Matéria da tarefa"
                     value={taskSubjectDraft}
-                    onChange={(e) => setTaskSubjectDraft(e.target.value)}
+                    onChange={(e) => pickSubject(e.target.value, setTaskSubjectDraft)}
                   >
                     <option value="">Sem matéria</option>
-                    {studies.subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
+                    {renderSubjectOptions()}
                   </StudySelect>
                   <input
                     type="date"
@@ -1599,9 +1623,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={taskPriorityDraft}
                     onChange={(e) => setTaskPriorityDraft(e.target.value)}
                   >
-                    <option value="high">Prioridade: Alta</option>
-                    <option value="medium">Prioridade: Média</option>
-                    <option value="low">Prioridade: Baixa</option>
+                    <option value="">Prioridade</option>
+                    <option value="high">Alta</option>
+                    <option value="medium">Média</option>
+                    <option value="low">Baixa</option>
                   </StudySelect>
                 </div>
                 <button
@@ -1710,14 +1735,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   <StudySelect
                     ariaLabel="Matéria da prova"
                     value={examSubjectDraft}
-                    onChange={(e) => setExamSubjectDraft(e.target.value)}
+                    onChange={(e) => pickSubject(e.target.value, setExamSubjectDraft)}
                   >
                     <option value="">Sem matéria</option>
-                    {studies.subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
+                    {renderSubjectOptions()}
                   </StudySelect>
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -1864,14 +1885,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   <StudySelect
                     ariaLabel="Matéria do bloco semanal"
                     value={blockSubjectDraft}
-                    onChange={(e) => setBlockSubjectDraft(e.target.value)}
+                    onChange={(e) => pickSubject(e.target.value, setBlockSubjectDraft)}
                   >
                     <option value="">Sem matéria</option>
-                    {studies.subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
+                    {renderSubjectOptions()}
                   </StudySelect>
                   <input
                     type="text"
@@ -1984,7 +2001,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 maxLength={STUDY_TEXT_LIMITS.folderName}
                 value={newFolderDraft}
                 onChange={(e) => setNewFolderDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.folderName))}
-                placeholder="Nova pasta (até 24 chars)..."
+                placeholder="Nova pasta"
                 className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
               />
               <button
@@ -1997,7 +2014,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 }}
                 className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 shrink-0"
               >
-                + Pasta
+                Pasta
               </button>
             </div>
           </div>
@@ -2037,7 +2054,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               maxLength={STUDY_TEXT_LIMITS.noteTitle}
               value={noteTitleDraft}
               onChange={(e) => setNoteTitleDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.noteTitle))}
-              placeholder="Título da anotação (até 60 caracteres)..."
+              placeholder="Título"
               className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-zinc-100 focus:outline-none"
             />
 
@@ -2049,27 +2066,25 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               >
                 {studies.noteFolders.map((fld) => (
                   <option key={fld} value={fld}>
-                    Pasta: {fld}
+                    {fld}
                   </option>
                 ))}
               </StudySelect>
               <StudySelect
                 ariaLabel="Matéria da anotação"
                 value={noteSubjectDraft}
-                onChange={(e) => setNoteSubjectDraft(e.target.value)}
+                onChange={(e) => pickSubject(e.target.value, setNoteSubjectDraft)}
               >
                 <option value="">Sem matéria</option>
-                {studies.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                {renderSubjectOptions()}
               </StudySelect>
             </div>
 
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
+                onPointerDown={keepNoteSelection}
+                onMouseDown={keepNoteSelection}
                 onClick={() => applyNoteFormatting('bold')}
                 className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
               >
@@ -2078,6 +2093,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </button>
               <button
                 type="button"
+                onPointerDown={keepNoteSelection}
+                onMouseDown={keepNoteSelection}
                 onClick={() => applyNoteFormatting('italic')}
                 className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
               >
@@ -2086,6 +2103,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </button>
               <button
                 type="button"
+                onPointerDown={keepNoteSelection}
+                onMouseDown={keepNoteSelection}
                 onClick={() => applyNoteFormatting('heading')}
                 className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 transition"
               >
@@ -2093,6 +2112,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </button>
               <button
                 type="button"
+                onPointerDown={keepNoteSelection}
+                onMouseDown={keepNoteSelection}
                 onClick={() => applyNoteFormatting('list')}
                 className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
               >
@@ -2256,10 +2277,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               onChange={(e) => setCardSubjectFilter(e.target.value)}
             >
               <option value="all">Todas as matérias</option>
-              {studies.subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
+              {(studies.subjects || []).map((sj) => (
+                <option key={sj.id} value={sj.id}>{sj.name}</option>
               ))}
             </StudySelect>
           </div>
@@ -2387,14 +2406,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 <StudySelect
                   ariaLabel="Matéria do novo flashcard"
                   value={cardSubjectDraft}
-                  onChange={(e) => setCardSubjectDraft(e.target.value)}
+                  onChange={(e) => pickSubject(e.target.value, setCardSubjectDraft)}
                 >
                   <option value="">Sem matéria</option>
-                  {studies.subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
+                  {renderSubjectOptions()}
                 </StudySelect>
 
                 <textarea
@@ -2498,7 +2513,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     className="w-full text-left bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2"
                   >
                     <span className="font-bold text-emerald-300 block truncate">Nota: {n.title}</span>
-                    <span className="text-[11px] text-zinc-400 line-clamp-1">{n.body}</span>
+                    <span className="text-[11px] text-zinc-400 line-clamp-1">{String(n.body || '').replace(/(\*\*\*|\*\*|\*|^#{1,3} |^- )/gm, '')}</span>
                   </button>
                 ))}
 
@@ -2565,10 +2580,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 >
                   <option value="all">Todas as matérias</option>
                   <option value="__geral__">Geral</option>
-                  {studies.subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
+                  {(studies.subjects || []).map((sj) => (
+                    <option key={sj.id} value={sj.id}>{sj.name}</option>
                   ))}
                 </StudySelect>
               </div>
