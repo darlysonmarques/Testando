@@ -36,7 +36,7 @@ export const DEFAULT_STUDIES_STATE = {
   exams: [],        // { id, title, subjectId, dateKey, time, note, completed }
   weeklyBlocks: [], // { id, dayOfWeek, subjectId, startTime, durationMinutes, label }
   noteFolders: ['Geral'],
-  notes: [],        // { id, folder, subjectId, title, body, updatedAt, createdAt }
+  notes: [],        // { id, folder, subjectId, title, body, pinned, updatedAt, createdAt }
   flashcards: [],   // { id, subjectId, front, back, intervalDays, easeFactor, repetitions, lapses, dueDateKey, lastReviewedAt, createdAt }
   timer: { ...DEFAULT_STUDIES_TIMER }
 };
@@ -180,6 +180,7 @@ export function normalizeStudyNoteItem(raw, idx = 0) {
     subjectId: cleanStr(obj.subjectId || '', 40),
     title: title || 'Nota sem título',
     body,
+    pinned: obj.pinned === true,
     createdAt: Number.isFinite(Number(obj.createdAt)) ? Number(obj.createdAt) : now,
     updatedAt: Number.isFinite(Number(obj.updatedAt)) ? Number(obj.updatedAt) : now
   };

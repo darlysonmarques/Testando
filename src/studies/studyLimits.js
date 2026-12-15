@@ -56,6 +56,17 @@ export const STUDY_SUBJECT_ICONS = [
   'pen'
 ];
 
+// Nomes dos ícones em português (exibidos no seletor de ícone).
+export const STUDY_ICON_LABELS = {
+  book: 'Livro',
+  code: 'Código',
+  cpu: 'Hardware',
+  flask: 'Ciências',
+  globe: 'Mundo',
+  layers: 'Revisão',
+  pen: 'Redação'
+};
+
 export const STUDY_STATUS_META = {
   active: { id: 'active', label: 'Ativa', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
   paused: { id: 'paused', label: 'Pausada', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
