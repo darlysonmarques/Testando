@@ -345,6 +345,17 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     setTasksSectionMode('notes');
     setDiarySubTab('today');
     setShowDiaryPanel(true);
+    // Leva a tela até o início do formulário de edição.
+    setPendingScrollTarget({ target: 'diary-form', fallback: 'section-diary', ts: Date.now() });
+  };
+
+  const handleTogglePinDiaryEntry = (entryId) => {
+    setState((prev) => ({
+      ...prev,
+      diaryEntries: (Array.isArray(prev.diaryEntries) ? prev.diaryEntries : []).map((it) =>
+        it.id === entryId ? { ...it, pinned: !it.pinned } : it
+      )
+    }));
   };
 
   const handleDeleteDiaryEntry = (id) => {
@@ -433,6 +444,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     handleSaveDiaryEntry,
     handleEditDiaryEntry,
     handleDeleteDiaryEntry,
+    handleTogglePinDiaryEntry,
     handleSendWorkoutToDiary
   };
 }
