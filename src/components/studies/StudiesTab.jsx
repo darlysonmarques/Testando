@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BarChart2,
-  Bold,
   BookOpen,
   CalendarCheck,
   GripVertical,
@@ -18,10 +17,9 @@ import {
   Flame,
   FolderPlus,
   History,
-  Italic,
   Layers,
-  List,
   Pause,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
@@ -29,7 +27,8 @@ import {
   Search,
   Sparkles,
   Target,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { getTodayKey } from '../../utils/dates.js';
 import {
@@ -43,7 +42,7 @@ import {
   STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
 import * as StudyLimits from '../../studies/studyLimits.js';
-import { applyNoteFormat } from '../../studies/noteFormat.js';
+import NoteRichEditor from './NoteRichEditor.jsx';
 
 // Tolerante: se studyLimits.js não exportar estes itens, a tela continua funcionando.
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
@@ -212,6 +211,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     deleteWeeklyBlock,
     createNoteFolder,
     saveStudyNote,
+    togglePinStudyNote,
     deleteStudyNote,
     addFlashcard,
     reviewFlashcard,
@@ -344,13 +344,14 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [selectedFolder, setSelectedFolder] = useState('all');
   const [noteSearch, setNoteSearch] = useState('');
   const [newFolderDraft, setNewFolderDraft] = useState('');
-  const [editingNoteId, setEditingNoteId] = useState('');
   const [noteTitleDraft, setNoteTitleDraft] = useState('');
   const [noteFolderDraft, setNoteFolderDraft] = useState('Geral');
   const [noteSubjectDraft, setNoteSubjectDraft] = useState('');
   const [noteBodyDraft, setNoteBodyDraft] = useState('');
-  const [notePreviewMode, setNotePreviewMode] = useState(false);
-  const noteTextareaRef = useRef(null);
+  const [noteEditorKey, setNoteEditorKey] = useState(0);
+  // Janela de edição de uma anotação já salva (abre pelo lápis ou ao tocar na nota).
+  const [noteModal, setNoteModal] = useState(null); // { id, title, folder, subjectId, body }
+  const [noteModalKey, setNoteModalKey] = useState(0);
 
   // Flashcards
   const [cardsMode, setCardsMode] = useState('review');
@@ -436,15 +437,17 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
   const filteredNotes = useMemo(() => {
     const q = noteSearch.trim().toLowerCase();
-    return (studies.notes || []).filter((n) => {
-      if (selectedFolder !== 'all' && n.folder !== selectedFolder) return false;
-      if (!q) return true;
-      return (
-        n.title.toLowerCase().includes(q) ||
-        n.body.toLowerCase().includes(q) ||
-        n.folder.toLowerCase().includes(q)
-      );
-    });
+    return (studies.notes || [])
+      .filter((n) => {
+        if (selectedFolder !== 'all' && n.folder !== selectedFolder) return false;
+        if (!q) return true;
+        return (
+          n.title.toLowerCase().includes(q) ||
+          n.body.toLowerCase().includes(q) ||
+          n.folder.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }, [studies.notes, selectedFolder, noteSearch]);
 
   const todayKey = getTodayKey();
@@ -559,47 +562,25 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     });
   };
 
-  const applyNoteFormatting = (kind) => {
-    setNotePreviewMode(false);
-    const el = noteTextareaRef.current;
-    const hasSel = el && typeof el.selectionStart === 'number';
-    const result = applyNoteFormat(
-      noteBodyDraft,
-      hasSel ? el.selectionStart : noteBodyDraft.length,
-      hasSel ? el.selectionEnd : noteBodyDraft.length,
-      kind,
-      STUDY_TEXT_LIMITS.noteBody
-    );
-    if (result.overflow) return;
-    setNoteBodyDraft(result.text);
-    if (!el) return;
-    requestAnimationFrame(() => {
-      const target = noteTextareaRef.current;
-      if (!target) return;
-      target.focus();
-      target.setSelectionRange(result.selStart, result.selEnd);
+  const openNoteModal = (note) => {
+    setNoteModal({
+      id: note.id,
+      title: note.title || '',
+      folder: note.folder || 'Geral',
+      subjectId: note.subjectId || '',
+      body: note.body || ''
     });
+    setNoteModalKey((k) => k + 1);
   };
 
-  // Mantém o foco e a seleção do texto ao tocar nos botões de formatação.
-  const keepNoteSelection = (e) => e.preventDefault();
-
-  const startEditingNote = (note) => {
-    setEditingNoteId(note.id);
-    setNoteTitleDraft(note.title);
-    setNoteFolderDraft(note.folder || 'Geral');
-    setNoteSubjectDraft(note.subjectId || '');
-    setNoteBodyDraft(note.body || '');
-    setNotePreviewMode(false);
-  };
+  const closeNoteModal = () => setNoteModal(null);
 
   const resetNoteEditor = () => {
-    setEditingNoteId('');
     setNoteTitleDraft('');
     setNoteFolderDraft(selectedFolder !== 'all' ? selectedFolder : 'Geral');
     setNoteSubjectDraft('');
     setNoteBodyDraft('');
-    setNotePreviewMode(false);
+    setNoteEditorKey((k) => k + 1);
   };
 
   // Etapa 10: Resumo formatado para copiar/exportar
@@ -705,7 +686,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-sky-400 shrink-0" />
-                <span className="text-xs font-extrabold text-zinc-100">Meta Semanal de Estudos</span>
+                <span className="text-xs font-extrabold text-zinc-100">Meta semanal de estudos</span>
               </div>
               <span className="text-xs font-extrabold text-sky-300 tabular-nums">
                 {weeklyInsights.weekMin} / {weeklyInsights.weeklyGoal} min ({weeklyInsights.weeklyPct}%)
@@ -1110,7 +1091,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         isPreset: true,
                         orderIdx: createdList.length + idx,
                       }));
-                    const combined = [...createdList, ...presetList];
+                    const combined = historySortMode === 'created_first' ? createdList : [...createdList, ...presetList];
 
                     const rankMap = new Map(customHistoryOrder.map((k, i) => [k, i]));
                     const ordered = [...combined].sort((a, b) => {
@@ -1118,7 +1099,6 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         return a.name.localeCompare(b.name, 'pt-BR');
                       }
                       if (historySortMode === 'created_first') {
-                        if (a.isPreset !== b.isPreset) return a.isPreset ? 1 : -1;
                         return a.orderIdx - b.orderIdx;
                       }
                       const ra = rankMap.has(a.key) ? rankMap.get(a.key) : 1000 + a.orderIdx;
@@ -1143,6 +1123,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
                     return (
                       <div ref={historyListRef} className="space-y-1.5 max-h-48 overflow-y-auto px-0.5 py-0.5">
+                        {ordered.length === 0 && (
+                          <div className="text-center text-[11px] text-zinc-400 py-3">
+                            Você ainda não criou nenhuma matéria.
+                          </div>
+                        )}
                         {ordered.map((item) => {
                           const isDragging = draggedHistoryKey === item.key;
                           const isDragOver = dragOverHistoryKey === item.key && !isDragging;
@@ -1199,7 +1184,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3.5 space-y-3 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-zinc-100">Nova matéria personalizada</span>
+                    <span className="text-xs font-bold text-zinc-100">Nova matéria</span>
                     <span className="text-[10px] text-zinc-400 tabular-nums">
                       {studies.subjects.length}/{STUDY_COUNT_LIMITS.maxSubjects}
                     </span>
@@ -1600,7 +1585,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     type="date"
                     value={taskDateDraft}
                     onChange={(e) => setTaskDateDraft(e.target.value)}
-                    className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
+                    className="w-full min-w-0 appearance-none [color-scheme:dark] apx-date-full [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -1743,13 +1728,13 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       type="date"
                       value={examDateDraft}
                       onChange={(e) => setExamDateDraft(e.target.value)}
-                      className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 appearance-none [color-scheme:dark] apx-date-full [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
                     <input
                       type="time"
                       value={examTimeDraft}
                       onChange={(e) => setExamTimeDraft(e.target.value)}
-                      className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 appearance-none [color-scheme:dark] apx-date-full [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1866,7 +1851,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       type="time"
                       value={blockStartDraft}
                       onChange={(e) => setBlockStartDraft(e.target.value)}
-                      className="w-full min-w-0 appearance-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 appearance-none [color-scheme:dark] apx-date-full [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
                     <input
                       type="number"
@@ -1979,7 +1964,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   type="button"
                   onClick={() => {
                     setSelectedFolder(fld);
-                    if (!editingNoteId) setNoteFolderDraft(fld);
+                    setNoteFolderDraft(fld);
                   }}
                   className={
                     'min-h-[32px] px-3 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition ' +
@@ -2019,32 +2004,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
           <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-zinc-100">
-                {editingNoteId ? 'Editando anotação' : 'Nova anotação'}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setNotePreviewMode((p) => !p)}
-                  className={
-                    'px-3 py-1 rounded-full border text-[11px] font-bold transition ' +
-                    (notePreviewMode
-                      ? 'bg-sky-500/20 border-sky-500/45 text-sky-200'
-                      : 'bg-zinc-950 border-zinc-800 text-sky-300')
-                  }
-                >
-                  {notePreviewMode ? 'Voltar a editar' : 'Visualizar formatado'}
-                </button>
-                {editingNoteId && (
-                  <button
-                    type="button"
-                    onClick={resetNoteEditor}
-                    className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400"
-                  >
-                    Nova
-                  </button>
-                )}
-              </div>
+              <span className="text-xs font-bold text-zinc-100">Nova anotação</span>
             </div>
 
             <input
@@ -2078,77 +2038,13 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </StudySelect>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onPointerDown={keepNoteSelection}
-                onMouseDown={keepNoteSelection}
-                onClick={() => applyNoteFormatting('bold')}
-                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
-              >
-                <Bold className="w-3 h-3 text-emerald-400" />
-                <span>Negrito</span>
-              </button>
-              <button
-                type="button"
-                onPointerDown={keepNoteSelection}
-                onMouseDown={keepNoteSelection}
-                onClick={() => applyNoteFormatting('italic')}
-                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
-              >
-                <Italic className="w-3 h-3 text-sky-300" />
-                <span>Itálico</span>
-              </button>
-              <button
-                type="button"
-                onPointerDown={keepNoteSelection}
-                onMouseDown={keepNoteSelection}
-                onClick={() => applyNoteFormatting('heading')}
-                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 transition"
-              >
-                Título
-              </button>
-              <button
-                type="button"
-                onPointerDown={keepNoteSelection}
-                onMouseDown={keepNoteSelection}
-                onClick={() => applyNoteFormatting('list')}
-                className="px-3 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1 transition"
-              >
-                <List className="w-3 h-3 text-amber-300" />
-                <span>Lista</span>
-              </button>
-            </div>
-
-            {notePreviewMode ? (
-              <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 min-h-[120px] space-y-1.5">
-                {noteBodyDraft.trim() ? (
-                  renderFormattedNoteBody(noteBodyDraft)
-                ) : (
-                  <span className="text-xs text-zinc-500">Nada para visualizar ainda.</span>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <textarea
-                  ref={noteTextareaRef}
-                  rows={5}
-                  maxLength={STUDY_TEXT_LIMITS.noteBody}
-                  value={noteBodyDraft}
-                  onChange={(e) => setNoteBodyDraft(e.target.value.slice(0, STUDY_TEXT_LIMITS.noteBody))}
-                  placeholder="Escreva seu resumo... Use **negrito**, *itálico*, ## Título ou - item."
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-xs text-zinc-100 leading-relaxed focus:outline-none "
-                />
-                {noteBodyDraft.trim() && (
-                  <div className="bg-zinc-950/70 border border-zinc-800/70 rounded-2xl p-3 space-y-1">
-                    <span className="text-[10px] font-bold uppercase text-zinc-500 block">
-                      Prévia ao vivo
-                    </span>
-                    {renderFormattedNoteBody(noteBodyDraft)}
-                  </div>
-                )}
-              </div>
-            )}
+            <NoteRichEditor
+              value={noteBodyDraft}
+              resetKey={noteEditorKey}
+              onChange={setNoteBodyDraft}
+              maxLength={STUDY_TEXT_LIMITS.noteBody}
+              placeholder="Escreva seu resumo..."
+            />
 
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] text-zinc-500 tabular-nums">
@@ -2158,7 +2054,6 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 type="button"
                 onClick={() => {
                   const savedId = saveStudyNote({
-                    id: editingNoteId,
                     folder: noteFolderDraft,
                     subjectId: noteSubjectDraft,
                     title: noteTitleDraft,
@@ -2168,7 +2063,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 }}
                 className="min-h-[38px] py-2 px-4 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
               >
-                {editingNoteId ? 'Atualizar nota' : 'Salvar nota'}
+                Salvar nota
               </button>
             </div>
           </div>
@@ -2196,36 +2091,62 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   return (
                     <div
                       key={nt.id}
-                      className="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-3.5 space-y-1.5"
+                      onClick={() => openNoteModal(nt)}
+                      className={
+                        'rounded-2xl p-3.5 space-y-1.5 border overflow-hidden cursor-pointer active:scale-[0.99] transition ' +
+                        (nt.pinned
+                          ? 'bg-emerald-950/20 border-emerald-500/35 hover:border-emerald-500/55'
+                          : 'bg-zinc-900/80 border-zinc-800/90 hover:border-zinc-700')
+                      }
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => startEditingNote(nt)}
-                          className="text-left min-w-0 flex-1 space-y-1"
-                        >
-                          <div className="flex items-center gap-1.5">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <FileText className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="text-xs font-extrabold text-zinc-100 truncate">{nt.title}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-zinc-400">
-                            <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800">
+                            <span className="text-xs font-extrabold text-zinc-100 truncate min-w-0 flex-1">
+                              {nt.title}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] text-zinc-400 shrink-0 max-w-[90px] truncate">
                               {nt.folder}
                             </span>
-                            {subj && (
-                              <span style={{ color: subj.color }} className="font-bold">
-                                • {subj.name}
-                              </span>
-                            )}
                           </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteStudyNote(nt.id)}
-                          className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          {subj && (
+                            <div className="text-[10px] font-bold truncate" style={{ color: subj.color }}>
+                              {subj.name}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => togglePinStudyNote(nt.id)}
+                            title={nt.pinned ? 'Desafixar nota' : 'Fixar nota'}
+                            className={
+                              'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' +
+                              (nt.pinned
+                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                            }
+                          >
+                            {nt.pinned ? 'Fixada' : 'Fixar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openNoteModal(nt)}
+                            title="Editar nota"
+                            className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-emerald-300 transition"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteStudyNote(nt.id)}
+                            title="Excluir nota"
+                            className="p-1.5 text-zinc-500 hover:text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                       {nt.body && (
                         <div className="pt-1 space-y-0.5 max-h-24 overflow-hidden">
@@ -2238,6 +2159,121 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               </div>
             )}
           </div>
+
+          {noteModal && (
+            <div className="fixed inset-0 z-50 flex flex-col bg-[#09090B]">
+              <div className="w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden bg-[#09090B]">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <h3 className="text-sm font-extrabold text-zinc-100 truncate">Editar anotação</h3>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {(() => {
+                      const live = (studies.notes || []).find((n) => n.id === noteModal.id);
+                      const pinned = Boolean(live && live.pinned);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => togglePinStudyNote(noteModal.id)}
+                          className={
+                            'px-2 py-1 rounded-lg text-[10px] font-bold border transition ' +
+                            (pinned
+                              ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                              : 'bg-zinc-900 border-zinc-800 text-zinc-400')
+                          }
+                        >
+                          {pinned ? 'Fixada' : 'Fixar'}
+                        </button>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={closeNoteModal}
+                      title="Fechar"
+                      className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2.5">
+                  <input
+                    type="text"
+                    maxLength={STUDY_TEXT_LIMITS.noteTitle}
+                    value={noteModal.title}
+                    onChange={(e) =>
+                      setNoteModal((m) => ({ ...m, title: e.target.value.slice(0, STUDY_TEXT_LIMITS.noteTitle) }))
+                    }
+                    placeholder="Título"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-zinc-100 focus:outline-none"
+                  />
+                  <div className="grid grid-cols-1 gap-2">
+                    <StudySelect
+                      ariaLabel="Pasta da anotação"
+                      value={noteModal.folder}
+                      onChange={(e) => setNoteModal((m) => ({ ...m, folder: e.target.value }))}
+                    >
+                      {studies.noteFolders.map((fld) => (
+                        <option key={fld} value={fld}>
+                          {fld}
+                        </option>
+                      ))}
+                    </StudySelect>
+                    <StudySelect
+                      ariaLabel="Matéria da anotação"
+                      value={noteModal.subjectId}
+                      onChange={(e) => pickSubject(e.target.value, (id) => setNoteModal((m) => ({ ...m, subjectId: id })))}
+                    >
+                      <option value="">Sem matéria</option>
+                      {renderSubjectOptions()}
+                    </StudySelect>
+                  </div>
+
+                  <NoteRichEditor
+                    value={noteModal.body}
+                    resetKey={noteModalKey}
+                    onChange={(md) => setNoteModal((m) => (m ? { ...m, body: md } : m))}
+                    maxLength={STUDY_TEXT_LIMITS.noteBody}
+                    placeholder="Escreva seu resumo..."
+                    minHeightClass="min-h-[220px]"
+                  />
+                  <span className="text-[10px] text-zinc-500 tabular-nums block">
+                    {noteModal.body.length}/{STUDY_TEXT_LIMITS.noteBody}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-zinc-800/80 bg-zinc-900/60 shrink-0">
+                  <button
+                    type="button"
+                    onClick={closeNoteModal}
+                    className="min-h-[38px] px-4 py-2 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const savedId = saveStudyNote({
+                        id: noteModal.id,
+                        folder: noteModal.folder,
+                        subjectId: noteModal.subjectId,
+                        title: noteModal.title,
+                        body: noteModal.body
+                      });
+                      if (savedId) closeNoteModal();
+                    }}
+                    className="min-h-[38px] px-5 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                  >
+                    Atualizar nota
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2505,8 +2541,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     key={n.id}
                     type="button"
                     onClick={() => {
-                      startEditingNote(n);
                       setSection('notes');
+                      openNoteModal(n);
                     }}
                     className="w-full text-left bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2"
                   >
