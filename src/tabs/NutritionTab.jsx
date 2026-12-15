@@ -331,6 +331,803 @@ export default function NutritionTab({ ctx }) {
             {nutritionSubTab === 'calories' ? (
               <div className="space-y-5">
 
+            {(() => {
+              const macroTargets = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
+              const macroTotals = todayCalorieLogs.reduce(
+                (acc, item) => {
+                  const est =
+                    Number.isFinite(Number(item.protein)) &&
+                    Number.isFinite(Number(item.carbs)) &&
+                    Number.isFinite(Number(item.fat))
+                      ? {
+                          protein: Number(item.protein) || 0,
+                          carbs: Number(item.carbs) || 0,
+                          fat: Number(item.fat) || 0
+                        }
+                      : estimateMacrosForEntry(item);
+                  return {
+                    protein: acc.protein + est.protein,
+                    carbs: acc.carbs + est.carbs,
+                    fat: acc.fat + est.fat
+                  };
+                },
+                { protein: 0, carbs: 0, fat: 0 }
+              );
+
+              const macroRows = [
+                {
+                  id: 'protein',
+                  label: 'Proteínas',
+                  current: Math.round(macroTotals.protein),
+                  target: macroTargets.proteinG,
+                  barColor: '#38BDF8',
+                  iconColor: 'text-sky-400',
+                  IconComp: Utensils
+                },
+                {
+                  id: 'carbs',
+                  label: 'Carboidratos',
+                  current: Math.round(macroTotals.carbs),
+                  target: macroTargets.carbsG,
+                  barColor: '#FB923C',
+                  iconColor: 'text-orange-400',
+                  IconComp: Sparkles
+                },
+                {
+                  id: 'fat',
+                  label: 'Gorduras',
+                  current: Math.round(macroTotals.fat),
+                  target: macroTargets.fatG,
+                  barColor: '#A855F7',
+                  iconColor: 'text-purple-400',
+                  IconComp: Droplets
+                }
+              ];
+
+              return (
+                <section className="bg-gradient-to-b from-zinc-900/90 to-zinc-950 border border-zinc-800/80 rounded-[2rem] p-4 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          calorieRingColorMode:
+                            prev.calorieRingColorMode === 'segments' ? 'lastMeal' : 'segments'
+                        }))
+                      }
+                      className="text-[11px] font-semibold px-3 py-1 rounded-full bg-black/70 border border-zinc-800/80 text-zinc-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]"
+                    >
+                      {state.calorieRingColorMode === 'segments'
+                        ? 'Anel: Cores das refeições'
+                        : 'Anel: Última refeição'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomMealForm(!showCustomMealForm)}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-[11px] shadow-[0_4px_14px_rgba(251,146,60,0.28)] transition active:scale-95"
+                      title="Criar nova porção"
+                    >
+                      <span>Nova porção</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3.5">
+                    <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                      <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
+                        <circle cx="104" cy="104" r={ringRadius - 7} fill="#0c0c0e" />
+                        <circle
+                          cx="104"
+                          cy="104"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="#1b1b1e"
+                          strokeWidth="14"
+                        />
+
+                        {state.calorieRingColorMode === 'segments' ? (
+                          calorieRingSegments.map((seg) => (
+                            <circle
+                              key={seg.id}
+                              cx="104"
+                              cy="104"
+                              r={ringRadius}
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth="14"
+                              strokeLinecap="round"
+                              strokeDasharray={seg.dashArray}
+                              strokeDashoffset={seg.dashOffset}
+                            />
+                          ))
+                        ) : (
+                          <circle
+                            cx="104"
+                            cy="104"
+                            r={ringRadius}
+                            fill="none"
+                            stroke={lastMealColor}
+                            strokeWidth="14"
+                            strokeLinecap="round"
+                            strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
+                          />
+                        )}
+                      </svg>
+
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                        <Flame className="w-4 h-4 text-orange-400 mb-0.5" />
+                        <span className="text-xl font-extrabold tabular-nums text-zinc-100 leading-none">
+                          {totalCaloriesToday.toLocaleString('pt-BR')}
+                        </span>
+                        <span className="text-[11px] font-semibold text-zinc-300 mt-0.5 leading-none">
+                          kcal
+                        </span>
+                        <span className="text-[10px] text-zinc-400 mt-1 tabular-nums leading-none">
+                          de {formatKcalLabel(calorieGoalSafe)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 min-w-0 pl-3 border-l border-zinc-800 space-y-2.5">
+                      {macroRows.map((mr) => {
+                        const pct = mr.target > 0 ? Math.min(100, Math.round((mr.current / mr.target) * 100)) : 0;
+                        const IconEl = mr.IconComp;
+                        return (
+                          <div key={mr.id} className="space-y-1">
+                            <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
+                                <IconEl className={'w-3.5 h-3.5 shrink-0 ' + mr.iconColor} />
+                                <span className="truncate">{mr.label}</span>
+                              </span>
+                              <span className="font-extrabold text-zinc-100 shrink-0">
+                                {mr.current} / {mr.target} g
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-black border border-zinc-900 shadow-[inset_0_1px_3px_rgba(0,0,0,0.9)] overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{ width: pct + '%', backgroundColor: mr.barColor }}
+                              />
+                            </div>
+                            <div className="text-right text-[10px] font-semibold text-zinc-400 tabular-nums leading-none">
+                              {pct}%
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
+
+            <section className="bg-gradient-to-b from-zinc-900/90 to-zinc-950 border border-zinc-800/80 rounded-[2rem] p-4 space-y-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-xs text-zinc-200 flex items-center gap-1.5">
+                  <Flame className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Registro rápido</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setFoodSearchOpen(true)}
+                  title="Buscar alimentos por 100g"
+                  className="p-1.5 rounded-full bg-black hover:bg-zinc-900 border border-zinc-800/80 text-zinc-100 hover:text-orange-300 shadow-[0_2px_8px_rgba(0,0,0,0.6)] transition"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Alimento (ex: Arroz, Frango, Banana)"
+                    maxLength={35} value={quickFoodName}
+                    onChange={(e) => setQuickFoodName(e.target.value)}
+                    className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800/80 rounded-full px-4 py-2 text-xs text-zinc-100 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)] focus:outline-none focus:border-orange-500/60"
+                  />
+                  <div className="inline-flex rounded-full bg-zinc-950 border border-zinc-800/80 p-0.5 text-[10px] font-bold shrink-0 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)]">
+                    <button
+                      type="button"
+                      onClick={() => setQuickFoodMode('grams')}
+                      className={'px-2.5 py-1 rounded-full transition ' + (
+                        quickFoodMode === 'grams'
+                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 shadow-[0_2px_8px_rgba(251,146,60,0.3)]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      gramas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickFoodMode('kcal')}
+                      className={'px-2.5 py-1 rounded-full transition ' + (
+                        quickFoodMode === 'kcal'
+                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 shadow-[0_2px_8px_rgba(251,146,60,0.3)]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      kcal
+                    </button>
+                  </div>
+                </div>
+
+                {quickFoodMode === 'grams' ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800/80 focus-within:border-orange-500 rounded-full px-3.5 flex-1 min-w-0 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)]">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Peso"
+                        maxLength={4} value={quickFoodGramsDraft}
+                        onChange={(e) => setQuickFoodGramsDraft(sanitizeIntMax(e.target.value, 2000, 4))}
+                        className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1 shrink-0">g</span>
+                    </div>
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800/80 focus-within:border-orange-500 rounded-full px-3.5 flex-1 min-w-0 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)]">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Ex: 130"
+                        maxLength={4} value={quickFoodKcal100Draft}
+                        onChange={(e) => setQuickFoodKcal100Draft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            handleQuickFoodSubmit();
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap shrink-0">kcal/100g</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickFoodSubmit}
+                      className="px-4 py-2 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-xs shadow-[0_4px_14px_rgba(251,146,60,0.28)] transition active:scale-95 shrink-0"
+                    >
+                      Somar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800/80 focus-within:border-orange-500 rounded-full px-3.5 flex-1 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)]">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Calorias"
+                        maxLength={4} value={quickFoodKcalDraft}
+                        onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            handleQuickFoodSubmit();
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickFoodSubmit}
+                      className="px-4 py-2 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-xs shadow-[0_4px_14px_rgba(251,146,60,0.28)] transition active:scale-95 shrink-0"
+                    >
+                      Somar
+                    </button>
+                  </div>
+                )}
+
+                {quickFoodMode === 'grams' && calcKcalFromGrams(quickFoodGramsDraft, quickFoodKcal100Draft) > 0 && (
+                  <p className="text-[11px] text-orange-300 font-semibold tabular-nums">
+                    Equivalente no gráfico: {calcKcalFromGrams(quickFoodGramsDraft, quickFoodKcal100Draft)} kcal
+                  </p>
+                )}
+              </div>
+            </section>
+
+            {showCustomMealForm && (
+              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-zinc-100 flex items-center gap-1.5">
+                    <Palette className="w-4 h-4 text-orange-400" />
+                    <span>Nova porção</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomMealForm(false)}
+                    className="text-xs text-zinc-400"
+                  >
+                    Fechar
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Nome (ex: Pós-treino, Frango)"
+                      maxLength={35} value={customMealName}
+                      onChange={(e) => setCustomMealName(e.target.value)}
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                    />
+                    <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 text-[10px] font-bold shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCustomMealInputMode('grams')}
+                        className={'px-2.5 py-1.5 rounded-lg transition ' + (
+                          customMealInputMode === 'grams'
+                            ? 'bg-orange-500 text-zinc-950'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        gramas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCustomMealInputMode('kcal')}
+                        className={'px-2.5 py-1.5 rounded-lg transition ' + (
+                          customMealInputMode === 'kcal'
+                            ? 'bg-orange-500 text-zinc-950'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        )}
+                      >
+                        kcal
+                      </button>
+                    </div>
+                  </div>
+
+                  {customMealInputMode === 'grams' ? (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={4} value={customMealGramsDraft}
+                            onChange={(e) => setCustomMealGramsDraft(sanitizeIntMax(e.target.value, 2000, 4))}
+                            className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                          />
+                          <span className="text-[11px] text-zinc-400 ml-1">g</span>
+                        </div>
+                        <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={4} value={customMealKcal100Draft}
+                            onChange={(e) => setCustomMealKcal100Draft(e.target.value)}
+                            className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                          />
+                          <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap">kcal/100g</span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-orange-300 font-semibold tabular-nums">
+                        Total calculado para o gráfico: {calcKcalFromGrams(customMealGramsDraft, customMealKcal100Draft) || 0} kcal
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4} value={customMealKcalDraft}
+                        onChange={(e) => setCustomMealKcalDraft(e.target.value)}
+                        onBlur={(e) => {
+                          const trimmed = e.target.value.trim();
+                          if (!trimmed) {
+                            setCustomMealKcalDraft('300');
+                            return;
+                          }
+                          const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
+                          setCustomMealKcalDraft(
+                            String(clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300))
+                          );
+                        }}
+                        className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                      />
+                      <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1.5">Ícone:</span>
+                  <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5">
+                    {MEAL_ICONS.map((ic) => (
+                      <button
+                        key={ic.id}
+                        type="button"
+                        onClick={() => {
+                          setCustomMealIcon(ic.id);
+                          if (!customMealName.trim()) setCustomMealName(ic.label);
+                        }}
+                        className={'py-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-medium ' + (
+                          customMealIcon === ic.id
+                            ? 'bg-zinc-800 border-orange-400 text-zinc-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                        )}
+                      >
+                        <MealIcon iconId={ic.id} className="w-4 h-4" color={customMealColor} />
+                        <span>{ic.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-zinc-400 block mb-1.5">
+                    Cor no gráfico ({MEAL_COLOR_PALETTE.find((c) => c.hex === customMealColor)?.name || customMealColor}):
+                  </span>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {MEAL_COLOR_PALETTE.map((item) => (
+                      <button
+                        key={item.hex}
+                        type="button"
+                        title={item.name}
+                        onClick={() => setCustomMealColor(item.hex)}
+                        className={'h-7 rounded-lg border-2 transition ' + (
+                          customMealColor === item.hex
+                            ? 'border-white scale-105'
+                            : 'border-transparent opacity-85'
+                        )}
+                        style={{ backgroundColor: item.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const created = createCustomMealPreset(customMealKcalDraft);
+                      consumeCalories(created);
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs"
+                  >
+                    Salvar e registrar agora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => createCustomMealPreset(customMealKcalDraft)}
+                    className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs"
+                  >
+                    Salvar atalho
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* Balão recolhível de Suplementação (padrão estilo Assinaturas) */}
+            <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
+                    <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                      {supplementsList.length === 0
+                        ? 'Nenhum suplemento cadastrado'
+                        : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${supplementsList.length} ${supplementsList.length === 1 ? 'cadastrado' : 'cadastrados'}`}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSupplementsCard((prev) => !prev)}
+                  className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+                >
+                  {showSupplementsCard ? 'Ocultar' : 'Abrir'}
+                </button>
+              </div>
+              {showSupplementsCard && (
+                <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-zinc-400">
+                      {activeSupplements.length > 0
+                        ? 'Toque no check para marcar a dose de hoje'
+                        : 'Escolha um template pronto ou crie o seu'}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowNewSupplementForm((prev) => !prev)}
+                      className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
+                        showNewSupplementForm
+                          ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
+                          : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
+                      )}
+                    >
+                      {showNewSupplementForm && <X className="w-3.5 h-3.5" />}
+                      <span>{showNewSupplementForm ? 'Fechar' : 'Adicionar'}</span>
+                    </button>
+                  </div>
+
+                  {showNewSupplementForm && (
+                    <form
+                      onSubmit={handleAddSupplement}
+                      className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        {SUPPLEMENT_CATEGORIES.map((cat) => {
+                          const activeCat = suppCategoryTab === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => {
+                                setSuppCategoryTab(cat);
+                                if (cat === 'Outro') {
+                                  setSuppPresetId('custom');
+                                  setSuppNameDraft('');
+                                  setSuppDoseDraft('');
+                                  setSuppTimeDraft('Diário');
+                                  setSuppColorDraft('#10B981');
+                                } else {
+                                  const firstInCat = SUPPLEMENT_PRESETS.find((p) => p.category === cat);
+                                  if (firstInCat) handleSelectSuppPreset(firstInCat);
+                                }
+                              }}
+                              className={'px-2 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
+                                activeCat
+                                  ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
+                                  : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                              )}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {suppCategoryTab !== 'Outro' ? (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {SUPPLEMENT_PRESETS.filter((p) => p.category === suppCategoryTab).map((preset) => {
+                            const selected = suppPresetId === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => handleSelectSuppPreset(preset)}
+                                className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
+                                  selected
+                                    ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
+                                    : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
+                                )}
+                              >
+                                <SupplementBrandBadge
+                                  presetId={preset.id}
+                                  name={preset.name}
+                                  color={preset.color}
+                                  size="sm"
+                                />
+                                <span className="text-[11px] font-semibold whitespace-nowrap truncate">{preset.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-zinc-400">Cor:</span>
+                          <div className="flex items-center gap-1.5">
+                            {SUPPLEMENT_CUSTOM_COLORS.map((hex) => (
+                              <button
+                                key={hex}
+                                type="button"
+                                onClick={() => setSuppColorDraft(hex)}
+                                className={'w-5 h-5 rounded-full border-2 transition ' + (
+                                  suppColorDraft === hex ? 'border-white scale-110' : 'border-transparent opacity-75'
+                                )}
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-12 gap-1.5">
+                        {suppCategoryTab === 'Outro' ? (
+                          <input
+                            type="text"
+                            value={suppNameDraft}
+                            maxLength={24}
+                            onChange={(e) => setSuppNameDraft(e.target.value.slice(0, 24))}
+                            placeholder="Nome"
+                            className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                            required
+                          />
+                        ) : (
+                          <div
+                            title="Nome do template"
+                            className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 whitespace-nowrap truncate select-none flex items-center"
+                          >
+                            {suppNameDraft}
+                          </div>
+                        )}
+                        <input
+                          type="text"
+                          value={suppDoseDraft}
+                          maxLength={14}
+                          onChange={(e) => setSuppDoseDraft(e.target.value.slice(0, 14))}
+                          placeholder="Dose"
+                          className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                        />
+                        <input
+                          type="text"
+                          value={suppTimeDraft}
+                          maxLength={18}
+                          onChange={(e) => setSuppTimeDraft(e.target.value.slice(0, 18))}
+                          placeholder="Momento"
+                          className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
+                      >
+                        Salvar suplemento
+                      </button>
+                    </form>
+                  )}
+
+                  {supplementsList.length > 0 && (
+                    <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
+                      {supplementsList.map((supp) => {
+                        const isActive = supp.active !== false;
+                        const isTakenToday = todayTakenSuppIds.includes(supp.id);
+                        const isEditingThis = editingSuppId === supp.id;
+                        return (
+                          <div key={supp.id} className="px-3 py-2 space-y-2">
+                            <div
+                              className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
+                                isActive ? '' : 'opacity-55'
+                              )}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => isActive && handleToggleSupplementTakenToday(supp.id)}
+                                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                              >
+                                <SupplementBrandBadge
+                                  presetId={supp.presetId}
+                                  name={supp.name}
+                                  color={supp.color}
+                                  size="sm"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className={'text-xs font-bold whitespace-nowrap truncate ' + (
+                                    isTakenToday && isActive ? 'text-emerald-300' : 'text-zinc-100'
+                                  )}>
+                                    {supp.name}
+                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                    <span className="text-[11px] font-bold tabular-nums text-emerald-300/90">
+                                      {supp.dose || '1 dose'}
+                                    </span>
+                                    <span className="text-[10.5px] text-zinc-500">•</span>
+                                    <span className="text-[10.5px] text-zinc-400">
+                                      {supp.schedule || 'Diário'}
+                                    </span>
+                                    {!isActive && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
+                                        Pausado
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </button>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {isActive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleSupplementTakenToday(supp.id)}
+                                    title={isTakenToday ? 'Desmarcar dose de hoje' : 'Marcar como tomado hoje'}
+                                    className={'p-1.5 rounded-lg border transition ' + (
+                                      isTakenToday
+                                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                                        : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-emerald-300'
+                                    )}
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    isEditingThis
+                                      ? setEditingSuppId(null)
+                                      : handleStartEditSupplement(supp)
+                                  }
+                                  title="Editar dose e momento"
+                                  className={'p-1.5 rounded-lg border transition ' + (
+                                    isEditingThis
+                                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                      : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
+                                  )}
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSupplementActive(supp.id)}
+                                  title={isActive ? 'Pausar suplemento' : 'Reativar suplemento'}
+                                  className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
+                                >
+                                  {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSupplement(supp.id)}
+                                  title="Excluir suplemento"
+                                  className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {isEditingThis && (
+                              <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
+                                {supp.presetId === 'custom' && (
+                                  <input
+                                    type="text"
+                                    value={editSuppNameDraft}
+                                    maxLength={24}
+                                    onChange={(e) => setEditSuppNameDraft(e.target.value.slice(0, 24))}
+                                    placeholder="Nome"
+                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                )}
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    value={editSuppDoseDraft}
+                                    maxLength={14}
+                                    onChange={(e) => setEditSuppDoseDraft(e.target.value.slice(0, 14))}
+                                    placeholder="Dose"
+                                    className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editSuppTimeDraft}
+                                    maxLength={18}
+                                    onChange={(e) => setEditSuppTimeDraft(e.target.value.slice(0, 18))}
+                                    placeholder="Momento"
+                                    className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveEditSupplement(supp.id)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
+                                  >
+                                    Salvar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingSuppId(null)}
+                                    className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+
             {/* Jejum Intermitente (16:8 ou Personalizado) - recolhível */}
             {(() => {
               const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
@@ -849,333 +1646,6 @@ export default function NutritionTab({ ctx }) {
               );
             })()}
 
-            {/* Balão recolhível de Suplementação (padrão estilo Assinaturas) */}
-            <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
-                    <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
-                      {supplementsList.length === 0
-                        ? 'Nenhum suplemento cadastrado'
-                        : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${supplementsList.length} ${supplementsList.length === 1 ? 'cadastrado' : 'cadastrados'}`}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSupplementsCard((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
-                >
-                  {showSupplementsCard ? 'Ocultar' : 'Abrir'}
-                </button>
-              </div>
-              {showSupplementsCard && (
-                <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-zinc-400">
-                      {activeSupplements.length > 0
-                        ? 'Toque no check para marcar a dose de hoje'
-                        : 'Escolha um template pronto ou crie o seu'}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowNewSupplementForm((prev) => !prev)}
-                      className={'px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shrink-0 ' + (
-                        showNewSupplementForm
-                          ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
-                          : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
-                      )}
-                    >
-                      {showNewSupplementForm && <X className="w-3.5 h-3.5" />}
-                      <span>{showNewSupplementForm ? 'Fechar' : 'Adicionar'}</span>
-                    </button>
-                  </div>
-
-                  {showNewSupplementForm && (
-                    <form
-                      onSubmit={handleAddSupplement}
-                      className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        {SUPPLEMENT_CATEGORIES.map((cat) => {
-                          const activeCat = suppCategoryTab === cat;
-                          return (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => {
-                                setSuppCategoryTab(cat);
-                                if (cat === 'Outro') {
-                                  setSuppPresetId('custom');
-                                  setSuppNameDraft('');
-                                  setSuppDoseDraft('');
-                                  setSuppTimeDraft('Diário');
-                                  setSuppColorDraft('#10B981');
-                                } else {
-                                  const firstInCat = SUPPLEMENT_PRESETS.find((p) => p.category === cat);
-                                  if (firstInCat) handleSelectSuppPreset(firstInCat);
-                                }
-                              }}
-                              className={'px-2 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition shrink-0 ' + (
-                                activeCat
-                                  ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                                  : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                              )}
-                            >
-                              {cat}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {suppCategoryTab !== 'Outro' ? (
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {SUPPLEMENT_PRESETS.filter((p) => p.category === suppCategoryTab).map((preset) => {
-                            const selected = suppPresetId === preset.id;
-                            return (
-                              <button
-                                key={preset.id}
-                                type="button"
-                                onClick={() => handleSelectSuppPreset(preset)}
-                                className={'flex items-center gap-2 p-2 rounded-xl border text-left transition min-w-0 ' + (
-                                  selected
-                                    ? 'bg-zinc-900 border-emerald-500/60 text-zinc-100'
-                                    : 'bg-zinc-900/50 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
-                                )}
-                              >
-                                <SupplementBrandBadge
-                                  presetId={preset.id}
-                                  name={preset.name}
-                                  color={preset.color}
-                                  size="sm"
-                                />
-                                <span className="text-[11px] font-semibold whitespace-nowrap truncate">{preset.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-zinc-400">Cor:</span>
-                          <div className="flex items-center gap-1.5">
-                            {SUPPLEMENT_CUSTOM_COLORS.map((hex) => (
-                              <button
-                                key={hex}
-                                type="button"
-                                onClick={() => setSuppColorDraft(hex)}
-                                className={'w-5 h-5 rounded-full border-2 transition ' + (
-                                  suppColorDraft === hex ? 'border-white scale-110' : 'border-transparent opacity-75'
-                                )}
-                                style={{ backgroundColor: hex }}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-12 gap-1.5">
-                        {suppCategoryTab === 'Outro' ? (
-                          <input
-                            type="text"
-                            value={suppNameDraft}
-                            maxLength={24}
-                            onChange={(e) => setSuppNameDraft(e.target.value.slice(0, 24))}
-                            placeholder="Nome"
-                            className="col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
-                            required
-                          />
-                        ) : (
-                          <div
-                            title="Nome do template"
-                            className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 whitespace-nowrap truncate select-none flex items-center"
-                          >
-                            {suppNameDraft}
-                          </div>
-                        )}
-                        <input
-                          type="text"
-                          value={suppDoseDraft}
-                          maxLength={14}
-                          onChange={(e) => setSuppDoseDraft(e.target.value.slice(0, 14))}
-                          placeholder="Dose"
-                          className="col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs text-center text-zinc-100 placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                        />
-                        <input
-                          type="text"
-                          value={suppTimeDraft}
-                          maxLength={18}
-                          onChange={(e) => setSuppTimeDraft(e.target.value.slice(0, 18))}
-                          placeholder="Momento"
-                          className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
-                      >
-                        Salvar suplemento
-                      </button>
-                    </form>
-                  )}
-
-                  {supplementsList.length > 0 && (
-                    <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl overflow-hidden">
-                      {supplementsList.map((supp) => {
-                        const isActive = supp.active !== false;
-                        const isTakenToday = todayTakenSuppIds.includes(supp.id);
-                        const isEditingThis = editingSuppId === supp.id;
-                        return (
-                          <div key={supp.id} className="px-3 py-2 space-y-2">
-                            <div
-                              className={'flex items-center justify-between gap-2.5 py-0.5 transition ' + (
-                                isActive ? '' : 'opacity-55'
-                              )}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => isActive && handleToggleSupplementTakenToday(supp.id)}
-                                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
-                              >
-                                <SupplementBrandBadge
-                                  presetId={supp.presetId}
-                                  name={supp.name}
-                                  color={supp.color}
-                                  size="sm"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p className={'text-xs font-bold whitespace-nowrap truncate ' + (
-                                    isTakenToday && isActive ? 'text-emerald-300' : 'text-zinc-100'
-                                  )}>
-                                    {supp.name}
-                                  </p>
-                                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                    <span className="text-[11px] font-bold tabular-nums text-emerald-300/90">
-                                      {supp.dose || '1 dose'}
-                                    </span>
-                                    <span className="text-[10.5px] text-zinc-500">•</span>
-                                    <span className="text-[10.5px] text-zinc-400">
-                                      {supp.schedule || 'Diário'}
-                                    </span>
-                                    {!isActive && (
-                                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
-                                        Pausado
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </button>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                {isActive && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleSupplementTakenToday(supp.id)}
-                                    title={isTakenToday ? 'Desmarcar dose de hoje' : 'Marcar como tomado hoje'}
-                                    className={'p-1.5 rounded-lg border transition ' + (
-                                      isTakenToday
-                                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                                        : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-emerald-300'
-                                    )}
-                                  >
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    isEditingThis
-                                      ? setEditingSuppId(null)
-                                      : handleStartEditSupplement(supp)
-                                  }
-                                  title="Editar dose e momento"
-                                  className={'p-1.5 rounded-lg border transition ' + (
-                                    isEditingThis
-                                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                      : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800/80 text-zinc-400 hover:text-zinc-100'
-                                  )}
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleSupplementActive(supp.id)}
-                                  title={isActive ? 'Pausar suplemento' : 'Reativar suplemento'}
-                                  className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-emerald-300 transition"
-                                >
-                                  {isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteSupplement(supp.id)}
-                                  title="Excluir suplemento"
-                                  className="p-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-400 hover:text-rose-400 transition"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              </div>
-                            </div>
-
-                            {isEditingThis && (
-                              <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                                {supp.presetId === 'custom' && (
-                                  <input
-                                    type="text"
-                                    value={editSuppNameDraft}
-                                    maxLength={24}
-                                    onChange={(e) => setEditSuppNameDraft(e.target.value.slice(0, 24))}
-                                    placeholder="Nome"
-                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
-                                  />
-                                )}
-                                <div className="flex items-center gap-1.5">
-                                  <input
-                                    type="text"
-                                    value={editSuppDoseDraft}
-                                    maxLength={14}
-                                    onChange={(e) => setEditSuppDoseDraft(e.target.value.slice(0, 14))}
-                                    placeholder="Dose"
-                                    className="w-24 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/60"
-                                  />
-                                  <input
-                                    type="text"
-                                    value={editSuppTimeDraft}
-                                    maxLength={18}
-                                    onChange={(e) => setEditSuppTimeDraft(e.target.value.slice(0, 18))}
-                                    placeholder="Momento"
-                                    className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSaveEditSupplement(supp.id)}
-                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-[11px] font-extrabold transition shrink-0"
-                                  >
-                                    Salvar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingSuppId(null)}
-                                    className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
 <>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -1281,473 +1751,6 @@ export default function NutritionTab({ ctx }) {
               );
             })()}
 
-            {(() => {
-              const macroTargets = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
-              const macroTotals = todayCalorieLogs.reduce(
-                (acc, item) => {
-                  const est =
-                    Number.isFinite(Number(item.protein)) &&
-                    Number.isFinite(Number(item.carbs)) &&
-                    Number.isFinite(Number(item.fat))
-                      ? {
-                          protein: Number(item.protein) || 0,
-                          carbs: Number(item.carbs) || 0,
-                          fat: Number(item.fat) || 0
-                        }
-                      : estimateMacrosForEntry(item);
-                  return {
-                    protein: acc.protein + est.protein,
-                    carbs: acc.carbs + est.carbs,
-                    fat: acc.fat + est.fat
-                  };
-                },
-                { protein: 0, carbs: 0, fat: 0 }
-              );
-
-              const macroRows = [
-                {
-                  id: 'protein',
-                  label: 'Proteínas',
-                  current: Math.round(macroTotals.protein),
-                  target: macroTargets.proteinG,
-                  barColor: '#38BDF8',
-                  iconColor: 'text-sky-400',
-                  IconComp: Utensils
-                },
-                {
-                  id: 'carbs',
-                  label: 'Carboidratos',
-                  current: Math.round(macroTotals.carbs),
-                  target: macroTargets.carbsG,
-                  barColor: '#FB923C',
-                  iconColor: 'text-orange-400',
-                  IconComp: Sparkles
-                },
-                {
-                  id: 'fat',
-                  label: 'Gorduras',
-                  current: Math.round(macroTotals.fat),
-                  target: macroTargets.fatG,
-                  barColor: '#A855F7',
-                  iconColor: 'text-purple-400',
-                  IconComp: Droplets
-                }
-              ];
-
-              return (
-                <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          calorieRingColorMode:
-                            prev.calorieRingColorMode === 'segments' ? 'lastMeal' : 'segments'
-                        }))
-                      }
-                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300"
-                    >
-                      {state.calorieRingColorMode === 'segments'
-                        ? 'Anel: Cores das refeições'
-                        : 'Anel: Última refeição'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomMealForm(!showCustomMealForm)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-500 hover:bg-orange-400 text-zinc-950 font-extrabold text-[11px] transition active:scale-95"
-                      title="Criar nova porção"
-                    >
-                      <span>Nova porção</span>
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-3.5">
-                    <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
-                      <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
-                        <circle
-                          cx="104"
-                          cy="104"
-                          r={ringRadius}
-                          fill="none"
-                          stroke="#18181B"
-                          strokeWidth="14"
-                        />
-
-                        {state.calorieRingColorMode === 'segments' ? (
-                          calorieRingSegments.map((seg) => (
-                            <circle
-                              key={seg.id}
-                              cx="104"
-                              cy="104"
-                              r={ringRadius}
-                              fill="none"
-                              stroke={seg.color}
-                              strokeWidth="14"
-                              strokeLinecap="round"
-                              strokeDasharray={seg.dashArray}
-                              strokeDashoffset={seg.dashOffset}
-                            />
-                          ))
-                        ) : (
-                          <circle
-                            cx="104"
-                            cy="104"
-                            r={ringRadius}
-                            fill="none"
-                            stroke={lastMealColor}
-                            strokeWidth="14"
-                            strokeLinecap="round"
-                            strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
-                          />
-                        )}
-                      </svg>
-
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-                        <Flame className="w-4 h-4 text-orange-400 mb-0.5" />
-                        <span className="text-xl font-extrabold tabular-nums text-zinc-100 leading-none">
-                          {totalCaloriesToday.toLocaleString('pt-BR')}
-                        </span>
-                        <span className="text-[11px] font-semibold text-zinc-300 mt-0.5 leading-none">
-                          kcal
-                        </span>
-                        <span className="text-[10px] text-zinc-400 mt-1 tabular-nums leading-none">
-                          de {formatKcalLabel(calorieGoalSafe)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex-1 min-w-0 pl-3 border-l border-zinc-800/80 space-y-2.5">
-                      {macroRows.map((mr) => {
-                        const pct = mr.target > 0 ? Math.min(100, Math.round((mr.current / mr.target) * 100)) : 0;
-                        const IconEl = mr.IconComp;
-                        return (
-                          <div key={mr.id} className="space-y-1">
-                            <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
-                                <IconEl className={'w-3.5 h-3.5 shrink-0 ' + mr.iconColor} />
-                                <span className="truncate">{mr.label}</span>
-                              </span>
-                              <span className="font-bold text-zinc-100 shrink-0">
-                                {mr.current} / {mr.target} g
-                              </span>
-                            </div>
-                            <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all"
-                                style={{ width: pct + '%', backgroundColor: mr.barColor }}
-                              />
-                            </div>
-                            <div className="text-right text-[10px] font-semibold text-zinc-400 tabular-nums leading-none">
-                              {pct}%
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </section>
-              );
-            })()}
-
-            <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-xs text-zinc-200 flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-orange-400" />
-                  <span>Registro rápido</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setFoodSearchOpen(true)}
-                  title="Buscar alimentos por 100g"
-                  className="p-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 hover:text-orange-300 transition"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="Alimento (ex: Arroz, Frango, Banana)"
-                    maxLength={35} value={quickFoodName}
-                    onChange={(e) => setQuickFoodName(e.target.value)}
-                    className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
-                  />
-                  <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 text-[10px] font-bold shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setQuickFoodMode('grams')}
-                      className={'px-2.5 py-1 rounded-lg transition ' + (
-                        quickFoodMode === 'grams'
-                          ? 'bg-orange-500 text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      )}
-                    >
-                      gramas
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQuickFoodMode('kcal')}
-                      className={'px-2.5 py-1 rounded-lg transition ' + (
-                        quickFoodMode === 'kcal'
-                          ? 'bg-orange-500 text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      )}
-                    >
-                      kcal
-                    </button>
-                  </div>
-                </div>
-
-                {quickFoodMode === 'grams' ? (
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1 min-w-0">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Peso"
-                        maxLength={4} value={quickFoodGramsDraft}
-                        onChange={(e) => setQuickFoodGramsDraft(sanitizeIntMax(e.target.value, 2000, 4))}
-                        className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                      />
-                      <span className="text-[11px] text-zinc-400 ml-1 shrink-0">g</span>
-                    </div>
-                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1 min-w-0">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Ex: 130"
-                        maxLength={4} value={quickFoodKcal100Draft}
-                        onChange={(e) => setQuickFoodKcal100Draft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleQuickFoodSubmit();
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        className="w-full min-w-0 bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                      />
-                      <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap shrink-0">kcal/100g</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleQuickFoodSubmit}
-                      className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95 shrink-0"
-                    >
-                      Somar
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-2.5 flex-1">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Calorias"
-                        maxLength={4} value={quickFoodKcalDraft}
-                        onChange={(e) => setQuickFoodKcalDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleQuickFoodSubmit();
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        className="w-full bg-transparent py-2 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                      />
-                      <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleQuickFoodSubmit}
-                      className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs transition active:scale-95 shrink-0"
-                    >
-                      Somar
-                    </button>
-                  </div>
-                )}
-
-                {quickFoodMode === 'grams' && calcKcalFromGrams(quickFoodGramsDraft, quickFoodKcal100Draft) > 0 && (
-                  <p className="text-[11px] text-orange-300 font-semibold tabular-nums">
-                    Equivalente no gráfico: {calcKcalFromGrams(quickFoodGramsDraft, quickFoodKcal100Draft)} kcal
-                  </p>
-                )}
-              </div>
-            </section>
-
-            {showCustomMealForm && (
-              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-zinc-100 flex items-center gap-1.5">
-                    <Palette className="w-4 h-4 text-orange-400" />
-                    <span>Nova porção</span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomMealForm(false)}
-                    className="text-xs text-zinc-400"
-                  >
-                    Fechar
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Nome (ex: Pós-treino, Frango)"
-                      maxLength={35} value={customMealName}
-                      onChange={(e) => setCustomMealName(e.target.value)}
-                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
-                    />
-                    <div className="inline-flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 text-[10px] font-bold shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setCustomMealInputMode('grams')}
-                        className={'px-2.5 py-1.5 rounded-lg transition ' + (
-                          customMealInputMode === 'grams'
-                            ? 'bg-orange-500 text-zinc-950'
-                            : 'text-zinc-400 hover:text-zinc-200'
-                        )}
-                      >
-                        gramas
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCustomMealInputMode('kcal')}
-                        className={'px-2.5 py-1.5 rounded-lg transition ' + (
-                          customMealInputMode === 'kcal'
-                            ? 'bg-orange-500 text-zinc-950'
-                            : 'text-zinc-400 hover:text-zinc-200'
-                        )}
-                      >
-                        kcal
-                      </button>
-                    </div>
-                  </div>
-
-                  {customMealInputMode === 'grams' ? (
-                    <div className="space-y-1.5">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={4} value={customMealGramsDraft}
-                            onChange={(e) => setCustomMealGramsDraft(sanitizeIntMax(e.target.value, 2000, 4))}
-                            className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                          />
-                          <span className="text-[11px] text-zinc-400 ml-1">g</span>
-                        </div>
-                        <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={4} value={customMealKcal100Draft}
-                            onChange={(e) => setCustomMealKcal100Draft(e.target.value)}
-                            className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                          />
-                          <span className="text-[10px] text-zinc-400 ml-1 whitespace-nowrap">kcal/100g</span>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-orange-300 font-semibold tabular-nums">
-                        Total calculado para o gráfico: {calcKcalFromGrams(customMealGramsDraft, customMealKcal100Draft) || 0} kcal
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex items-center bg-zinc-950 border border-zinc-800 focus-within:border-orange-500 rounded-xl px-3 py-2">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={4} value={customMealKcalDraft}
-                        onChange={(e) => setCustomMealKcalDraft(e.target.value)}
-                        onBlur={(e) => {
-                          const trimmed = e.target.value.trim();
-                          if (!trimmed) {
-                            setCustomMealKcalDraft('300');
-                            return;
-                          }
-                          const parsed = Math.round(parseFloat(trimmed.replace(',', '.')));
-                          setCustomMealKcalDraft(
-                            String(clampRange(parsed, MIN_MEAL_KCAL, MAX_MEAL_KCAL, 300))
-                          );
-                        }}
-                        className="w-full bg-transparent text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
-                      />
-                      <span className="text-[11px] text-zinc-400 ml-1">kcal</span>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-zinc-400 block mb-1.5">Ícone:</span>
-                  <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5">
-                    {MEAL_ICONS.map((ic) => (
-                      <button
-                        key={ic.id}
-                        type="button"
-                        onClick={() => {
-                          setCustomMealIcon(ic.id);
-                          if (!customMealName.trim()) setCustomMealName(ic.label);
-                        }}
-                        className={'py-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-medium ' + (
-                          customMealIcon === ic.id
-                            ? 'bg-zinc-800 border-orange-400 text-zinc-100'
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-400'
-                        )}
-                      >
-                        <MealIcon iconId={ic.id} className="w-4 h-4" color={customMealColor} />
-                        <span>{ic.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-zinc-400 block mb-1.5">
-                    Cor no gráfico ({MEAL_COLOR_PALETTE.find((c) => c.hex === customMealColor)?.name || customMealColor}):
-                  </span>
-                  <div className="grid grid-cols-6 gap-1.5">
-                    {MEAL_COLOR_PALETTE.map((item) => (
-                      <button
-                        key={item.hex}
-                        type="button"
-                        title={item.name}
-                        onClick={() => setCustomMealColor(item.hex)}
-                        className={'h-7 rounded-lg border-2 transition ' + (
-                          customMealColor === item.hex
-                            ? 'border-white scale-105'
-                            : 'border-transparent opacity-85'
-                        )}
-                        style={{ backgroundColor: item.hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const created = createCustomMealPreset(customMealKcalDraft);
-                      consumeCalories(created);
-                    }}
-                    className="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs"
-                  >
-                    Salvar e registrar agora
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => createCustomMealPreset(customMealKcalDraft)}
-                    className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-xs"
-                  >
-                    Salvar atalho
-                  </button>
-                </div>
-              </section>
-            )}
 
             {editingMealPresetId && (
               <section className="bg-zinc-900 border border-orange-500/40 rounded-3xl p-4 space-y-3">
