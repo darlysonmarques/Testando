@@ -5,7 +5,7 @@ import { clampRirValue } from '../utils/sanitizers.js';
 import { DEFAULT_MUSCLE_GROUPS } from '../utils/cardioHelpers.js';
 
 /**
- * Banco de exercícios e modelos de treino: criar, editar e apagar exercícios salvos; criar, editar e reordenar fichas (exercícios e séries).
+ * Catálogo de exercícios e modelos de treino: criar, editar e apagar exercícios salvos; criar, editar e reordenar fichas (exercícios e séries).
  */
 export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToast }) {
   const [editTplNewExMuscleCustomMode, setEditTplNewExMuscleCustomMode] = useState(false);
@@ -186,7 +186,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       userExercises: prev.userExercises.filter((e) => e.id !== exId)
     }));
     setSelectedUserExerciseIds((prev) => prev.filter((id) => id !== exId));
-    triggerToast('Exercício excluído do banco');
+    triggerToast('Exercício excluído do catálogo');
   };
 
   const updateActiveRoutineExercises = (updater) => {
