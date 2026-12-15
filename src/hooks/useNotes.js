@@ -80,6 +80,15 @@ export function useNotes({ setState, state, triggerToast }) {
     }));
   };
 
+  const handleTogglePinRecording = (recId) => {
+    setState((prev) => ({
+      ...prev,
+      recordings: (Array.isArray(prev.recordings) ? prev.recordings : []).map((r) =>
+        r.id === recId ? { ...r, pinned: !r.pinned } : r
+      )
+    }));
+  };
+
   const startEditingNote = (n) => {
     if (!n) return;
     setEditingNoteId(n.id);
@@ -586,6 +595,7 @@ export function useNotes({ setState, state, triggerToast }) {
     audioPlayerRef,
     handleAddNote,
     handleTogglePinNote,
+    handleTogglePinRecording,
     startEditingNote,
     handleSaveEditedNote,
     handleDeleteNote,

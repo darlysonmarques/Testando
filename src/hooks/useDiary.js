@@ -5,6 +5,7 @@ import { getEntryAudioList, isNativeAndroid } from '../utils/device.js';
 import { NativeAlarm } from '../native.js';
 import { randSuffix } from '../ids.js';
 import { formatDurationSummary } from '../utils/formatters.js';
+import { DIARY_TEXT_MAX, DIARY_TITLE_MAX } from '../utils/diaryLimits.js';
 
 /**
  * Diário: entradas, humor, fotos, áudios, gravação de voz do diário e envio de treino ao diário.
@@ -26,6 +27,8 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
   const diaryVoiceRecorderRef = useRef(null);
   const diaryVoiceChunksRef = useRef([]);
   const diaryVoiceTimerRef = useRef(null);
+  // Destino da gravação: formulário de novo registro (padrão) ou formulário de edição (callback).
+  const diaryVoiceTargetRef = useRef(null);
   const [editingDiaryId, setEditingDiaryId] = useState(null);
   const [diaryPhotoViewerSrc, setDiaryPhotoViewerSrc] = useState('');
 
@@ -98,12 +101,30 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
       });
   };
 
-  const startDiaryVoiceRecording = async () => {
-    if (isRecordingDiaryVoice || isRecordingVoice) return;
+  const attachDiaryAudio = (item) => {
+    const target = diaryVoiceTargetRef.current;
+    if (target && typeof target.onAttach === 'function') {
+      target.onAttach(item);
+      return;
+    }
+    setDiaryAudioDrafts((prev) => [...(Array.isArray(prev) ? prev : []), item]);
+  };
+
+  const getDiaryVoiceTitle = () => {
+    const target = diaryVoiceTargetRef.current;
+    if (target && typeof target.title === 'string') return target.title.trim();
+    return (diaryTitleDraft || '').trim();
+  };
+
+  // opts opcional: { onAttach(item), title } para gravar direto no formulário de edição.
+  const startDiaryVoiceRecording = async (opts) => {
+    if (isRecordingDiaryVoice || isRecordingVoice) return false;
+    diaryVoiceTargetRef.current =
+      opts && typeof opts === 'object' && typeof opts.onAttach === 'function' ? opts : null;
     try {
       if (isNativeAndroid() && typeof NativeAlarm.startBackgroundRecording === 'function') {
         await NativeAlarm.startBackgroundRecording({
-          title: (diaryTitleDraft || '').trim() || 'Áudio do diário',
+          title: getDiaryVoiceTitle() || 'Áudio do diário',
           area: 'pessoal'
         });
         setDiaryRecordingSec(0);
@@ -112,11 +133,11 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
         diaryVoiceTimerRef.current = setInterval(() => {
           setDiaryRecordingSec((prev) => prev + 1);
         }, 1000);
-        return;
+        return true;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         triggerToast('Microfone não disponível neste ambiente');
-        return;
+        return false;
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
@@ -131,7 +152,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
           const nowTs = Date.now();
           const dur = Math.max(1, diaryRecordingSec);
           const autoTitle =
-            (diaryTitleDraft || '').trim() ||
+            getDiaryVoiceTitle() ||
             `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
           const dataUrl = typeof reader.result === 'string' ? reader.result : '';
           const recId = 'rec_' + nowTs + '_' + randSuffix(6);
@@ -150,17 +171,14 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
               ...(Array.isArray(prev.recordings) ? prev.recordings : [])
             ]
           }));
-          setDiaryAudioDrafts((prev) => [
-            ...(Array.isArray(prev) ? prev : []),
-            {
-              id: 'da_' + nowTs + '_' + randSuffix(6),
-              title: autoTitle,
-              durationSec: dur,
-              audioDataUrl: dataUrl,
-              filePath: '',
-              sourceRecId: recId
-            }
-          ]);
+          attachDiaryAudio({
+            id: 'da_' + nowTs + '_' + randSuffix(6),
+            title: autoTitle,
+            durationSec: dur,
+            audioDataUrl: dataUrl,
+            filePath: '',
+            sourceRecId: recId
+          });
           setDiaryRecordingSec(0);
           triggerToast('Áudio gravado e anexado ao registro');
         };
@@ -175,10 +193,12 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
       diaryVoiceTimerRef.current = setInterval(() => {
         setDiaryRecordingSec((prev) => prev + 1);
       }, 1000);
+      return true;
     } catch {
       setIsRecordingDiaryVoice(false);
       setDiaryRecordingSec(0);
       triggerToast('Permita o uso do microfone para gravar');
+      return false;
     }
   };
 
@@ -193,7 +213,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
         const res = await NativeAlarm.stopBackgroundRecording();
         const nowTs = Date.now();
         const autoTitle =
-          (diaryTitleDraft || '').trim() ||
+          getDiaryVoiceTitle() ||
           `Áudio ${new Date(nowTs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
         const dur = Math.max(1, Number(res?.durationSec || diaryRecordingSec || 1));
         const fPath = res?.filePath || '';
@@ -213,17 +233,14 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
             ...(Array.isArray(prev.recordings) ? prev.recordings : [])
           ]
         }));
-        setDiaryAudioDrafts((prev) => [
-          ...(Array.isArray(prev) ? prev : []),
-          {
-            id: 'da_' + nowTs + '_' + randSuffix(6),
-            title: autoTitle,
-            durationSec: dur,
-            audioDataUrl: '',
-            filePath: fPath,
-            sourceRecId: recId
-          }
-        ]);
+        attachDiaryAudio({
+          id: 'da_' + nowTs + '_' + randSuffix(6),
+          title: autoTitle,
+          durationSec: dur,
+          audioDataUrl: '',
+          filePath: fPath,
+          sourceRecId: recId
+        });
         triggerToast('Áudio gravado e anexado ao registro');
       } catch {
         triggerToast('Erro ao finalizar gravação');
@@ -268,7 +285,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
   };
 
   const handleSaveDiaryEntry = () => {
-    const cleanText = diaryTextDraft.trim().slice(0, 2000);
+    const cleanText = diaryTextDraft.trim().slice(0, DIARY_TEXT_MAX);
     const cleanTitle = diaryTitleDraft.trim().slice(0, 60);
     const attachedAudios = Array.isArray(diaryAudioDrafts) ? diaryAudioDrafts : [];
     if (!cleanText && !cleanTitle && !diaryPhotoDraft && attachedAudios.length === 0) {
@@ -334,7 +351,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     setEditingDiaryId(entry.id);
     setDiaryDateDraft(entry.dateKey || getTodayKey());
     setDiaryTitleDraft(String(entry.title || '').slice(0, 60));
-    setDiaryTextDraft(String(entry.text || '').slice(0, 2000));
+    setDiaryTextDraft(String(entry.text || '').slice(0, DIARY_TEXT_MAX));
     setDiaryMoodDraft(entry.mood || 'focado');
     setDiaryMilestoneDraft(Boolean(entry.isMilestone));
     setDiaryPhotoDraft(entry.photoDataUrl || '');
@@ -347,6 +364,41 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     setShowDiaryPanel(true);
     // Leva a tela até o início do formulário de edição.
     setPendingScrollTarget({ target: 'diary-form', fallback: 'section-diary', ts: Date.now() });
+  };
+
+  // Salva a edição feita dentro da tela do registro (sem passar pelo formulário de cima).
+  const handleUpdateDiaryEntry = (entryId, patch) => {
+    const data = patch || {};
+    const cleanText = String(data.text || '').trim().slice(0, DIARY_TEXT_MAX);
+    const cleanTitle = String(data.title || '').trim().slice(0, DIARY_TITLE_MAX);
+    const audios = Array.isArray(data.audioAttachments) ? data.audioAttachments : [];
+    const photo = data.photoDataUrl || '';
+    if (!cleanText && !cleanTitle && !photo && audios.length === 0) {
+      triggerToast('Escreva um registro, anexe uma foto ou grave um áudio');
+      return false;
+    }
+    const nowTs = Date.now();
+    setState((prev) => ({
+      ...prev,
+      diaryEntries: (Array.isArray(prev.diaryEntries) ? prev.diaryEntries : []).map((it) =>
+        it.id === entryId
+          ? {
+              ...it,
+              dateKey: data.dateKey || it.dateKey,
+              title: cleanTitle,
+              text: cleanText,
+              mood: data.mood || it.mood || 'focado',
+              isMilestone: Boolean(data.isMilestone),
+              photoDataUrl: photo,
+              audioAttachments: audios,
+              audioAttachment: audios[0] || null,
+              updatedAt: nowTs
+            }
+          : it
+      )
+    }));
+    triggerToast('Registro atualizado');
+    return true;
   };
 
   const handleTogglePinDiaryEntry = (entryId) => {
@@ -445,6 +497,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     handleEditDiaryEntry,
     handleDeleteDiaryEntry,
     handleTogglePinDiaryEntry,
+    handleUpdateDiaryEntry,
     handleSendWorkoutToDiary
   };
 }
