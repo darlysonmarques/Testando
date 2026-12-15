@@ -1,4 +1,5 @@
 import { Droplets } from 'lucide-react';
+import BottomSheet from '../BottomSheet.jsx';
 import { formatVolumeLabel } from '../../utils/dates.js';
 import { triggerHaptic } from '../../utils/device.js';
 
@@ -38,16 +39,13 @@ export default function HydrationPopup({ ctx }) {
           setHydrationPopup(null);
         };
         return (
-          <div
-            className="fixed inset-0 z-[90] bg-black/70 flex items-end sm:items-center justify-center p-4"
-            onClick={() => setHydrationPopup(null)}
+          <BottomSheet
+            open
+            onClose={() => setHydrationPopup(null)}
+            maxWidthClass="max-w-sm"
+            zIndexClass="z-[90]"
           >
-            <div
-              className="w-full max-w-sm bg-zinc-900 border border-sky-500/40 rounded-3xl p-5 space-y-4 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-              style={{ animation: 'apexSheetUp 220ms ease-out' }}
-            >
-              <style>{'@keyframes apexSheetUp{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}'}</style>
+            <div className="space-y-4">
               <div className="flex items-center gap-4">
                 <div className="relative w-[84px] h-[84px] shrink-0">
                   <svg viewBox="0 0 84 84" className="w-full h-full -rotate-90">
@@ -123,7 +121,7 @@ export default function HydrationPopup({ ctx }) {
                 Fechar
               </button>
             </div>
-          </div>
+          </BottomSheet>
         );
       })()}
     </>
