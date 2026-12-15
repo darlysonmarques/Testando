@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Plus, Search, Trash2, X } from 'lucide-react';
+import { Check, Search, Trash2, X } from 'lucide-react';
 import { COMMON_FOODS_100G, MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_MEAL_KCAL } from '../data/constants.js';
 import { MealIcon } from './icons.jsx';
 import { randSuffix } from '../ids.js';
@@ -13,6 +13,15 @@ import {
   itemKcal,
   sumMealItems
 } from '../utils/mealItems.js';
+
+const MAX_NAME_CHARS = 28;
+
+// Nome de texto livre: sem quebras/controles, espaços colapsados, tamanho limitado.
+const cleanName = (raw) =>
+  String(raw ?? '')
+    .replace(/[\u0000-\u001F\u007F<>]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .slice(0, MAX_NAME_CHARS);
 
 const digitsOnly = (raw, max, len) => {
   const n = String(raw ?? '').replace(/[^\d]/g, '').slice(0, len);
@@ -108,7 +117,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
     const kcal = Math.min(MAX_MEAL_KCAL, kcalFinal);
     const cleanItems = items.map((it) => ({
       ...it,
-      name: String(it.name || '').trim() || 'Alimento',
+      name: cleanName(String(it.name || '').trim()) || 'Alimento',
       grams: Math.max(1, Math.round(Number(it.grams) || 1)),
       kcalPer100g: Math.max(0, Number(it.kcalPer100g) || 0)
     }));
@@ -117,7 +126,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
     const next = {
       ...(preset || {}),
       id: preset?.id || 'mp-' + Date.now() + '-' + randSuffix(4),
-      name: name.trim() || MEAL_ICONS.find((i) => i.id === icon)?.label || 'Refeição',
+      name: cleanName(name.trim()) || MEAL_ICONS.find((i) => i.id === icon)?.label || 'Refeição',
       kcal,
       icon,
       color,
@@ -186,7 +195,10 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
                   </button>
                 </>
               ) : (
-                <span className="text-zinc-400">Soma automática dos alimentos • toque no número para personalizar</span>
+                <span className="flex flex-col items-center leading-snug text-zinc-400">
+                  <span>Soma automática dos alimentos</span>
+                  <span>toque no número para personalizar</span>
+                </span>
               )}
             </div>
           )}
@@ -205,9 +217,9 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
           </div>
           <input
             type="text"
-            maxLength={35}
+            maxLength={MAX_NAME_CHARS}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => setName(cleanName(e.target.value))}
             placeholder="Nome (ex: Almoço)"
             className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-orange-500 rounded-2xl px-4 py-3 text-sm font-semibold text-zinc-100 focus:outline-none"
           />
@@ -255,9 +267,9 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
                   {isCustom ? (
                     <input
                       type="text"
-                      maxLength={35}
+                      maxLength={MAX_NAME_CHARS}
                       value={it.name}
-                      onChange={(e) => patchItem(it.id, { name: e.target.value })}
+                      onChange={(e) => patchItem(it.id, { name: cleanName(e.target.value) })}
                       placeholder="Nome do alimento"
                       className="w-full bg-transparent text-xs font-semibold text-zinc-100 focus:outline-none placeholder:text-zinc-600"
                     />
@@ -340,7 +352,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
               </div>
               <div className="max-h-48 overflow-y-auto space-y-1">
                 {filteredFoods.length === 0 && (
-                  <p className="text-[11px] text-zinc-500 px-1 py-2">Nada encontrado. Use “Alimento próprio”.</p>
+                  <p className="text-[11px] text-zinc-500 px-1 py-2">Nada encontrado. Use “Criar”.</p>
                 )}
                 {filteredFoods.map((f) => (
                   <button
@@ -367,16 +379,14 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
                 onClick={() => setPickerOpen(true)}
                 className="py-2 rounded-2xl bg-orange-500/15 border border-orange-500/40 text-orange-200 text-xs font-bold flex items-center justify-center gap-1.5"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Do banco</span>
+                <span>Pesquisar</span>
               </button>
               <button
                 type="button"
                 onClick={addBlank}
                 className="py-2 rounded-2xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-bold flex items-center justify-center gap-1.5"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Alimento próprio</span>
+                <span>Criar</span>
               </button>
             </div>
           )}

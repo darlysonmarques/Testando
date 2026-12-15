@@ -306,7 +306,7 @@ export default function QuickMealsSection({ ctx }) {
                   onClick={() => registerPreset(preset)}
                   className="min-w-0 flex-1 text-left active:opacity-80"
                 >
-                  <span className="block text-[11px] text-zinc-400 truncate pr-4">{preset.name}</span>
+                  <span className="line-clamp-2 break-words text-[11px] leading-tight text-zinc-400 pr-4">{preset.name}</span>
                   <span className="flex items-baseline gap-1 mt-0.5 whitespace-nowrap">
                     <span className="text-lg font-extrabold tabular-nums text-white leading-none">
                       {n.kcal.toLocaleString('pt-BR')}
