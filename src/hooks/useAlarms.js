@@ -273,6 +273,8 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
     setEditAlarmLabel,
     editAlarmMode,
     setEditAlarmMode,
+    editAlarmRotative,
+    setEditAlarmRotative,
     editAlarmDates,
     setEditAlarmDates,
     toggleAlarm,
