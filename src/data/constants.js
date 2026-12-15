@@ -196,9 +196,20 @@ export const AMBIENT_SOUNDS = [
 
 export const DRINK_ICONS = [
   { id: 'water', label: 'Água' },
+  { id: 'bottle', label: 'Garrafa' },
+  { id: 'coconut', label: 'Coco' },
+  { id: 'ice', label: 'Gelada' },
   { id: 'coffee', label: 'Café' },
-  { id: 'soda', label: 'Refrigerante' },
-  { id: 'bottle', label: 'Garrafa' }
+  { id: 'tea', label: 'Chá' },
+  { id: 'milk', label: 'Leite' },
+  { id: 'shake', label: 'Shake' },
+  { id: 'juice', label: 'Suco' },
+  { id: 'grape', label: 'Uva' },
+  { id: 'smoothie', label: 'Vitamina' },
+  { id: 'soda', label: 'Refri' },
+  { id: 'energy', label: 'Energético' },
+  { id: 'sports', label: 'Isotônico' },
+  { id: 'soup', label: 'Caldo' }
 ];
 
 export const DRINK_COLOR_PALETTE = [
