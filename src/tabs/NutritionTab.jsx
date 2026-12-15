@@ -503,6 +503,42 @@ export default function NutritionTab({ ctx }) {
                       })}
                     </div>
                   </div>
+
+                  {showWaterGoalCard && (
+                    <div className="pt-3 border-t border-zinc-800/80 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-zinc-200">Meta diária de hidratação</span>
+                        <span className="text-xs font-extrabold tabular-nums text-sky-300">
+                          {formatVolumeLabel(state.waterGoal)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[2000, 2500, 3000, 3500].map((targetMl) => {
+                          const activeTarget = Number(state.waterGoal) === targetMl;
+                          return (
+                            <button
+                              key={targetMl}
+                              type="button"
+                              onClick={() =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  waterGoal: targetMl
+                                }))
+                              }
+                              className={
+                                'py-1.5 px-2 rounded-xl text-[11px] font-bold tabular-nums border transition ' +
+                                (activeTarget
+                                  ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                                  : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
+                              }
+                            >
+                              {(targetMl / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </section>
               );
             })()}
@@ -2170,11 +2206,10 @@ export default function NutritionTab({ ctx }) {
 
                     <button
                       type="button"
-                      onClick={() => setShowCustomDrinkForm(true)}
-                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-b from-sky-300 to-sky-500 text-zinc-950 font-extrabold text-[11px] active:scale-95 transition shrink-0"
-                      title="Criar bebida personalizada"
+                      onClick={() => setShowWaterGoalCard((prev) => !prev)}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
                     >
-                      Nova bebida
+                      {showWaterGoalCard ? 'Ocultar' : 'Abrir'}
                     </button>
                   </div>
 

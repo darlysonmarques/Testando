@@ -753,7 +753,31 @@ export default function AlarmsTab({ ctx }) {
                             }
                           />
                         ) : (
-                          null
+                          <div className="space-y-2">
+                            <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block">
+                              Dias da semana na edição
+                            </span>
+                            <div className="grid grid-cols-7 gap-1">
+                              {DAYS_SHORT.map((d, idx) => {
+                                const active = (al.weekADays || []).includes(idx);
+                                return (
+                                  <button
+                                    key={'edit_wk_' + d + '_' + idx}
+                                    type="button"
+                                    onClick={() => toggleAlarmDay(al.id, 'A', idx)}
+                                    className={
+                                      'py-1.5 rounded-lg text-[11px] font-semibold transition ' +
+                                      (active
+                                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                        : 'bg-zinc-900 text-zinc-500 border border-zinc-800')
+                                    }
+                                  >
+                                    {d}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         )}
 
                         <div className="flex justify-end gap-2">
