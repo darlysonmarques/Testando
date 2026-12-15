@@ -49,49 +49,11 @@ export const STUDY_SUBJECT_COLORS = [
 export const STUDY_SUBJECT_ICONS = [
   'book',
   'code',
-  'network',
   'cpu',
-  'calculator',
-  'atom',
   'flask',
-  'landmark',
   'globe',
-  'languages',
-  'dna',
   'layers',
   'pen'
-];
-
-export const STUDY_ICON_LABELS = {
-  book: 'Livro',
-  code: 'Programação',
-  network: 'Redes',
-  cpu: 'Hardware',
-  calculator: 'Matemática',
-  atom: 'Física',
-  flask: 'Química',
-  landmark: 'História',
-  globe: 'Geografia',
-  languages: 'Idiomas',
-  dna: 'Biologia',
-  layers: 'Revisão',
-  pen: 'Redação'
-};
-
-// Matérias comuns sugeridas (usadas no histórico e nos atalhos de criação).
-export const STUDY_COMMON_TEMPLATES = [
-  { id: 'tpl-ingles', name: 'Inglês', color: '#A78BFA', icon: 'languages', priority: 'medium' },
-  { id: 'tpl-fisica', name: 'Física', color: '#2DD4BF', icon: 'atom', priority: 'medium' },
-  { id: 'tpl-portugues', name: 'Português', color: '#F59E0B', icon: 'pen', priority: 'medium' },
-  { id: 'tpl-matematica', name: 'Matemática', color: '#38BDF8', icon: 'calculator', priority: 'high' },
-  { id: 'tpl-quimica', name: 'Química', color: '#10B981', icon: 'flask', priority: 'medium' },
-  { id: 'tpl-biologia', name: 'Biologia', color: '#FB923C', icon: 'dna', priority: 'medium' },
-  { id: 'tpl-historia', name: 'História', color: '#F43F5E', icon: 'landmark', priority: 'medium' },
-  { id: 'tpl-geografia', name: 'Geografia', color: '#2DD4BF', icon: 'globe', priority: 'low' },
-  { id: 'tpl-redacao', name: 'Redação', color: '#F59E0B', icon: 'pen', priority: 'high' },
-  { id: 'tpl-programacao', name: 'Programação', color: '#10B981', icon: 'code', priority: 'medium' },
-  { id: 'tpl-redes', name: 'Redes', color: '#38BDF8', icon: 'network', priority: 'medium' },
-  { id: 'tpl-hardware', name: 'Hardware', color: '#A78BFA', icon: 'cpu', priority: 'low' }
 ];
 
 export const STUDY_STATUS_META = {
@@ -114,4 +76,19 @@ export const STUDY_WEEKDAYS = [
   { id: 5, short: 'Sex', full: 'Sexta' },
   { id: 6, short: 'Sáb', full: 'Sábado' },
   { id: 0, short: 'Dom', full: 'Domingo' }
+];
+
+// Modelos de matérias prontos (aparecem nas listas mesmo sem nenhuma matéria criada).
+export const STUDY_COMMON_TEMPLATES = [
+  { id: 'tpl_matematica', name: 'Matemática', color: '#38BDF8', icon: 'layers', priority: 'medium' },
+  { id: 'tpl_portugues', name: 'Português', color: '#F43F5E', icon: 'pen', priority: 'medium' },
+  { id: 'tpl_redacao', name: 'Redação', color: '#F59E0B', icon: 'pen', priority: 'medium' },
+  { id: 'tpl_fisica', name: 'Física', color: '#A78BFA', icon: 'flask', priority: 'medium' },
+  { id: 'tpl_quimica', name: 'Química', color: '#2DD4BF', icon: 'flask', priority: 'medium' },
+  { id: 'tpl_biologia', name: 'Biologia', color: '#10B981', icon: 'flask', priority: 'medium' },
+  { id: 'tpl_historia', name: 'História', color: '#FB923C', icon: 'book', priority: 'medium' },
+  { id: 'tpl_geografia', name: 'Geografia', color: '#2DD4BF', icon: 'globe', priority: 'medium' },
+  { id: 'tpl_ingles', name: 'Inglês', color: '#38BDF8', icon: 'globe', priority: 'medium' },
+  { id: 'tpl_programacao', name: 'Programação', color: '#10B981', icon: 'code', priority: 'medium' },
+  { id: 'tpl_redes', name: 'Redes de Computadores', color: '#A78BFA', icon: 'cpu', priority: 'medium' }
 ];
