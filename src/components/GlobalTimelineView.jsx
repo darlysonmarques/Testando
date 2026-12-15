@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { formatIsoDateKey, getTodayKey, parseLocalDateKey } from '../utils/dates.js';
 import { addDays } from '../utils/history.js';
+import BottomSheet from './BottomSheet.jsx';
 import { buildGlobalTimelineEvents, TIMELINE_CATEGORY_META } from '../utils/globalTimeline.js';
 
 const CATEGORY_ICONS = {
@@ -84,6 +85,7 @@ export default function GlobalTimelineView({
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedId, setExpandedId] = useState(null);
+  const [detailEvent, setDetailEvent] = useState(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   const activeDateKey = externalDateKey || internalDateKey || todayKey;
@@ -510,7 +512,7 @@ export default function GlobalTimelineView({
                           {typeof onNavigateEvent === 'function' && (
                             <button
                               type="button"
-                              onClick={() => onNavigateEvent(ev)}
+                              onClick={() => setDetailEvent(ev)}
                               className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-100 inline-flex items-center gap-1 shrink-0 transition"
                             >
                               <span>Abrir</span>
@@ -527,6 +529,42 @@ export default function GlobalTimelineView({
           ))}
         </div>
       )}
+
+      <BottomSheet
+        open={Boolean(detailEvent)}
+        onClose={() => setDetailEvent(null)}
+        title={detailEvent ? detailEvent.title : 'Registro'}
+        subtitle={
+          detailEvent
+            ? [TIMELINE_CATEGORY_META[detailEvent.category]?.label, detailEvent.time].filter(Boolean).join(' • ')
+            : undefined
+        }
+      >
+        {detailEvent && (
+          <div className="space-y-3">
+            {detailEvent.subtitle && (
+              <p className="text-xs font-semibold text-zinc-200 break-words">{detailEvent.subtitle}</p>
+            )}
+            <p className="text-xs text-zinc-400 leading-relaxed break-words">
+              {detailEvent.details || 'Sem detalhes adicionais para este registro.'}
+            </p>
+            {typeof onNavigateEvent === 'function' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const ev = detailEvent;
+                  setDetailEvent(null);
+                  onNavigateEvent(ev);
+                }}
+                className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs inline-flex items-center justify-center gap-1.5"
+              >
+                <span>Ir para o registro</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </BottomSheet>
     </div>
   );
 }

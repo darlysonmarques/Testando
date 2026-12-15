@@ -9,7 +9,6 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   Droplet,
   Dumbbell,
   Flame,
@@ -24,6 +23,7 @@ import {
   Weight
 } from 'lucide-react';
 import { getTodayKey } from '../utils/dates.js';
+import BottomSheet from './BottomSheet.jsx';
 import { buildSmartSummaryByMode } from '../utils/weeklySummary.js';
 
 const PERIOD_TABS = [
@@ -126,7 +126,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
       ? `Fechamento de domingo • ${periodText}`
       : `${summary.modeLabel} • ${periodText}`;
 
-  const subtitleSep = open ? ' · ' : ' • ';
+  const subtitleSep = ' • ';
   const subtitleText = subtitle.replace(' • ', subtitleSep);
 
   // Mesmos itens de `summary.facts`, mas com a categoria para mostrar o ícone.
@@ -149,7 +149,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-bold text-zinc-100 leading-snug">Sua evolução</h3>
             <div className="flex items-center gap-1 min-w-0">
-              {!open && <CalendarDays className="w-3 h-3 text-zinc-500 shrink-0" strokeWidth={1.9} />}
+              <CalendarDays className="w-3 h-3 text-zinc-500 shrink-0" strokeWidth={1.9} />
               <span className="text-[11px] text-zinc-400 leading-snug tabular-nums min-w-0 truncate">
                 {subtitleText}
               </span>
@@ -162,17 +162,13 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
           aria-expanded={open}
           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
         >
-          {open ? 'Ocultar' : 'Abrir'}
-          {open ? (
-            <ChevronUp className="w-3.5 h-3.5" strokeWidth={2.2} />
-          ) : (
-            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.2} />
-          )}
+          Abrir
+          <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.2} />
         </button>
       </div>
 
       {/* Resumo: no card recolhido fica abaixo de um divisor, junto com os valores */}
-      <div className={'min-w-0 mt-2.5 ' + (open ? '' : 'pt-2.5 border-t border-zinc-800/80')}>
+      <div className={'min-w-0 mt-2.5 ' + 'pt-2.5 border-t border-zinc-800/80'}>
         <div className="flex items-center gap-2 min-w-0">
           <TrendingUp
             className={'w-4 h-4 shrink-0 ' + (HEADLINE_ICON_CLASS[headlineTone] || HEADLINE_ICON_CLASS.neutral)}
@@ -182,7 +178,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             {summary.headline}
           </p>
         </div>
-        {!open && factItems.length > 0 && (
+        {factItems.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 min-w-0">
             {factItems.map((ind) => {
               const FactIcon = CATEGORY_ICONS[ind.category] || Activity;
@@ -197,8 +193,8 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
         )}
       </div>
 
-      {open && (
-        <div className="mt-2.5 space-y-2.5 min-w-0">
+      <BottomSheet open={open} onClose={onToggle} title="Sua evolução" subtitle={subtitleText}>
+        <div className="space-y-2.5 min-w-0">
           <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-full border border-zinc-800/80">
             {PERIOD_TABS.map((tab) => {
               const active = periodMode === tab.id;
@@ -361,7 +357,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             </div>
           )}
         </div>
-      )}
+      </BottomSheet>
     </section>
   );
 }

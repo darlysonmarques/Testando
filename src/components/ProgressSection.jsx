@@ -110,7 +110,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
         />
 
         <BottomSheet open={weightOpen} onClose={toggleWeight} title="Evolução do peso">
-<>
+<div className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-3xl font-black tabular-nums text-zinc-50 leading-none">
@@ -186,7 +186,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
             )}
           </div>
         )}
-        </>
+        </div>
 </BottomSheet>
       </section>
 
@@ -200,7 +200,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
         />
 
         <BottomSheet open={trendsOpen} onClose={toggleTrends} title="Tendências">
-<>
+<div className="space-y-3">
         <div className="grid grid-cols-5 gap-1.5">
           {TREND_METRICS.map((m) => (
             <button
@@ -255,7 +255,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
         <p className="text-[10px] text-zinc-500 leading-relaxed">
           Água e calorias passam a ser guardadas dia a dia a partir desta versão; os dias anteriores não podem ser recuperados. A média considera só os dias com registro.
         </p>
-        </>
+        </div>
 </BottomSheet>
       </section>
     </>
