@@ -96,7 +96,7 @@ export default function ProfileTab({ ctx }) {
 
               <button
                 type="button"
-                onClick={() => setShowAppSettingsPanel(!showAppSettingsPanel)}
+                onClick={() => setShowAppSettingsPanel(true)}
                 title="Configurações do app"
                 className={'absolute top-4 right-4 p-2.5 rounded-2xl border transition ' + (
                   showAppSettingsPanel
@@ -243,36 +243,8 @@ export default function ProfileTab({ ctx }) {
 
 
 
-            {showAppSettingsPanel && (
-              <section className={
-                'border rounded-3xl p-5 space-y-4 transition ' +
-                (nightMode
-                  ? 'bg-zinc-900 border-zinc-800'
-                  : 'bg-[#181C26] border-slate-700/80')
-              }>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Settings className="w-4 h-4 text-sky-400" />
-                    <div>
-                      <h3 className="font-bold text-sm text-zinc-100">Configurações do App</h3>
-                      <span className="text-[11px] text-zinc-400">
-                        Preferências gerais e visualização
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAppSettingsPanel(false);
-                      setShowScheduleEditor(false);
-                      setShowPermissionsDrawer(false);
-                    }}
-                    className="text-xs text-zinc-400 hover:text-zinc-200"
-                  >
-                    Fechar
-                  </button>
-                </div>
-
+            <BottomSheet open={Boolean(showAppSettingsPanel)} onClose={() => { setShowAppSettingsPanel(false); setShowScheduleEditor(false); setShowPermissionsDrawer(false); }} title="Configurações do App" subtitle="Preferências gerais e visualização">
+              <div className="space-y-4">
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -382,16 +354,16 @@ export default function ProfileTab({ ctx }) {
                       type="button"
                       onClick={() => {
                         setScheduleDraft({ ...autoSchedule });
-                        setShowScheduleEditor(!showScheduleEditor);
+                        setShowScheduleEditor(true);
                       }}
                       className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition shrink-0"
                     >
-                      {showScheduleEditor ? 'Cancelar' : 'Editar horários'}
+                      Editar horários
                     </button>
                   </div>
 
-                  {showScheduleEditor && (
-                    <form onSubmit={handleSaveSchedule} className="pt-2 space-y-3 border-t border-zinc-800/80">
+                  <BottomSheet open={Boolean(showScheduleEditor)} onClose={() => setShowScheduleEditor(false)} title="Editar horários" subtitle="Modos automáticos do tema noturno" zIndexClass="z-[70]" maxWidthClass="max-w-sm">
+                    <form onSubmit={handleSaveSchedule} className="space-y-3">
                       <div className="space-y-2.5">
                         <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-2">
                           <span className="text-[11px] font-bold text-teal-300 block">Suave (início / fim)</span>
@@ -494,7 +466,7 @@ export default function ProfileTab({ ctx }) {
                         </button>
                       </div>
                     </form>
-                  )}
+                  </BottomSheet>
                 </div>
 
                 {/* Atalho de Permissões do App junto com o modo noturno na engrenagem */}
@@ -537,7 +509,7 @@ export default function ProfileTab({ ctx }) {
 
 </div>
 
-                  <BottomSheet open={Boolean(showPermissionsDrawer)} onClose={() => setShowPermissionsDrawer(false)} title="Permissões e sistema" subtitle="Ative o que o app precisa para funcionar bem">
+                  <BottomSheet open={Boolean(showPermissionsDrawer)} onClose={() => setShowPermissionsDrawer(false)} title="Permissões e sistema" subtitle="Ative o que o app precisa para funcionar bem" zIndexClass="z-[70]">
                     <div className="space-y-2.5">
                       {[
                         {
@@ -705,8 +677,9 @@ export default function ProfileTab({ ctx }) {
                   </div>
                 </div>
 
-              </section>
-            )}
+
+              </div>
+            </BottomSheet>
 
             <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
               <CollapsibleHeader

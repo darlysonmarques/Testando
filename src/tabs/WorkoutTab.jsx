@@ -315,6 +315,7 @@ export default function WorkoutTab({ ctx }) {
                 setEditingCardioTemplateId(null);
                 setCardioTemplateLabelDraft('');
                 setCardioCustomKcalDraft('');
+                setShowCardioFormCard(false);
                 triggerToast(
                   willDropOldest
                     ? 'Template salvo • limite de 16: o mais antigo foi removido'
@@ -346,7 +347,7 @@ export default function WorkoutTab({ ctx }) {
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <button
                       type="button"
-                      onClick={() => setShowCardioFormCard((prev) => !prev)}
+                      onClick={() => setShowCardioFormCard(true)}
                       className="w-full flex items-center justify-between gap-2 text-left"
                     >
                       <div>
@@ -355,14 +356,12 @@ export default function WorkoutTab({ ctx }) {
                         </h4>
                       </div>
                       <ChevronDown
-                        className={'w-4 h-4 text-zinc-400 transition-transform ' + (
-                          showCardioFormCard ? 'rotate-180' : ''
-                        )}
+                        className="w-4 h-4 text-zinc-400 -rotate-90"
                       />
                     </button>
 
-                    {showCardioFormCard && (
-                      <div className="space-y-3 pt-1">
+                    <BottomSheet open={Boolean(showCardioFormCard)} onClose={() => setShowCardioFormCard(false)} title={editingCardioTemplateId ? 'Editar cárdio' : 'Configurar cárdio'}>
+                      <div className="space-y-3">
                         <div>
                           <label className="text-[11px] font-semibold text-zinc-400 block mb-1">
                             Nome (opcional)
@@ -506,6 +505,7 @@ export default function WorkoutTab({ ctx }) {
                                 setEditingCardioTemplateId(null);
                                 setCardioTemplateLabelDraft('');
                                 setCardioCustomKcalDraft('');
+                                setShowCardioFormCard(false);
                               }}
                               className="px-3.5 py-3 rounded-2xl bg-zinc-950 border border-zinc-800 text-zinc-300 font-bold text-xs"
                             >
@@ -514,7 +514,7 @@ export default function WorkoutTab({ ctx }) {
                           )}
                         </div>
                       </div>
-                    )}
+                    </BottomSheet>
                   </section>
 
                   {/* Templates salvos com botão Iniciar direto no template */}
@@ -1704,11 +1704,9 @@ export default function WorkoutTab({ ctx }) {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!showNewRoutineModal) {
-                        setSelectedUserExerciseIds([]);
-                        setNewRoutineVisibleBankIds([]);
-                      }
-                      setShowNewRoutineModal(!showNewRoutineModal);
+                      setSelectedUserExerciseIds([]);
+                      setNewRoutineVisibleBankIds([]);
+                      setShowNewRoutineModal(true);
                     }}
                     className="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition"
                   >
@@ -1744,8 +1742,8 @@ export default function WorkoutTab({ ctx }) {
                 </p>
               )}
 
-              {showNewRoutineModal && (
-                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+              <BottomSheet open={Boolean(showNewRoutineModal)} onClose={() => setShowNewRoutineModal(false)} title="Novo treino" subtitle="Monte o treino completo com seus exercícios">
+                <div className="space-y-3">
                   <input
                     type="text"
                     placeholder="Nome do treino completo"
@@ -1966,7 +1964,7 @@ export default function WorkoutTab({ ctx }) {
                     Salvar treino
                   </button>
                 </div>
-              )}
+              </BottomSheet>
             </section>
 
             {activeRoutine && (
