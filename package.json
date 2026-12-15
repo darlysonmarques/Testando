@@ -1,12 +1,13 @@
 {
-  "name": "apexpulse",
+  "name": "axion",
   "private": true,
   "version": "1.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:backup": "node tests/backup-roundtrip.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",

@@ -121,7 +121,7 @@ public class HydrationFloatingReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String title = intent != null && intent.getStringExtra("title") != null
             ? intent.getStringExtra("title")
-            : "ApexPulse • Hora de se hidratar";
+            : "Axion • Hora de se hidratar";
         String body = intent != null && intent.getStringExtra("body") != null
             ? intent.getStringExtra("body")
             : "Notificação flutuante ativa: beba água e registre no app.";
@@ -861,7 +861,7 @@ public class AlarmForegroundService extends Service {
                     android.os.PowerManager.FULL_WAKE_LOCK |
                     android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP |
                     android.os.PowerManager.ON_AFTER_RELEASE,
-                    "ApexPulse:AlarmWakeLock"
+                    "Axion:AlarmWakeLock"
                 );
                 wl.setReferenceCounted(false);
                 wl.acquire(120000L);
@@ -1087,7 +1087,7 @@ public class AmbientSoundService extends Service {
     public void onCreate() {
         super.onCreate();
         try {
-            mediaSession = new MediaSessionCompat(this, "ApexPulseAmbientMedia");
+            mediaSession = new MediaSessionCompat(this, "AxionAmbientMedia");
             mediaSession.setCallback(new MediaSessionCompat.Callback() {
                 @Override
                 public void onPlay() {
@@ -1206,7 +1206,7 @@ public class AmbientSoundService extends Service {
 
             MediaMetadataCompat metadata = new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, soundName)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "ApexPulse • " + stateLabel)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Axion • " + stateLabel)
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Som Ambiente")
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art)
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, art)
@@ -1312,8 +1312,8 @@ public class AmbientSoundService extends Service {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setLargeIcon(largeArt)
             .setContentTitle(soundName)
-            .setContentText("ApexPulse • " + stateLabel)
-            .setSubText("ApexPulse")
+            .setContentText("Axion • " + stateLabel)
+            .setSubText("Axion")
             .setContentIntent(contentPi)
             .setOnlyAlertOnce(true)
             .setOngoing(isPlaying)
@@ -2034,7 +2034,7 @@ public class StepCounterForegroundService extends Service implements SensorEvent
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_directions)
-            .setContentTitle("ApexPulse • Passos")
+            .setContentTitle("Axion • Passos")
             .setContentText("Contagem de passos em segundo plano ativa")
             .setContentIntent(pi)
             .setOngoing(true)
@@ -2322,7 +2322,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     JSONObject obj = triggers.getJSONObject(i);
                     int reqCode = obj.optInt("id", 8000 + i);
                     long triggerAt = obj.optLong("triggerAtMillis", 0);
-                    String title = obj.optString("title", "ApexPulse • Hora de se hidratar");
+                    String title = obj.optString("title", "Axion • Hora de se hidratar");
                     String body = obj.optString("body", "Notificação flutuante ativa: beba água e registre no app.");
                     if (triggerAt <= System.currentTimeMillis()) continue;
 
@@ -2360,7 +2360,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         Context ctx = getContext();
         Intent intent = new Intent(ctx, HydrationFloatingReceiver.class);
         intent.putExtra("notif_id", 8099);
-        intent.putExtra("title", call.getString("title", "ApexPulse • Hora de se hidratar"));
+        intent.putExtra("title", call.getString("title", "Axion • Hora de se hidratar"));
         intent.putExtra("body", call.getString("body", "Notificação flutuante ativa: beba água e registre no app."));
         ctx.sendBroadcast(intent);
         call.resolve();
@@ -2666,8 +2666,8 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         try {
             Context ctx = getContext();
             String base64Data = call.getString("base64", "");
-            String filename = call.getString("filename", "apexpulse-treino.png");
-            String shareText = call.getString("text", "Treino concluído no ApexPulse");
+            String filename = call.getString("filename", "axion-treino.png");
+            String shareText = call.getString("text", "Treino concluído no Axion");
 
             if (base64Data == null || base64Data.isEmpty()) {
                 call.reject("Imagem vazia");
@@ -3196,7 +3196,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 .replaceAll("[^a-zA-Z0-9À-ÿ _-]", "")
                 .trim()
                 .replaceAll("\\s+", "_");
-            if (safeName.isEmpty()) safeName = "gravacao_apexpulse";
+            if (safeName.isEmpty()) safeName = "gravacao_axion";
             java.io.File outFile = new java.io.File(shareDir, safeName + ".m4a");
 
             java.io.FileInputStream fis = new java.io.FileInputStream(srcFile);
@@ -3245,7 +3245,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                 call.resolve(ok);
                 return;
             }
-            final String reason = call.getString("reason", "Desbloquear ApexPulse");
+            final String reason = call.getString("reason", "Desbloquear Axion");
             act.runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -3281,7 +3281,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                             );
                             androidx.biometric.BiometricPrompt.PromptInfo info =
                                 new androidx.biometric.BiometricPrompt.PromptInfo.Builder()
-                                    .setTitle("ApexPulse")
+                                    .setTitle("Axion")
                                     .setSubtitle(reason)
                                     .setAllowedAuthenticators(
                                         androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG |
@@ -3290,7 +3290,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                                     .build();
                             prompt.authenticate(info);
                         } else {
-                            Intent credIntent = km.createConfirmDeviceCredentialIntent("ApexPulse", reason);
+                            Intent credIntent = km.createConfirmDeviceCredentialIntent("Axion", reason);
                             if (credIntent != null) {
                                 act.startActivity(credIntent);
                             }
@@ -3672,7 +3672,7 @@ public class VoiceRecorderService extends Service {
 
     private Notification buildRecordingNotification(String text) {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("ApexPulse • Gravando áudio")
+            .setContentTitle("Axion • Gravando áudio")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
@@ -3789,3 +3789,53 @@ public class VoiceRecorderService extends Service {
   fs.writeFileSync(manifestPath, xml, "utf8");
   console.log("Configuracao nativa v20 aplicada com sucesso!");
 }
+
+
+// ---- Ícone do app (logo Axion) ----
+(function installAxionLauncherIcons() {
+  const srcRoot = path.join("assets", "android-icons");
+  const resRoot = "android/app/src/main/res";
+  if (!fs.existsSync(srcRoot) || !fs.existsSync(resRoot)) return;
+
+  for (const dir of fs.readdirSync(srcRoot)) {
+    const from = path.join(srcRoot, dir);
+    if (!fs.statSync(from).isDirectory()) continue;
+    const to = path.join(resRoot, dir);
+    fs.mkdirSync(to, { recursive: true });
+    for (const f of fs.readdirSync(from)) {
+      fs.copyFileSync(path.join(from, f), path.join(to, f));
+    }
+  }
+
+  const anyDpi = path.join(resRoot, "mipmap-anydpi-v26");
+  fs.mkdirSync(anyDpi, { recursive: true });
+  const adaptiveXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>
+`;
+  fs.writeFileSync(path.join(anyDpi, "ic_launcher.xml"), adaptiveXml, "utf8");
+  fs.writeFileSync(path.join(anyDpi, "ic_launcher_round.xml"), adaptiveXml, "utf8");
+
+  const valuesDir = path.join(resRoot, "values");
+  fs.mkdirSync(valuesDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(valuesDir, "ic_launcher_background.xml"),
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#000000</color>
+</resources>
+`,
+    "utf8"
+  );
+
+  // Remove o ícone vetorial padrão do Capacitor para não conflitar com o novo
+  for (const p of [
+    path.join(resRoot, "drawable-v24", "ic_launcher_foreground.xml"),
+    path.join(resRoot, "drawable", "ic_launcher_background.xml")
+  ]) {
+    try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
+  }
+  console.log("Icone Axion aplicado.");
+})();
