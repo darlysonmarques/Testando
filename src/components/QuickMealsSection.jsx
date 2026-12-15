@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Check, Clock, Flame, Heart, Pencil, Plus, Repeat, X } from 'lucide-react';
+import { Check, Flame, Heart, Pencil, Plus, Repeat, X } from 'lucide-react';
 import { MealIcon } from './icons.jsx';
 import MealPresetEditor from './MealPresetEditor.jsx';
+import { MealAddSheet } from './QuickAddSheets.jsx';
 import { formatKcalLabel, formatShortDatePt, getTodayKey } from '../utils/dates.js';
 import { addDays } from '../utils/history.js';
 import { estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
@@ -36,9 +37,8 @@ export default function QuickMealsSection({ ctx }) {
     visibleMealPresets
   } = ctx;
 
-  const [mealTime, setMealTime] = useState('');
-  const [showTime, setShowTime] = useState(false);
   const [confirmRepeat, setConfirmRepeat] = useState(false);
+  const [pendingMeal, setPendingMeal] = useState(null);
 
   const remaining = Math.round((Number(calorieGoalSafe) || 0) - (Number(totalCaloriesToday) || 0));
   const macroTargets = getBmiMacroTargets(state.profile?.weight, bmi, calorieGoalSafe);
@@ -66,18 +66,7 @@ export default function QuickMealsSection({ ctx }) {
       ? formatShortDatePt(lastDay.dateKey).slice(0, 5)
       : '';
 
-  // Horário escolhido (vazio = agora). Horário futuro cai para "agora".
-  const resolveTime = () => {
-    if (!mealTime) return undefined;
-    const now = new Date();
-    const nowHm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    if (mealTime > nowHm) {
-      triggerToast('Horário no futuro: registrado agora');
-      return undefined;
-    }
-    return mealTime;
-  };
-
+  // Toque abre o Bottom Sheet (porção + horário); o registro só acontece ao confirmar.
   const registerPreset = (preset) => {
     const n = getPresetNutrition(preset);
     if (n.kcal <= 0) return;
@@ -85,8 +74,7 @@ export default function QuickMealsSection({ ctx }) {
       !(Array.isArray(preset.items) && preset.items.length > 0) &&
       Number(preset.grams) > 0 &&
       Number(preset.kcalPer100g) > 0;
-    const time = resolveTime();
-    consumeCalories({
+    setPendingMeal({
       name: legacyGrams ? `${preset.name} (${preset.grams}g)` : preset.name,
       kcal: n.kcal,
       protein: n.protein,
@@ -95,15 +83,12 @@ export default function QuickMealsSection({ ctx }) {
       icon: preset.icon,
       color: preset.color,
       items: preset.items,
-      time,
       source: 'preset'
     });
-    if (time) triggerToast(`${preset.name} registrado às ${time}`);
   };
 
   const registerRecent = (u) => {
-    const time = resolveTime();
-    consumeCalories({
+    setPendingMeal({
       name: u.name,
       kcal: u.kcal,
       protein: u.protein,
@@ -112,10 +97,14 @@ export default function QuickMealsSection({ ctx }) {
       icon: u.icon,
       color: u.color,
       items: u.items,
-      time,
       source: 'recent'
     });
-    if (time) triggerToast(`${u.name} registrado às ${time}`);
+  };
+
+  const confirmMeal = (meal) => {
+    triggerHaptic?.(15);
+    consumeCalories(meal);
+    if (meal.time) triggerToast(`${meal.name} registrado às ${meal.time}`);
   };
 
   const handleRepeat = () => {
@@ -178,43 +167,6 @@ export default function QuickMealsSection({ ctx }) {
 
       {/* Horário do registro + repetir dia anterior */}
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowTime((v) => !v)}
-          className={
-            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold ' +
-            (mealTime
-              ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-              : 'bg-zinc-900 border-zinc-800 text-zinc-300')
-          }
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>{mealTime ? `Às ${mealTime}` : 'Agora'}</span>
-        </button>
-
-        {showTime && (
-          <div className="inline-flex items-center gap-1.5">
-            <input
-              type="time"
-              value={mealTime}
-              onChange={(e) => setMealTime(e.target.value)}
-              className="bg-zinc-950 border border-zinc-800 rounded-full px-3 py-1 text-[11px] font-bold tabular-nums text-zinc-100 focus:outline-none focus:border-orange-500"
-            />
-            {mealTime && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMealTime('');
-                  setShowTime(false);
-                }}
-                className="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-zinc-300"
-              >
-                Voltar p/ agora
-              </button>
-            )}
-          </div>
-        )}
-
         {lastDayLogs.length > 0 && (
           <button
             type="button"
@@ -379,6 +331,14 @@ export default function QuickMealsSection({ ctx }) {
           }}
         />
       )}
+
+      <MealAddSheet
+        open={Boolean(pendingMeal)}
+        meal={pendingMeal}
+        remainingKcal={remaining}
+        onClose={() => setPendingMeal(null)}
+        onConfirm={confirmMeal}
+      />
     </section>
   );
 }

@@ -16,6 +16,7 @@ import {
   removeWeightEntry,
   weightTrend
 } from '../utils/history.js';
+import BottomSheet from './BottomSheet.jsx';
 
 const fmtInt = (v) => Math.round(v).toLocaleString('pt-BR');
 
@@ -108,8 +109,8 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
           onToggle={toggleWeight}
         />
 
-        {weightOpen && (
-        <>
+        <BottomSheet open={weightOpen} onClose={toggleWeight} title="Evolução do peso">
+<>
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-3xl font-black tabular-nums text-zinc-50 leading-none">
@@ -186,7 +187,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
           </div>
         )}
         </>
-        )}
+</BottomSheet>
       </section>
 
       <section className={cardCls}>
@@ -198,8 +199,8 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
           onToggle={toggleTrends}
         />
 
-        {trendsOpen && (
-        <>
+        <BottomSheet open={trendsOpen} onClose={toggleTrends} title="Tendências">
+<>
         <div className="grid grid-cols-5 gap-1.5">
           {TREND_METRICS.map((m) => (
             <button
@@ -255,7 +256,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
           Água e calorias passam a ser guardadas dia a dia a partir desta versão; os dias anteriores não podem ser recuperados. A média considera só os dias com registro.
         </p>
         </>
-        )}
+</BottomSheet>
       </section>
     </>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Droplets, Heart, Pencil, Plus, Zap } from 'lucide-react';
 import { DrinkIcon } from './icons.jsx';
 import DrinkPresetEditor from './DrinkPresetEditor.jsx';
+import { DrinkAddSheet } from './QuickAddSheets.jsx';
 import { MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
 import { clampRange } from '../utils/dates.js';
 import { estimateDrinkMetrics } from '../utils/nutrition.js';
@@ -13,11 +14,18 @@ const MAX_DRINK_PRESETS = 40;
 export function QuickWaterLog({ ctx }) {
   const { consumeDrink, playWorkoutSoundFx, triggerHaptic, triggerToast } = ctx;
   const [customMl, setCustomMl] = useState('');
+  const [pendingWater, setPendingWater] = useState(null);
 
+  // Toque abre o Bottom Sheet; o registro (com som) só acontece ao confirmar.
   const registerWater = (ml) => {
     triggerHaptic?.(15);
+    setPendingWater({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
+  };
+
+  const confirmWater = (drink) => {
+    triggerHaptic?.(15);
     playWorkoutSoundFx?.('water');
-    consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
+    consumeDrink(drink);
   };
 
   const registerCustom = () => {
@@ -73,6 +81,12 @@ export function QuickWaterLog({ ctx }) {
             Registrar
           </button>
         </div>
+        <DrinkAddSheet
+          open={Boolean(pendingWater)}
+          drink={pendingWater}
+          onClose={() => setPendingWater(null)}
+          onConfirm={confirmWater}
+        />
       </div>
   );
 }
@@ -101,10 +115,17 @@ export default function QuickDrinksSection({ ctx }) {
   const presets = Array.isArray(state.drinkPresets) ? state.drinkPresets : [];
   const editingPreset = editingPresetId ? presets.find((p) => p.id === editingPresetId) || null : null;
 
+  const [pendingDrink, setPendingDrink] = useState(null);
+
   const registerPreset = (preset) => {
     triggerHaptic?.(15);
+    setPendingDrink({ ...preset });
+  };
+
+  const confirmDrink = (drink) => {
+    triggerHaptic?.(15);
     playWorkoutSoundFx?.('water');
-    consumeDrink({ ...preset });
+    consumeDrink(drink);
   };
 
   const closeEditor = () => {
@@ -257,6 +278,13 @@ export default function QuickDrinksSection({ ctx }) {
           }}
         />
       )}
+
+      <DrinkAddSheet
+        open={Boolean(pendingDrink)}
+        drink={pendingDrink}
+        onClose={() => setPendingDrink(null)}
+        onConfirm={confirmDrink}
+      />
     </section>
   );
 }
