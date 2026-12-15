@@ -150,6 +150,7 @@ export default function NutritionTab({ ctx }) {
 
   const [showSupplementsCard, setShowSupplementsCard] = useState(false);
   const [showCalorieGoalCard, setShowCalorieGoalCard] = useState(false);
+  const [showWaterGoalCard, setShowWaterGoalCard] = useState(false);
   const [showTdeeHelp, setShowTdeeHelp] = useState(false);
   const [showNewSupplementForm, setShowNewSupplementForm] = useState(false);
   const [suppCategoryTab, setSuppCategoryTab] = useState('Básicos');
