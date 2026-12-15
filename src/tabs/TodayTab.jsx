@@ -10,6 +10,7 @@ import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
 import DiaryEntryDetailModal from '../components/overlays/DiaryEntryDetailModal.jsx';
+import { DIARY_TEXT_MAX } from '../utils/diaryLimits.js';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
 import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
@@ -26,13 +27,14 @@ const formatClockFromMillis = (ms) => {
 export default function TodayTab({ ctx }) {
   const { handleOpenGlobalSearchResult,
     studiesApi,
-    setCalendarOpen, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleTogglePinDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditDiaryEntry, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
+    setCalendarOpen, CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, MAX_FINANCE_BALANCE, MAX_SUBSCRIPTION_AMOUNT, TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, activeAmbientObj, activeAudioRecId, activePhaseObj, activeRoutine, alarmConflictWarning, ambientNotifWasShownRef, audioCurrentSec, audioDurationSec, audioPlayerRef, calorieGoalSafe, cancelEditingFinanceEntry, commitTodoCreation, computeSleepMinutes, computeSleepScore, diaryAudioDrafts, diaryAudioPickerOpen, diaryDateDraft, diaryMilestoneDraft, diaryMoodDraft, diaryPhotoDraft, diaryRecordingSec, diaryRetroPeriod, diarySubTab, diaryTextDraft, diaryTitleDraft, dismissedBirthdayDateKey, doneSets, editFinanceAlarmAdvance, editFinanceAlarmEnabled, editFinanceAlarmTime, editFinanceAmount, editFinanceDueDate, editFinanceExpenseType, editFinancePriority, editFinanceRecurring, editFinanceTitle, editSubAmountDraft, editSubDayDraft, editSubNameDraft, editTodoAlarmEnabled, editTodoArea, editTodoCustomDate, editTodoDueMode, editTodoDueTime, editTodoPriority, editTodoRepeat, editTodoSubtaskDraft, editTodoSubtasks, editTodoTitle, editingDiaryId, editingFinanceBalance, editingFinanceId, editingRecId, editingRecTitleText, editingSubId, editingTodoId, expandedTodoId, fastingCardRef, fastingNowMs, financeAlarmAdvance, financeAlarmEnabled, financeAlarmTime, financeAmount, financeDueDate, financeExpenseType, financeIncomeDate, financeIncomeTime, financeKind, financeMonthFilter, financePriority, financePriorityFilter, financePrivacy, financeQuickListKind, financeRecurring, financeStatusFilter, financeTitle, financeTypeFilter, formatBRL, formatDurationMMSS, formatFinanceMonthLabel, formatFinishClock, formatNoteDate, formatSleepMinutes, getEntryAudioList, getFinanceCategoriesList, getTomorrowKey, handleAddDraftSubtask, handleAddFinanceEntry, handleAddNote, handleAddSubscription, handleAddSubtaskToTodo, handleAddTodo, handleClearCompletedTodos, handleConvertRecordingToNote, handleConvertRecordingToTodo, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleDeleteDiaryEntry, handleTogglePinDiaryEntry, handleUpdateDiaryEntry, handleDeleteFinanceEntry, handleDeleteNote, handleDeleteRecording, handleDeleteSleepLog, handleDeleteSubscription, handleDeleteTodo, handleDiaryPhotoSelect, handleEditSleepLog, handleFillWakeTimeFromAlarm, handleOpenSleepDayInCalendar, handlePlayDiaryAudio, handleSaveDiaryEntry, handleSaveEditSubscription, handleSaveEditedTodo, handleSaveRecordingTitle, handleSaveSleepLog, handleSeekRecording, handleSelectSubPreset, handleSendRecordingToDiary, handleSetAmbientStopTime, handleShareRecording, handleSkipRecording, handleStartEditSubscription, handleSyncSleepWithAlarms, handleToggleAmbientWithTimer, handleToggleFinancePaid, handleToggleIncludeSubsInMonth,
     handleMarkSubscriptionPaid,
     handleTogglePinNote, handleTogglePlayRecording, handleToggleSubscriptionActive, handleToggleSubtask, handleToggleTodo, handleToggleTodoAlarm, handleToggleTodoMyDay, handleUpdateFinanceTotal, inlineSubtaskInput, isPausedVoice, isRecordingDiaryVoice, isRecordingVoice, isTodoOverdue, lastDrinkColor, lastMealColor, newCategoryColor, newCategoryName, newCategoryOpen, nightMode, noteArea, noteAreaFilter, noteContent, noteSearchQuery, noteTitle, playbackRate, playingRecId, recArea, recAreaFilter, recSearchQuery, recTitle, recordingSeconds, redConflictCard, renderRedConflictCard, sanitizeDayOfMonth, sanitizeMoneyInput, saveEditedFinanceEntry, setActiveNoteId, setActiveTab, setAlarmConflictWarning, setDiaryAudioDrafts, setDiaryAudioPickerOpen, setDiaryDateDraft, setDiaryMilestoneDraft, setDiaryMoodDraft, setDiaryPhotoDraft, setDiaryPhotoViewerSrc, setDiaryRetroPeriod, setDiarySubTab, setDiaryTextDraft, setDiaryTitleDraft, setDismissedBirthdayDateKey, setEditFinanceAlarmAdvance, setEditFinanceAlarmEnabled, setEditFinanceAlarmTime, setEditFinanceAmount, setEditFinanceDueDate, setEditFinanceExpenseType, setEditFinancePriority, setEditFinanceRecurring, setEditFinanceTitle, setEditSubAmountDraft, setEditSubDayDraft, setEditSubNameDraft, setEditTodoAlarmEnabled, setEditTodoArea, setEditTodoCustomDate, setEditTodoDueMode, setEditTodoDueTime, setEditTodoPriority, setEditTodoRepeat, setEditTodoSubtaskDraft, setEditTodoSubtasks, setEditTodoTitle, setEditingDiaryId, setEditingFinanceBalance, setEditingNoteId, setEditingRecId, setEditingRecTitleText, setEditingSubId, setEditingTodoId, setExpandedTodoId, setFinanceAlarmAdvance, setFinanceAlarmEnabled, setFinanceAlarmTime, setFinanceAmount, setFinanceDueDate, setFinanceExpenseType, setFinanceIncomeDate, setFinanceIncomeTime, setFinanceKind, setFinancePriority, setFinancePriorityFilter, setFinancePrivacy, setFinanceQuickListKind, setFinanceRecurring, setFinanceStatusFilter, setFinanceTitle, setFinanceTypeFilter, setInlineSubtaskInput, setNewCategoryColor, setNewCategoryName, setNewCategoryOpen, setNoteArea, setNoteAreaFilter, setNoteContent, setNoteSearchQuery, setNoteTitle, setNutritionSubTab, setPlaybackRate, setRecArea, setRecAreaFilter, setRecSearchQuery, setRecTitle, setRedConflictCard, setSelfCareModuleOpen, setSelfCareSubTab, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowNewEntryCard, setShowNewNoteCard, setShowNewSubscriptionForm, setShowNewTaskCard, setShowSleepLegend, setShowSleepPanel, setShowSubscriptionsCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, setStepsGoalDraft, setStepsModuleOpen, setStepsSubTab, setSubAmountDraft, setSubCategoryTab, setSubColorDraft, setSubDayDraft, setSubNameDraft, setSubPresetId, setPendingScrollTarget, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, setTodoAlarmEnabled, setTodoAreaFilter, setTodoCategory, setTodoCustomDate, setTodoDraftSubtasks, setTodoDueMode, setTodoDueTime, setTodoPriority, setTodoPriorityFilter, setTodoRepeat, setTodoSearchQuery, setTodoSubtaskDraft, setTodoTitle, setTodoViewFilter, shiftFinanceMonth, showAmbientPanel, showDiaryPanel, showNewEntryCard, showNewNoteCard, showNewSubscriptionForm, showNewTaskCard, showSleepLegend, showSleepPanel, showSubscriptionsCard, sleepAlarmPickerOpen, sleepBedTimeDraft, sleepCalendarMonth, sleepDateDraft, sleepHygieneDraft, sleepQualityDraft, sleepSelectedDateKey, sleepSubTab, sleepWakeTimeDraft, startDiaryVoiceRecording, startEditingFinanceEntry, startEditingNote, startEditingTodo, startVoiceRecording, state, stepsPercent, stopDiaryVoiceRecording, stopVoiceRecording, subAmountDraft, subCategoryTab, subColorDraft, subDayDraft, subNameDraft, subPresetId, subtractMinutesHHMM, tasksSectionMode, todaySubTab, todoAlarmEnabled, todoAreaFilter, todoCategory, todoCustomDate, todoDraftSubtasks, todoDueMode, todoDueTime, todoPriority, todoPriorityFilter, todoRepeat, todoSearchQuery, todoSubtaskDraft, todoTitle, todoViewFilter, togglePauseVoiceRecording, totalCaloriesToday, totalSets, totalWaterMl, triggerToast, waterPercent } = ctx;
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState(false);
   const [showGlobalTimelineCard, setShowGlobalTimelineCard] = useState(false);
   const [activeDiaryEntryId, setActiveDiaryEntryId] = useState(null);
+  const [diaryModalEditing, setDiaryModalEditing] = useState(false);
 
   useCollapseOnBackground(() => {
     setShowWeeklySummaryCard(false);
@@ -2349,7 +2351,10 @@ export default function TodayTab({ ctx }) {
                   <div
                     key={entry.id}
                     id={'item-diary-' + entry.id}
-                    onClick={() => setActiveDiaryEntryId(entry.id)}
+                    onClick={() => {
+                      setDiaryModalEditing(false);
+                      setActiveDiaryEntryId(entry.id);
+                    }}
                     className={
                       'scroll-mt-24 rounded-2xl p-3.5 space-y-2 border overflow-hidden cursor-pointer active:scale-[0.99] transition ' +
                       (entry.pinned
@@ -2420,7 +2425,10 @@ export default function TodayTab({ ctx }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleEditDiaryEntry(entry)}
+                          onClick={() => {
+                            setDiaryModalEditing(true);
+                            setActiveDiaryEntryId(entry.id);
+                          }}
                           title="Editar registro"
                           className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-amber-300 transition"
                         >
@@ -2445,19 +2453,28 @@ export default function TodayTab({ ctx }) {
                   <DiaryEntryDetailModal
                     entry={activeDiaryEntry}
                     dateLabel={activeDiaryEntry ? formatDatePt(activeDiaryEntry.dateKey) : ''}
+                    editing={diaryModalEditing}
+                    moods={MOODS}
+                    maxText={DIARY_TEXT_MAX}
+                    recordings={state.recordings}
                     nightMode={nightMode}
                     playingRecId={playingRecId}
                     getEntryAudioList={getEntryAudioList}
                     formatDurationMMSS={formatDurationMMSS}
                     handlePlayDiaryAudio={handlePlayDiaryAudio}
                     setDiaryPhotoViewerSrc={setDiaryPhotoViewerSrc}
-                    onClose={() => setActiveDiaryEntryId(null)}
-                    onTogglePin={handleTogglePinDiaryEntry}
-                    onEdit={(en) => {
+                    onClose={() => {
+                      setDiaryModalEditing(false);
                       setActiveDiaryEntryId(null);
-                      handleEditDiaryEntry(en);
+                    }}
+                    onTogglePin={handleTogglePinDiaryEntry}
+                    onStartEdit={() => setDiaryModalEditing(true)}
+                    onCancelEdit={() => setDiaryModalEditing(false)}
+                    onSave={(id, patch) => {
+                      if (handleUpdateDiaryEntry(id, patch)) setDiaryModalEditing(false);
                     }}
                     onDelete={(id) => {
+                      setDiaryModalEditing(false);
                       setActiveDiaryEntryId(null);
                       handleDeleteDiaryEntry(id);
                     }}
@@ -2481,7 +2498,11 @@ export default function TodayTab({ ctx }) {
                         <p className="text-xs text-zinc-400">
                           {sortedDiary.length === 0
                             ? 'Registros, marcos, fotos e áudios'
-                            : `${milestonesOnly.length} marco(s) • ${photosCount} foto(s)`}
+                            : [
+                                sortedDiary.length === 1 ? '1 registro' : sortedDiary.length + ' registros',
+                                milestonesOnly.length > 0 && (milestonesOnly.length === 1 ? '1 marco' : milestonesOnly.length + ' marcos'),
+                                photosCount > 0 && (photosCount === 1 ? '1 foto' : photosCount + ' fotos')
+                              ].filter(Boolean).join(' • ')}
                         </p>
                       </div>
                     </div>
@@ -2561,12 +2582,21 @@ export default function TodayTab({ ctx }) {
 
                             <textarea
                               rows={3}
-                              maxLength={2000}
+                              maxLength={DIARY_TEXT_MAX}
                               value={diaryTextDraft}
-                              onChange={(e) => setDiaryTextDraft(e.target.value.slice(0, 2000))}
+                              onChange={(e) => {
+                                setDiaryTextDraft(e.target.value.slice(0, DIARY_TEXT_MAX));
+                                e.target.style.height = 'auto';
+                                e.target.style.height = Math.min(e.target.scrollHeight, 288) + 'px';
+                              }}
                               placeholder="Escreva como foi seu dia, reflexões, conquistas ou lembranças..."
                               className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50 resize-none"
                             />
+                            {diaryTextDraft.length >= DIARY_TEXT_MAX * 0.8 && (
+                              <p className={'text-right text-[10px] tabular-nums -mt-1.5 ' + (diaryTextDraft.length >= DIARY_TEXT_MAX * 0.95 ? 'text-amber-300' : 'text-zinc-500')}>
+                                {diaryTextDraft.length.toLocaleString('pt-BR')}/{DIARY_TEXT_MAX.toLocaleString('pt-BR')}
+                              </p>
+                            )}
 
                             {diaryPhotoDraft && (
                               <div className="relative rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-900">
