@@ -209,13 +209,20 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
     state.intermittentFasting?.autoDays
   ]);
 
-  const consumeDrink = ({ name, amountMl, icon, color, sugarG, liquidKcal, caffeineMg }) => {
+  const consumeDrink = ({ name, amountMl, icon, color, sugarG, liquidKcal, caffeineMg, time }) => {
     const ml = Number(amountMl) || 0;
     if (ml <= 0) return;
     const metrics = estimateDrinkMetrics({ name, amountMl: ml, icon, sugarG, liquidKcal, caffeineMg });
     const now = new Date();
-    const timeStr =
+    const nowHm =
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    // Horário opcional (HH:MM, nunca no futuro). Sem ele, vale o horário atual.
+    const tm = /^(\d{1,2}):(\d{2})$/.exec(String(time || ''));
+    const timeCandidate = tm && Number(tm[1]) < 24 && Number(tm[2]) < 60
+      ? String(tm[1]).padStart(2, '0') + ':' + tm[2]
+      : '';
+    const customTime = Boolean(timeCandidate) && timeCandidate <= nowHm;
+    const timeStr = customTime ? timeCandidate : nowHm;
     const newEntry = {
       id: 'wlog-' + Date.now() + '-' + randSuffix(6),
       name: name || 'Bebida',
@@ -238,7 +245,9 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       return {
         ...prev,
         waterDate: getTodayKey(),
-        waterLogs: [newEntry, ...prevLogs]
+        waterLogs: customTime
+          ? [newEntry, ...prevLogs].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
+          : [newEntry, ...prevLogs]
       };
     });
   };
