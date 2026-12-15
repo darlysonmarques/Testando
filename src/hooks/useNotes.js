@@ -479,7 +479,7 @@ export function useNotes({ setState, state, triggerToast }) {
       try {
         const resp = await fetch(rec.audioDataUrl);
         const blob = await resp.blob();
-        const fileName = shareTitle.replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim().replace(/\s+/g, '_') || 'gravacao_apexpulse';
+        const fileName = shareTitle.replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim().replace(/\s+/g, '_') || 'gravacao_axion';
         const file = new File([blob], `${fileName}.webm`, { type: blob.type || 'audio/webm' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ title: shareTitle, files: [file] });

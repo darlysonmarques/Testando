@@ -43,7 +43,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
           notifications: [
             {
               id: 5099,
-              title: 'ApexPulse • Hidratação (adiado)',
+              title: 'Axion • Hidratação (adiado)',
               body: 'Hora de beber água e manter a meta do dia.',
               schedule: { at: d },
               channelId: 'apexpulse_hydration',
@@ -117,7 +117,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
             String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
           return {
             id: 5000 + idx,
-            title: 'ApexPulse • Hora de se hidratar',
+            title: 'Axion • Hora de se hidratar',
             body: `Lembrete das ${tLabel}: beba água e registre na aba Água.`,
             schedule: { at: d },
             channelId: 'apexpulse_hydration',
@@ -137,7 +137,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
             return {
               id: 8000 + idx,
               triggerAtMillis: ts,
-              title: 'ApexPulse • Hora de se hidratar',
+              title: 'Axion • Hora de se hidratar',
               body: `Lembrete das ${tLabel}: beba água e registre no app.`
             };
           })

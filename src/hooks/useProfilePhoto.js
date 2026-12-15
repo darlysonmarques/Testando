@@ -15,7 +15,7 @@ export function useProfilePhoto({ setState, state, triggerToast }) {
       const ext = mimeMatch && mimeMatch[1] ? mimeMatch[1].split('/')[1].replace('jpeg', 'jpg') : 'png';
       const link = document.createElement('a');
       link.href = src;
-      link.download = `ApexPulse-Perfil.${ext}`;
+      link.download = `Axion-Perfil.${ext}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

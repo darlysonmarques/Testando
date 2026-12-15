@@ -40,7 +40,7 @@ export function useWorkoutShare({ triggerToast }) {
       drawWorkoutShareFrame(ctx, width, height, log, 1);
 
       const dataUrl = canvas.toDataURL('image/png');
-      const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.png`;
+      const filename = `axion-treino-${log.workoutNumber || 'resumo'}.png`;
       const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
 
       if (isNativeAndroid()) {
@@ -56,7 +56,7 @@ export function useWorkoutShare({ triggerToast }) {
         const file = new File([blob], filename, { type: 'image/png' });
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: log.routineName || 'Treino ApexPulse',
+            title: log.routineName || 'Treino Axion',
             text: shareText,
             files: [file]
           });
@@ -198,7 +198,7 @@ export function useWorkoutShare({ triggerToast }) {
         throw new Error('Clipe vazio');
       }
 
-      const filename = `apexpulse-treino-${log.workoutNumber || 'resumo'}.${ext}`;
+      const filename = `axion-treino-${log.workoutNumber || 'resumo'}.${ext}`;
       const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
 
       if (isNativeAndroid()) {
@@ -218,7 +218,7 @@ export function useWorkoutShare({ triggerToast }) {
         const file = new File([blob], filename, { type: cleanMime });
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: log.routineName || 'Treino ApexPulse',
+            title: log.routineName || 'Treino Axion',
             text: shareText,
             files: [file]
           });

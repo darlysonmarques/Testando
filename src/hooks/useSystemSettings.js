@@ -280,7 +280,7 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
     if (!appLocked) return;
     let cancelled = false;
     (async () => {
-      const ok = await requestDeviceAuth('Desbloquear ApexPulse');
+      const ok = await requestDeviceAuth('Desbloquear Axion');
       if (!cancelled && ok) {
         try {
           localStorage.removeItem('apexpulse_lock_pending');
