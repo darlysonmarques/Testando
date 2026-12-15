@@ -5,6 +5,31 @@ import { estimateMacrosForEntry, estimateDrinkMetrics } from '../utils/nutrition
 import { randSuffix } from '../ids.js';
 import { MEAL_ICONS, MAX_MEAL_KCAL, MIN_MEAL_KCAL, COMMON_FOODS_100G, DRINK_ICONS, MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
 import { calcKcalFromGrams, getFastingMealContext } from '../utils/nutritionCalc.js';
+import { findFoodByName, foodToMealItem, sumMealItems } from '../utils/mealItems.js';
+
+const MAX_MEAL_USAGE = 30;
+const pad2 = (n) => String(n).padStart(2, '0');
+const slimItem = (it) => ({
+  id: it.id,
+  foodId: it.foodId ?? null,
+  name: it.name,
+  grams: it.grams,
+  kcalPer100g: it.kcalPer100g,
+  protein100: it.protein100 ?? null,
+  carbs100: it.carbs100 ?? null,
+  fat100: it.fat100 ?? null
+});
+const slimLog = (l) => ({
+  name: l.name,
+  kcal: l.kcal,
+  protein: l.protein,
+  carbs: l.carbs,
+  fat: l.fat,
+  icon: l.icon,
+  color: l.color,
+  time: l.time,
+  ...(Array.isArray(l.items) && l.items.length ? { items: l.items.map(slimItem) } : {})
+});
 
 /**
  * Nutrição: bebidas, refeições, presets, calorias, lembretes e jejum intermitente.
@@ -313,7 +338,7 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
     }));
   };
 
-  const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat }) => {
+  const consumeCalories = ({ name, kcal, icon, color, protein, carbs, fat, items, time, source }) => {
     const amount = Math.round(Number(kcal) || 0);
     if (amount <= 0) return;
     const est = estimateMacrosForEntry({ name, kcal: amount, icon });
@@ -321,10 +346,20 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
     const cleanCarbs = Number.isFinite(Number(carbs)) ? Math.round(Number(carbs) * 10) / 10 : est.carbs;
     const cleanFat = Number.isFinite(Number(fat)) ? Math.round(Number(fat) * 10) / 10 : est.fat;
     const now = new Date();
-    const nowMs = now.getTime();
-    const timeStr =
-      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    let when = now;
+    let customTime = false;
+    const tm = /^(\d{1,2}):(\d{2})$/.exec(String(time || ''));
+    if (tm && Number(tm[1]) < 24 && Number(tm[2]) < 60) {
+      const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(tm[1]), Number(tm[2]), 0, 0);
+      if (t.getTime() <= now.getTime()) {
+        when = t;
+        customTime = true;
+      }
+    }
+    const nowMs = when.getTime();
+    const timeStr = pad2(when.getHours()) + ':' + pad2(when.getMinutes());
     const fastingCtx = getFastingMealContext(state.intermittentFasting, nowMs);
+    const cleanItems = Array.isArray(items) && items.length > 0 ? items.map(slimItem) : null;
     const newEntry = {
       id: 'clog-' + nowMs + '-' + randSuffix(6),
       name: name || 'Refeição',
@@ -336,20 +371,65 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       color: color || '#FB923C',
       time: timeStr,
       loggedAt: nowMs,
-      fastingWindowStatus: fastingCtx.status
+      fastingWindowStatus: fastingCtx.status,
+      ...(cleanItems ? { items: cleanItems } : {})
     };
 
     setState((prev) => {
-      const prevLogs = prev.calorieDate === getTodayKey() ? prev.calorieLogs : [];
+      const todayKey = getTodayKey();
+      const sameDay = prev.calorieDate === todayKey;
+      const prevLogs = sameDay ? prev.calorieLogs : [];
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
       const nextSum = prevSum + amount;
       if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
         awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
       }
+
+      // Guarda o último dia com registros para "Repetir ontem" antes de zerar a lista.
+      const stash =
+        !sameDay && Array.isArray(prev.calorieLogs) && prev.calorieLogs.length > 0 && prev.calorieDate
+          ? { lastDayMeals: { dateKey: prev.calorieDate, logs: prev.calorieLogs.map(slimLog) } }
+          : {};
+
+      let nextLogs;
+      if (customTime) {
+        const idx = prevLogs.findIndex((l) => (Number(l.loggedAt) || 0) <= nowMs);
+        nextLogs = idx === -1 ? [...prevLogs, newEntry] : [...prevLogs.slice(0, idx), newEntry, ...prevLogs.slice(idx)];
+      } else {
+        nextLogs = [newEntry, ...prevLogs];
+      }
+
+      // "Mais usados": conta registros avulsos (não os feitos pelos cartões de refeição rápida).
+      let usageNext = prev.mealUsage;
+      if (source !== 'preset' && source !== 'repeat') {
+        const baseName = String(name || 'Refeição').trim();
+        const key = baseName.toLowerCase() + '|' + amount;
+        const list = Array.isArray(prev.mealUsage) ? prev.mealUsage : [];
+        const found = list.find((u) => u.key === key);
+        const entry = {
+          key,
+          name: baseName,
+          kcal: amount,
+          protein: cleanProtein,
+          carbs: cleanCarbs,
+          fat: cleanFat,
+          icon: newEntry.icon,
+          color: newEntry.color,
+          ...(cleanItems ? { items: cleanItems } : {}),
+          count: (found?.count || 0) + 1,
+          lastAt: Date.now()
+        };
+        usageNext = [entry, ...list.filter((u) => u.key !== key)]
+          .sort((a, b) => (b.count || 0) - (a.count || 0) || (b.lastAt || 0) - (a.lastAt || 0))
+          .slice(0, MAX_MEAL_USAGE);
+      }
+
       return {
         ...prev,
-        calorieDate: getTodayKey(),
-        calorieLogs: [newEntry, ...prevLogs]
+        ...stash,
+        mealUsage: usageNext,
+        calorieDate: todayKey,
+        calorieLogs: nextLogs
       };
     });
 
@@ -367,6 +447,112 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       const remTxt = remH > 0 ? `${remH}h${String(remM).padStart(2, '0')}` : `${remM}min`;
       triggerToast(`Refeição fora da janela alimentar (janela abre em ${remTxt})`);
     }
+  };
+
+  /** Repete no dia de hoje as refeições do último dia com registros. */
+  const repeatLastDayMeals = () => {
+    const src = state.lastDayMeals;
+    const logs = Array.isArray(src?.logs) ? src.logs : [];
+    if (logs.length === 0) {
+      triggerToast('Nenhuma refeição anterior para repetir');
+      return;
+    }
+    const now = new Date();
+    const nowMs = now.getTime();
+    setState((prev) => {
+      const todayKey = getTodayKey();
+      const sameDay = prev.calorieDate === todayKey;
+      const prevLogs = sameDay ? prev.calorieLogs : [];
+      const stash =
+        !sameDay && Array.isArray(prev.calorieLogs) && prev.calorieLogs.length > 0 && prev.calorieDate
+          ? { lastDayMeals: { dateKey: prev.calorieDate, logs: prev.calorieLogs.map(slimLog) } }
+          : {};
+      const added = logs.map((l, idx) => {
+        const m = /^(\d{1,2}):(\d{2})$/.exec(String(l.time || ''));
+        let ms = nowMs - (logs.length - idx);
+        let timeStr = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+        if (m && Number(m[1]) < 24 && Number(m[2]) < 60) {
+          const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(m[1]), Number(m[2]), 0, 0).getTime();
+          ms = Math.min(t, nowMs - (logs.length - idx));
+          timeStr = pad2(Number(m[1])) + ':' + m[2];
+        }
+        return {
+          id: 'clog-' + ms + '-' + randSuffix(6),
+          name: l.name || 'Refeição',
+          kcal: Math.round(Number(l.kcal) || 0),
+          protein: l.protein,
+          carbs: l.carbs,
+          fat: l.fat,
+          icon: l.icon || 'meal',
+          color: l.color || '#FB923C',
+          time: timeStr,
+          loggedAt: ms,
+          ...(Array.isArray(l.items) && l.items.length ? { items: l.items.map(slimItem) } : {})
+        };
+      });
+      const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
+      const addedSum = added.reduce((acc, i) => acc + i.kcal, 0);
+      if (prevSum < prev.calorieGoal && prevSum + addedSum >= prev.calorieGoal) {
+        awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
+      }
+      const merged = [...added, ...prevLogs].sort((a, b) => (Number(b.loggedAt) || 0) - (Number(a.loggedAt) || 0));
+      return { ...prev, ...stash, calorieDate: todayKey, calorieLogs: merged };
+    });
+    triggerToast(`${logs.length} ${logs.length === 1 ? 'refeição repetida' : 'refeições repetidas'}`);
+  };
+
+  /** Cria ou atualiza (por id) uma refeição rápida. */
+  const saveMealPreset = (preset) => {
+    if (!preset?.id) return;
+    setState((prev) => {
+      const list = Array.isArray(prev.mealPresets) ? prev.mealPresets : [];
+      const exists = list.some((p) => p.id === preset.id);
+      return {
+        ...prev,
+        mealPresets: exists ? list.map((p) => (p.id === preset.id ? preset : p)) : [...list, preset]
+      };
+    });
+    triggerToast('Refeição salva');
+  };
+
+  /** Transforma um registro de "Refeições de hoje" em refeição rápida. */
+  const saveLogAsMealPreset = (log) => {
+    if (!log) return;
+    const gramsMatch = /\((\d+(?:[.,]\d+)?)\s*g\)\s*$/.exec(String(log.name || ''));
+    const baseName = String(log.name || 'Refeição').replace(/\s*\(\d+(?:[.,]\d+)?\s*g\)\s*$/, '').trim() || 'Refeição';
+    const kcal = Math.round(Number(log.kcal) || 0);
+    if (kcal <= 0) return;
+
+    let items = Array.isArray(log.items) && log.items.length > 0 ? log.items.map(slimItem) : [];
+    if (items.length === 0 && gramsMatch) {
+      const food = findFoodByName(baseName, state.customFoods100g);
+      if (food) items = [foodToMealItem(food, Number(gramsMatch[1].replace(',', '.')))];
+    }
+
+    const exists = (Array.isArray(state.mealPresets) ? state.mealPresets : []).some(
+      (p) => String(p.name).toLowerCase() === baseName.toLowerCase() && Math.round(Number(p.kcal) || 0) === kcal
+    );
+    if (exists) {
+      triggerToast('Essa refeição já está nas rápidas');
+      return;
+    }
+
+    const sum = items.length > 0 ? sumMealItems(items).kcal : 0;
+    const preset = {
+      id: 'mp-' + Date.now() + '-' + randSuffix(4),
+      name: baseName.slice(0, 35),
+      kcal,
+      icon: log.icon || 'meal',
+      color: log.color || '#FB923C',
+      favorite: false,
+      items,
+      manualKcal: items.length === 0 ? false : Math.abs(sum - kcal) > 2,
+      protein: Number.isFinite(Number(log.protein)) ? Number(log.protein) : undefined,
+      carbs: Number.isFinite(Number(log.carbs)) ? Number(log.carbs) : undefined,
+      fat: Number.isFinite(Number(log.fat)) ? Number(log.fat) : undefined
+    };
+    setState((prev) => ({ ...prev, mealPresets: [...(Array.isArray(prev.mealPresets) ? prev.mealPresets : []), preset] }));
+    triggerToast('Salvo em Refeições rápidas');
   };
 
   const handleCreateCustomFood100g = () => {
@@ -711,6 +897,9 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
     deletePreset,
     toggleFavoritePreset,
     consumeCalories,
+    repeatLastDayMeals,
+    saveMealPreset,
+    saveLogAsMealPreset,
     handleCreateCustomFood100g,
     handleDeleteCustomFood100g,
     handleSelectFoodFromSearch,
