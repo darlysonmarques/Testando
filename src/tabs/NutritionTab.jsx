@@ -834,8 +834,8 @@ export default function NutritionTab({ ctx }) {
                           : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
                       )}
                     >
-                      {showNewSupplementForm && <X className="w-3.5 h-3.5" />}
-                      <span>{showNewSupplementForm ? 'Fechar' : 'Adicionar'}</span>
+                      <span>Adicionar</span>
+                      <ChevronDown className={'w-3.5 h-3.5 transition-transform ' + (showNewSupplementForm ? 'rotate-180' : '')} />
                     </button>
                   </div>
 

@@ -4229,8 +4229,8 @@ export default function TodayTab({ ctx }) {
                                     : 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
                                 )}
                               >
-                                {showNewSubscriptionForm && <X className="w-3.5 h-3.5" />}
-                                <span>{showNewSubscriptionForm ? 'Fechar' : 'Adicionar'}</span>
+                                <span>Adicionar</span>
+                                <ChevronDown className={'w-3.5 h-3.5 transition-transform ' + (showNewSubscriptionForm ? 'rotate-180' : '')} />
                               </button>
                             </div>
 
@@ -4638,7 +4638,10 @@ export default function TodayTab({ ctx }) {
                               onClick={() => setNewCategoryOpen((prev) => !prev)}
                               className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-[10px] font-bold text-emerald-300 transition"
                             >
-                              {newCategoryOpen ? 'Fechar' : 'Nova categoria'}
+                              <span className="inline-flex items-center gap-1">
+                                <span>Nova categoria</span>
+                                <ChevronDown className={'w-3 h-3 transition-transform ' + (newCategoryOpen ? 'rotate-180' : '')} />
+                              </span>
                             </button>
                           </div>
 
