@@ -3568,8 +3568,8 @@ export default function TodayTab({ ctx }) {
                                 </div>
                               </div>
 
-                              {editingTodoId === item.id && (
-                                <form onSubmit={handleSaveEditedTodo} className="mt-2 pt-2.5 border-t border-zinc-800 space-y-2.5">
+                              <BottomSheet open={editingTodoId === item.id} onClose={() => setEditingTodoId(null)} title="Editar tarefa">
+                                <form onSubmit={handleSaveEditedTodo} className="space-y-2.5">
                                   <input
                                     type="text"
                                     maxLength={60} value={editTodoTitle}
@@ -3756,7 +3756,7 @@ export default function TodayTab({ ctx }) {
                                     </div>
                                   </div>
                                 </form>
-                              )}
+                              </BottomSheet>
 
                               {/* Checklist de subtarefas expandido */}
                               {(isExpanded || subs.length > 0) && (
@@ -3936,7 +3936,7 @@ export default function TodayTab({ ctx }) {
                       </div>
                     </div>
 
-                    {editingFinanceBalance && (
+                    <BottomSheet open={Boolean(editingFinanceBalance)} onClose={() => setEditingFinanceBalance(false)} title="Editar saldo" maxWidthClass="max-w-sm">
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -3945,9 +3945,10 @@ export default function TodayTab({ ctx }) {
                           if (inp) inp.blur();
                           handleUpdateFinanceTotal(val);
                         }}
-                        className="flex items-center gap-2 bg-zinc-950/90 border border-emerald-500/35 rounded-2xl px-3 py-2"
+                        className="space-y-3"
                       >
-                        <span className="text-[11px] text-zinc-300 shrink-0">Novo saldo (R$):</span>
+                        <div className="flex items-center gap-2 bg-zinc-950/90 border border-emerald-500/35 rounded-2xl px-3 py-2">
+<span className="text-[11px] text-zinc-300 shrink-0">Novo saldo (R$):</span>
                         <input
                           type="text"
                           inputMode="decimal"
@@ -3958,7 +3959,6 @@ export default function TodayTab({ ctx }) {
                           onInput={(e) => {
                             e.currentTarget.value = sanitizeMoneyInput(e.currentTarget.value, 6);
                           }}
-                          onBlur={(e) => handleUpdateFinanceTotal(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
@@ -3970,8 +3970,15 @@ export default function TodayTab({ ctx }) {
                           placeholder="0,00"
                           className="w-full bg-transparent text-xs font-bold text-zinc-100 tabular-nums focus:outline-none text-right"
                         />
+</div>
+                        <button
+                          type="submit"
+                          className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
+                        >
+                          Salvar saldo
+                        </button>
                       </form>
-                    )}
+                    </BottomSheet>
 
                     <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
                       <button
@@ -4026,14 +4033,8 @@ export default function TodayTab({ ctx }) {
                     const totalModalAmount = isExpenseView ? totalExpenseMonth : totalIncomeMonth;
 
                     return (
-                      <div
-                        onClick={() => setFinanceQuickListKind(null)}
-                        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
-                      >
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className={"w-full max-w-md max-h-[82vh] " + (nightMode ? "bg-zinc-900" : "bg-[#171B24]") + " border border-zinc-800 rounded-3xl p-4 flex flex-col gap-3 shadow-2xl"}
-                        >
+                      <BottomSheet open onClose={() => setFinanceQuickListKind(null)}>
+                        <div className="flex flex-col gap-3">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">
                               <button
@@ -4059,14 +4060,6 @@ export default function TodayTab({ ctx }) {
                                 Entradas
                               </button>
                             </div>
-
-                            <button
-                              type="button"
-                              onClick={() => setFinanceQuickListKind(null)}
-                              className="p-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
                           </div>
 
                           <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-zinc-950/90 border border-zinc-800/80 text-xs">
@@ -4079,7 +4072,7 @@ export default function TodayTab({ ctx }) {
                             </strong>
                           </div>
 
-                          <div className="overflow-y-auto divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl">
+                          <div className="divide-y divide-zinc-800/70 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl">
                             {subsToShow.map((sub) => (
                               <div key={'modal_sub_' + sub.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
                                 <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -4134,7 +4127,7 @@ export default function TodayTab({ ctx }) {
                             )}
                           </div>
                         </div>
-                      </div>
+                      </BottomSheet>
                     );
                   })()}
 
@@ -5239,20 +5232,9 @@ export default function TodayTab({ ctx }) {
                                 </div>
                               </div>
 
-                            {editingFinanceId === item.id && (
-                              <div className="bg-zinc-900/95 border border-emerald-500/35 rounded-2xl p-3 space-y-2.5">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                                    Editar lançamento
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={cancelEditingFinanceEntry}
-                                    className="text-[10px] text-zinc-400 hover:text-zinc-200"
-                                  >
-                                    Cancelar
-                                  </button>
-                                </div>
+                            <BottomSheet open={editingFinanceId === item.id} onClose={cancelEditingFinanceEntry} title="Editar lançamento">
+                              <div className="space-y-2.5">
+
 
                                 <div className="grid grid-cols-2 gap-2">
                                   <input
@@ -5441,7 +5423,7 @@ export default function TodayTab({ ctx }) {
                                   </button>
                                 </div>
                               </div>
-                            )}
+                            </BottomSheet>
                           </div>
                         );
                       })}

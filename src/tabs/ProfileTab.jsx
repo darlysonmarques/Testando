@@ -1,5 +1,5 @@
 import { GamepadIcon } from '../components/icons.jsx';
-import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink, HelpCircle, Minus, Moon, Plus, RotateCcw, Ruler, Scale, Settings, ShieldCheck, Utensils, X } from 'lucide-react';
+import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink, HelpCircle, Minus, Moon, Plus, RotateCcw, Ruler, Scale, Settings, ShieldCheck, Utensils } from 'lucide-react';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
@@ -155,53 +155,39 @@ export default function ProfileTab({ ctx }) {
                 </div>
               </div>
 
-              {showAvatarViewer && state.profile.avatarUrl && (
-                <div
-                  onClick={() => setShowAvatarViewer(false)}
-                  className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
-                >
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className={"w-full max-w-sm " + (nightMode ? "bg-zinc-900" : "bg-[#171B24]") + " border border-zinc-800 rounded-3xl p-4 space-y-3.5 shadow-2xl"}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-zinc-100">Foto de perfil</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowAvatarViewer(false)}
-                        className="p-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="w-full aspect-square rounded-2xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center">
-                      <img
-                        src={state.profile.avatarUrl}
-                        alt="Foto de perfil ampliada"
-                        className="w-full h-full object-contain"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={handleSaveAvatarPhoto}
-                        className="py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
-                      >
-                        Salvar foto
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowAvatarViewer(false)}
-                        className="py-2.5 px-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold transition"
-                      >
-                        Fechar
-                      </button>
-                    </div>
-                  </div>
+              <BottomSheet
+                open={Boolean(showAvatarViewer && state.profile.avatarUrl)}
+                onClose={() => setShowAvatarViewer(false)}
+                title="Foto de perfil"
+                maxWidthClass="max-w-sm"
+              >
+                <div className="space-y-3.5">
+                <div className="w-full aspect-square rounded-2xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center">
+                  <img
+                    src={state.profile.avatarUrl}
+                    alt="Foto de perfil ampliada"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
-              )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveAvatarPhoto}
+                    className="py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
+                  >
+                    Salvar foto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarViewer(false)}
+                    className="py-2.5 px-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold transition"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                </div>
+              </BottomSheet>
 
               <input
                 type="text"
@@ -541,18 +527,18 @@ export default function ProfileTab({ ctx }) {
                       type="button"
                       onClick={() => {
                         refreshPermissionsStatus(false);
-                        setShowPermissionsDrawer((prev) => !prev);
+                        setShowPermissionsDrawer(true);
                       }}
                       className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-300 transition shrink-0"
                     >
-                      {showPermissionsDrawer ? 'Ocultar' : 'Gerenciar'}
+                      Gerenciar
                     </button>
                   
 
 </div>
 
-                  {showPermissionsDrawer && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5">
+                  <BottomSheet open={Boolean(showPermissionsDrawer)} onClose={() => setShowPermissionsDrawer(false)} title="Permissões e sistema" subtitle="Ative o que o app precisa para funcionar bem">
+                    <div className="space-y-2.5">
                       {[
                         {
                           key: 'notifications',
@@ -671,7 +657,7 @@ export default function ProfileTab({ ctx }) {
                         </button>
                       </div>
                     </div>
-                  )}
+                  </BottomSheet>
                 </div>
 
                 <div className="w-full bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">

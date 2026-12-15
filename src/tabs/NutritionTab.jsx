@@ -2457,18 +2457,16 @@ function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
         </div>
         <button
           type="button"
-          onClick={() => (open ? setOpen(false) : openEditor())}
-          className={'text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 ' + (
-            open ? 'bg-zinc-950 text-zinc-300 border-zinc-700' : 'bg-zinc-900 text-sky-300 border-zinc-800'
-          )}
+          onClick={openEditor}
+          className="text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 bg-zinc-900 text-sky-300 border-zinc-800"
         >
           <Pencil className="w-3 h-3" />
-          <span>{open ? 'Fechar' : 'Editar médias'}</span>
+          <span>Editar médias</span>
         </button>
       </div>
 
-      {open && (
-        <div className="bg-zinc-950 border border-sky-500/40 rounded-2xl p-3 space-y-2.5">
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Editar médias" subtitle="Meta de água e limites de açúcar e cafeína" maxWidthClass="max-w-sm">
+        <div className="space-y-2.5">
           <div className="grid grid-cols-3 gap-1.5">
             <div>
               <span className="text-[10px] font-bold text-sky-300 block mb-1">Água (ml)</span>
@@ -2533,7 +2531,7 @@ function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
             </button>
           </div>
         </div>
-      )}
+      </BottomSheet>
     </section>
   );
 }
