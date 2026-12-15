@@ -22,7 +22,7 @@ class AppErrorBoundary extends React.Component {
       return (
         <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center justify-center p-6 text-center space-y-4">
           <div className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-3">
-            <h2 className="text-base font-extrabold text-emerald-400">ApexPulse • Recuperação</h2>
+            <h2 className="text-base font-extrabold text-emerald-400">Axion • Recuperação</h2>
             <p className="text-xs text-zinc-300 leading-relaxed">
               Ocorreu uma falha temporária ao atualizar a tela ({this.state.errorMessage}).
             </p>

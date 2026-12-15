@@ -8,7 +8,7 @@ export function logSoft(scope, error) {
     const msg = error && error.message ? String(error.message) : String(error ?? '');
     entries.push({ t: new Date().toISOString(), scope: String(scope), msg: msg.slice(0, 300) });
     if (entries.length > MAX_ENTRIES) entries.shift();
-    console.warn(`[ApexPulse:${scope}]`, error);
+    console.warn(`[Axion:${scope}]`, error);
   } catch (_) {
     /* o log nunca pode causar erro */
   }

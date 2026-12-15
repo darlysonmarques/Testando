@@ -1,4 +1,4 @@
-// Camada de persistência segura do ApexPulse.
+// Camada de persistência segura do Axion.
 // - Salva com debounce (evita JSON.stringify do estado inteiro a cada alteração)
 // - Descarrega (flush) quando o app vai para segundo plano ou fecha
 // - Detecta falha/cota cheia e devolve o resultado para a UI avisar o usuário
@@ -554,7 +554,7 @@ export async function buildBackupPayload(opts) {
 // em seguida para que o saneamento de inicialização do App rode sobre os dados importados.
 export async function applyBackupPayload(payload) {
   if (!payload || payload.app !== 'apexpulse' || !payload.state || typeof payload.state !== 'object' || Array.isArray(payload.state)) {
-    throw new Error('Arquivo não é um backup válido do ApexPulse.');
+    throw new Error('Arquivo não é um backup válido do Axion.');
   }
   if (!payload.state.profile || typeof payload.state.profile !== 'object') {
     throw new Error('Backup incompleto: perfil ausente.');

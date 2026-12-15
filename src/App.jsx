@@ -1151,7 +1151,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         if (!isNativeAndroid()) return;
         await LocalNotifications.createChannel({
           id: 'apexpulse_alarms',
-          name: 'Alarmes ApexPulse',
+          name: 'Alarmes Axion',
           description: 'Alertas sonoros e notificações dos alarmes rotativos',
           importance: 5,
           visibility: 1,

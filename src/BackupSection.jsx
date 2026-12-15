@@ -65,7 +65,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       if (report.unresolvedAudio) notes.push(report.unresolvedAudio + ' áudio(s) não puderam ser lidos');
       const doneMsg = 'Backup exportado' + (notes.length ? ' — ' + notes.join(', ') : '');
       const stamp = new Date().toISOString().slice(0, 10);
-      const fileName = `apexpulse-backup-${stamp}.json`;
+      const fileName = `axion-backup-${stamp}.json`;
 
       // 0) App Android: grava um arquivo .json real e abre a folha de compartilhar
       //    (Salvar no Drive, Arquivos, WhatsApp, e-mail...). O WebView não baixa blobs nem compartilha File.
@@ -78,8 +78,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
             encoding: Encoding.UTF8
           });
           await Share.share({
-            title: 'Backup ApexPulse',
-            text: 'Backup do ApexPulse (' + stamp + ')',
+            title: 'Backup Axion',
+            text: 'Backup do Axion (' + stamp + ')',
             url: written.uri,
             dialogTitle: 'Salvar backup'
           });
@@ -96,7 +96,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       try {
         const file = new File([text], fileName, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-          await navigator.share({ files: [file], title: 'Backup ApexPulse' });
+          await navigator.share({ files: [file], title: 'Backup Axion' });
           triggerToast(doneMsg);
           return;
         }
@@ -160,7 +160,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
     try {
       const payload = JSON.parse(String(text || '').trim());
       if (!payload || payload.app !== 'apexpulse' || !payload.state) {
-        throw new Error('Arquivo não é um backup válido do ApexPulse.');
+        throw new Error('Arquivo não é um backup válido do Axion.');
       }
       setPendingImport(payload);
       setOpen(true);
