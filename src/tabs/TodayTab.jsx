@@ -1298,7 +1298,7 @@ export default function TodayTab({ ctx }) {
                           <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800">
                             <span className="text-[10px] text-zinc-400 block">Total registrado</span>
                             <strong className="text-sm font-extrabold text-zinc-100">
-                              {sortedLogs.length} noite(s)
+                              {sortedLogs.length} {sortedLogs.length === 1 ? 'noite' : 'noites'}
                             </strong>
                           </div>
                         </div>
