@@ -137,6 +137,7 @@ export default function NutritionTab({ ctx }) {
     triggerToast,
     visibleMealPresets,
     visiblePresets,
+    playWorkoutSoundFx,
     waterPercent
   } = ctx;
 
@@ -150,6 +151,7 @@ export default function NutritionTab({ ctx }) {
 
   const [showSupplementsCard, setShowSupplementsCard] = useState(false);
   const [showCalorieGoalCard, setShowCalorieGoalCard] = useState(false);
+  const [showWaterGoalCard, setShowWaterGoalCard] = useState(false);
   const [showTdeeHelp, setShowTdeeHelp] = useState(false);
   const [showNewSupplementForm, setShowNewSupplementForm] = useState(false);
   const [suppCategoryTab, setSuppCategoryTab] = useState('Básicos');
@@ -505,7 +507,7 @@ export default function NutritionTab({ ctx }) {
                   </div>
 
                   {showWaterGoalCard && (
-                    <div className="pt-3 border-t border-zinc-800/80 space-y-2.5">
+                    <div className="pt-3 border-t border-zinc-800/80 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-zinc-200">Meta diária de hidratação</span>
                         <span className="text-xs font-extrabold tabular-nums text-sky-300">
@@ -536,6 +538,27 @@ export default function NutritionTab({ ctx }) {
                             </button>
                           );
                         })}
+                      </div>
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                          Registrar água rápido
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[200, 300, 500].map((ml) => (
+                            <button
+                              key={'water_card_' + ml}
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic?.(15);
+                                playWorkoutSoundFx?.('water');
+                                consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
+                              }}
+                              className="py-1.5 px-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-[11px] font-extrabold tabular-nums active:scale-95 transition"
+                            >
+                              +{ml} ml
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
