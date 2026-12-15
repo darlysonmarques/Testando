@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import BottomSheet from './BottomSheet.jsx';
 import { Check, X } from 'lucide-react';
 import { DRINK_COLOR_PALETTE, DRINK_ICONS, MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
 import { DrinkIcon } from './icons.jsx';
@@ -56,25 +57,14 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center"
+    <BottomSheet
+      open={true}
+      onClose={onClose}
+      title={isNew ? 'Nova bebida' : 'Editar bebida'}
+      maxWidthClass="max-w-md"
+      zIndexClass="z-[60]"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-[2rem] sm:rounded-[2rem] bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] p-4 pb-6 space-y-4"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-bold text-base text-zinc-100">{isNew ? 'Nova bebida' : 'Editar bebida'}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            title="Fechar"
-            className="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+      <div className="space-y-4">
 
         {/* Volume (topo, editável) */}
         <div className="rounded-3xl bg-black/60 border border-zinc-800/80 shadow-[inset_0_1px_4px_rgba(0,0,0,0.8)] px-4 py-3 text-center space-y-2">
@@ -207,6 +197,6 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
           </button>
         </div>
       </div>
-    </div>
+    </BottomSheet>
   );
 }
