@@ -412,15 +412,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
             {sj.name}
           </option>
         ))}
-        {presets.length > 0 && (
-          <optgroup label="Modelos">
-            {presets.map((t) => (
-              <option key={'preset:' + (t.id || t.name)} value={'preset:' + (t.id || t.name)}>
-                {t.name}
-              </option>
-            ))}
-          </optgroup>
-        )}
+        {presets.map((t) => (
+          <option key={'preset:' + (t.id || t.name)} value={'preset:' + (t.id || t.name)}>
+            {t.name}
+          </option>
+        ))}
       </>
     );
   };
@@ -898,7 +894,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 {formatClockFromMs(displayMs)}
               </div>
               <span className="text-[10px] text-zinc-500 tabular-nums block">
-                Ciclos concluídos: {timer.completedFocusCycles || 0} • Continua em segundo plano
+                Ciclos concluídos: {timer.completedFocusCycles || 0}
               </span>
             </div>
 
@@ -944,11 +940,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           </section>
 
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
-            <span className="text-xs font-bold text-zinc-200 block">Configuração de tempos (minutos)</span>
+            <span className="text-xs font-bold text-zinc-200 block">Configurar tempos</span>
             <div className="grid grid-cols-3 gap-2">
               <label className="bg-zinc-950 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
                 <span className="text-[10px] text-zinc-400 block">
-                  Foco ({STUDY_TIME_LIMITS.focusMin}–{STUDY_TIME_LIMITS.focusMax})
+                  Foco
                 </span>
                 <input
                   type="number"
@@ -962,7 +958,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
               <label className="bg-zinc-950 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
                 <span className="text-[10px] text-zinc-400 block">
-                  Curta ({STUDY_TIME_LIMITS.shortBreakMin}–{STUDY_TIME_LIMITS.shortBreakMax})
+                  Curta
                 </span>
                 <input
                   type="number"
@@ -976,7 +972,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
               <label className="bg-zinc-950 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
                 <span className="text-[10px] text-zinc-400 block">
-                  Longa ({STUDY_TIME_LIMITS.longBreakMin}–{STUDY_TIME_LIMITS.longBreakMax})
+                  Longa
                 </span>
                 <input
                   type="number"
@@ -1623,7 +1619,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     value={taskPriorityDraft}
                     onChange={(e) => setTaskPriorityDraft(e.target.value)}
                   >
-                    <option value="">Prioridade</option>
+                    <option value="" disabled hidden>
+                      Prioridade
+                    </option>
                     <option value="high">Alta</option>
                     <option value="medium">Média</option>
                     <option value="low">Baixa</option>
@@ -1722,7 +1720,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 }}
                 className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
               >
-                <span className="text-xs font-bold text-zinc-100 block">Agendar prova / avaliação</span>
+                <span className="text-xs font-bold text-zinc-100 block">Agendar avaliação</span>
                 <input
                   type="text"
                   maxLength={STUDY_TEXT_LIMITS.examTitle}
