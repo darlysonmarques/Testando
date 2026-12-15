@@ -11,11 +11,12 @@ const MAX_DRINK_PRESETS = 40;
 
 /** Registro rápido de água: botões de volume e valor livre. Fica acima das médias diárias. */
 export function QuickWaterLog({ ctx }) {
-  const { consumeDrink, triggerHaptic, triggerToast } = ctx;
+  const { consumeDrink, playWorkoutSoundFx, triggerHaptic, triggerToast } = ctx;
   const [customMl, setCustomMl] = useState('');
 
   const registerWater = (ml) => {
     triggerHaptic?.(15);
+    playWorkoutSoundFx?.('water');
     consumeDrink({ name: 'Água', amountMl: ml, icon: 'water', color: '#38BDF8' });
   };
 
@@ -81,6 +82,7 @@ export default function QuickDrinksSection({ ctx }) {
   const {
     consumeDrink,
     deletePreset,
+    playWorkoutSoundFx,
     editingPresetId,
     onlyFavorites,
     setEditingPresetId,
@@ -101,6 +103,7 @@ export default function QuickDrinksSection({ ctx }) {
 
   const registerPreset = (preset) => {
     triggerHaptic?.(15);
+    playWorkoutSoundFx?.('water');
     consumeDrink({ ...preset });
   };
 
