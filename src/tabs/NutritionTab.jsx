@@ -2168,34 +2168,14 @@ export default function NutritionTab({ ctx }) {
                         : 'Anel: Última bebida'}
                     </button>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({
-                            ...prev,
-                            waterGoal: clampWaterGoal(prev.waterGoal - 250)
-                          }))
-                        }
-                        className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
-                        title="Reduzir meta de água"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({
-                            ...prev,
-                            waterGoal: clampWaterGoal(prev.waterGoal + 250)
-                          }))
-                        }
-                        className="w-7 h-7 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-300"
-                        title="Aumentar meta de água"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomDrinkForm(true)}
+                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-b from-sky-300 to-sky-500 text-zinc-950 font-extrabold text-[11px] active:scale-95 transition shrink-0"
+                      title="Criar bebida personalizada"
+                    >
+                      Nova bebida
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-3.5">
