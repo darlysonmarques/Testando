@@ -100,7 +100,7 @@ export default function DiaryEntryDetailModal({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                      <span className="text-[11px] font-bold text-zinc-200 truncate">
+                      <span className="text-[11px] font-bold text-zinc-200 truncate min-w-0 flex-1" title={att.title || ''}>
                         {att.title || 'Áudio do diário'}
                       </span>
                       <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
