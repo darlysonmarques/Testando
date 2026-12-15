@@ -31,6 +31,61 @@ export const buildDefaultSetsFromConfig = (weight = 20, reps = 10, warmupSets = 
   return sets;
 };
 
+export const SET_TYPES = ['AQ', 'SV', 'F'];
+export const MAX_DEFAULT_SETS = 12;
+
+/** Normaliza uma lista de tipos de série (AQ/SV/F). Vazio vira [] (quem chama decide o padrão). */
+export const normalizeSetTypes = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((t) => (t && typeof t === 'object' ? t.type : t))
+    .filter((t) => SET_TYPES.includes(t))
+    .slice(0, MAX_DEFAULT_SETS);
+
+/** Séries padrão de um exercício salvo: usa a lista nova (defaultSets) ou deriva dos contadores antigos AQ/SV. */
+export const getSavedExerciseSetTypes = (ex) => {
+  const fromList = normalizeSetTypes(ex?.defaultSets);
+  if (fromList.length > 0) return fromList;
+  const aq = ex?.defaultWarmupSets !== undefined ? Number(ex.defaultWarmupSets) : 1;
+  const sv = ex?.defaultWorkingSets !== undefined ? Number(ex.defaultWorkingSets) : 1;
+  return [
+    ...Array(Math.max(0, Math.min(6, aq || 0))).fill('AQ'),
+    ...Array(Math.max(1, Math.min(10, sv || 1))).fill('SV')
+  ];
+};
+
+/** Contadores legados (AQ / SV+F) a partir da lista de tipos, para manter compatibilidade com dados antigos. */
+export const legacyCountsFromSetTypes = (types) => {
+  const list = normalizeSetTypes(types);
+  return {
+    defaultWarmupSets: list.filter((t) => t === 'AQ').length,
+    defaultWorkingSets: Math.max(1, list.filter((t) => t !== 'AQ').length)
+  };
+};
+
+/** Monta as séries de um treino a partir de uma lista de tipos (AQ aquece, SV trabalha, F vai à falha). */
+export const buildSetsFromTypes = (weight = 20, reps = 10, types = ['AQ', 'SV'], rir = 0) => {
+  const baseW = Math.max(0, Number(weight) || 0);
+  const baseR = Math.max(1, Number(reps) || 10);
+  const targetRir = Math.max(0, Math.min(5, Number(rir) || 0));
+  const list = normalizeSetTypes(types);
+  return (list.length ? list : ['SV']).map((type, i) => ({
+    id: 's-' + Date.now() + '-' + randSuffix(6) + '-' + type.toLowerCase() + '-' + i,
+    type,
+    weight: type === 'AQ' ? Math.max(baseW > 0 ? 5 : 0, Math.round(baseW * 0.6)) : baseW,
+    reps: type === 'AQ' ? 12 : baseR,
+    rir: type === 'AQ' ? 3 : type === 'F' ? 0 : targetRir,
+    done: false
+  }));
+};
+
+export const buildSetsFromSavedExercise = (ex) =>
+  buildSetsFromTypes(
+    Number(ex?.defaultWeight) || 20,
+    Number(ex?.defaultReps) || 10,
+    getSavedExerciseSetTypes(ex),
+    ex?.defaultRir !== undefined ? Number(ex.defaultRir) : 0
+  );
+
 export const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 10, customSets = null) => ({
   id: 'ex-' + Date.now() + '-' + randSuffix(6),
   name,
@@ -39,7 +94,7 @@ export const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 1
     Array.isArray(customSets) && customSets.length > 0
       ? customSets.map((s, idx) => ({
           id: 's-' + Date.now() + '-' + randSuffix(6) + '-' + idx,
-          type: s.type === 'AQ' ? 'AQ' : 'SV',
+          type: s.type === 'AQ' || s.type === 'F' ? s.type : 'SV',
           weight: Number(s.weight ?? weight) || 0,
           reps: Number(s.reps ?? reps) || 10,
           rir: Number(s.rir ?? (s.type === 'AQ' ? 3 : 0)) || 0,
