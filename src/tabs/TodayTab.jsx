@@ -4282,8 +4282,9 @@ export default function TodayTab({ ctx }) {
                                   <input
                                     type="text"
                                     inputMode="decimal"
+                                    maxLength={6}
                                     value={subAmountDraft}
-                                    onChange={(e) => setSubAmountDraft(e.target.value)}
+                                    onChange={(e) => setSubAmountDraft(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6))}
                                     placeholder="Valor (R$)"
                                     className="col-span-1 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/50 tabular-nums"
                                   />
@@ -4336,8 +4337,9 @@ export default function TodayTab({ ctx }) {
                                             <input
                                               type="text"
                                               inputMode="decimal"
+                                              maxLength={6}
                                               value={editSubAmountDraft}
-                                              onChange={(e) => setEditSubAmountDraft(e.target.value)}
+                                              onChange={(e) => setEditSubAmountDraft(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6))}
                                               className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100 tabular-nums"
                                             />
                                             <input
