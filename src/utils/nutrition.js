@@ -106,6 +106,26 @@ export const estimateDrinkMetrics = ({ name = '', amountMl = 0, icon = 'water', 
     };
   }
 
+  // Ícones novos têm valores médios por 100 ml (açúcar g, kcal, cafeína mg).
+  const perIcon = {
+    tea: [0, 1, 20],
+    juice: [9.5, 46, 0],
+    grape: [14, 60, 0],
+    milk: [4.8, 46, 0],
+    smoothie: [9.5, 60, 0],
+    energy: [11, 45, 32],
+    sports: [6, 24, 0],
+    coconut: [2.6, 19, 0],
+    shake: [4, 60, 0]
+  }[icon];
+  if (perIcon) {
+    return {
+      sugarG: Math.round((ml / 100) * perIcon[0] * 10) / 10,
+      liquidKcal: Math.round((ml / 100) * perIcon[1]),
+      caffeineMg: Math.round((ml / 100) * perIcon[2])
+    };
+  }
+
   const lower = String(name || '').toLowerCase();
   if (icon === 'water' || lower.includes('água') || lower.includes('agua')) {
     return { sugarG: 0, liquidKcal: 0, caffeineMg: 0 };
