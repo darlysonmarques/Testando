@@ -16,7 +16,7 @@ export const triggerHaptic = (pattern = 22) => {
   } catch (e) {}
 };
 
-export const requestDeviceAuth = async (reasonText = 'Desbloquear ApexPulse') => {
+export const requestDeviceAuth = async (reasonText = 'Desbloquear Axion') => {
   if (!isNativeAndroid()) return true;
   try {
     if (typeof NativeAlarm.authenticateDevice === 'function') {

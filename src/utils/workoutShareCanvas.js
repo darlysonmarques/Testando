@@ -93,7 +93,7 @@ export const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#A1A1AA';
   ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('APEXPULSE', width - 88, 125);
+  ctx.fillText('AXION', width - 88, 125);
 
   const titleP = easeOut((p - 0.08) / 0.22);
   ctx.save();
@@ -257,7 +257,7 @@ export const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#34D399';
   ctx.font = '800 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText('ApexPulse', 88, height - 84);
+  ctx.fillText('Axion', 88, height - 84);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#71717A';
