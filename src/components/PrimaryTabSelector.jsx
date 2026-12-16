@@ -1,24 +1,19 @@
 import React from 'react';
-import { Flame, CheckSquare, Wallet, Moon, BookOpen } from 'lucide-react';
+import { Flame, CheckSquare, Wallet, BookOpen, ChevronRight } from 'lucide-react';
 
-// Seletor principal de abas: um único contêiner arredondado, cada aba é uma "pílula".
-// 1ª linha = 3 pílulas, 2ª linha = 2 pílulas (grade de 6 colunas: 2+2+2 / 3+3).
+// Seletor principal de abas: grade 2x2 de cards grandes com seta à direita.
+// A aba ativa ganha borda e brilho verdes e o ícone dentro de um círculo escuro.
 export const PRIMARY_TABS = [
-  { id: 'overview', label: 'Hoje', Icon: Flame, span: 'col-span-2' },
-  { id: 'tasks', label: 'Tarefas', Icon: CheckSquare, span: 'col-span-2' },
-  { id: 'finance', label: 'Finanças', Icon: Wallet, span: 'col-span-2' },
-  { id: 'rest', label: 'Descanso', Icon: Moon, span: 'col-span-3' },
-  { id: 'studies', label: 'Estudos', Icon: BookOpen, span: 'col-span-3' }
+  { id: 'overview', label: 'Hoje', Icon: Flame },
+  { id: 'tasks', label: 'Tarefas', Icon: CheckSquare },
+  { id: 'finance', label: 'Finanças', Icon: Wallet },
+  { id: 'studies', label: 'Estudos', Icon: BookOpen }
 ];
 
 export default function PrimaryTabSelector({ tabs = PRIMARY_TABS, value, onChange }) {
   return (
-    <div
-      role="tablist"
-      aria-label="Seções"
-      className="grid grid-cols-6 gap-2 rounded-[2rem] border border-zinc-800/80 bg-zinc-900/70 p-2 shadow-inner"
-    >
-      {tabs.map(({ id, label, Icon, span }) => {
+    <div role="tablist" aria-label="Seções" className="grid grid-cols-2 gap-2.5">
+      {tabs.map(({ id, label, Icon }) => {
         const active = value === id;
         return (
           <button
@@ -27,14 +22,26 @@ export default function PrimaryTabSelector({ tabs = PRIMARY_TABS, value, onChang
             role="tab"
             aria-selected={active}
             onClick={() => onChange && onChange(id)}
-            className={`${span} flex h-12 items-center justify-center gap-1.5 rounded-full border px-1 text-sm font-bold transition-colors active:scale-[0.98] ${
+            className={`flex h-[60px] min-w-0 items-center gap-3 rounded-2xl border px-3 text-left transition active:scale-[0.98] ${
               active
-                ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
-                : 'border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:text-zinc-100'
+                ? 'border-emerald-400/80 bg-emerald-500/10 text-zinc-50 shadow-[0_0_18px_rgba(52,211,153,0.35),inset_0_0_12px_rgba(52,211,153,0.12)]'
+                : 'border-zinc-800 bg-zinc-900/70 text-zinc-200 hover:border-zinc-700'
             }`}
           >
-            <Icon size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{label}</span>
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                active ? 'bg-zinc-950/80 text-emerald-300' : 'text-zinc-300'
+              }`}
+            >
+              <Icon size={active ? 20 : 22} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-bold">{label}</span>
+            <ChevronRight
+              size={16}
+              strokeWidth={2}
+              className={`shrink-0 ${active ? 'text-zinc-400' : 'text-zinc-500'}`}
+              aria-hidden="true"
+            />
           </button>
         );
       })}
