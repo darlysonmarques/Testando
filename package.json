@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:backup": "node tests/backup-roundtrip.test.mjs",
-    "test:active-burn": "node tests/active-burn.test.mjs"
+    "test:active-burn": "node tests/active-burn.test.mjs",
+    "test:macros-weight": "node tests/macros-weight.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
