@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { clampAge, clampRange, clampWaterGoal, clampCalorieGoal, clampWeightKg, clampHeightCm, calculateAgeFromBirthDate, normalizeProfileGender, formatIsoBirthDateToBr } from '../utils/dates.js';
 import { syncWeightReminderNotification } from '../utils/notificationHelpers.js';
 import { recalcAutomaticPhaseTargets } from '../utils/nutritionCalc.js';
-import { computeCalculatedPhaseTargets } from '../utils/nutrition.js';
+import { computeCalculatedPhaseTargets, waterGoalForWeight } from '../utils/nutrition.js';
 import { CARDIO_FREQUENCY_OPTIONS, WORKOUT_FREQUENCY_OPTIONS, METABOLISM_RATE_OPTIONS, MAX_REST_SEC, MIN_REST_SEC, MAX_REMINDER_MIN, MIN_REMINDER_MIN, CALORIE_PHASES } from '../data/constants.js';
 
 /**
@@ -185,6 +185,7 @@ export function useProfile({ addRestPreset, setState, state, triggerToast }) {
       return {
         ...prev,
         profile: { ...prev.profile, weight: clamped },
+        waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, clamped),
         phaseCalorieTargets: nextTargets,
         calorieGoal: nextTargets[activePhase],
         weightReminder7d: {
@@ -424,6 +425,7 @@ export function useProfile({ addRestPreset, setState, state, triggerToast }) {
     setState((prev) => ({
       ...prev,
       onboardingCompleted: true,
+      waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, cleanWeight),
       metabolismRate: metabId,
       workoutFreq: workoutId,
       cardioFreq: cardioId,
