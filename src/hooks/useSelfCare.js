@@ -94,7 +94,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
           notifications: [
             {
               id: BIRTHDAY_NOTIF_ID,
-              title: 'Feliz Aniversário!',
+              title: 'Feliz aniversário!',
               body: bodyText,
               schedule: { at: target },
               extra: { type: 'birthday_reminder' }
