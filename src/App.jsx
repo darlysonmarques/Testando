@@ -375,6 +375,7 @@ export default function App() {
   const [rirDrafts, setRirDrafts] = useState({});
 
   const [toast, setToast] = useState(null);
+  const [toastAction, setToastAction] = useState(null);
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
@@ -764,9 +765,17 @@ export default function App() {
 
   // opts.notify: true/false força gravar (ou não) na Central; padrão = filtro automático
   // (só criações/salvamentos com sucesso; erros e avisos ficam apenas no toast).
+  const toastTimerRef = React.useRef(null);
+  // opts.action = { label, onClick } mostra um botão no aviso (ex.: "Desfazer") e estende a duração.
   const triggerToast = (msg, opts = null) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2800);
+    const action = opts && opts.action && typeof opts.action.onClick === 'function' ? opts.action : null;
+    setToastAction(action);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      setToastAction(null);
+    }, action ? 6500 : 2800);
     if (!msg || typeof msg !== 'string') return;
     const forced = opts && typeof opts.notify === 'boolean' ? opts.notify : null;
     if (forced === false) return;
@@ -786,7 +795,7 @@ export default function App() {
   }, []);
 
   const { sharingWorkoutId, workoutSharePreviewLog, setWorkoutSharePreviewLog, workoutShareAnimTick, sharingAnimatedVideo, openWorkoutShareModal, handleShareWorkoutLog, handleShareAnimatedWorkoutVideo } = useWorkoutShare({ triggerToast });
-const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry } = useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast });
+const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry } = useFinance({ findAlarmSlotConflict, setShowNewEntryCard, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast });
 
   const {
     showAppSettingsPanel,
@@ -884,7 +893,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleClearCompletedTodos,
     startEditingTodo,
     handleSaveEditedTodo
-  } = useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDismissedAlarmKey, setState, state, triggerToast });
+  } = useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDismissedAlarmKey, setShowNewTaskCard, setState, state, triggerToast });
 
   const {
     showSelfCarePanel,
@@ -1137,7 +1146,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleTogglePinDiaryEntry,
     handleUpdateDiaryEntry,
     handleSendWorkoutToDiary
-  } = useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBound, isRecordingVoice, playingRecId, setActiveAudioRecId, setActiveTab, setAudioCurrentSec, setAudioDurationSec, setPendingScrollTarget, setPlayingRecId, setState, setTasksSectionMode, setTodaySubTab, setWorkoutCelebration, triggerToast });
+  } = useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBound, isRecordingVoice, playingRecId, setActiveAudioRecId, setActiveTab, setAudioCurrentSec, setAudioDurationSec, setPendingScrollTarget, setPlayingRecId, setState, setTasksSectionMode, setTodaySubTab, setWorkoutCelebration, state, triggerToast });
 
   const { hydrationPopup, setHydrationPopup, openHydrationPopup, snoozeHydrationReminder } = useHydrationReminders({ setState, state, triggerToast });
 
@@ -1698,9 +1707,24 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     <div className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]')}>
       <OnboardingScreen ctx={{ onboardingAge, handleCompleteOnboarding, handleSkipOnboarding, nightMode, onboardingBirthDate, onboardingBirthDateText, onboardingCardioFreq, onboardingGender, onboardingHeight, onboardingMetabolism, onboardingStep, onboardingWeight, onboardingWorkoutFreq, setOnboardingAge, setOnboardingBirthDate, setOnboardingBirthDateText, setOnboardingCardioFreq, setOnboardingGender, setOnboardingHeight, setOnboardingMetabolism, setOnboardingStep, setOnboardingWeight, setOnboardingWorkoutFreq, setShowMetabolismHelp, showMetabolismHelp, state }} />
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] max-w-[92vw] bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toast}</span>
+          <span className="min-w-0">{toast}</span>
+          {toastAction && (
+            <button
+              type="button"
+              onClick={() => {
+                const fn = toastAction.onClick;
+                setToast(null);
+                setToastAction(null);
+                if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+                try { fn(); } catch {}
+              }}
+              className="ml-1 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-[11px] font-bold text-emerald-200 shrink-0 transition"
+            >
+              {toastAction.label || 'Desfazer'}
+            </button>
+          )}
         </div>
       )}
 
