@@ -33,8 +33,8 @@ export default function AppLockScreen({ ctx }) {
               const ok = await requestDeviceAuth('Desbloquear Axion');
               if (ok) {
                 try {
-                  localStorage.removeItem('apexpulse_lock_pending');
-                  localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
+                  localStorage.removeItem('axion_lock_pending');
+                  localStorage.setItem('axion_last_bg_at', String(Date.now()));
                 } catch (e) { logSoft('lock-state', e); }
                 setAppLocked(false);
                 setUnlockErrorMsg('');

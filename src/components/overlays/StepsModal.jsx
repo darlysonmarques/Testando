@@ -370,7 +370,7 @@ export default function StepsModal({ ctx }) {
                                 setStepsPerKmAvgDraft(clean);
                                 const num = Number(clean);
                                 if (num >= 500 && num <= 3000) {
-                                  try { localStorage.setItem('apexpulse_steps_per_km_v1', String(num)); } catch {}
+                                  try { localStorage.setItem('axion_steps_per_km_v1', String(num)); } catch {}
                                 }
                               }}
                               className="w-16 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-center text-[11px] font-bold text-zinc-100 tabular-nums focus:outline-none focus:border-emerald-500/50"
