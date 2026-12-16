@@ -1,4 +1,4 @@
-import { clampCalorieGoal, normalizeProfileGender } from './dates.js';
+import { clampCalorieGoal, clampWaterGoal, normalizeProfileGender } from './dates.js';
 import { CARDIO_FREQUENCY_OPTIONS, COMMON_FOODS_100G, METABOLISM_RATE_OPTIONS, WORKOUT_FREQUENCY_OPTIONS } from '../data/constants.js';
 
 // Calcula TMB (Mifflin-St Jeor) + frequência de treino + cárdio + ritmo metabólico
@@ -201,4 +201,10 @@ export const getBmiCalorieGuidance = (bmiVal, currentGoal, phaseTargets) => {
     reason,
     currentGoalClassification
   };
+};
+
+// Meta de água (35 ml/kg): acompanha o peso só se ainda estiver no valor recomendado.
+export const waterGoalForWeight = (goal, prevWeight, nextWeight) => {
+  const recommended = (kg) => clampWaterGoal(Math.round((Number(kg) || 70) * 35));
+  return Number(goal) === recommended(prevWeight) ? recommended(nextWeight) : goal;
 };
