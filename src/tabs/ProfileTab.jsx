@@ -3,10 +3,11 @@ import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink,
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
-import { getBmiMacroTargets } from '../utils/nutrition.js';
+import { getBmiMacroTargets, waterGoalForWeight } from '../utils/nutrition.js';
 import BackupSection from '../BackupSection.jsx';
 import ProgressSection from '../components/ProgressSection.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
+import { getWeeklyReminderTimes } from '../utils/notificationHelpers.js';
 
 export default function ProfileTab({ ctx }) {
   const {
@@ -870,6 +871,7 @@ export default function ProfileTab({ ctx }) {
                             return {
                               ...prev,
                               profile: { ...prev.profile, weight: nextW },
+                              waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, nextW),
                               phaseCalorieTargets: nextTargets,
                               calorieGoal: nextTargets[activePhase],
                               weightReminder7d: {
@@ -896,6 +898,7 @@ export default function ProfileTab({ ctx }) {
                             return {
                               ...prev,
                               profile: { ...prev.profile, weight: nextW },
+                              waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, nextW),
                               phaseCalorieTargets: nextTargets,
                               calorieGoal: nextTargets[activePhase],
                               weightReminder7d: {
@@ -916,7 +919,7 @@ export default function ProfileTab({ ctx }) {
                     const wr = state.weightReminder7d || { enabled: false, nextReminderAt: null };
                     const wrEnabled = Boolean(wr.enabled);
                     const nextDaysLeft = wrEnabled && wr.nextReminderAt
-                      ? Math.max(0, Math.ceil((Number(wr.nextReminderAt) - Date.now()) / 86400000))
+                      ? Math.max(0, Math.ceil((getWeeklyReminderTimes(wr.nextReminderAt)[0] - Date.now()) / 86400000))
                       : null;
 
                     return (
