@@ -1185,7 +1185,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         });
         await LocalNotifications.createChannel({
           id: 'apexpulse_hydration',
-          name: 'Notificação Flutuante de Água',
+          name: 'Notificação flutuante de água',
           description: 'Notificação flutuante heads-up para beber água na tela inicial ou em outros apps',
           importance: 5,
           visibility: 1,

@@ -37,7 +37,7 @@ class AppErrorBoundary extends React.Component {
               }}
               className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-xs"
             >
-              {this.state.retries >= 1 ? 'Reiniciar o app' : 'Recarregar Interface'}
+              {this.state.retries >= 1 ? 'Reiniciar o app' : 'Recarregar interface'}
             </button>
           {this.state.retries >= 1 && (
             <button
