@@ -57,7 +57,7 @@ export default function TodayTab({ ctx }) {
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-extrabold text-zinc-100 truncate">
-                        Feliz Aniversário!
+                        Feliz aniversário!
                       </h3>
                       <p className="text-xs text-zinc-300 truncate">
                         {todayBday.turningAge !== null && todayBday.turningAge > 0
@@ -1486,7 +1486,7 @@ export default function TodayTab({ ctx }) {
                     <Volume2 className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-semibold text-sm text-zinc-100">Som Ambiente</h2>
+                    <h2 className="font-semibold text-sm text-zinc-100">Som ambiente</h2>
                     <p className="text-xs text-zinc-400 truncate">
                       {activeAmbientObj.name}
                     </p>

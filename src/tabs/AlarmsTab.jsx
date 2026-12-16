@@ -475,7 +475,7 @@ export default function AlarmsTab({ ctx }) {
                     : 'bg-zinc-900 border-zinc-800 text-emerald-400'
                 )}
               >
-                <span>Novo Alarme</span>
+                <span>Novo alarme</span>
               </button>
             </div>
 
@@ -559,7 +559,7 @@ export default function AlarmsTab({ ctx }) {
 
                     <div>
                       <span className="text-[11px] text-zinc-400 block mb-1.5">
-                        {newAlarmRotative ? 'Dias na Semana A:' : 'Dias da semana:'}
+                        {newAlarmRotative ? 'Dias da semana A:' : 'Dias da semana:'}
                       </span>
                       <div className="grid grid-cols-7 gap-1">
                         {DAYS_SHORT.map((d, idx) => {
@@ -591,7 +591,7 @@ export default function AlarmsTab({ ctx }) {
                     {newAlarmRotative && (
                       <div>
                         <span className="text-[11px] text-zinc-400 block mb-1.5">
-                          Dias na Semana B:
+                          Dias da semana B:
                         </span>
                         <div className="grid grid-cols-7 gap-1">
                           {DAYS_SHORT.map((d, idx) => {
@@ -627,7 +627,7 @@ export default function AlarmsTab({ ctx }) {
                   onClick={createNewAlarm}
                   className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
                 >
-                  Salvar Alarme
+                  Salvar alarme
                 </button>
               </div>
 </BottomSheet>
@@ -779,7 +779,7 @@ export default function AlarmsTab({ ctx }) {
                             </div>
 
                             <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block">
-                              {editAlarmRotative ? 'Dias na Semana A' : 'Dias da semana na edição'}
+                              {editAlarmRotative ? 'Dias da semana A' : 'Dias da semana na edição'}
                             </span>
                             <div className="grid grid-cols-7 gap-1">
                               {DAYS_SHORT.map((d, idx) => {
@@ -805,7 +805,7 @@ export default function AlarmsTab({ ctx }) {
                             {editAlarmRotative && (
                               <>
                                 <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block pt-1">
-                                  Dias na Semana B
+                                  Dias da semana B
                                 </span>
                                 <div className="grid grid-cols-7 gap-1">
                                   {DAYS_SHORT.map((d, idx) => {
@@ -875,7 +875,7 @@ export default function AlarmsTab({ ctx }) {
                       <div className="space-y-2">
                         <div>
                           <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold block mb-1">
-                            {al.rotative ? 'Semana A' : 'Dias Ativos'}
+                            {al.rotative ? 'Semana A' : 'Dias ativos'}
                           </span>
                           <div className="grid grid-cols-7 gap-1">
                             {DAYS_SHORT.map((d, idx) => {

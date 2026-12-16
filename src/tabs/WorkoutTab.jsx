@@ -1977,8 +1977,8 @@ export default function WorkoutTab({ ctx }) {
                   <Play className="w-4 h-4 fill-zinc-950" />
                   <span>
                     {activeSession && activeSession.routineId === activeRoutine.id
-                      ? 'Voltar ao Treino Ativo (' + formatDurationCompact(activeSession.elapsedSeconds) + ')'
-                      : 'Iniciar Treino (' + activeRoutine.name + ')'}
+                      ? 'Voltar ao treino ativo (' + formatDurationCompact(activeSession.elapsedSeconds) + ')'
+                      : 'Iniciar treino (' + activeRoutine.name + ')'}
                   </span>
                 </button>
 

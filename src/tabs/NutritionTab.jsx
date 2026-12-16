@@ -1272,7 +1272,7 @@ export default function NutritionTab({ ctx }) {
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <h3 className="text-sm font-bold text-zinc-100 truncate">
-                            Jejum Intermitente
+                            Jejum intermitente
                           </h3>
                           {(isEnabled || isFastingActive || completedDates.length > 0) && (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap shrink-0">

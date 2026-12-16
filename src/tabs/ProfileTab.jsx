@@ -87,8 +87,8 @@ export default function ProfileTab({ ctx }) {
               <button
                 type="button"
                 onClick={() => { setActiveGame(null); setGamesOpen(true); }}
-                title="Jogos Offline"
-                aria-label="Jogos Offline"
+                title="Jogos offline"
+                aria-label="Jogos offline"
                 className="absolute top-4 left-4 p-2.5 rounded-2xl border bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/40 transition"
               >
                 <GamepadIcon className="w-4 h-4" />
@@ -243,7 +243,7 @@ export default function ProfileTab({ ctx }) {
 
 
 
-            <BottomSheet open={Boolean(showAppSettingsPanel)} onClose={() => { setShowAppSettingsPanel(false); setShowScheduleEditor(false); setShowPermissionsDrawer(false); }} title="Configurações do App" subtitle="Preferências gerais e visualização">
+            <BottomSheet open={Boolean(showAppSettingsPanel)} onClose={() => { setShowAppSettingsPanel(false); setShowScheduleEditor(false); setShowPermissionsDrawer(false); }} title="Configurações do app" subtitle="Preferências gerais e visualização">
               <div className="space-y-4">
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -684,13 +684,13 @@ export default function ProfileTab({ ctx }) {
             <section className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-5 space-y-4">
               <CollapsibleHeader
                 icon={Activity}
-                title="Dados Biométricos"
+                title="Dados biométricos"
                 summary={`${state.profile.age} anos • ${state.profile.weight} kg • IMC ${bmi} • ${formatKcalLabel(calorieGoalSafe)}`}
                 open={showBiometricsSection}
                 onToggle={() => setShowBiometricsSection((prev) => !prev)}
               />
 
-              <BottomSheet open={showBiometricsSection} onClose={() => setShowBiometricsSection(false)} title="Dados Biométricos">
+              <BottomSheet open={showBiometricsSection} onClose={() => setShowBiometricsSection(false)} title="Dados biométricos">
 <>
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3.5 space-y-2">
                 <span className="text-[11px] text-zinc-400 block">Gênero</span>
@@ -829,7 +829,7 @@ export default function ProfileTab({ ctx }) {
                       className="text-[11px] text-zinc-400 flex items-center gap-1 mb-1"
                     >
                       <Scale className="w-3 h-3 text-emerald-400" />
-                      <span>Peso Corporal (kg)</span>
+                      <span>Peso corporal (kg)</span>
                     </label>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -964,7 +964,7 @@ export default function ProfileTab({ ctx }) {
                       className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
                     >
                       <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                      <span>Meta Diária de Água</span>
+                      <span>Meta diária de água</span>
                     </label>
                     <span className="text-[10px] text-zinc-500 block mt-0.5">
                       {formatVolumeLabel(state.waterGoal)} • Meta diária
@@ -1044,7 +1044,7 @@ export default function ProfileTab({ ctx }) {
                       className="text-xs font-bold text-zinc-100 flex items-center gap-1.5"
                     >
                       <Utensils className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                      <span>Meta Diária de Calorias</span>
+                      <span>Meta diária de calorias</span>
                     </label>
                   </div>
 
@@ -1079,30 +1079,7 @@ export default function ProfileTab({ ctx }) {
                     Salvar
                   </button>
                   <div className="ml-auto flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          calorieGoal: clampCalorieGoal(prev.calorieGoal - 100)
-                        }))
-                      }
-                      className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
-                    >
-                      -100
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          calorieGoal: clampCalorieGoal(prev.calorieGoal + 100)
-                        }))
-                      }
-                      className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold tabular-nums text-zinc-300"
-                    >
-                      +100
-                    </button>
+                    
                   </div>
                 </div>
               </div>
@@ -1124,7 +1101,7 @@ export default function ProfileTab({ ctx }) {
                       <div>
                         <span className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
                           <Utensils className="w-3.5 h-3.5 text-orange-400" />
-                          <span>Metas Diárias de Macros</span>
+                          <span>Metas diárias de macros</span>
                         </span>
                         <span className="text-[10px] text-zinc-500 block">
                           Média por peso ({state.profile.weight} kg) e IMC ({String(bmi).replace('.', ',')})
