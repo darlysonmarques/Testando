@@ -2268,7 +2268,7 @@ export default function NutritionTab({ ctx }) {
                   </div>
 
                   <div className="flex items-center gap-3.5">
-                    <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                    <div id="water-ring-card" className="scroll-mt-24 relative w-36 h-36 shrink-0 flex items-center justify-center">
                       <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
                         <circle
                           cx="104"

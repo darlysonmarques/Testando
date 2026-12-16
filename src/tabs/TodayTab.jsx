@@ -863,7 +863,7 @@ export default function TodayTab({ ctx }) {
                                 <select
                                   value={sleepQualityDraft}
                                   onChange={(e) => setSleepQualityDraft(e.target.value)}
-                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
+                                  className="apx-select w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
                                 >
                                   <option value="excelente" className="bg-zinc-900 text-zinc-100">Excelente</option>
                                   <option value="boa" className="bg-zinc-900 text-zinc-100">Boa</option>
@@ -2641,7 +2641,7 @@ export default function TodayTab({ ctx }) {
                                 <select
                                   value={diaryMoodDraft}
                                   onChange={(e) => setDiaryMoodDraft(e.target.value)}
-                                  className="w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
+                                  className="apx-select w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
                                 >
                                   {MOODS.map((m) => (
                                     <option key={m.id} value={m.id} className="bg-zinc-900 text-zinc-100">
@@ -3575,7 +3575,7 @@ export default function TodayTab({ ctx }) {
                                     <select
                                       value={editTodoArea}
                                       onChange={(e) => setEditTodoArea(e.target.value)}
-                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                      className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
                                     >
                                       {TODO_AREAS.map((a) => (
                                         <option key={a.id} value={a.id}>{a.label}</option>
@@ -3585,7 +3585,7 @@ export default function TodayTab({ ctx }) {
                                     <select
                                       value={editTodoPriority}
                                       onChange={(e) => setEditTodoPriority(e.target.value)}
-                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                      className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
                                     >
                                       {TODO_PRIORITIES.map((p) => (
                                         <option key={p.id} value={p.id}>{p.label}</option>
@@ -3595,7 +3595,7 @@ export default function TodayTab({ ctx }) {
                                     <select
                                       value={editTodoRepeat}
                                       onChange={(e) => setEditTodoRepeat(e.target.value)}
-                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                      className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
                                     >
                                       {TODO_REPEAT_OPTIONS.map((r) => (
                                         <option key={r.id} value={r.id}>{r.label}</option>
@@ -3607,7 +3607,7 @@ export default function TodayTab({ ctx }) {
                                     <select
                                       value={editTodoDueMode}
                                       onChange={(e) => setEditTodoDueMode(e.target.value)}
-                                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
+                                      className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
                                     >
                                       <option value="today">Hoje</option>
                                       <option value="tomorrow">Amanhã</option>
@@ -5384,7 +5384,7 @@ export default function TodayTab({ ctx }) {
                                             <select
                                               value={editFinanceAlarmAdvance}
                                               onChange={(e) => setEditFinanceAlarmAdvance(e.target.value)}
-                                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100"
+                                              className="apx-select w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100"
                                             >
                                               <option value="same_day">No dia</option>
                                               <option value="1_day_before">1 dia antes</option>
