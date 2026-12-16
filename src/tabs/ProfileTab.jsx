@@ -3,8 +3,10 @@ import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, ExternalLink,
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
-import { getBmiMacroTargets, waterGoalForWeight } from '../utils/nutrition.js';
+import { resolveMacroTargets } from '../utils/nutrition.js';
+import { applyWeightChange } from '../utils/nutritionCalc.js';
 import BackupSection from '../BackupSection.jsx';
+import MacroTargetsEditor from '../components/MacroTargetsEditor.jsx';
 import ProgressSection from '../components/ProgressSection.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { getWeeklyReminderTimes } from '../utils/notificationHelpers.js';
@@ -862,25 +864,7 @@ export default function ProfileTab({ ctx }) {
                     <button
                       type="button"
                         onClick={() =>
-                          setState((prev) => {
-                            const nextW = clampWeightKg(prev.profile.weight - 0.1);
-                            const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
-                            const activePhase = prev.caloriePhase || 'maintenance';
-                            const nowMs = Date.now();
-                            const wrCur = prev.weightReminder7d || { enabled: false };
-                            return {
-                              ...prev,
-                              profile: { ...prev.profile, weight: nextW },
-                              waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, nextW),
-                              phaseCalorieTargets: nextTargets,
-                              calorieGoal: nextTargets[activePhase],
-                              weightReminder7d: {
-                                ...wrCur,
-                                lastUpdatedAt: nowMs,
-                                nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
-                              }
-                            };
-                          })
+                          setState((prev) => applyWeightChange(prev, clampWeightKg(prev.profile.weight - 0.1)))
                         }
                       className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
                     >
@@ -889,25 +873,7 @@ export default function ProfileTab({ ctx }) {
                     <button
                       type="button"
                         onClick={() =>
-                          setState((prev) => {
-                            const nextW = clampWeightKg(prev.profile.weight + 0.1);
-                            const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextW });
-                            const activePhase = prev.caloriePhase || 'maintenance';
-                            const nowMs = Date.now();
-                            const wrCur = prev.weightReminder7d || { enabled: false };
-                            return {
-                              ...prev,
-                              profile: { ...prev.profile, weight: nextW },
-                              waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, nextW),
-                              phaseCalorieTargets: nextTargets,
-                              calorieGoal: nextTargets[activePhase],
-                              weightReminder7d: {
-                                ...wrCur,
-                                lastUpdatedAt: nowMs,
-                                nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
-                              }
-                            };
-                          })
+                          setState((prev) => applyWeightChange(prev, clampWeightKg(prev.profile.weight + 0.1)))
                         }
                       className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200 active:scale-95"
                     >
@@ -1088,7 +1054,7 @@ export default function ProfileTab({ ctx }) {
               </div>
 
               {(() => {
-                const profMacros = getBmiMacroTargets(state.profile.weight, bmi, baseCalorieGoalSafe);
+                const profMacros = resolveMacroTargets(state, bmi, baseCalorieGoalSafe);
                 const protKcal = profMacros.proteinG * 4;
                 const carbKcal = profMacros.carbsG * 4;
                 const fatKcal = profMacros.fatG * 9;
@@ -1107,7 +1073,7 @@ export default function ProfileTab({ ctx }) {
                           <span>Metas diárias de macronutrientes</span>
                         </span>
                         <span className="text-[10px] text-zinc-500 block">
-                          Média por peso ({state.profile.weight} kg) e IMC ({String(bmi).replace('.', ',')})
+                          Média por peso ({state.profile.weight} kg), IMC ({String(bmi).replace('.', ',')}) e fase
                         </span>
                       </div>
                       <button
@@ -1124,7 +1090,7 @@ export default function ProfileTab({ ctx }) {
                     {showMacrosHelp && (
                       <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-[10px] text-zinc-300 space-y-1.5 leading-snug">
                         <p>
-                          <strong className="text-sky-300">Proteínas ({protPerKg} g/kg):</strong> Calculadas pelo peso corporal ajustado à faixa de IMC (1,9 g/kg na faixa normal; 1,85 g/kg abaixo de 18,5; 1,65 g/kg a partir de 25,0 para não inflar com excesso de peso), limitadas a até 28% das calorias totais.
+                          <strong className="text-sky-300">Proteínas ({protPerKg} g/kg):</strong> Calculadas pelo peso corporal ajustado à faixa de IMC (1,9 g/kg na faixa normal; 1,85 g/kg abaixo de 18,5; 1,65 g/kg a partir de 25,0 para não inflar com excesso de peso), com +0,3 g/kg no cutting para preservar massa magra. Limite de 28% das calorias totais (35% no cutting).
                         </p>
                         <p>
                           <strong className="text-purple-300">Gorduras ({fatPct}%):</strong> Definidas entre 22% e 25% da meta diária de calorias (9 kcal/g) para suporte hormonal e absorção de nutrientes.
@@ -1166,6 +1132,7 @@ export default function ProfileTab({ ctx }) {
                         </span>
                       </div>
                     </div>
+                    <MacroTargetsEditor state={state} setState={setState} targets={profMacros} triggerToast={triggerToast} />
                   </div>
                 );
               })()}

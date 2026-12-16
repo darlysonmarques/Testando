@@ -4,7 +4,7 @@ import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie
 import QuickMealsSection from '../components/QuickMealsSection.jsx';
 import QuickDrinksSection, { QuickWaterLog } from '../components/QuickDrinksSection.jsx';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
-import { estimateDrinkMetrics, estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
+import { estimateDrinkMetrics, estimateMacrosForEntry, recommendedWaterForWeight, resolveMacroTargets } from '../utils/nutrition.js';
 import { MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_MEAL_KCAL, REMINDER_FIXED_INTERVALS, SUPPLEMENT_CATEGORIES, SUPPLEMENT_CUSTOM_COLORS, SUPPLEMENT_PRESETS } from '../data/constants.js';
 import { DrinkIcon, MealIcon, SupplementBrandBadge } from '../components/icons.jsx';
 import { DEFAULT_STATE } from '../data/defaultState.js';
@@ -354,7 +354,7 @@ export default function NutritionTab({ ctx }) {
               <div className="space-y-5">
 
             {(() => {
-              const macroTargets = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
+              const macroTargets = resolveMacroTargets(state, bmi, calorieGoalSafe);
               const macroTotals = todayCalorieLogs.reduce(
                 (acc, item) => {
                   const est =
@@ -2450,7 +2450,7 @@ export default function NutritionTab({ ctx }) {
 // Açúcar e cafeína ficam em automático (calculados por calorias/peso) até o usuário definir um valor.
 function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
   const weight = parseFloat(state.profile?.weight) || 70;
-  const recommendedWater = clampWaterGoal(Math.round(weight * 35));
+  const recommendedWater = recommendedWaterForWeight(weight);
   const autoSugar = Math.max(25, Math.round(((Number(calorieGoalSafe) || 2000) * 0.05) / 4));
   const autoCaffeine = Math.min(400, Math.max(200, Math.round((parseFloat(state.profile?.weight) || 69) * 5.5)));
   const curSugar = Number(state.drinkTargets?.sugarG) > 0 ? Number(state.drinkTargets.sugarG) : null;
