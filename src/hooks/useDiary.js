@@ -4,13 +4,14 @@ import { Capacitor } from '@capacitor/core';
 import { getEntryAudioList, isNativeAndroid } from '../utils/device.js';
 import { NativeAlarm } from '../native.js';
 import { randSuffix } from '../ids.js';
+import { flashAndScroll } from '../utils/flash.js';
 import { formatDurationSummary } from '../utils/formatters.js';
 import { DIARY_TEXT_MAX, DIARY_TITLE_MAX } from '../utils/diaryLimits.js';
 
 /**
  * Diário: entradas, humor, fotos, áudios, gravação de voz do diário e envio de treino ao diário.
  */
-export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBound, isRecordingVoice, playingRecId, setActiveAudioRecId, setActiveTab, setAudioCurrentSec, setAudioDurationSec, setPendingScrollTarget, setPlayingRecId, setState, setTasksSectionMode, setTodaySubTab, setWorkoutCelebration, triggerToast }) {
+export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBound, isRecordingVoice, playingRecId, setActiveAudioRecId, setActiveTab, setAudioCurrentSec, setAudioDurationSec, setPendingScrollTarget, setPlayingRecId, setState, setTasksSectionMode, setTodaySubTab, setWorkoutCelebration, state, triggerToast }) {
   const [showDiaryPanel, setShowDiaryPanel] = useState(false);
   const [diarySubTab, setDiarySubTab] = useState('today'); // 'today' | 'milestones' | 'timeline' | 'retrospective'
   const [diaryRetroPeriod, setDiaryRetroPeriod] = useState('7d'); // '7d' | '30d' | 'month'
@@ -294,6 +295,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     }
     const targetDate = diaryDateDraft || getTodayKey();
     const nowTs = Date.now();
+    const newEntryId = 'diary_' + nowTs + '_' + randSuffix(6);
     setState((prev) => {
       const list = Array.isArray(prev.diaryEntries) ? prev.diaryEntries : [];
       if (editingDiaryId) {
@@ -318,7 +320,7 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
         };
       }
       const created = {
-        id: 'diary_' + nowTs + '_' + randSuffix(6),
+        id: newEntryId,
         dateKey: targetDate,
         title: cleanTitle || (attachedAudios[0] ? String(attachedAudios[0].title || 'Registro em áudio').slice(0, 60) : ''),
         text: cleanText,
@@ -343,6 +345,8 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
     setDiaryAudioDrafts([]);
     setDiaryAudioPickerOpen(false);
     setDiaryDateDraft(getTodayKey());
+    // Feedback: o registro fica logo abaixo do formulário; rola até ele e destaca.
+    flashAndScroll('item-diary-' + (editingDiaryId || newEntryId), { delayMs: 260 });
     triggerToast(diaryMilestoneDraft ? 'Marco importante salvo no diário!' : 'Registro salvo no diário');
   };
 
@@ -411,6 +415,9 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
   };
 
   const handleDeleteDiaryEntry = (id) => {
+    const diaryList = Array.isArray(state.diaryEntries) ? state.diaryEntries : [];
+    const removedIdx = diaryList.findIndex((it) => it.id === id);
+    const removedEntry = removedIdx >= 0 ? diaryList[removedIdx] : null;
     setState((prev) => ({
       ...prev,
       diaryEntries: (Array.isArray(prev.diaryEntries) ? prev.diaryEntries : []).filter((it) => it.id !== id)
@@ -424,7 +431,24 @@ export function useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBo
       setDiaryAudioDrafts([]);
       setDiaryAudioPickerOpen(false);
     }
-    triggerToast('Registro removido do diário');
+    if (!removedEntry) {
+      triggerToast('Registro removido do diário');
+      return;
+    }
+    triggerToast('Registro removido do diário', {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            const cur = Array.isArray(prev.diaryEntries) ? prev.diaryEntries : [];
+            if (cur.some((it) => it.id === removedEntry.id)) return prev;
+            const next = [...cur];
+            next.splice(Math.min(removedIdx, next.length), 0, removedEntry);
+            return { ...prev, diaryEntries: next.slice(0, 300) };
+          });
+        }
+      }
+    });
   };
 
   const handleSendWorkoutToDiary = (celebration) => {

@@ -3,11 +3,12 @@ import { getTodayKey } from '../utils/dates.js';
 import { randSuffix, uniqueNotiId } from '../ids.js';
 import { getNowTimeHHMM, getTomorrowKey } from '../utils/timeMath.js';
 import { buildLinkedAlarmForTodo, getNextRecurringDateKey } from '../utils/todoHelpers.js';
+import { flashAndScroll } from '../utils/flash.js';
 
 /**
  * Tarefas (to-do): criação, conclusão, edição, subtarefas, "Meu Dia" e alarmes vinculados.
  */
-export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDismissedAlarmKey, setState, state, triggerToast }) {
+export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDismissedAlarmKey, setShowNewTaskCard, setState, state, triggerToast }) {
   const [todoTitle, setTodoTitle] = useState('');
   const [todoCategory, setTodoCategory] = useState('estudos'); // 'estudos' | 'treino' | 'pessoal' | 'projetos'
   const [todoPriority, setTodoPriority] = useState('high'); // 'high' | 'medium' | 'low'
@@ -126,6 +127,17 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setTodoDraftSubtasks([]);
     setTodoSubtaskDraft('');
     setTodoRepeat('none');
+    // Feedback de salvamento: fecha o Sheet, garante que a tarefa apareça na lista
+    // (ajustando filtros que a esconderiam), rola até ela e a destaca.
+    if (typeof setShowNewTaskCard === 'function') setShowNewTaskCard(false);
+    setTodoSearchQuery('');
+    setTodoAreaFilter('all');
+    setTodoPriorityFilter('all');
+    const isForToday = Boolean(newTodo.myDay) || newTodo.dueDate === todayKey;
+    if (todoViewFilter === 'done' || todoViewFilter === 'overdue' || (todoViewFilter === 'today' && !isForToday)) {
+      setTodoViewFilter('all');
+    }
+    flashAndScroll('item-todo-' + newTodo.id, { delayMs: 260 });
     triggerToast(wantsAlarm ? `Tarefa e alarme (${cleanTime}) salvos` : 'Tarefa adicionada');
   };
 
@@ -343,12 +355,36 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
   };
 
   const handleDeleteTodo = (todoId) => {
+    const allTodos = Array.isArray(state.todos) ? state.todos : [];
+    const removedIdx = allTodos.findIndex((t) => t.id === todoId);
+    const removedTodo = removedIdx >= 0 ? allTodos[removedIdx] : null;
+    const removedAlarms = (Array.isArray(state.alarms) ? state.alarms : []).filter((a) => a.linkedTodoId === todoId);
     setState((prev) => ({
       ...prev,
       alarms: (Array.isArray(prev.alarms) ? prev.alarms : []).filter((a) => a.linkedTodoId !== todoId),
       todos: (Array.isArray(prev.todos) ? prev.todos : []).filter((t) => t.id !== todoId)
     }));
-    triggerToast('Tarefa removida');
+    if (!removedTodo) {
+      triggerToast('Tarefa removida');
+      return;
+    }
+    triggerToast('Tarefa removida', {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            const curTodos = Array.isArray(prev.todos) ? prev.todos : [];
+            if (curTodos.some((t) => t.id === removedTodo.id)) return prev;
+            const nextTodos = [...curTodos];
+            nextTodos.splice(Math.min(removedIdx, nextTodos.length), 0, removedTodo);
+            const curAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
+            const missing = removedAlarms.filter((a) => !curAlarms.some((x) => x.id === a.id));
+            return { ...prev, todos: nextTodos, alarms: [...curAlarms, ...missing] };
+          });
+          triggerToast('Tarefa restaurada');
+        }
+      }
+    });
   };
 
   const handleClearCompletedTodos = () => {
@@ -504,7 +540,9 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
       };
     });
 
+    const editedId = editingTodoId;
     setEditingTodoId(null);
+    if (editedId) flashAndScroll('item-todo-' + editedId, { delayMs: 260 });
     triggerToast(wantsAlarm ? `Tarefa e alarme (${cleanTime}) reagendados` : 'Tarefa atualizada');
   };
 

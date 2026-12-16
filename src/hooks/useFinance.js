@@ -2,13 +2,14 @@ import { useRef, useState } from 'react';
 import { getTodayKey } from '../utils/dates.js';
 import { MAX_FINANCE_BALANCE, MAX_FINANCE_ENTRY_AMOUNT, MAX_SUBSCRIPTION_AMOUNT } from '../utils/sanitizers.js';
 import { randSuffix } from '../ids.js';
+import { flashAndScroll } from '../utils/flash.js';
 import { buildOccurrenceId, findMatchingFinanceEntry } from '../utils/subscriptions.js';
 import { CUSTOM_CATEGORY_PALETTE, getFinanceAlarmTriggerDateKey, getFinanceCategoriesList } from '../utils/financeHelpers.js';
 
 /**
  * Finanças e assinaturas: filtros, formulários, lançamentos, categorias e pagamentos.
  */
-export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast }) {
+export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setShowNewEntryCard, setState, state, triggerToast }) {
   // 'overview' | 'tasks' | 'finance' | 'studies'
   const [financePrivacy, setFinancePrivacy] = useState(false);
 
@@ -502,6 +503,12 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
     if (targetMonth && targetMonth !== financeMonthFilter) {
       setFinanceMonthFilter(targetMonth);
     }
+    // Feedback: fecha o Sheet, limpa filtros que esconderiam o lançamento e o destaca na lista.
+    if (typeof setShowNewEntryCard === 'function') setShowNewEntryCard(false);
+    setFinanceTypeFilter('all');
+    setFinanceStatusFilter('all');
+    setFinancePriorityFilter('all');
+    flashAndScroll('item-fin-' + newEntry.id, { delayMs: 300 });
     setFinanceAmount('');
     setFinanceTitle('');
     setFinanceRecurring(false);
@@ -541,6 +548,9 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
   };
 
   const handleDeleteFinanceEntry = (entryId) => {
+    const entryList = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
+    const removedIdx = entryList.findIndex((item) => item.id === entryId);
+    const removedEntry = removedIdx >= 0 ? entryList[removedIdx] : null;
     setState((prev) => {
       const currentFin = prev.finances || { totalBalance: 0, entries: [] };
       const list = Array.isArray(currentFin.entries) ? currentFin.entries : [];
@@ -560,7 +570,30 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
         }
       };
     });
-    triggerToast('Movimentação removida');
+    if (!removedEntry) {
+      triggerToast('Movimentação removida');
+      return;
+    }
+    triggerToast('Movimentação removida', {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            const curFin = prev.finances || { totalBalance: 0, entries: [] };
+            const curList = Array.isArray(curFin.entries) ? curFin.entries : [];
+            if (curList.some((item) => item.id === removedEntry.id)) return prev;
+            const amt = Number(removedEntry.amount) || 0;
+            const base = Number(curFin.totalBalance) || 0;
+            const nextTotal = removedEntry.kind === 'income'
+              ? Number((base + amt).toFixed(2))
+              : Number((base - amt).toFixed(2));
+            const nextList = [...curList];
+            nextList.splice(Math.min(removedIdx, nextList.length), 0, removedEntry);
+            return { ...prev, finances: { ...curFin, totalBalance: nextTotal, entries: nextList } };
+          });
+        }
+      }
+    });
   };
 
   const startEditingFinanceEntry = (item) => {

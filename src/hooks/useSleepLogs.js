@@ -2,6 +2,7 @@ import { DEFAULT_STATE } from '../data/defaultState.js';
 import { computeSleepMinutes, subtractMinutesHHMM } from '../utils/timeMath.js';
 import { formatSleepMinutes } from '../utils/formatters.js';
 import { getTodayKey } from '../utils/dates.js';
+import { flashAndScroll } from '../utils/flash.js';
 
 /**
  * Registros de sono: sincronizar com alarmes, abrir no calendário, editar, salvar e excluir.
@@ -192,10 +193,18 @@ export function useSleepLogs(ctx) {
     if (dm) {
       setSleepCalendarMonth({ year: Number(dm[1]), month: Number(dm[2]) - 1 });
     }
+    // Feedback: leva ao Histórico no dia salvo e destaca o card do dia.
+    setSleepSubTab('history');
+    flashAndScroll('sleep-selected-day', { delayMs: 260 });
     triggerToast(`Sono registrado (${formatSleepMinutes(durMin)})`);
   };
 
   const handleDeleteSleepLog = (id) => {
+    const sleepLogsNow = Array.isArray((state.sleepTracker || DEFAULT_STATE.sleepTracker).logs)
+      ? (state.sleepTracker || DEFAULT_STATE.sleepTracker).logs
+      : [];
+    const removedIdx = sleepLogsNow.findIndex((l) => l.id === id);
+    const removedLog = removedIdx >= 0 ? sleepLogsNow[removedIdx] : null;
     setState((prev) => {
       const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
       return {
@@ -206,7 +215,26 @@ export function useSleepLogs(ctx) {
         }
       };
     });
-    triggerToast('Registro de sono removido');
+    if (!removedLog) {
+      triggerToast('Registro de sono removido');
+      return;
+    }
+    triggerToast('Registro de sono removido', {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            const curSleep = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
+            const cur = Array.isArray(curSleep.logs) ? curSleep.logs : [];
+            // não restaura se já existe outro registro no mesmo dia
+            if (cur.some((l) => l.id === removedLog.id || l.dateKey === removedLog.dateKey)) return prev;
+            const next = [...cur];
+            next.splice(Math.min(removedIdx, next.length), 0, removedLog);
+            return { ...prev, sleepTracker: { ...curSleep, logs: next } };
+          });
+        }
+      }
+    });
   };
 
 

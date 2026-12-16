@@ -6,6 +6,7 @@ import { randSuffix } from '../ids.js';
 import { MEAL_ICONS, MAX_MEAL_KCAL, MIN_MEAL_KCAL, COMMON_FOODS_100G, DRINK_ICONS, MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
 import { calcKcalFromGrams, getFastingMealContext } from '../utils/nutritionCalc.js';
 import { findFoodByName, foodToMealItem, sumMealItems } from '../utils/mealItems.js';
+import { flashAndScroll } from '../utils/flash.js';
 
 const MAX_MEAL_USAGE = 30;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -251,13 +252,35 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
           : [newEntry, ...prevLogs]
       };
     });
+    // Feedback no próprio lugar (sem rolar a tela: a água costuma ser registrada várias vezes seguidas).
+    flashAndScroll('item-water-' + newEntry.id, { scroll: false, delayMs: 60 });
   };
 
   const removeWaterLog = (logId) => {
+    const list = Array.isArray(state.waterLogs) ? state.waterLogs : [];
+    const idx = list.findIndex((item) => item.id === logId);
+    const removed = idx >= 0 ? list[idx] : null;
+    const removedDate = state.waterDate;
     setState((prev) => ({
       ...prev,
       waterLogs: prev.waterLogs.filter((item) => item.id !== logId)
     }));
+    if (!removed) return;
+    triggerToast(`${Number(removed.amountMl) || 0} ml removidos`, {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            if (prev.waterDate !== removedDate) return prev;
+            const cur = Array.isArray(prev.waterLogs) ? prev.waterLogs : [];
+            if (cur.some((l) => l.id === removed.id)) return prev;
+            const next = [...cur];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return { ...prev, waterLogs: next };
+          });
+        }
+      }
+    });
   };
 
   const createCustomDrinkPreset = (rawMl = customDrinkMlDraft) => {
@@ -443,6 +466,7 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       };
     });
 
+    flashAndScroll('item-meal-' + newEntry.id, { delayMs: 200 });
     if (fastingCtx.status === 'fasting') {
       const elH = Math.floor(fastingCtx.elapsedMs / 3600000);
       const elM = Math.floor((fastingCtx.elapsedMs % 3600000) / 60000);
@@ -508,6 +532,7 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       const merged = [...added, ...prevLogs].sort((a, b) => (Number(b.loggedAt) || 0) - (Number(a.loggedAt) || 0));
       return { ...prev, ...stash, calorieDate: todayKey, calorieLogs: merged };
     });
+    flashAndScroll('section-meals-today', { block: 'start', delayMs: 200 });
     triggerToast(`${logs.length} ${logs.length === 1 ? 'refeição repetida' : 'refeições repetidas'}`);
   };
 
@@ -659,10 +684,30 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
   };
 
   const removeCalorieLog = (logId) => {
+    const list = Array.isArray(state.calorieLogs) ? state.calorieLogs : [];
+    const idx = list.findIndex((item) => item.id === logId);
+    const removed = idx >= 0 ? list[idx] : null;
+    const removedDate = state.calorieDate;
     setState((prev) => ({
       ...prev,
       calorieLogs: prev.calorieLogs.filter((item) => item.id !== logId)
     }));
+    if (!removed) return;
+    triggerToast(`${removed.name || 'Refeição'} removida`, {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            if (prev.calorieDate !== removedDate) return prev;
+            const cur = Array.isArray(prev.calorieLogs) ? prev.calorieLogs : [];
+            if (cur.some((l) => l.id === removed.id)) return prev;
+            const next = [...cur];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return { ...prev, calorieLogs: next };
+          });
+        }
+      }
+    });
   };
 
   const createCustomMealPreset = (rawKcal = customMealKcalDraft) => {

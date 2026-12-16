@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { randSuffix } from '../ids.js';
+import { flashAndScroll } from '../utils/flash.js';
 import { getTodayKey } from '../utils/dates.js';
 import { TODO_AREAS } from '../utils/todoHelpers.js';
 import { isNativeAndroid } from '../utils/device.js';
@@ -69,6 +70,11 @@ export function useNotes({ setState, state, triggerToast }) {
     }));
     setNoteTitle('');
     setNoteContent('');
+    // Feedback: fecha o Sheet, garante que a nota apareça (limpa busca/filtro) e a destaca na lista.
+    setShowNewNoteCard(false);
+    setNoteSearchQuery('');
+    setNoteAreaFilter('all');
+    flashAndScroll('item-note-' + newNote.id, { delayMs: 260 });
     triggerToast('Nota criada');
   };
 
@@ -125,13 +131,33 @@ export function useNotes({ setState, state, triggerToast }) {
   };
 
   const handleDeleteNote = (noteId) => {
+    const noteList = Array.isArray(state.notes) ? state.notes : [];
+    const removedIdx = noteList.findIndex((n) => n.id === noteId);
+    const removedNote = removedIdx >= 0 ? noteList[removedIdx] : null;
     setState((prev) => ({
       ...prev,
       notes: (Array.isArray(prev.notes) ? prev.notes : []).filter((n) => n.id !== noteId)
     }));
     if (activeNoteId === noteId) setActiveNoteId(null);
     if (editingNoteId === noteId) setEditingNoteId(null);
-    triggerToast('Nota excluída');
+    if (!removedNote) {
+      triggerToast('Nota excluída');
+      return;
+    }
+    triggerToast('Nota excluída', {
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          setState((prev) => {
+            const cur = Array.isArray(prev.notes) ? prev.notes : [];
+            if (cur.some((n) => n.id === removedNote.id)) return prev;
+            const next = [...cur];
+            next.splice(Math.min(removedIdx, next.length), 0, removedNote);
+            return { ...prev, notes: next };
+          });
+        }
+      }
+    });
   };
 
   const handleConvertNoteToTodo = (noteItem) => {
