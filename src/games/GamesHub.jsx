@@ -55,8 +55,8 @@ const CHK_SELECT_STYLE = {
 };
 
 const CHK_VARIANT_INFO = {
-  brazilian: { size: 8, label: 'Brasileiras', title: 'Damas Brasileiras', board: '8×8', pieces: 12 },
-  international: { size: 10, label: 'Internacionais', title: 'Damas Internacionais', board: '10×10', pieces: 20 }
+  brazilian: { size: 8, label: 'Brasileiras', title: 'Damas brasileiras', board: '8×8', pieces: 12 },
+  international: { size: 10, label: 'Internacionais', title: 'Damas internacionais', board: '10×10', pieces: 20 }
 };
 
 const tttDiffLabel = (difficulty) => {
@@ -1049,10 +1049,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     if (aiThinking) return 'IA pensando...';
     if (chainState) return 'Continue a captura múltipla';
     if (mustCapture) {
-      return turn === 1 ? 'Sua vez • Captura obrigatória' : 'Vez do Jogador 2 • Captura obrigatória';
+      return turn === 1 ? 'Sua vez • Captura obrigatória' : 'Vez do jogador 2 • Captura obrigatória';
     }
     if (mode === 'ai') return turn === 1 ? 'Sua vez (Verde)' : 'Vez da IA (Âmbar)';
-    return turn === 1 ? 'Vez do Jogador 1 (Verde)' : 'Vez do Jogador 2 (Âmbar)';
+    return turn === 1 ? 'Vez do jogador 1 (Verde)' : 'Vez do jogador 2 (Âmbar)';
   })();
 
   const renderPieceDisc = (owner, king, extraClass = '') => (
@@ -1132,7 +1132,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 <GamepadIcon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos Offline</h3>
+                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos offline</h3>
                 <p className="text-[10px] text-zinc-400 truncate">
                   Escolha um jogo para jogar sem internet
                 </p>
@@ -1216,7 +1216,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
-                      Jogo da Velha
+                      Jogo da velha
                     </h4>
                     <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
                       I.A ou 2 jogadores
@@ -1259,7 +1259,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       }
       if (tttAiThinking) return 'IA pensando...';
       if (tttMode === 'ai') return tttTurn === 'X' ? 'Sua vez (X)' : 'Vez da IA (O)';
-      return tttTurn === 'X' ? 'Vez do Jogador 1 (X)' : 'Vez do Jogador 2 (O)';
+      return tttTurn === 'X' ? 'Vez do jogador 1 (X)' : 'Vez do jogador 2 (O)';
     })();
 
     const tttHistoryCount = gameMatchHistory.filter((m) => m.game === 'tictactoe').length;
@@ -1292,7 +1292,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               </button>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
-                  {tttSubTab === 'history' ? 'Histórico • Jogo da Velha' : 'Jogo da Velha'}
+                  {tttSubTab === 'history' ? 'Histórico • Jogo da velha' : 'Jogo da velha'}
                 </h3>
                 <p className="text-[10px] text-zinc-400 truncate">
                   {tttSubTab === 'history'
@@ -1438,7 +1438,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         <button
                           type="button"
                           onClick={() => setConfirmClearTttHist(true)}
-                          title="Limpar histórico do Jogo da Velha"
+                          title="Limpar histórico do Jogo da velha"
                           className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
