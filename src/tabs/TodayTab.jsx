@@ -569,7 +569,7 @@ export default function TodayTab({ ctx }) {
                     </button>
                   </div>
 
-                  <BottomSheet open={showSleepPanel} onClose={() => setShowSleepPanel(false)} title="Sono">
+                  <BottomSheet open={showSleepPanel} onClose={() => { setShowSleepPanel(false); setRedConflictCard(null); }} title="Sono">
 <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800">
                         {[
@@ -1398,10 +1398,11 @@ export default function TodayTab({ ctx }) {
                               className="w-full py-2.5 px-3 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-xs font-extrabold text-violet-200 flex items-center justify-center gap-1.5 transition"
                             >
                               <AlarmClock className="w-3.5 h-3.5" />
-                              <span>Sincronizar com Alarmes</span>
+                              <span>Criar alarmes</span>
                             </button>
+                            {redConflictCard && redConflictCard.fromSleep && renderRedConflictCard(redConflictCard, () => setRedConflictCard(null))}
                             <p className="text-[10px] text-zinc-500 text-center">
-                              Cria/atualiza o alarme de acordar ({targetWakeTime}) e o aviso {warnMins} min antes de dormir ({subtractMinutesHHMM(targetBedtime, warnMins)}).
+                              Cria os alarmes de aviso para ir dormir ({subtractMinutesHHMM(targetBedtime, warnMins)}) e o de acordar ({targetWakeTime}).
                             </p>
                           </div>
                         </div>
@@ -1692,7 +1693,6 @@ export default function TodayTab({ ctx }) {
               const filteredTodos = allTodos
                 .filter((t) => {
                   if (todoViewFilter === 'today' && !isTaskForToday(t)) return false;
-                  if (todoViewFilter === 'pending' && t.completed) return false;
                   if (todoViewFilter === 'overdue' && !isTodoOverdue(t)) return false;
                   if (todoViewFilter === 'done' && !t.completed) return false;
                   if (todoAreaFilter !== 'all' && t.area !== todoAreaFilter) return false;
@@ -3362,7 +3362,7 @@ export default function TodayTab({ ctx }) {
                     <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 text-[11px] font-bold">
                       {[
                         { id: 'today', label: 'Hoje' },
-                        { id: 'pending', label: 'Pendentes' },
+                        { id: 'all', label: 'Todas' },
                         { id: 'overdue', label: 'Atrasadas' },
                         { id: 'done', label: 'Feitas' }
                       ].map((v) => (
@@ -3396,31 +3396,37 @@ export default function TodayTab({ ctx }) {
                       </div>
 
                       <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <div className="relative">
+                        <div className="min-w-0">
+                          <span className="block px-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Área</span>
+                          <div className="relative">
                           <select
                             value={todoAreaFilter}
                             onChange={(e) => setTodoAreaFilter(e.target.value)}
                             className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                           >
-                            <option value="all">Área: Todas</option>
+                            <option value="all">Todas</option>
                             {TODO_AREAS.map((a) => (
                               <option key={a.id} value={a.id}>{a.label}</option>
                             ))}
                           </select>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                          </div>
                         </div>
-                        <div className="relative">
+                        <div className="min-w-0">
+                          <span className="block px-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Prioridade</span>
+                          <div className="relative">
                           <select
                             value={todoPriorityFilter}
                             onChange={(e) => setTodoPriorityFilter(e.target.value)}
                             className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                           >
-                            <option value="all">Prioridade: Todas</option>
+                            <option value="all">Todas</option>
                             <option value="high">Alta</option>
                             <option value="medium">Média</option>
                             <option value="low">Baixa</option>
                           </select>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                          </div>
                         </div>
                       </div>
                     </div>

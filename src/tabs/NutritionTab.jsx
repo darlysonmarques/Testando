@@ -1227,6 +1227,15 @@ export default function NutritionTab({ ctx }) {
                 return clampRange(Math.round(diff / 60), 1, 23, fastHours);
               };
 
+              // Mantém o "Finalizar às" do agendamento automático acompanhando as horas de jejum.
+              const syncAuto = (patch, hrs) => {
+                if (jf.autoEnabled) {
+                  patch.autoEndTime = computeEndFromStart(autoStartVal, hrs);
+                  patch.autoLastEndKey = '';
+                }
+                return patch;
+              };
+
               const WEEK_ROW = [
                 { d: 1, label: 'Seg' },
                 { d: 2, label: 'Ter' },
@@ -1318,6 +1327,7 @@ export default function NutritionTab({ ctx }) {
                             type="button"
                             onClick={() => {
                               const patch = { protocol: '16:8' };
+                              syncAuto(patch, 16);
                               if (isFastingActive && jf.startedAt) {
                                 patch.targetEndAt = Number(jf.startedAt) + 16 * 3600000;
                               }
@@ -1344,6 +1354,7 @@ export default function NutritionTab({ ctx }) {
                               );
                               setFastingCustomHoursDraft(String(hVal));
                               const patch = { protocol: 'custom', customFastHours: hVal };
+                              syncAuto(patch, hVal);
                               if (isFastingActive && jf.startedAt) {
                                 patch.targetEndAt = Number(jf.startedAt) + hVal * 3600000;
                               }
@@ -1377,6 +1388,7 @@ export default function NutritionTab({ ctx }) {
                                   const nextH = clampRange(fastHours - 1, 1, 23, 16);
                                   setFastingCustomHoursDraft(String(nextH));
                                   const patch = { customFastHours: nextH };
+                                  syncAuto(patch, nextH);
                                   if (isFastingActive && jf.startedAt) {
                                     patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
                                   }
@@ -1397,6 +1409,7 @@ export default function NutritionTab({ ctx }) {
                                   if (!digits) return;
                                   const nextH = clampRange(Number(digits), 1, 23, 16);
                                   const patch = { customFastHours: nextH };
+                                  syncAuto(patch, nextH);
                                   if (isFastingActive && jf.startedAt) {
                                     patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
                                   }
@@ -1419,6 +1432,7 @@ export default function NutritionTab({ ctx }) {
                                   const nextH = clampRange(fastHours + 1, 1, 23, 16);
                                   setFastingCustomHoursDraft(String(nextH));
                                   const patch = { customFastHours: nextH };
+                                  syncAuto(patch, nextH);
                                   if (isFastingActive && jf.startedAt) {
                                     patch.targetEndAt = Number(jf.startedAt) + nextH * 3600000;
                                   }
@@ -1442,7 +1456,9 @@ export default function NutritionTab({ ctx }) {
                             updateFastingState({
                               autoEnabled: nextAuto,
                               autoStartTime: jf.autoStartTime || '20:00',
-                              autoEndTime: jf.autoEndTime || '12:00',
+                              autoEndTime: nextAuto
+                                ? computeEndFromStart(autoStartVal, fastHours)
+                                : jf.autoEndTime || '12:00',
                               autoDays: Array.isArray(jf.autoDays) ? jf.autoDays : [1, 2, 3, 4, 5, 6, 0]
                             });
                           }}
@@ -1747,7 +1763,7 @@ export default function NutritionTab({ ctx }) {
                             ? 'Janela de jejum ativa agora'
                             : 'Fora da janela alimentar programada'}
                         </p>
-                        <p className="text-[10px] text-amber-300/80 truncate">
+                        <p className="text-[10px] text-amber-300/80 leading-snug">
                           {isFastingActive
                             ? 'Registrar refeição não bloqueia calorias, mas conta fora da janela.'
                             : `Horário programado: ${jf.autoEndTime} às ${jf.autoStartTime}.`}
