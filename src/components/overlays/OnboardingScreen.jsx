@@ -89,7 +89,7 @@ export default function OnboardingScreen({ ctx }) {
               {onboardingStep === 1 ? (
                 <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200">Dados Biométricos</span>
+                    <span className="text-xs font-bold text-zinc-200">Dados biométricos</span>
                     <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
                       IMC {previewOnboardingBmi}
                     </span>

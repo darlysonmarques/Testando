@@ -259,7 +259,7 @@ export default function EditRoutineTemplateModal({ ctx }) {
                       onClick={() => addEditTemplateSet(ex.id, 'SV')}
                       className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-emerald-300"
                     >
-                      + Série Válida
+                      + Série válida
                     </button>
                   </div>
                 </div>
@@ -375,7 +375,7 @@ export default function EditRoutineTemplateModal({ ctx }) {
             onClick={saveEditedRoutineTemplate}
             className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition"
           >
-            Salvar Alterações
+            Salvar alterações
           </button>
         </div>
       </div>

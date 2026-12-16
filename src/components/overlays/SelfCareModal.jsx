@@ -469,7 +469,7 @@ export default function SelfCareModal({ ctx }) {
                         <div className="flex items-center gap-2 min-w-0">
                           <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
                           <h4 className="text-sm font-extrabold text-zinc-100 truncate">
-                            Minhas Rotinas
+                            Minhas rotinas
                           </h4>
                         </div>
                         <button
@@ -1376,7 +1376,7 @@ export default function SelfCareModal({ ctx }) {
                             <div className="flex items-center gap-2 min-w-0">
                               <Bell className="w-4 h-4 text-emerald-400 shrink-0" />
                               <h4 className="text-sm font-extrabold text-zinc-100 truncate">
-                                Próximas Rotinas
+                                Próximas rotinas
                               </h4>
                               <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-[10px] font-bold text-sky-300 tabular-nums shrink-0">
                                 {upcomingPending.length}
@@ -1481,7 +1481,7 @@ export default function SelfCareModal({ ctx }) {
                         <div className="flex items-center gap-2">
                           <Package className="w-4 h-4 text-sky-400" />
                           <h4 className="text-sm font-extrabold text-zinc-100">
-                            Produtos Associados
+                            Produtos associados
                           </h4>
                         </div>
                         <button
@@ -2080,7 +2080,7 @@ export default function SelfCareModal({ ctx }) {
                         <div className="flex items-center gap-2 min-w-0">
                           <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
                           <h4 className="text-xs font-extrabold text-zinc-100 truncate">
-                            Calendário de Consistência
+                            Calendário de consistência
                           </h4>
                         </div>
                         <div className="flex items-center gap-2 text-[10px] font-semibold text-zinc-400 shrink-0">

@@ -171,7 +171,7 @@ export default function StepsModal({ ctx }) {
               <div className="px-4 pb-3 shrink-0">
                 <div className="grid grid-cols-3 gap-1.5 bg-zinc-900/90 p-1 rounded-2xl border border-zinc-800/80">
                   {[
-                    { id: 'overview', label: 'Visão Geral', Icon: Footprints },
+                    { id: 'overview', label: 'Visão geral', Icon: Footprints },
                     { id: 'history', label: 'Histórico', Icon: Calendar },
                     { id: 'goals', label: 'Metas', Icon: Trophy }
                   ].map(({ id, label, Icon }) => {

@@ -44,19 +44,19 @@ export default function AlarmRingingOverlay({ ctx }) {
         const prioId = linkedTodo?.priority || ringingAlarm.taskPriority || 'medium';
         const prioVisual = {
           high: {
-            label: 'Prioridade Alta',
+            label: 'Prioridade alta',
             badge: 'bg-red-500/20 text-red-300 border-red-500/45'
           },
           medium: {
-            label: 'Prioridade Média',
+            label: 'Prioridade média',
             badge: 'bg-amber-500/20 text-amber-300 border-amber-500/45'
           },
           low: {
-            label: 'Prioridade Baixa',
+            label: 'Prioridade baixa',
             badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/45'
           }
         }[prioId] || {
-          label: 'Prioridade Média',
+          label: 'Prioridade média',
           badge: 'bg-amber-500/20 text-amber-300 border-amber-500/45'
         };
 

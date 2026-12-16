@@ -111,7 +111,7 @@ export default function WorkoutCelebrationModal({ ctx }) {
                 onClick={() => setWorkoutCelebration(null)}
                 className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm transition active:scale-95"
               >
-                Concluir e Voltar
+                Concluir e voltar
               </button>
               <button
                 type="button"
