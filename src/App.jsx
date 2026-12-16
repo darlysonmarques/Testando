@@ -20,7 +20,7 @@ import {
   clampWaterGoal, clampWeightKg, formatIntervalLabel, getTodayKey, normalizeProfileGender
 } from './utils/dates.js';
 import { DEFAULT_ALARMS, DEFAULT_STATE } from './data/defaultState.js';
-import { computeCalculatedPhaseTargets, getBmiCalorieGuidance } from './utils/nutrition.js';
+import { computeCalculatedPhaseTargets, getBmiCalorieGuidance, recommendedWaterForWeight, sanitizeMacroOverrides } from './utils/nutrition.js';
 import { NativeAlarm } from './native.js';
 
 import ProfileTab from './tabs/ProfileTab.jsx';
@@ -221,6 +221,7 @@ export default function App() {
               : DEFAULT_DRINK_PRESETS,
           calorieGoal: clampCalorieGoal(parsed.calorieGoal ?? DEFAULT_STATE.calorieGoal),
           caloriePhase: parsed.caloriePhase || 'maintenance',
+          macroTargetOverrides: sanitizeMacroOverrides(parsed.macroTargetOverrides),
           workoutFreq: wFreq,
           cardioFreq: cFreq,
           metabolismRate: mRate,
@@ -1228,7 +1229,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
-  const recommendedWater = clampWaterGoal(Math.round((state.profile.weight || 70) * 35));
+  const recommendedWater = recommendedWaterForWeight(state.profile.weight);
   const bmiGuidance = getBmiCalorieGuidance(bmi, state.calorieGoal, state.phaseCalorieTargets);
 
   // Hidratação
