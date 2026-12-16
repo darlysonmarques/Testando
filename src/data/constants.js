@@ -85,7 +85,7 @@ export const SUPPLEMENT_PRESETS = [
   { id: 'melatonin', name: 'Melatonina', category: 'Saúde', color: '#6366F1', defaultDose: '0,21mg', defaultTime: 'Antes de dormir' }
 ];
 
-export const STORAGE_KEY = 'apexpulse_v69_state';
+export const STORAGE_KEY = 'axion_v69_state';
 
 export const MIN_WATER_GOAL_ML = 250;
 
