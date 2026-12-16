@@ -17,7 +17,7 @@ export default function ProfileTab({ ctx }) {
     bmi,
     bmiGuidance,
     calorieGoalDraft,
-    calorieGoalSafe,
+    baseCalorieGoalSafe,
     fileInputRef,
     formatBytesReadable,
     getBmiLabel,
@@ -685,7 +685,7 @@ export default function ProfileTab({ ctx }) {
               <CollapsibleHeader
                 icon={Activity}
                 title="Dados biométricos"
-                summary={`${state.profile.age} anos • ${state.profile.weight} kg • IMC ${bmi} • ${formatKcalLabel(calorieGoalSafe)}`}
+                summary={`${state.profile.age} anos • ${state.profile.weight} kg • IMC ${bmi} • ${formatKcalLabel(baseCalorieGoalSafe)}`}
                 open={showBiometricsSection}
                 onToggle={() => setShowBiometricsSection((prev) => !prev)}
               />
@@ -980,7 +980,7 @@ export default function ProfileTab({ ctx }) {
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 whitespace-nowrap shrink-0"
                   >
-                    IMC ({recommendedWater.toLocaleString('pt-BR')} ml)
+                    Recomendado ({recommendedWater.toLocaleString('pt-BR')} ml)
                   </button>
                 </div>
 
@@ -1085,7 +1085,7 @@ export default function ProfileTab({ ctx }) {
               </div>
 
               {(() => {
-                const profMacros = getBmiMacroTargets(state.profile.weight, bmi, calorieGoalSafe);
+                const profMacros = getBmiMacroTargets(state.profile.weight, bmi, baseCalorieGoalSafe);
                 const protKcal = profMacros.proteinG * 4;
                 const carbKcal = profMacros.carbsG * 4;
                 const fatKcal = profMacros.fatG * 9;
@@ -1101,7 +1101,7 @@ export default function ProfileTab({ ctx }) {
                       <div>
                         <span className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
                           <Utensils className="w-3.5 h-3.5 text-orange-400" />
-                          <span>Metas diárias de macros</span>
+                          <span>Metas diárias de macronutrientes</span>
                         </span>
                         <span className="text-[10px] text-zinc-500 block">
                           Média por peso ({state.profile.weight} kg) e IMC ({String(bmi).replace('.', ',')})
@@ -1110,8 +1110,8 @@ export default function ProfileTab({ ctx }) {
                       <button
                         type="button"
                         onClick={() => setShowMacrosHelp((prev) => !prev)}
-                        title="Como a média de macros é calculada"
-                        aria-label="Como a média de macros é calculada"
+                        title="Como a média de macronutrientes é calculada"
+                        aria-label="Como a média de macronutrientes é calculada"
                         className="p-1 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-zinc-900 transition shrink-0"
                       >
                         <HelpCircle className="w-3.5 h-3.5" />
@@ -1183,7 +1183,7 @@ export default function ProfileTab({ ctx }) {
                   </div>
                 </div>
                 <p className="text-[10px] text-zinc-500 leading-relaxed pt-0.5">
-                  Meta atual ({formatKcalLabel(calorieGoalSafe)}) na faixa de{' '}
+                  Meta atual ({formatKcalLabel(baseCalorieGoalSafe)}) na faixa de{' '}
                   <strong className="text-zinc-300">{bmiGuidance.currentGoalClassification}</strong> para {state.profile.weight} kg.
                 </p>
               </div>
