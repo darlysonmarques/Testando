@@ -2,7 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { isNativeAndroid } from './device.js';
 
 const COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12h cooldown after a prompt attempt so we never spam
-const STORAGE_PREFIX = 'apexpulse_perm_prompt_v1_';
+const STORAGE_PREFIX = 'axion_perm_prompt_v1_';
 const inFlightMap = new Map();
 
 const readLastPromptTs = (key) => {
