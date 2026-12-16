@@ -88,6 +88,7 @@ export const DEFAULT_STATE = {
   cardioTemplates: [],
   activeCardioSession: null,
   adjustCalorieWithActiveBurn: false,
+  macroTargetOverrides: { protein: null, carbs: null, fat: null },
   userExercises: [],
   routines: [],
   selectedRoutineId: null,
