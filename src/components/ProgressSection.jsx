@@ -252,6 +252,11 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
             <p className="text-xs font-extrabold text-zinc-100 tabular-nums">{series.best ? `${series.best.label}` : '—'}</p>
           </div>
         </div>
+        {metric === 'kcal' && series.goalAdjusted && (
+          <p className="text-[10px] text-zinc-500 leading-relaxed">
+            Com o ajuste ligado, cada dia é comparado à meta daquele dia (base + cárdio e passos extras). A linha tracejada mostra a média dessas metas.
+          </p>
+        )}
         <p className="text-[10px] text-zinc-500 leading-relaxed">
           Água e calorias passam a ser guardadas dia a dia a partir desta versão; os dias anteriores não podem ser recuperados. A média considera só os dias com registro.
         </p>
