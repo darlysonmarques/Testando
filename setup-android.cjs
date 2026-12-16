@@ -3479,6 +3479,25 @@ public class MainActivity extends BridgeActivity {
         );
         StepCounterForegroundService.ensureStarted(this);
 
+        // Pede a maior taxa de atualização da tela (ex.: 120 Hz), sem trocar a resolução.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                android.view.Display display = getWindowManager().getDefaultDisplay();
+                android.view.Display.Mode current = display.getMode();
+                android.view.Display.Mode best = null;
+                for (android.view.Display.Mode m : display.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != current.getPhysicalWidth()
+                            || m.getPhysicalHeight() != current.getPhysicalHeight()) continue;
+                    if (best == null || m.getRefreshRate() > best.getRefreshRate()) best = m;
+                }
+                if (best != null) {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.preferredDisplayModeId = best.getModeId();
+                    getWindow().setAttributes(lp);
+                }
+            } catch (Exception ignored) {}
+        }
+
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             private long lastBackPressMs = 0L;
 
