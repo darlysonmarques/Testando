@@ -70,7 +70,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [difficulty, setDifficulty] = React.useState('medium');
   const [checkersStartMode, setCheckersStartMode] = React.useState(() => {
     try {
-      const saved = localStorage.getItem('apexpulse_checkers_start_mode');
+      const saved = localStorage.getItem('axion_checkers_start_mode');
       if (saved === 'random' || saved === 'p1' || saved === 'p2') return saved;
     } catch {}
     return 'random';
@@ -86,7 +86,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   };
   const [checkersActualStarter, setCheckersActualStarter] = React.useState(() => {
     try {
-      const saved = localStorage.getItem('apexpulse_checkers_start_mode');
+      const saved = localStorage.getItem('axion_checkers_start_mode');
       if (saved === 'p1') return 1;
       if (saved === 'p2') return -1;
     } catch {}
@@ -96,7 +96,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   });
   const [checkersVariant, setCheckersVariant] = React.useState(() => {
     try {
-      if (localStorage.getItem('apexpulse_checkers_variant') === 'international') return 'international';
+      if (localStorage.getItem('axion_checkers_variant') === 'international') return 'international';
     } catch {}
     return 'brazilian';
   });
@@ -113,7 +113,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   // Histórico persistente de partidas (Damas + Jogo da Velha: I.A e PvP)
   const [gameMatchHistory, setGameMatchHistory] = React.useState(() => {
     try {
-      const raw = localStorage.getItem('apexpulse_games_match_history');
+      const raw = localStorage.getItem('axion_games_match_history');
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -134,7 +134,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setGameMatchHistory((prev) => {
       const next = [entry, ...prev].slice(0, 80);
       try {
-        localStorage.setItem('apexpulse_games_match_history', JSON.stringify(next));
+        localStorage.setItem('axion_games_match_history', JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -144,7 +144,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setGameMatchHistory((prev) => {
       const next = prev.filter((item) => item.game !== gameKey);
       try {
-        localStorage.setItem('apexpulse_games_match_history', JSON.stringify(next));
+        localStorage.setItem('axion_games_match_history', JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -168,7 +168,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [tttStarter, setTttStarter] = React.useState('human'); // 'human' | 'ai'
   const [tttSize, setTttSize] = React.useState(() => {
     try {
-      const saved = parseInt(localStorage.getItem('apexpulse_ttt_size'), 10);
+      const saved = parseInt(localStorage.getItem('axion_ttt_size'), 10);
       if (TTT_SIZES.includes(saved)) return saved;
     } catch {}
     return 3;
@@ -180,7 +180,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [tttTurn, setTttTurn] = React.useState('X'); // X = Você / J1, O = IA / J2
   const [tttScore, setTttScore] = React.useState(() => {
     try {
-      const raw = localStorage.getItem('apexpulse_ttt_session_v1');
+      const raw = localStorage.getItem('axion_ttt_session_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.score && typeof parsed.score === 'object') {
@@ -203,7 +203,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     if (restoredSessionRef.current) return;
     restoredSessionRef.current = true;
     try {
-      const raw = localStorage.getItem('apexpulse_games_last_session_v1');
+      const raw = localStorage.getItem('axion_games_last_session_v1');
       if (!raw) return;
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return;
@@ -312,8 +312,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           chainState
         }
       };
-      localStorage.setItem('apexpulse_games_last_session_v1', JSON.stringify(payload));
-      localStorage.setItem('apexpulse_ttt_session_v1', JSON.stringify({ score: tttScore }));
+      localStorage.setItem('axion_games_last_session_v1', JSON.stringify(payload));
+      localStorage.setItem('axion_ttt_session_v1', JSON.stringify({ score: tttScore }));
     } catch {}
   }, [
     activeGame,
@@ -607,8 +607,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     clearAllTimers();
     const initialTurn = resolveCheckersStarter(nextStartMode);
     try {
-      localStorage.setItem('apexpulse_checkers_start_mode', nextStartMode);
-      localStorage.setItem('apexpulse_checkers_variant', nextVariant);
+      localStorage.setItem('axion_checkers_start_mode', nextStartMode);
+      localStorage.setItem('axion_checkers_variant', nextVariant);
     } catch {}
     prevStatusRef.current = 'playing';
     setMode(nextMode);
@@ -876,7 +876,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       tttTimerRef.current = null;
     }
     try {
-      localStorage.setItem('apexpulse_ttt_size', String(nextSize));
+      localStorage.setItem('axion_ttt_size', String(nextSize));
     } catch {}
     setTttMode(nextMode);
     setTttDifficulty(nextDiff);
