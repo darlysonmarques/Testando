@@ -78,7 +78,7 @@ export const inferNotificationMeta = (msgText) => {
     return { category: 'today', label: 'Passos', targetTab: 'today', targetRoute: 'steps' };
   }
   if (low.includes('som ambiente') || low.includes('ruído')) {
-    return { category: 'today', label: 'Som Ambiente', targetTab: 'today', targetRoute: 'ambient' };
+    return { category: 'today', label: 'Som ambiente', targetTab: 'today', targetRoute: 'ambient' };
   }
   if (low.includes('perfil') || low.includes('backup') || low.includes('permiss') || low.includes('avatar') || low.includes('peso') || low.includes('altura')) {
     return { category: 'system', label: 'Perfil', targetTab: 'profile', targetRoute: 'profile' };
