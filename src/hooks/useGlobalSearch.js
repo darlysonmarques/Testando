@@ -242,7 +242,7 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
         subtitle,
         searchBlob: normalizeSearchText(`${dateLbl} ${durLbl} ${qLbl} ${sl.bedTime || ''} ${sl.wakeTime || ''} sono dormir noite`),
         targetTab: 'today',
-        targetTodaySubTab: 'rest',
+        targetTodaySubTab: 'overview',
         openSleepDateKey: sl.dateKey || '',
         scrollTarget: 'section-sleep'
       });

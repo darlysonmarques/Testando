@@ -48,7 +48,7 @@ export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPe
         break;
       case 'sleep':
         setActiveTab('today');
-        setTodaySubTab('rest');
+        setTodaySubTab('overview');
         setShowSleepPanel(true);
         scrollTarget = 'section-sleep';
         break;
@@ -92,7 +92,7 @@ export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPe
         break;
       case 'ambient':
         setActiveTab('today');
-        setTodaySubTab('rest');
+        setTodaySubTab('overview');
         setShowAmbientPanel(true);
         scrollTarget = 'section-ambient';
         break;

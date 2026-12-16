@@ -9,7 +9,7 @@ import { CUSTOM_CATEGORY_PALETTE, getFinanceAlarmTriggerDateKey, getFinanceCateg
  * Finanças e assinaturas: filtros, formulários, lançamentos, categorias e pagamentos.
  */
 export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast }) {
-  // 'overview' | 'tasks' | 'finance' | 'rest'
+  // 'overview' | 'tasks' | 'finance' | 'studies'
   const [financePrivacy, setFinancePrivacy] = useState(false);
 
   const [editingFinanceBalance, setEditingFinanceBalance] = useState(false);
