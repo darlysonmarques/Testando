@@ -413,6 +413,9 @@ export const BIRTHDAY_NOTIF_ID = 998100;
 
 export const SELFCARE_NOTIF_BASE_ID = 997000;
 
+// Avisos "vence amanhã" de contas e assinaturas (até BILL_REMINDER_MAX ids a partir daqui).
+export const BILL_REMINDER_NOTIF_BASE_ID = 995000;
+
 export const WORKOUT_ROUTINE_CATEGORIES = [
   {
     id: 'gym',
