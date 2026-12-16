@@ -7,8 +7,8 @@
 import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
 
-export const STATE_KEY = 'apexpulse_v69_state';
-export const APP_KEYS_PREFIX = 'apexpulse_';
+export const STATE_KEY = 'axion_v69_state';
+export const APP_KEYS_PREFIX = 'axion_';
 // Limite típico do localStorage em WebViews (~5 MB). Em UTF-16 ≈ 2,5 M caracteres.
 export const STORAGE_SOFT_LIMIT_BYTES = 5 * 1024 * 1024;
 
@@ -109,12 +109,12 @@ export function quarantineCorruptState(key = STATE_KEY) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return false;
-    localStorage.setItem(`apexpulse_corrupt_${Date.now()}`, raw);
+    localStorage.setItem(`axion_corrupt_${Date.now()}`, raw);
     // Mantém apenas as 2 quarentenas mais recentes
     const keys = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('apexpulse_corrupt_')) keys.push(k);
+      if (k && k.startsWith('axion_corrupt_')) keys.push(k);
     }
     keys.sort().slice(0, Math.max(0, keys.length - 2)).forEach((k) => localStorage.removeItem(k));
     return true;
@@ -178,7 +178,7 @@ export function compressImageToDataUrl(file, size = 320, quality = 0.85) {
 // e o localStorage guarda só uma referência "idb:<hash>". Na memória o app continua
 // vendo o data URL completo, então reprodução/compartilhamento não mudam.
 // ---------------------------------------------------------------------------
-const IDB_NAME = 'apexpulse_media';
+const IDB_NAME = 'axion_media';
 const IDB_STORE = 'audio';
 const AUDIO_MIN_CHARS = 2000;
 const REF_RE = /idb:[0-9a-f]+/g;
@@ -366,19 +366,34 @@ async function externalizeAudio(node) {
 }
 
 export const BACKUP_SETTING_KEYS = [
-  'apexpulse_games_match_history',
-  'apexpulse_games_last_session_v1',
-  'apexpulse_ttt_session_v1',
-  'apexpulse_checkers_start_mode',
-  'apexpulse_checkers_variant',
-  'apexpulse_ttt_size',
-  'apexpulse_theme_v24',
-  'apexpulse_auto_schedule_v24',
-  'apexpulse_night_mode_v1',
-  'apexpulse_steps_per_km_v1',
-  'apexpulse_cd_duration_sec',
-  'apexpulse_cd_sound_enabled'
+  'axion_games_match_history',
+  'axion_games_last_session_v1',
+  'axion_ttt_session_v1',
+  'axion_checkers_start_mode',
+  'axion_checkers_variant',
+  'axion_ttt_size',
+  'axion_theme_v24',
+  'axion_auto_schedule_v24',
+  'axion_night_mode_v1',
+  'axion_steps_per_km_v1',
+  'axion_cd_duration_sec',
+  'axion_cd_sound_enabled'
 ];
+
+// Compatibilidade: backups gerados pelo app com o nome antigo continuam podendo ser restaurados.
+// É o único ponto do projeto que ainda cita o nome antigo; pode ser removido quando não houver mais backups antigos.
+const LEGACY_BACKUP_APP_ID = 'apexpulse';
+const LEGACY_SETTING_PREFIX = 'apexpulse_';
+
+export function isValidBackupApp(app) {
+  return app === 'axion' || app === LEGACY_BACKUP_APP_ID;
+}
+
+function readBackupSetting(settings, key) {
+  if (typeof settings[key] === 'string') return settings[key];
+  const legacy = LEGACY_SETTING_PREFIX + key.slice(APP_KEYS_PREFIX.length);
+  return typeof settings[legacy] === 'string' ? settings[legacy] : null;
+}
 
 // ---- Áudios gravados pelo app Android (arquivos .m4a em files/recordings) ----
 // No estado só fica o caminho (filePath). Para o backup ser completo, o conteúdo do arquivo é lido
@@ -536,7 +551,7 @@ export async function buildBackupWithReport({ includeNativeAudio = false } = {})
     }
   }
   const payload = {
-    app: 'apexpulse',
+    app: 'axion',
     backupVersion: nativeAudio ? 3 : 2,
     exportedAt: new Date().toISOString(),
     state: stateObj,
@@ -553,7 +568,7 @@ export async function buildBackupPayload(opts) {
 // Valida um backup e, se válido, grava no localStorage. O chamador deve recarregar a página
 // em seguida para que o saneamento de inicialização do App rode sobre os dados importados.
 export async function applyBackupPayload(payload) {
-  if (!payload || payload.app !== 'apexpulse' || !payload.state || typeof payload.state !== 'object' || Array.isArray(payload.state)) {
+  if (!payload || !isValidBackupApp(payload.app) || !payload.state || typeof payload.state !== 'object' || Array.isArray(payload.state)) {
     throw new Error('Arquivo não é um backup válido do Axion.');
   }
   if (!payload.state.profile || typeof payload.state.profile !== 'object') {
@@ -581,7 +596,7 @@ export async function applyBackupPayload(payload) {
     // Cópia de segurança do estado atual antes de sobrescrever (best-effort)
     try {
       const current = localStorage.getItem(STATE_KEY);
-      if (current) localStorage.setItem('apexpulse_pre_import_backup', current);
+      if (current) localStorage.setItem('axion_pre_import_backup', current);
     } catch (_) {
       /* sem espaço: segue sem a cópia */
     }
@@ -591,7 +606,7 @@ export async function applyBackupPayload(payload) {
     } catch (e) {
       // Sem espaço: libera a cópia de segurança e tenta de novo antes de desistir
       try {
-        localStorage.removeItem('apexpulse_pre_import_backup');
+        localStorage.removeItem('axion_pre_import_backup');
         localStorage.setItem(STATE_KEY, serialized);
       } catch (e2) {
         throw new Error('Sem espaço para restaurar o backup neste aparelho.');
@@ -599,7 +614,8 @@ export async function applyBackupPayload(payload) {
     }
     const settings = payload.settings && typeof payload.settings === 'object' ? payload.settings : {};
     BACKUP_SETTING_KEYS.forEach((k) => {
-      if (typeof settings[k] === 'string') localStorage.setItem(k, settings[k]);
+      const v = readBackupSetting(settings, k);
+      if (v !== null) localStorage.setItem(k, v);
     });
   } catch (err) {
     savesLocked = false; // nada foi restaurado: o app continua salvando normalmente

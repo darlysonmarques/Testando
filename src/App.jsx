@@ -1179,7 +1179,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       try {
         if (!isNativeAndroid()) return;
         await LocalNotifications.createChannel({
-          id: 'apexpulse_alarms',
+          id: 'axion_alarms',
           name: 'Alarmes Axion',
           description: 'Alertas sonoros e notificações dos alarmes rotativos',
           importance: 5,
@@ -1187,7 +1187,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
           vibration: true
         });
         await LocalNotifications.createChannel({
-          id: 'apexpulse_hydration',
+          id: 'axion_hydration',
           name: 'Notificação flutuante de água',
           description: 'Notificação flutuante heads-up para beber água na tela inicial ou em outros apps',
           importance: 5,
@@ -1557,7 +1557,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     };
 
     try {
-      window.__apexpulseHandleBack = processBackNavigation;
+      window.__axionHandleBack = processBackNavigation;
     } catch (err) {
       // ignore
     }
@@ -1566,8 +1566,8 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     return () => {
       document.removeEventListener('backbutton', processBackNavigation, true);
       try {
-        if (window.__apexpulseHandleBack === processBackNavigation) {
-          delete window.__apexpulseHandleBack;
+        if (window.__axionHandleBack === processBackNavigation) {
+          delete window.__axionHandleBack;
         }
       } catch (err) {
         // ignore

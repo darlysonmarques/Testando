@@ -8,7 +8,8 @@ import {
   getStorageUsageBytes,
   buildBackupWithReport,
   inspectNativeAudio,
-  applyBackupPayload
+  applyBackupPayload,
+  isValidBackupApp
 } from './storage.js';
 import { getSoftLogText } from './log.js';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
@@ -160,7 +161,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const stageImport = (text) => {
     try {
       const payload = JSON.parse(String(text || '').trim());
-      if (!payload || payload.app !== 'apexpulse' || !payload.state) {
+      if (!payload || !isValidBackupApp(payload.app) || !payload.state) {
         throw new Error('Arquivo não é um backup válido do Axion.');
       }
       setPendingImport(payload);
