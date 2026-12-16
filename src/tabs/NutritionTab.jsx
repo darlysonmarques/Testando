@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, HelpCircle, Minus, Pause, Pencil, Play, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import QuickMealsSection from '../components/QuickMealsSection.jsx';
@@ -141,6 +141,18 @@ export default function NutritionTab({ ctx }) {
     playWorkoutSoundFx,
     waterPercent
   } = ctx;
+
+  // Feedback na hidratação: "+X ml" flutuando no contador quando um registro é adicionado.
+  const prevWaterRef = useRef(null);
+  const [waterDeltaChip, setWaterDeltaChip] = useState(null);
+  useEffect(() => {
+    const prev = prevWaterRef.current;
+    prevWaterRef.current = totalWaterMl;
+    if (prev === null || totalWaterMl <= prev) return undefined;
+    setWaterDeltaChip({ id: Date.now(), ml: totalWaterMl - prev });
+    const t = setTimeout(() => setWaterDeltaChip(null), 1900);
+    return () => clearTimeout(t);
+  }, [totalWaterMl]);
 
   const todayKeySupp = getTodayKey();
   const supplementsList = Array.isArray(state.supplements) ? state.supplements : [];
@@ -1738,7 +1750,7 @@ export default function NutritionTab({ ctx }) {
               };
 
               return (
-                <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
+                <section id="section-meals-today" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <h3 className="font-bold text-sm text-zinc-100">Refeições de hoje</h3>
@@ -1808,6 +1820,7 @@ export default function NutritionTab({ ctx }) {
                         return (
                           <div
                             key={log.id}
+                            id={'item-meal-' + log.id}
                             className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -2300,6 +2313,14 @@ export default function NutritionTab({ ctx }) {
                         <span className="text-xl font-extrabold tabular-nums text-zinc-100 leading-none">
                           {totalWaterMl}
                         </span>
+                        {waterDeltaChip && (
+                          <span
+                            key={waterDeltaChip.id}
+                            className="apx-float-chip absolute top-3 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/50 text-[11px] font-extrabold text-sky-200 tabular-nums pointer-events-none"
+                          >
+                            +{waterDeltaChip.ml} ml
+                          </span>
+                        )}
                         <span className="text-[11px] font-semibold text-sky-300 mt-0.5 leading-none">
                           ml
                         </span>
@@ -2363,6 +2384,7 @@ export default function NutritionTab({ ctx }) {
                     return (
                       <div
                         key={log.id}
+                        id={'item-water-' + log.id}
                         className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl pl-2.5 pr-1 py-2 flex items-center gap-3"
                       >
                         <div

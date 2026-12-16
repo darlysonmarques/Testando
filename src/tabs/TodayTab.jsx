@@ -426,6 +426,27 @@ export default function TodayTab({ ctx }) {
               const targetMinutes = targetHours * 60;
               const targetBedtime = sleepData.targetBedtime || '23:00';
               const targetWakeTime = sleepData.targetWakeTime || '07:00';
+              // Meta diária e horários ideais andam juntos:
+              // mudou as horas -> acordar = dormir + horas; mudou dormir/acordar -> horas = intervalo (arredondado, 4–12h).
+              const setSleepTargets = (change) =>
+                setState((prev) => {
+                  const cur = prev.sleepTracker || DEFAULT_STATE.sleepTracker;
+                  let bed = cur.targetBedtime || '23:00';
+                  let wake = cur.targetWakeTime || '07:00';
+                  let hours = clampRange(Number(cur.targetHours), 4, 12, 8);
+                  if (change.targetHours !== undefined) {
+                    hours = clampRange(change.targetHours, 4, 12, 8);
+                    wake = subtractMinutesHHMM(bed, -hours * 60);
+                  } else {
+                    if (change.targetBedtime !== undefined) bed = change.targetBedtime || '23:00';
+                    if (change.targetWakeTime !== undefined) wake = change.targetWakeTime || '07:00';
+                    hours = clampRange(Math.round(computeSleepMinutes(bed, wake) / 60), 4, 12, hours);
+                  }
+                  return {
+                    ...prev,
+                    sleepTracker: { ...cur, targetHours: hours, targetBedtime: bed, targetWakeTime: wake }
+                  };
+                });
               const allLogs = Array.isArray(sleepData.logs) ? sleepData.logs : [];
               const sortedLogs = [...allLogs].sort((a, b) =>
                 String(b.dateKey || '').localeCompare(String(a.dateKey || ''))
@@ -1101,7 +1122,7 @@ export default function TodayTab({ ctx }) {
                             </div>
 
                             {/* Detalhes do dia selecionado */}
-                            <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <div id="sleep-selected-day" className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-1.5">
                                   <Calendar className="w-3.5 h-3.5 text-violet-300" />
@@ -1291,15 +1312,7 @@ export default function TodayTab({ ctx }) {
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setState((prev) => ({
-                                    ...prev,
-                                    sleepTracker: {
-                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
-                                      targetHours: clampRange(targetHours - 1, 4, 12, 8)
-                                    }
-                                  }))
-                                }
+                                onClick={() => setSleepTargets({ targetHours: targetHours - 1 })}
                                 className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
                               >
                                 <Minus className="w-3.5 h-3.5" />
@@ -1309,15 +1322,7 @@ export default function TodayTab({ ctx }) {
                               </span>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setState((prev) => ({
-                                    ...prev,
-                                    sleepTracker: {
-                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
-                                      targetHours: clampRange(targetHours + 1, 4, 12, 8)
-                                    }
-                                  }))
-                                }
+                                onClick={() => setSleepTargets({ targetHours: targetHours + 1 })}
                                 className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
                               >
                                 <Plus className="w-3.5 h-3.5" />
@@ -1331,15 +1336,7 @@ export default function TodayTab({ ctx }) {
                               <input
                                 type="time"
                                 value={targetBedtime}
-                                onChange={(e) =>
-                                  setState((prev) => ({
-                                    ...prev,
-                                    sleepTracker: {
-                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
-                                      targetBedtime: e.target.value || '23:00'
-                                    }
-                                  }))
-                                }
+                                onChange={(e) => setSleepTargets({ targetBedtime: e.target.value || '23:00' })}
                                 className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
                               />
                             </label>
@@ -1348,15 +1345,7 @@ export default function TodayTab({ ctx }) {
                               <input
                                 type="time"
                                 value={targetWakeTime}
-                                onChange={(e) =>
-                                  setState((prev) => ({
-                                    ...prev,
-                                    sleepTracker: {
-                                      ...(prev.sleepTracker || DEFAULT_STATE.sleepTracker),
-                                      targetWakeTime: e.target.value || '07:00'
-                                    }
-                                  }))
-                                }
+                                onChange={(e) => setSleepTargets({ targetWakeTime: e.target.value || '07:00' })}
                                 className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
                               />
                             </label>
@@ -2234,18 +2223,21 @@ export default function TodayTab({ ctx }) {
                             />
                           </div>
 
-                          <div className="relative">
-                            <select
-                              value={noteAreaFilter}
-                              onChange={(e) => setNoteAreaFilter(e.target.value)}
-                              className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-emerald-500/50"
-                            >
-                              <option value="all">Área: Todas</option>
-                              {TODO_AREAS.map((a) => (
-                                <option key={a.id} value={a.id}>{a.label}</option>
-                              ))}
-                            </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                          <div className="min-w-0">
+                            <span className="block px-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Área</span>
+                            <div className="relative">
+                              <select
+                                value={noteAreaFilter}
+                                onChange={(e) => setNoteAreaFilter(e.target.value)}
+                                className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                              >
+                                <option value="all">Todas</option>
+                                {TODO_AREAS.map((a) => (
+                                  <option key={a.id} value={a.id}>{a.label}</option>
+                                ))}
+                              </select>
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                            </div>
                           </div>
                         </div>
 
