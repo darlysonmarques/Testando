@@ -274,9 +274,8 @@ export default function SelfCareModal({ ctx }) {
         };
 
         return (
-          <div id="overlay-selfcare" className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm">
-            <div className={"w-full max-w-md h-[92vh] flex flex-col rounded-t-[2rem] border border-b-0 border-zinc-800 shadow-[0_-10px_40px_rgba(0,0,0,0.65)] overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
-              <div className="w-10 h-1 rounded-full bg-zinc-700/80 mx-auto mt-2 shrink-0" />
+          <div id="overlay-selfcare" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
+            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
