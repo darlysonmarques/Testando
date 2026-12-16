@@ -1,4 +1,4 @@
-import { computeCalculatedPhaseTargets } from '../utils/nutrition.js';
+import { computeCalculatedPhaseTargets, waterGoalForWeight } from '../utils/nutrition.js';
 import { clampRange } from '../utils/dates.js';
 import { MAX_MEAL_KCAL, MIN_MEAL_KCAL } from '../data/constants.js';
 
@@ -124,3 +124,23 @@ export const getBmiLabel = (val) => {
 };
 
 export const ringRadius = 86;
+
+// Troca de peso (campo, botões +/− ou onboarding de peso): atualiza perfil, meta de água,
+// metas de calorias automáticas e o lembrete semanal de peso. Um único lugar para as três telas.
+export const applyWeightChange = (prev, nextWeightKg, nowMs = Date.now()) => {
+  const nextTargets = recalcAutomaticPhaseTargets(prev, { weight: nextWeightKg });
+  const activePhase = prev.caloriePhase || 'maintenance';
+  const wrCur = prev.weightReminder7d || { enabled: false };
+  return {
+    ...prev,
+    profile: { ...prev.profile, weight: nextWeightKg },
+    waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, nextWeightKg),
+    phaseCalorieTargets: nextTargets,
+    calorieGoal: nextTargets[activePhase],
+    weightReminder7d: {
+      ...wrCur,
+      lastUpdatedAt: nowMs,
+      nextReminderAt: wrCur.enabled ? nowMs + 7 * 86400000 : null
+    }
+  };
+};

@@ -35,14 +35,20 @@ export const computeCalculatedPhaseTargets = ({
   };
 };
 
-export const getBmiMacroTargets = (weightKg, bmiVal, calorieGoal) => {
+// Ajuste de proteína por fase: em déficit (cutting) sobe para preservar massa magra.
+const PROTEIN_PER_KG_PHASE_BONUS = { cutting: 0.3, maintenance: 0, bulking: 0 };
+const PROTEIN_MAX_KCAL_SHARE = { cutting: 0.35, maintenance: 0.28, bulking: 0.28 };
+
+export const getBmiMacroTargets = (weightKg, bmiVal, calorieGoal, phase = 'maintenance') => {
   const w = Math.max(40, Math.min(220, parseFloat(weightKg) || 69));
   const bmiNum = parseFloat(bmiVal) || 22.5;
   const kcal = Math.max(1200, Math.round(Number(calorieGoal) || 2500));
+  const ph = PROTEIN_PER_KG_PHASE_BONUS[phase] === undefined ? 'maintenance' : phase;
 
-  const proteinPerKg = bmiNum < 18.5 ? 1.85 : bmiNum >= 25.0 ? 1.65 : 1.9;
+  const baseProteinPerKg = bmiNum < 18.5 ? 1.85 : bmiNum >= 25.0 ? 1.65 : 1.9;
+  const proteinPerKg = baseProteinPerKg + PROTEIN_PER_KG_PHASE_BONUS[ph];
   const rawProteinG = Math.round(w * proteinPerKg);
-  const maxProteinG = Math.round((kcal * 0.28) / 4);
+  const maxProteinG = Math.round((kcal * PROTEIN_MAX_KCAL_SHARE[ph]) / 4);
   const proteinG = Math.max(85, Math.min(rawProteinG, maxProteinG));
 
   const fatPct = bmiNum >= 25.0 ? 0.25 : 0.22;
@@ -55,6 +61,32 @@ export const getBmiMacroTargets = (weightKg, bmiVal, calorieGoal) => {
     proteinG,
     carbsG,
     fatG
+  };
+};
+
+export const MACRO_OVERRIDE_LIMITS = { protein: [20, 500], carbs: [0, 1000], fat: [10, 300] };
+
+// Aceita só números inteiros dentro dos limites; qualquer outra coisa volta ao automático (null).
+export const sanitizeMacroOverrides = (raw) => {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const clean = (key) => {
+    const n = Math.round(Number(src[key]));
+    const [min, max] = MACRO_OVERRIDE_LIMITS[key];
+    return src[key] !== null && src[key] !== '' && Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  return { protein: clean('protein'), carbs: clean('carbs'), fat: clean('fat') };
+};
+
+// Metas finais: automáticas (por peso, IMC e fase) com as edições do usuário por cima.
+export const resolveMacroTargets = (state, bmiVal, calorieGoal) => {
+  const auto = getBmiMacroTargets(state?.profile?.weight, bmiVal, calorieGoal, state?.caloriePhase || 'maintenance');
+  const ov = sanitizeMacroOverrides(state?.macroTargetOverrides);
+  return {
+    proteinG: ov.protein ?? auto.proteinG,
+    carbsG: ov.carbs ?? auto.carbsG,
+    fatG: ov.fat ?? auto.fatG,
+    auto,
+    overridden: { protein: ov.protein !== null, carbs: ov.carbs !== null, fat: ov.fat !== null }
   };
 };
 
@@ -203,8 +235,9 @@ export const getBmiCalorieGuidance = (bmiVal, currentGoal, phaseTargets) => {
   };
 };
 
-// Meta de água (35 ml/kg): acompanha o peso só se ainda estiver no valor recomendado.
-export const waterGoalForWeight = (goal, prevWeight, nextWeight) => {
-  const recommended = (kg) => clampWaterGoal(Math.round((Number(kg) || 70) * 35));
-  return Number(goal) === recommended(prevWeight) ? recommended(nextWeight) : goal;
-};
+// Meta de água recomendada: 35 ml por kg (peso inválido usa 70 kg).
+export const recommendedWaterForWeight = (kg) => clampWaterGoal(Math.round((parseFloat(kg) || 70) * 35));
+
+// Acompanha o peso só se a meta ainda estiver no valor recomendado.
+export const waterGoalForWeight = (goal, prevWeight, nextWeight) =>
+  Number(goal) === recommendedWaterForWeight(prevWeight) ? recommendedWaterForWeight(nextWeight) : goal;
