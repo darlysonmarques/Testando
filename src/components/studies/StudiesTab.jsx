@@ -795,7 +795,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               onClick={() => setSection('cards')}
               className="min-h-[38px] py-2 px-3 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 font-bold text-xs transition truncate"
             >
-              Revisar Cards
+              Revisar cards
             </button>
           </div>
         </div>
