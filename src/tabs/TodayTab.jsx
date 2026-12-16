@@ -418,85 +418,6 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            <section className="bg-zinc-900/55 border border-dashed border-zinc-700/80 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('workout')}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
-              >
-                <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
-                <span className="text-sm font-semibold text-zinc-100 truncate">
-                  {state.workoutCompletedToday
-                    ? 'Treino concluído'
-                    : activeRoutine
-                    ? activeRoutine.name
-                    : 'Sem treino criado'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
-                  else setActiveTab('workout');
-                }}
-                className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
-              >
-                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
-                <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
-              </button>
-
-              <BottomSheet
-                open={showWorkoutPeek}
-                onClose={() => setShowWorkoutPeek(false)}
-                title={activeRoutine ? activeRoutine.name : 'Treino de hoje'}
-                subtitle={activeRoutine && activeRoutine.focus ? activeRoutine.focus : undefined}
-              >
-                <div className="space-y-3">
-                  {state.workoutCompletedToday && (
-                    <p className="text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
-                      Treino de hoje concluído.
-                    </p>
-                  )}
-                  {activeRoutine && (Array.isArray(activeRoutine.exercises) ? activeRoutine.exercises : []).length > 0 ? (
-                    <div className="space-y-1.5">
-                      {activeRoutine.exercises.map((ex, exIdx) => {
-                        const exSets = Array.isArray(ex.sets) ? ex.sets : [];
-                        const firstReps = exSets[0] && Number(exSets[0].reps) > 0 ? Number(exSets[0].reps) : null;
-                        return (
-                          <div
-                            key={ex.id || 'peek_ex_' + exIdx}
-                            className="flex items-center justify-between gap-3 bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2"
-                          >
-                            <span className="text-xs font-semibold text-zinc-100 truncate min-w-0">{ex.name}</span>
-                            <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
-                              {exSets.length > 0 ? exSets.length + (firstReps ? ' × ' + firstReps : ' séries') : '—'}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-zinc-400">Nenhum exercício neste treino ainda.</p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowWorkoutPeek(false);
-                      setActiveTab('workout');
-                    }}
-                    className="w-full py-2.5 rounded-xl bg-violet-500 text-zinc-950 font-bold text-xs"
-                  >
-                    Ir para Treino
-                  </button>
-                </div>
-              </BottomSheet>
-            </section>
-
-              </>
-            )}
-
-            {todaySubTab === 'rest' && (
-              <div className="space-y-4 min-w-0">
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
             {(() => {
               const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
@@ -609,11 +530,11 @@ export default function TodayTab({ ctx }) {
               const goalHitPct = last30Logs.length > 0 ? Math.round((goalHitCount / last30Logs.length) * 100) : 0;
 
               return (
-                <section id="section-sleep" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3">
+                <section id="section-sleep" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-2xl px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-2xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
-                        <Moon className="w-5 h-5" />
+                      <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
+                        <Moon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -631,10 +552,8 @@ export default function TodayTab({ ctx }) {
                             {`${latestLog.bedTime} → ${latestLog.wakeTime} • Meta ${targetHours}h`}
                           </p>
                         ) : (
-                          <p className="text-xs text-zinc-400 leading-snug">
-                            {`Meta de ${targetHours} horas de sono`}
-                            <br />
-                            Cuide do seu descanso.
+                          <p className="text-xs text-zinc-400 truncate">
+                            {`Meta de ${targetHours}h de sono`}
                           </p>
                         )}
                       </div>
@@ -643,9 +562,10 @@ export default function TodayTab({ ctx }) {
                     <button
                       type="button"
                       onClick={() => setShowSleepPanel((prev) => !prev)}
-                      className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
+                      className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
                     >
-                      Abrir
+                      <span>Abrir</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
                     </button>
                   </div>
 
@@ -1491,7 +1411,80 @@ export default function TodayTab({ ctx }) {
                 </section>
               );
             })()}
-            <section id="section-ambient" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-5 space-y-4">
+            <section className="bg-zinc-900/55 border border-dashed border-zinc-700/80 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('workout')}
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+              >
+                <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
+                <span className="text-sm font-semibold text-zinc-100 truncate">
+                  {state.workoutCompletedToday
+                    ? 'Treino concluído'
+                    : activeRoutine
+                    ? activeRoutine.name
+                    : 'Sem treino criado'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
+                  else setActiveTab('workout');
+                }}
+                className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
+              >
+                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
+              </button>
+
+              <BottomSheet
+                open={showWorkoutPeek}
+                onClose={() => setShowWorkoutPeek(false)}
+                title={activeRoutine ? activeRoutine.name : 'Treino de hoje'}
+                subtitle={activeRoutine && activeRoutine.focus ? activeRoutine.focus : undefined}
+              >
+                <div className="space-y-3">
+                  {state.workoutCompletedToday && (
+                    <p className="text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
+                      Treino de hoje concluído.
+                    </p>
+                  )}
+                  {activeRoutine && (Array.isArray(activeRoutine.exercises) ? activeRoutine.exercises : []).length > 0 ? (
+                    <div className="space-y-1.5">
+                      {activeRoutine.exercises.map((ex, exIdx) => {
+                        const exSets = Array.isArray(ex.sets) ? ex.sets : [];
+                        const firstReps = exSets[0] && Number(exSets[0].reps) > 0 ? Number(exSets[0].reps) : null;
+                        return (
+                          <div
+                            key={ex.id || 'peek_ex_' + exIdx}
+                            className="flex items-center justify-between gap-3 bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2"
+                          >
+                            <span className="text-xs font-semibold text-zinc-100 truncate min-w-0">{ex.name}</span>
+                            <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                              {exSets.length > 0 ? exSets.length + (firstReps ? ' × ' + firstReps : ' séries') : '—'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-400">Nenhum exercício neste treino ainda.</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowWorkoutPeek(false);
+                      setActiveTab('workout');
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-violet-500 text-zinc-950 font-bold text-xs"
+                  >
+                    Ir para Treino
+                  </button>
+                </div>
+              </BottomSheet>
+            </section>
+            <section id="section-ambient" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-2xl px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={
@@ -1671,8 +1664,10 @@ export default function TodayTab({ ctx }) {
                 </div>
 </BottomSheet>
             </section>
-              </div>
+
+              </>
             )}
+
 
 
             {todaySubTab === 'tasks' && (() => {
