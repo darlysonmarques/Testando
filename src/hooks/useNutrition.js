@@ -7,6 +7,7 @@ import { MEAL_ICONS, MAX_MEAL_KCAL, MIN_MEAL_KCAL, COMMON_FOODS_100G, DRINK_ICON
 import { calcKcalFromGrams, getFastingMealContext } from '../utils/nutritionCalc.js';
 import { findFoodByName, foodToMealItem, sumMealItems } from '../utils/mealItems.js';
 import { flashAndScroll } from '../utils/flash.js';
+import { getDailyCalorieGoal, reachedCalorieGoal } from '../utils/activeBurn.js';
 
 const MAX_MEAL_USAGE = 30;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -415,7 +416,8 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       const prevLogs = sameDay ? prev.calorieLogs : [];
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
       const nextSum = prevSum + amount;
-      if (prevSum < prev.calorieGoal && nextSum >= prev.calorieGoal) {
+      const dayGoal = getDailyCalorieGoal(prev, todayKey).goal;
+      if (!reachedCalorieGoal(prevSum, dayGoal) && reachedCalorieGoal(nextSum, dayGoal)) {
         awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
       }
 
@@ -527,7 +529,8 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
       });
       const prevSum = prevLogs.reduce((acc, i) => acc + (Number(i.kcal) || 0), 0);
       const addedSum = added.reduce((acc, i) => acc + i.kcal, 0);
-      if (prevSum < prev.calorieGoal && prevSum + addedSum >= prev.calorieGoal) {
+      const dayGoal = getDailyCalorieGoal(prev, todayKey).goal;
+      if (!reachedCalorieGoal(prevSum, dayGoal) && reachedCalorieGoal(prevSum + addedSum, dayGoal)) {
         awardDailyXp('calories', 100, 'Meta diária de calorias atingida!');
       }
       const merged = [...added, ...prevLogs].sort((a, b) => (Number(b.loggedAt) || 0) - (Number(a.loggedAt) || 0));
