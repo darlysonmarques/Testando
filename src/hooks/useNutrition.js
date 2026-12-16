@@ -252,7 +252,8 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
           : [newEntry, ...prevLogs]
       };
     });
-    // Feedback no próprio lugar (sem rolar a tela: a água costuma ser registrada várias vezes seguidas).
+    // Feedback: rola até o gráfico (para ver o "+X ml" e o anel enchendo) e destaca o registro novo na lista.
+    flashAndScroll('water-ring-card', { flash: false, block: 'center', delayMs: 40 });
     flashAndScroll('item-water-' + newEntry.id, { scroll: false, delayMs: 60 });
   };
 
