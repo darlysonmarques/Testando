@@ -128,6 +128,8 @@ export default function NutritionTab({ ctx }) {
     state,
     todayCalorieLogs,
     todayCardioBurnKcal,
+    todayCardioCreditKcal,
+    todayCardioInGoalKcal,
     todayLogs,
     todayStepsBonusKcal,
     toggleFavoriteMealPreset,
@@ -717,11 +719,16 @@ export default function NutritionTab({ ctx }) {
                       Base: <strong className="text-zinc-200">{baseCalorieGoalSafe} kcal</strong>
                     </span>
                     <span className="text-emerald-400">
-                      Cárdio: <strong>+{todayCardioBurnKcal} kcal</strong>
+                      Cárdio: <strong>+{todayCardioCreditKcal} kcal</strong>
                     </span>
                     <span className="text-sky-400">
                       Passos extras: <strong>+{todayStepsBonusKcal} kcal</strong>
                     </span>
+                    {todayCardioInGoalKcal > 0 && (
+                      <span className="w-full text-[10px] text-zinc-500 leading-snug">
+                        Hoje: {todayCardioBurnKcal} kcal de cárdio, dos quais {todayCardioInGoalKcal} kcal já estão na sua meta base (frequência semanal). Só o que passa disso soma.
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
