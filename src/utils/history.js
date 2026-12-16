@@ -1,6 +1,8 @@
 // Histórico diário (água/calorias), peso corporal e séries para gráficos.
 // Tudo aqui é função pura: recebe dados e devolve dados, sem tocar no estado do app.
 
+import { getDailyCalorieGoal, isNearCalorieGoal } from './activeBurn.js';
+
 export const MAX_HISTORY_DAYS = 400;
 export const MAX_WEIGHT_ENTRIES = 730;
 
@@ -214,12 +216,22 @@ export function buildTrendSeries(metric, state, days, todayKey) {
   const sum = filled.reduce((a, p) => a + p.value, 0);
   const avg = filled.length ? sum / filled.length : null;
   let hitDays = null;
-  if (goal) {
-    hitDays =
-      metric === 'kcal'
-        ? filled.filter((p) => p.value >= goal * 0.9 && p.value <= goal * 1.1).length // calorias: perto da meta (±10%)
-        : filled.filter((p) => p.value >= goal).length;
+  let goalAdjusted = false;
+  if (metric === 'kcal' && goal) {
+    // Cada dia é medido pela meta daquele dia (base + bônus de passos e cárdio, se o ajuste estiver ligado),
+    // a mesma que o anel de Hoje/Nutrição usa.
+    const goalByKey = {};
+    filled.forEach((p) => {
+      goalByKey[p.key] = getDailyCalorieGoal(state, p.key).goal;
+    });
+    goalAdjusted = Boolean(state.adjustCalorieWithActiveBurn);
+    hitDays = filled.filter((p) => isNearCalorieGoal(p.value, goalByKey[p.key])).length; // perto da meta (±10%)
+    if (goalAdjusted && filled.length) {
+      goal = Math.round(filled.reduce((a, p) => a + goalByKey[p.key], 0) / filled.length); // linha do gráfico: média das metas
+    }
+  } else if (goal) {
+    hitDays = filled.filter((p) => p.value >= goal).length;
   }
   const best = filled.length ? filled.reduce((m, p) => (p.value > m.value ? p : m), filled[0]) : null;
-  return { points, goal, avg, daysWithData: filled.length, hitDays, best, total: sum };
+  return { points, goal, goalAdjusted, avg, daysWithData: filled.length, hitDays, best, total: sum };
 }
