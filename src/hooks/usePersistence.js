@@ -27,9 +27,9 @@ export function usePersistence({ autoSchedule, nightMode, setState, state, theme
     scheduleSave(
       () => ({
         [STORAGE_KEY]: serializeState(state),
-        apexpulse_theme_v24: themeMode,
-        apexpulse_auto_schedule_v24: JSON.stringify(autoSchedule),
-        apexpulse_night_mode_v1: String(nightMode)
+        axion_theme_v24: themeMode,
+        axion_auto_schedule_v24: JSON.stringify(autoSchedule),
+        axion_night_mode_v1: String(nightMode)
       }),
       (result) => {
         if (result.ok) return;

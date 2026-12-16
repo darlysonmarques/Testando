@@ -22,7 +22,7 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
   // Countdown timer state (persists last chosen duration)
   const initialSavedCdSec = (() => {
     try {
-      const raw = localStorage.getItem('apexpulse_cd_duration_sec');
+      const raw = localStorage.getItem('axion_cd_duration_sec');
       const parsed = Number(raw);
       if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 7200) {
         return Math.round(parsed);
@@ -45,7 +45,7 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
 
   const [cdSoundEnabled, setCdSoundEnabled] = useState(() => {
     try {
-      const saved = localStorage.getItem('apexpulse_cd_sound_enabled');
+      const saved = localStorage.getItem('axion_cd_sound_enabled');
       return saved === null ? true : saved === 'true';
     } catch {
       return true;
@@ -161,7 +161,7 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
             const rawNativeDurMs = Number(info.cdDurationMs) || 0;
             let savedLocalDurSec = 0;
             try {
-              const rawSaved = localStorage.getItem('apexpulse_cd_duration_sec');
+              const rawSaved = localStorage.getItem('axion_cd_duration_sec');
               const parsedSaved = Number(rawSaved);
               if (Number.isFinite(parsedSaved) && parsedSaved >= 5 && parsedSaved <= 7200) {
                 savedLocalDurSec = Math.round(parsedSaved);

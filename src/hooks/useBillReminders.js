@@ -5,7 +5,7 @@ import { BILL_REMINDER_NOTIF_BASE_ID } from '../data/constants.js';
 import { buildBillReminderPlan, BILL_REMINDER_MAX } from '../utils/billReminders.js';
 import { logSoft } from '../log.js';
 
-export const BILL_REMINDER_CHANNEL_ID = 'apexpulse_bills';
+export const BILL_REMINDER_CHANNEL_ID = 'axion_bills';
 
 /**
  * Avisos no dia anterior ao vencimento de contas e assinaturas.

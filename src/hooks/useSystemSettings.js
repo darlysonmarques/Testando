@@ -23,13 +23,13 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
 
   const [appLocked, setAppLocked] = useState(() => {
     try {
-      const raw = localStorage.getItem('apexpulse_v69_state');
+      const raw = localStorage.getItem('axion_v69_state');
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       const lockCfg = parsed && parsed.securityLock ? parsed.securityLock : { enabled: false, timeoutSeconds: 60 };
       if (!lockCfg.enabled) return false;
-      const pendingFlag = localStorage.getItem('apexpulse_lock_pending') === '1';
-      const lastTs = Number(localStorage.getItem('apexpulse_last_bg_at') || '0');
+      const pendingFlag = localStorage.getItem('axion_lock_pending') === '1';
+      const lastTs = Number(localStorage.getItem('axion_last_bg_at') || '0');
       const elapsedSec = lastTs > 0 ? Math.floor((Date.now() - lastTs) / 1000) : Number(lockCfg.timeoutSeconds || 0);
       return pendingFlag || elapsedSec >= Number(lockCfg.timeoutSeconds || 0);
     } catch (e) {
@@ -37,7 +37,7 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
     }
   });
   const [unlockErrorMsg, setUnlockErrorMsg] = useState('');
-  const lastBgTimeRef = useRef(Number(localStorage.getItem('apexpulse_last_bg_at') || Date.now()));
+  const lastBgTimeRef = useRef(Number(localStorage.getItem('axion_last_bg_at') || Date.now()));
 
   const [permStatus, setPermStatus] = useState({
     notifications: false,
@@ -95,9 +95,9 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
 
   const [themeMode, setThemeMode] = useState(() => {
     try {
-      const saved = localStorage.getItem('apexpulse_theme_v24');
+      const saved = localStorage.getItem('axion_theme_v24');
       if (saved && ['oled', 'soft', 'auto'].includes(saved)) return saved;
-      const legacy = localStorage.getItem('apexpulse_night_mode_v1');
+      const legacy = localStorage.getItem('axion_night_mode_v1');
       return legacy === 'false' ? 'soft' : 'oled';
     } catch {
       return 'oled';
@@ -106,7 +106,7 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
 
   const [autoSchedule, setAutoSchedule] = useState(() => {
     try {
-      const raw = localStorage.getItem('apexpulse_auto_schedule_v24');
+      const raw = localStorage.getItem('axion_auto_schedule_v24');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
@@ -224,14 +224,14 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
     const lockCfg = state.securityLock || { enabled: false, timeoutSeconds: 60 };
     if (lockCfg.enabled) {
       try {
-        localStorage.setItem('apexpulse_lock_pending', '1');
-        if (!localStorage.getItem('apexpulse_last_bg_at')) {
-          localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
+        localStorage.setItem('axion_lock_pending', '1');
+        if (!localStorage.getItem('axion_last_bg_at')) {
+          localStorage.setItem('axion_last_bg_at', String(Date.now()));
         }
       } catch (e) { logSoft('lock-state', e); }
     } else {
       try {
-        localStorage.removeItem('apexpulse_lock_pending');
+        localStorage.removeItem('axion_lock_pending');
       } catch (e) { logSoft('lock-state', e); }
     }
 
@@ -241,13 +241,13 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
         const nowTs = Date.now();
         lastBgTimeRef.current = nowTs;
         try {
-          localStorage.setItem('apexpulse_last_bg_at', String(nowTs));
+          localStorage.setItem('axion_last_bg_at', String(nowTs));
           if (cfg.enabled) {
-            localStorage.setItem('apexpulse_lock_pending', '1');
+            localStorage.setItem('axion_lock_pending', '1');
           }
         } catch (e) { logSoft('lock-state', e); }
       } else if (cfg.enabled) {
-        const storedTs = Number(localStorage.getItem('apexpulse_last_bg_at') || lastBgTimeRef.current || Date.now());
+        const storedTs = Number(localStorage.getItem('axion_last_bg_at') || lastBgTimeRef.current || Date.now());
         const elapsedSec = Math.floor((Date.now() - storedTs) / 1000);
         if (elapsedSec >= Number(cfg.timeoutSeconds || 0)) {
           setAppLocked(true);
@@ -261,9 +261,9 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
       const nowTs = Date.now();
       lastBgTimeRef.current = nowTs;
       try {
-        localStorage.setItem('apexpulse_last_bg_at', String(nowTs));
+        localStorage.setItem('axion_last_bg_at', String(nowTs));
         if (cfg.enabled) {
-          localStorage.setItem('apexpulse_lock_pending', '1');
+          localStorage.setItem('axion_lock_pending', '1');
         }
       } catch (e) { logSoft('lock-state', e); }
     };
@@ -283,8 +283,8 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
       const ok = await requestDeviceAuth('Desbloquear Axion');
       if (!cancelled && ok) {
         try {
-          localStorage.removeItem('apexpulse_lock_pending');
-          localStorage.setItem('apexpulse_last_bg_at', String(Date.now()));
+          localStorage.removeItem('axion_lock_pending');
+          localStorage.setItem('axion_last_bg_at', String(Date.now()));
         } catch (e) { logSoft('lock-state', e); }
         setAppLocked(false);
         setUnlockErrorMsg('');

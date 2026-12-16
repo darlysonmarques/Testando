@@ -23,7 +23,7 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
 
   const [stepsPerKmAvgDraft, setStepsPerKmAvgDraft] = useState(() => {
     try {
-      const saved = Number(localStorage.getItem('apexpulse_steps_per_km_v1'));
+      const saved = Number(localStorage.getItem('axion_steps_per_km_v1'));
       if (saved >= 500 && saved <= 3000) return String(Math.round(saved));
     } catch {}
     return '1300';
