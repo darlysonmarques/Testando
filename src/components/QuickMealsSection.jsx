@@ -5,7 +5,7 @@ import MealPresetEditor from './MealPresetEditor.jsx';
 import { MealAddSheet } from './QuickAddSheets.jsx';
 import { formatKcalLabel, formatShortDatePt, getTodayKey } from '../utils/dates.js';
 import { addDays } from '../utils/history.js';
-import { estimateMacrosForEntry, getBmiMacroTargets } from '../utils/nutrition.js';
+import { estimateMacrosForEntry, resolveMacroTargets } from '../utils/nutrition.js';
 import { getPresetNutrition } from '../utils/mealItems.js';
 
 const logMacros = (log) =>
@@ -41,7 +41,7 @@ export default function QuickMealsSection({ ctx }) {
   const [pendingMeal, setPendingMeal] = useState(null);
 
   const remaining = Math.round((Number(calorieGoalSafe) || 0) - (Number(totalCaloriesToday) || 0));
-  const macroTargets = getBmiMacroTargets(state.profile?.weight, bmi, calorieGoalSafe);
+  const macroTargets = resolveMacroTargets(state, bmi, calorieGoalSafe);
   const proteinToday = (todayCalorieLogs || []).reduce((acc, l) => acc + (logMacros(l).protein || 0), 0);
   const proteinLeft = Math.max(0, Math.round(macroTargets.proteinG - proteinToday));
 
