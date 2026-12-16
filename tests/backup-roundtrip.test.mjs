@@ -6,11 +6,11 @@ const fixturePath = path.resolve('tests/fixtures/sample-backup.json');
 const rawFixture = fs.readFileSync(fixturePath, 'utf-8');
 const parsed = JSON.parse(rawFixture);
 
-assert.equal(parsed.format, 'apexpulse-backup-v1');
+assert.equal(parsed.format, 'axion-backup-v1');
 assert.ok(parsed.state && typeof parsed.state === 'object', 'Fixture deve conter objeto state');
 
 const memoryStore = new Map();
-const STATE_KEY = 'apexpulse_v69_state';
+const STATE_KEY = 'axion_v69_state';
 
 function saveState(nextState) {
   memoryStore.set(STATE_KEY, JSON.stringify(nextState));
