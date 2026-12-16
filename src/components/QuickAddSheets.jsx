@@ -19,7 +19,8 @@ function TimeField({ value, onChange, accent = 'focus:border-sky-500' }) {
       <button
         type="button"
         onClick={() => {
-          if (custom) onChange('');
+          // ao ativar, já mostra a hora atual (campo vazio ficava em branco); ao desativar, volta para "Agora"
+          onChange(custom ? '' : nowHm());
           setCustom((v) => !v);
         }}
         className={
@@ -36,7 +37,7 @@ function TimeField({ value, onChange, accent = 'focus:border-sky-500' }) {
           value={value}
           max={nowHm()}
           onChange={(e) => onChange(e.target.value)}
-          className={'bg-zinc-950 border border-zinc-800 rounded-full px-3 py-1 text-[11px] font-bold tabular-nums text-zinc-100 focus:outline-none ' + accent}
+          className={'min-w-[5.5rem] bg-zinc-950 border border-zinc-800 rounded-full px-3 py-1 text-[11px] font-bold tabular-nums text-zinc-100 text-center focus:outline-none ' + accent}
         />
       )}
     </div>
