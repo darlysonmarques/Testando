@@ -1152,7 +1152,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleEditSleepLog,
     handleSaveSleepLog,
     handleDeleteSleepLog
-  } = useSleepLogs({ setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepNoteDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, sleepBedTimeDraft, sleepDateDraft, sleepHygieneDraft, sleepNoteDraft, sleepQualityDraft, sleepWakeTimeDraft, state, triggerToast });
+  } = useSleepLogs({ findAlarmSlotConflict, setRedConflictCard, setSleepAlarmPickerOpen, setSleepBedTimeDraft, setSleepCalendarMonth, setSleepDateDraft, setSleepHygieneDraft, setSleepNoteDraft, setSleepQualityDraft, setSleepSelectedDateKey, setSleepSubTab, setSleepWakeTimeDraft, setState, sleepBedTimeDraft, sleepDateDraft, sleepHygieneDraft, sleepNoteDraft, sleepQualityDraft, sleepWakeTimeDraft, state, triggerToast });
 
   const addXp = (_amount, _reason) => {};
 
