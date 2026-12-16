@@ -40,7 +40,7 @@ const filePathsXml = `<?xml version="1.0" encoding="utf-8"?>
     <files-path name="recordings" path="recordings/" />
 </paths>
 `;
-fs.writeFileSync(path.join(xmlResDir, "apexpulse_file_paths.xml"), filePathsXml, "utf8");
+fs.writeFileSync(path.join(xmlResDir, "axion_file_paths.xml"), filePathsXml, "utf8");
 
 const manifestPath = "android/app/src/main/AndroidManifest.xml";
 
@@ -74,10 +74,10 @@ if (fs.existsSync(manifestPath)) {
     xml = xml.replace("<application", `${tags}\n    <application`);
   }
 
-  const javaDir = "android/app/src/main/java/com/apexpulse/app";
+  const javaDir = "android/app/src/main/java/com/axion/app";
   fs.mkdirSync(javaDir, { recursive: true });
 
-  const receiverCode = `package com.apexpulse.app;
+  const receiverCode = `package com.axion.app;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -103,7 +103,7 @@ public class AlarmReceiver extends BroadcastReceiver {
 }
 `;
 
-  const hydrationReceiverCode = `package com.apexpulse.app;
+  const hydrationReceiverCode = `package com.axion.app;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -115,7 +115,7 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 
 public class HydrationFloatingReceiver extends BroadcastReceiver {
-    public static final String CHANNEL_ID = "apexpulse_hydration_floating";
+    public static final String CHANNEL_ID = "axion_hydration_floating";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -172,7 +172,7 @@ public class HydrationFloatingReceiver extends BroadcastReceiver {
 }
 `;
 
-  const alarmActivityCode = `package com.apexpulse.app;
+  const alarmActivityCode = `package com.axion.app;
 
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -294,7 +294,7 @@ public class AlarmActivity extends Activity {
             root.addView(finBadge);
         } else if (!isTaskAlarm) {
             if (alarmRotative) {
-                String weekTag = getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                String weekTag = getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                     .getString("week_label", "SEMANA A");
 
                 TextView badge = new TextView(this);
@@ -611,7 +611,7 @@ public class AlarmActivity extends Activity {
                                         sbChecked.append(subTextsList.get(k));
                                     }
                                 }
-                                getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                                getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                                     .edit()
                                     .putString("checked_subtasks_todo_id", targetTodoIdForSubs)
                                     .putString("checked_subtasks_texts", sbChecked.toString())
@@ -675,18 +675,18 @@ public class AlarmActivity extends Activity {
             public void onClick(View v) {
                 if (isFinanceAlarm && alarmId != null && alarmId.startsWith("al_fin_")) {
                     String finId = alarmId.substring("al_fin_".length());
-                    getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                    getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                         .edit()
                         .putString("paid_finance_id", finId)
                         .apply();
                 } else if (isTaskAlarm && alarmId != null && alarmId.startsWith("al_todo_")) {
                     String todoId = alarmId.substring("al_todo_".length());
-                    getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                    getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                         .edit()
                         .putString("completed_todo_id", todoId)
                         .apply();
                 } else {
-                    getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                    getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                         .edit()
                         .putString("dismissed_alarm_sig", (alarmId != null ? alarmId : "native") + "|" + (alarmTime != null ? alarmTime : "") + "|" + (alarmTitle != null ? alarmTitle : ""))
                         .putInt("dismissed_alarm_xp", 50)
@@ -783,7 +783,7 @@ public class AlarmActivity extends Activity {
 }
 `;
 
-  const serviceCode = `package com.apexpulse.app;
+  const serviceCode = `package com.axion.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -803,7 +803,7 @@ import android.os.Vibrator;
 import androidx.core.app.NotificationCompat;
 
 public class AlarmForegroundService extends Service {
-    public static final String CHANNEL_ID = "apexpulse_alarm_fullscreen_v4";
+    public static final String CHANNEL_ID = "axion_alarm_fullscreen_v4";
     private android.os.PowerManager.WakeLock activeWakeLock;
     public static boolean isRinging = false;
     public static boolean isMuted = false;
@@ -1036,7 +1036,7 @@ public class AlarmForegroundService extends Service {
 `;
 
 
-  const ambientServiceCode = `package com.apexpulse.app;
+  const ambientServiceCode = `package com.axion.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -1056,15 +1056,15 @@ import androidx.core.app.NotificationCompat;
 import androidx.media.app.NotificationCompat.MediaStyle;
 
 public class AmbientSoundService extends Service {
-    public static final String CHANNEL_ID = "apexpulse_ambient_player";
+    public static final String CHANNEL_ID = "axion_ambient_player";
     public static final int NOTIF_ID = 9051;
 
-    public static final String ACTION_START = "com.apexpulse.app.AMBIENT_START";
-    public static final String ACTION_TOGGLE = "com.apexpulse.app.AMBIENT_TOGGLE";
-    public static final String ACTION_VOL_DOWN = "com.apexpulse.app.AMBIENT_VOL_DOWN";
-    public static final String ACTION_VOL_UP = "com.apexpulse.app.AMBIENT_VOL_UP";
-    public static final String ACTION_SET_LEVEL = "com.apexpulse.app.AMBIENT_SET_LEVEL";
-    public static final String ACTION_STOP = "com.apexpulse.app.AMBIENT_STOP";
+    public static final String ACTION_START = "com.axion.app.AMBIENT_START";
+    public static final String ACTION_TOGGLE = "com.axion.app.AMBIENT_TOGGLE";
+    public static final String ACTION_VOL_DOWN = "com.axion.app.AMBIENT_VOL_DOWN";
+    public static final String ACTION_VOL_UP = "com.axion.app.AMBIENT_VOL_UP";
+    public static final String ACTION_SET_LEVEL = "com.axion.app.AMBIENT_SET_LEVEL";
+    public static final String ACTION_STOP = "com.axion.app.AMBIENT_STOP";
 
     public static volatile boolean isPlaying = false;
     public static volatile String currentSoundId = "white";
@@ -1074,7 +1074,7 @@ public class AmbientSoundService extends Service {
 
     public static void savePrefs(Context ctx) {
         try {
-            ctx.getSharedPreferences("apexpulse_ambient_prefs", Context.MODE_PRIVATE)
+            ctx.getSharedPreferences("axion_ambient_prefs", Context.MODE_PRIVATE)
                .edit()
                .putBoolean("enabled", isPlaying)
                .putString("soundId", currentSoundId)
@@ -1371,7 +1371,7 @@ public class AmbientSoundService extends Service {
 }
 `;
 
-  const clockTimerServiceCode = `package com.apexpulse.app;
+  const clockTimerServiceCode = `package com.axion.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -1391,21 +1391,21 @@ import androidx.core.app.NotificationCompat;
 import org.json.JSONObject;
 
 public class ClockTimerForegroundService extends Service {
-    public static final String CHANNEL_ACTIVE_ID = "apexpulse_clock_live_v2";
-    public static final String CHANNEL_DONE_ID = "apexpulse_timer_done_v2";
+    public static final String CHANNEL_ACTIVE_ID = "axion_clock_live_v2";
+    public static final String CHANNEL_DONE_ID = "axion_timer_done_v2";
     public static final int NOTIF_SW_ID = 9301;
     public static final int NOTIF_CD_ID = 9302;
     public static final int NOTIF_DONE_ID = 9303;
 
-    public static final String ACTION_SYNC_SW = "com.apexpulse.app.ACTION_SYNC_SW";
-    public static final String ACTION_TOGGLE_SW = "com.apexpulse.app.ACTION_TOGGLE_SW";
-    public static final String ACTION_STOP_SW = "com.apexpulse.app.ACTION_STOP_SW";
+    public static final String ACTION_SYNC_SW = "com.axion.app.ACTION_SYNC_SW";
+    public static final String ACTION_TOGGLE_SW = "com.axion.app.ACTION_TOGGLE_SW";
+    public static final String ACTION_STOP_SW = "com.axion.app.ACTION_STOP_SW";
 
-    public static final String ACTION_SYNC_CD = "com.apexpulse.app.ACTION_SYNC_CD";
-    public static final String ACTION_TOGGLE_CD = "com.apexpulse.app.ACTION_TOGGLE_CD";
-    public static final String ACTION_STOP_CD = "com.apexpulse.app.ACTION_STOP_CD";
+    public static final String ACTION_SYNC_CD = "com.axion.app.ACTION_SYNC_CD";
+    public static final String ACTION_TOGGLE_CD = "com.axion.app.ACTION_TOGGLE_CD";
+    public static final String ACTION_STOP_CD = "com.axion.app.ACTION_STOP_CD";
 
-    public static final String PREFS_NAME = "apexpulse_clock_state";
+    public static final String PREFS_NAME = "axion_clock_state";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable timerWatcherRunnable;
@@ -1893,7 +1893,7 @@ public class ClockTimerForegroundService extends Service {
 `;
 fs.writeFileSync(path.join(javaDir, "ClockTimerForegroundService.java"), clockTimerServiceCode, "utf8");
 
-  const stepServiceCode = `package com.apexpulse.app;
+  const stepServiceCode = `package com.axion.app;
 
 import android.Manifest;
 import android.app.Notification;
@@ -1918,9 +1918,9 @@ import java.util.Date;
 import java.util.Locale;
 
 public class StepCounterForegroundService extends Service implements SensorEventListener {
-    public static final String CHANNEL_ID = "apexpulse_steps_bg_v1";
+    public static final String CHANNEL_ID = "axion_steps_bg_v1";
     public static final int NOTIF_ID = 9501;
-    public static final String PREFS_NAME = "apexpulse_steps_native";
+    public static final String PREFS_NAME = "axion_steps_native";
 
     public static volatile boolean isRunning = false;
     public static volatile float latestCounterValue = -1f;
@@ -2156,7 +2156,7 @@ public class StepCounterForegroundService extends Service implements SensorEvent
 }
 `;
 
-  const stepBootReceiverCode = `package com.apexpulse.app;
+  const stepBootReceiverCode = `package com.axion.app;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -2178,7 +2178,7 @@ public class StepBootReceiver extends BroadcastReceiver {
   fs.writeFileSync(path.join(javaDir, "StepCounterForegroundService.java"), stepServiceCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "StepBootReceiver.java"), stepBootReceiverCode, "utf8");
 
-const pluginCode = `package com.apexpulse.app;
+const pluginCode = `package com.axion.app;
 
 import android.Manifest;
 import android.app.Activity;
@@ -2230,11 +2230,11 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         try {
             Context ctx = getContext();
             String weekLabel = call.getString("weekLabel", "SEMANA A");
-            ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+            ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                .edit().putString("week_label", weekLabel).apply();
 
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-            SharedPreferences prefs = ctx.getSharedPreferences("apexpulse_alarm_ids", Context.MODE_PRIVATE);
+            SharedPreferences prefs = ctx.getSharedPreferences("axion_alarm_ids", Context.MODE_PRIVATE);
             String oldIds = prefs.getString("ids", "");
             if (!oldIds.isEmpty()) {
                 for (String s : oldIds.split(",")) {
@@ -2295,7 +2295,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         try {
             Context ctx = getContext();
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-            SharedPreferences prefs = ctx.getSharedPreferences("apexpulse_hydration_ids", Context.MODE_PRIVATE);
+            SharedPreferences prefs = ctx.getSharedPreferences("axion_hydration_ids", Context.MODE_PRIVATE);
             String oldIds = prefs.getString("ids", "");
             if (!oldIds.isEmpty() && am != null) {
                 for (String s : oldIds.split(",")) {
@@ -2409,7 +2409,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     @PluginMethod
     public void getActiveAlarm(PluginCall call) {
         Context ctx = getContext();
-        SharedPreferences prefs = ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE);
+        SharedPreferences prefs = ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE);
         String completedTodoId = prefs.getString("completed_todo_id", "");
         if (!completedTodoId.isEmpty()) {
             prefs.edit().remove("completed_todo_id").apply();
@@ -2499,7 +2499,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     @PluginMethod
     public void getAmbientSoundState(PluginCall call) {
         Context ctx = getContext();
-        android.content.SharedPreferences sp = ctx.getSharedPreferences("apexpulse_ambient_prefs", Context.MODE_PRIVATE);
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("axion_ambient_prefs", Context.MODE_PRIVATE);
         boolean enabled = AmbientSoundService.isPlaying || sp.getBoolean("enabled", false);
         String soundId = AmbientSoundService.currentSoundId != null
             ? AmbientSoundService.currentSoundId
@@ -2788,7 +2788,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
 
             boolean lockscreenPermsGranted = overlayGranted;
             if (isMiuiOrHyper) {
-                boolean visitedLockscreenMenu = ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                boolean visitedLockscreenMenu = ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                     .getBoolean("lockscreen_perms_visited", false);
                 lockscreenPermsGranted = false;
                 try {
@@ -2980,7 +2980,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             } else if ("lockscreenPerms".equals(permType)) {
                 boolean openedMiui = false;
                 String pkgName = ctx.getPackageName();
-                ctx.getSharedPreferences("apexpulse_prefs", Context.MODE_PRIVATE)
+                ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                    .edit().putBoolean("lockscreen_perms_visited", true).apply();
 
                 android.content.pm.PackageManager pmObj = ctx.getPackageManager();
@@ -3456,7 +3456,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
 }
 `;
 
-  const mainActivityCode = `package com.apexpulse.app;
+  const mainActivityCode = `package com.axion.app;
 
 import android.os.Build;
 import android.os.Bundle;
@@ -3487,7 +3487,7 @@ public class MainActivity extends BridgeActivity {
                 try {
                     if (getBridge() != null && getBridge().getWebView() != null) {
                         getBridge().getWebView().evaluateJavascript(
-                            "(function(){ try { if (typeof window.__apexpulseHandleBack === 'function') { return String(window.__apexpulseHandleBack()); } } catch(e){} return 'none'; })()",
+                            "(function(){ try { if (typeof window.__axionHandleBack === 'function') { return String(window.__axionHandleBack()); } } catch(e){} return 'none'; })()",
                             value -> {
                                 if (value != null && value.contains("closed_modal")) {
                                     lastBackPressMs = 0L;
@@ -3546,7 +3546,7 @@ public class MainActivity extends BridgeActivity {
   fs.writeFileSync(path.join(javaDir, "AlarmActivity.java"), alarmActivityCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AlarmForegroundService.java"), serviceCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AmbientSoundService.java"), ambientServiceCode, "utf8");
-  const voiceRecorderServiceCode = `package com.apexpulse.app;
+  const voiceRecorderServiceCode = `package com.axion.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -3561,8 +3561,8 @@ import androidx.core.app.NotificationCompat;
 import java.io.File;
 
 public class VoiceRecorderService extends Service {
-    public static final String CHANNEL_ID = "apexpulse_voice_recorder";
-    public static final String PREFS_NAME = "apexpulse_voice_recovery_prefs";
+    public static final String CHANNEL_ID = "axion_voice_recorder";
+    public static final String PREFS_NAME = "axion_voice_recovery_prefs";
     public static boolean isRecording = false;
     public static boolean isPaused = false;
     public static long startTimeMs = 0L;
@@ -3767,7 +3767,7 @@ public class VoiceRecorderService extends Service {
     '    <service android:name=".ClockTimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="stopwatch_and_countdown_timer" /></service>',
     '    <service android:name=".StepCounterForegroundService" android:exported="false" android:foregroundServiceType="specialUse" tools:targetApi="34"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="step_counter_background_tracking" /></service>',
     '    <receiver android:name=".StepBootReceiver" android:exported="false" android:enabled="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>',
-    '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apexpulse_file_paths" /></provider>'
+    '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/axion_file_paths" /></provider>'
   ].join("\n");
 
   if (!xml.includes("AlarmActivity") && xml.includes("</application>")) {

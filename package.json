@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test:backup": "node tests/backup-roundtrip.test.mjs",
     "test:active-burn": "node tests/active-burn.test.mjs",
-    "test:macros-weight": "node tests/macros-weight.test.mjs"
+    "test:macros-weight": "node tests/macros-weight.test.mjs",
+    "test:bill-reminders": "node tests/bill-reminders.test.mjs",
+    "test": "npm run test:backup && npm run test:active-burn && npm run test:macros-weight && npm run test:bill-reminders"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
