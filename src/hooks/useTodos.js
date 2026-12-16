@@ -16,7 +16,7 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
   const [todoRepeat, setTodoRepeat] = useState('none'); // 'none' | 'daily' | 'weekdays' | 'weekly'
   const [todoSubtaskDraft, setTodoSubtaskDraft] = useState('');
   const [todoDraftSubtasks, setTodoDraftSubtasks] = useState([]);
-  const [todoViewFilter, setTodoViewFilter] = useState('today'); // 'today' | 'all' | 'pending' | 'done'
+  const [todoViewFilter, setTodoViewFilter] = useState('today'); // 'today' | 'all' | 'overdue' | 'done'
   const [todoAreaFilter, setTodoAreaFilter] = useState('all');
   const [todoPriorityFilter, setTodoPriorityFilter] = useState('all');
   const [todoSearchQuery, setTodoSearchQuery] = useState('');

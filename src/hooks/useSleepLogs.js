@@ -8,6 +8,8 @@ import { getTodayKey } from '../utils/dates.js';
  */
 export function useSleepLogs(ctx) {
   const {
+    findAlarmSlotConflict,
+    setRedConflictCard,
     setSleepAlarmPickerOpen,
     setSleepBedTimeDraft,
     setSleepCalendarMonth,
@@ -39,6 +41,33 @@ export function useSleepLogs(ctx) {
     const otherWake = (Array.isArray(state.alarms) ? state.alarms : []).find(
       (a) => a && !a.sleepSyncRole && a.enabled && /despertar|acordar/i.test(String(a.label || ''))
     );
+    // Mesmo aviso de conflito do resto do app: se algum dos dois horários já está
+    // ocupado por outro alarme/tarefa/conta, nada é criado.
+    if (typeof findAlarmSlotConflict === 'function') {
+      const slots = [
+        { role: 'wake', time: wakeTime },
+        { role: 'bedtime', time: bedPrepTime }
+      ];
+      for (const slot of slots) {
+        const own = (Array.isArray(state.alarms) ? state.alarms : []).find(
+          (a) => a && a.sleepSyncRole === slot.role
+        );
+        const conflict = findAlarmSlotConflict({
+          dateKey: getTodayKey(),
+          timeHHMM: slot.time,
+          weekType: state.currentRotationWeek,
+          alarmsList: state.alarms,
+          todosList: state.todos,
+          financesEntries: state.finances?.entries || [],
+          ignoreAlarmId: own ? own.id : null
+        });
+        if (conflict) {
+          if (typeof setRedConflictCard === 'function') setRedConflictCard({ ...conflict, fromSleep: true });
+          return null;
+        }
+      }
+      if (typeof setRedConflictCard === 'function') setRedConflictCard(null);
+    }
     setState((prev) => {
       const existing = Array.isArray(prev.alarms) ? [...prev.alarms] : [];
       const maxNotiId = existing.reduce((mx, a) => Math.max(mx, Number(a?.notiId) || 1000), 1000);
@@ -80,7 +109,7 @@ export function useSleepLogs(ctx) {
     });
     if (!quiet) {
       const warn = otherWake ? ` Atenção: "${otherWake.label}" (${otherWake.time}) também está ativo.` : '';
-      triggerToast(`Alarmes sincronizados: dormir ${bedPrepTime} e acordar ${wakeTime}.${warn}`);
+      triggerToast(`Alarmes criados: dormir ${bedPrepTime} e acordar ${wakeTime}.${warn}`);
     }
     return { wakeTime, bedPrepTime, otherWake: otherWake || null };
   };
