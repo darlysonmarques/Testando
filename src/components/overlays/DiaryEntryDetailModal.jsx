@@ -136,7 +136,7 @@ function DiaryEntryEditForm({
             <select
               value={mood}
               onChange={(e) => setMood(e.target.value)}
-              className="w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
+              className="apx-select w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
             >
               {(Array.isArray(moods) ? moods : []).map((m) => (
                 <option key={m.id} value={m.id} className="bg-zinc-900 text-zinc-100">
