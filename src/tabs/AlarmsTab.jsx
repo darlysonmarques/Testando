@@ -241,7 +241,7 @@ export default function AlarmsTab({ ctx }) {
               const applyTimerSeconds = (secVal) => {
                 const clamped = Math.max(5, Math.min(7200, Math.round(secVal)));
                 try {
-                  localStorage.setItem('apexpulse_cd_duration_sec', String(clamped));
+                  localStorage.setItem('axion_cd_duration_sec', String(clamped));
                 } catch {}
                 setCdRunning(false);
                 setCdEndsAt(null);
@@ -265,7 +265,7 @@ export default function AlarmsTab({ ctx }) {
                         setCdSoundEnabled((prev) => {
                           const next = !prev;
                           try {
-                            localStorage.setItem('apexpulse_cd_sound_enabled', String(next));
+                            localStorage.setItem('axion_cd_sound_enabled', String(next));
                           } catch {}
                           if (next) {
                             getOrUnlockFxAudioCtx();
