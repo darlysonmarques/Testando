@@ -32,10 +32,10 @@ assert.equal(resolveTheme('dourado'), 'dourado');
 console.log('contraste: ok');
 
 const atalho = fs.readFileSync('src/theme/corAtalho.js', 'utf8');
-const corDoAtalho = new Function(`const OURO = '#E0A82E'; return ${atalho.match(/function corDoAtalho[\s\S]*?\n}/)[0]}`)();
+const corDoAtalho = new Function(`const OURO = '#E2A646'; return ${atalho.match(/function corDoAtalho[\s\S]*?\n}/)[0]}`)();
 const padroes = [{ id: 'a', color: '#FACC15' }];
-assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'dourado'), '#E0A82E');
+assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'dourado'), '#E2A646');
 assert.equal(corDoAtalho({ id: 'a', color: '#22C55E' }, padroes, '#FB923C', 'dourado'), '#22C55E');
-assert.equal(corDoAtalho({ id: 'novo', color: '#FB923C' }, padroes, '#FB923C', 'dourado'), '#E0A82E');
+assert.equal(corDoAtalho({ id: 'novo', color: '#FB923C' }, padroes, '#FB923C', 'dourado'), '#E2A646');
 assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'padrao'), '#FACC15');
 console.log('cor-atalho: ok');
