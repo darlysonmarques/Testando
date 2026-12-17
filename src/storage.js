@@ -565,6 +565,29 @@ export async function buildBackupPayload(opts) {
   return (await buildBackupWithReport(opts)).payload;
 }
 
+// Backup leve para o backup automático diário: estado + configurações, sem embutir áudios.
+// Referências "idb:..." são mantidas como estão; áudios inline (data:) são removidos para o arquivo não crescer.
+// Devolve null se ainda não há dados válidos para guardar (ex.: app recém-instalado).
+export function buildLightBackupPayload() {
+  flushSave();
+  let stateObj = null;
+  try {
+    stateObj = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+  } catch (_) {
+    stateObj = null;
+  }
+  if (!stateObj || typeof stateObj !== 'object' || Array.isArray(stateObj) || !stateObj.profile) return null;
+  walkObjects(stateObj, (o) => {
+    if (typeof o.audioDataUrl === 'string' && o.audioDataUrl.startsWith('data:')) o.audioDataUrl = '';
+  });
+  const settings = {};
+  BACKUP_SETTING_KEYS.forEach((k) => {
+    const v = localStorage.getItem(k);
+    if (v !== null) settings[k] = v;
+  });
+  return { app: 'axion', backupVersion: 2, auto: true, exportedAt: new Date().toISOString(), state: stateObj, settings };
+}
+
 // Valida um backup e, se válido, grava no localStorage. O chamador deve recarregar a página
 // em seguida para que o saneamento de inicialização do App rode sobre os dados importados.
 export async function applyBackupPayload(payload) {

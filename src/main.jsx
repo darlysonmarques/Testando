@@ -3,11 +3,26 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import { STATE_KEY, quarantineCorruptState } from './storage.js'
+import { formatBackupDay, getLatestAutoBackup, initAutoBackup, restoreAutoBackup } from './autoBackup.js'
+import { initPrivacyShield } from './utils/privacyShield.js'
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMessage: '', retries: 0 };
+    this.state = { hasError: false, errorMessage: '', retries: 0, latestBackup: null, restoring: false };
+    this.backupLookupDone = false;
+  }
+
+  componentDidUpdate(prevProps, prevState) {
+    // Ao cair na tela de Recuperação, procura o último backup automático válido (uma vez só).
+    if (this.state.hasError && !prevState.hasError && !this.backupLookupDone) {
+      this.backupLookupDone = true;
+      getLatestAutoBackup()
+        .then((info) => {
+          if (info) this.setState({ latestBackup: info });
+        })
+        .catch(() => {});
+    }
   }
 
   static getDerivedStateFromError(error) {
@@ -39,6 +54,28 @@ class AppErrorBoundary extends React.Component {
             >
               {this.state.retries >= 1 ? 'Reiniciar o app' : 'Recarregar interface'}
             </button>
+          {this.state.latestBackup && (
+            <button
+              type="button"
+              data-testid="restore-last-backup"
+              disabled={this.state.restoring}
+              onClick={async () => {
+                const info = this.state.latestBackup;
+                if (!window.confirm('Restaurar o backup automático de ' + formatBackupDay(info.day) + '? Os dados atuais ficam guardados em uma cópia de segurança interna.')) return;
+                this.setState({ restoring: true });
+                try {
+                  await restoreAutoBackup(info.payload);
+                  window.location.reload();
+                } catch (e) {
+                  this.setState({ restoring: false });
+                  window.alert((e && e.message) || 'Não foi possível restaurar o backup.');
+                }
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-amber-400 text-zinc-950 font-extrabold text-xs disabled:opacity-50"
+            >
+              Restaurar último backup ({formatBackupDay(this.state.latestBackup.day)})
+            </button>
+          )}
           {this.state.retries >= 1 && (
             <button
               type="button"
@@ -62,6 +99,9 @@ class AppErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+initPrivacyShield();
+initAutoBackup();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

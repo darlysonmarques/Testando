@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, Copy, HardDrive } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
@@ -12,6 +12,15 @@ import {
   isValidBackupApp
 } from './storage.js';
 import { getSoftLogText } from './log.js';
+import {
+  AUTO_BACKUP_KEEP,
+  formatBackupDay,
+  getLatestAutoBackup,
+  isAutoBackupEnabled,
+  listAutoBackups,
+  runAutoBackupIfDue,
+  setAutoBackupEnabled
+} from './autoBackup.js';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
 import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
 import BottomSheet from './components/BottomSheet.jsx';
@@ -31,6 +40,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [audioInfo, setAudioInfo] = useState(null); // { count, totalBytes, missing } dos áudios nativos do Android
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [autoOn, setAutoOn] = useState(() => isAutoBackupEnabled());
+  const [autoList, setAutoList] = useState([]); // backups automáticos guardados no aparelho
   const busyRef = useRef(false);
   busyRef.current = busy;
   // Decisões em andamento (restaurar? incluir áudios? texto colado) não podem ser recolhidas pelo app em segundo plano
@@ -53,6 +64,46 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
     'flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-200 text-xs font-bold active:scale-95 transition';
 
   const refreshUsage = () => setUsage(getStorageUsageBytes());
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    listAutoBackups()
+      .then((list) => {
+        if (alive) setAutoList(list);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  const toggleAutoBackup = async () => {
+    const next = !autoOn;
+    setAutoOn(next);
+    setAutoBackupEnabled(next);
+    if (next) {
+      await runAutoBackupIfDue();
+      try {
+        setAutoList(await listAutoBackups());
+      } catch (_) {
+        /* lista some até a próxima abertura */
+      }
+    }
+  };
+
+  const stageLatestAutoBackup = async () => {
+    try {
+      const info = await getLatestAutoBackup();
+      if (!info) {
+        triggerToast('Nenhum backup automático válido encontrado');
+        return;
+      }
+      setPendingImport(info.payload);
+    } catch (_) {
+      triggerToast('Não foi possível ler o backup automático');
+    }
+  };
 
   const exportBackup = async (includeAudio = false) => {
     setAudioInfo(null);
@@ -317,6 +368,41 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           </div>
         </div>
       )}
+
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-xs font-bold text-zinc-100 block">Backup automático diário</span>
+            <span className="text-[10px] text-zinc-400 block">
+              Guarda os {AUTO_BACKUP_KEEP} últimos no aparelho, sem os áudios gravados
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="auto-backup-toggle"
+            onClick={toggleAutoBackup}
+            className={'px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition shrink-0 ' + (
+              autoOn ? 'bg-emerald-400 text-zinc-950 border-emerald-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700'
+            )}
+          >
+            {autoOn ? 'Ativado' : 'Desativado'}
+          </button>
+        </div>
+        <p className="text-[11px] text-zinc-400 tabular-nums">
+          {autoList.length
+            ? 'Guardados: ' + autoList.map((b) => formatBackupDay(b.day)).join(' • ')
+            : 'Nenhum backup automático guardado ainda.'}
+        </p>
+        <button
+          type="button"
+          data-testid="restore-auto-backup"
+          disabled={autoList.length === 0}
+          onClick={stageLatestAutoBackup}
+          className={btnCls + ' w-full disabled:opacity-40'}
+        >
+          Restaurar último backup automático
+        </button>
+      </div>
 
       <button
         type="button"

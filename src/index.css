@@ -164,3 +164,16 @@ select.apx-select {
   background-position: right 0.65rem center;
   background-size: 14px 14px;
 }
+
+/* Miniatura na lista de apps recentes: borra o conteúdo enquanto o app está em segundo plano */
+html.axion-bg-blur #root {
+  filter: blur(18px) saturate(0.85);
+}
+html.axion-bg-blur body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: rgba(9, 9, 11, 0.35);
+  pointer-events: none;
+}
