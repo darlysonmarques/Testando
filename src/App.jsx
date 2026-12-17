@@ -1773,9 +1773,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <FoodSearchModal ctx={{ foodSearchOpen, foodSearchQuery, handleDeleteCustomFood100g, handleSelectFoodFromSearch, newFoodName, nightMode, setFoodCreatorOpen, setFoodSearchOpen, setFoodSearchQuery, setNewFoodName, state }} />
 
-      <div data-cores="originais">
-        <GamesModal ctx={{ activeGame, gamesOpen, nightMode, setActiveGame, setGamesOpen }} />
-      </div>
+      <GamesModal ctx={{ activeGame, gamesOpen, nightMode, setActiveGame, setGamesOpen }} />
 
       <CalendarModal ctx={{ calendarEventFormOpen, calendarEventNote, calendarEventTime, calendarEventTitle, calendarFilter, calendarMonthYearPickerOpen, calendarOpen, calendarPickerDraft, calendarSelectedDate, calendarViewMonth, calendarYearGridRef, handleToggleTodo, nightMode, setActiveTab, setAlarmSubTab, setCalendarEventFormOpen, setCalendarEventNote, setCalendarEventTime, setCalendarEventTitle, setCalendarFilter, setCalendarMonthYearPickerOpen, setCalendarOpen, setCalendarPickerDraft, setCalendarSelectedDate, setCalendarViewMonth, setNewAlarmDates, setNewAlarmMode, setShowAddAlarm, setState, setTodaySubTab, setTodoCustomDate, setTodoDueMode, state, toggleAlarm, triggerToast }} />
 
