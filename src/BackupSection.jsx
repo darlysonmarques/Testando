@@ -70,7 +70,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
   const cardCls =
     'border rounded-3xl p-5 space-y-4 mt-4 ' +
-    (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-[#181C26]/85 border-slate-700/70');
+    (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70');
   const btnCls =
     'flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-200 text-xs font-bold active:scale-95 transition';
 
