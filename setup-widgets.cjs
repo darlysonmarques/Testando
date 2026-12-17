@@ -115,6 +115,16 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         }, Math.max(0L, Math.min(wait, minIntervalMillis)));
     }
 
+    // Tema escolhido no app ("padrao" ou "dourado").
+    public static void saveTheme(Context ctx, String theme) {
+        if (ctx == null || theme == null) return;
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", theme).apply();
+    }
+
+    private static int tom(boolean gold, int padrao, int dourado) {
+        return gold ? dourado : padrao;
+    }
+
     public static void refresh(Context ctx) {
         if (ctx == null) return;
         try {
@@ -159,7 +169,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
 
             RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_steps);
             views.setImageViewBitmap(R.id.w_card, buildCard(progress, nf.format(steps),
-                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up));
+                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up, "dourado".equals(cfg.getString("theme", "padrao"))));
 
             Intent launch = new Intent(ctx, MainActivity.class);
             launch.putExtra("axion_open", "steps");
@@ -212,12 +222,13 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         cv.drawText(value, x, y, p);
     }
 
-    private static Bitmap buildCard(double progress, String steps, String km, String kcal, String pct, boolean up) {
+    private static Bitmap buildCard(double progress, String steps, String km, String kcal, String pct, boolean up, boolean gold) {
+        int accent = tom(gold, GREEN, 0xFFF2C14E);
         Bitmap bmp = Bitmap.createBitmap(1000, 400, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
         RectF card = new RectF(10, 10, 990, 390);
-        Paint bg = paint(0xFF090B0C, 0);
-        bg.setShader(new LinearGradient(0, 0, 420, 0, 0xFF0C2A1C, 0xFF090B0C, Shader.TileMode.CLAMP));
+        Paint bg = paint(tom(gold, 0xFF090B0C, 0xFF0B0905), 0);
+        bg.setShader(new LinearGradient(0, 0, 420, 0, tom(gold, 0xFF0C2A1C, 0xFF2A1F0A), tom(gold, 0xFF090B0C, 0xFF0B0905), Shader.TileMode.CLAMP));
         cv.drawRoundRect(card, 90, 90, bg);
 
         // Ondas do fundo, recortadas pelo cartao
@@ -229,41 +240,41 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         left.moveTo(0, 290);
         left.cubicTo(110, 330, 260, 330, 340, 400);
         left.lineTo(0, 400);
-        cv.drawPath(left, paint(0x1834E39B, 0));
+        cv.drawPath(left, paint(tom(gold, 0x1834E39B, 0x18F2C14E), 0));
         Path right = new Path();
         right.moveTo(560, 400);
         right.cubicTo(700, 230, 930, 260, 1000, 90);
         right.lineTo(1000, 400);
-        cv.drawPath(right, paint(0x1834E39B, 0));
+        cv.drawPath(right, paint(tom(gold, 0x1834E39B, 0x18F2C14E), 0));
         cv.restore();
 
         // Brilho e borda
-        cv.drawRoundRect(card, 90, 90, paint(0x3300F58A, 16));
-        cv.drawRoundRect(card, 90, 90, paint(0xFF12D983, 5));
+        cv.drawRoundRect(card, 90, 90, paint(tom(gold, 0x3300F58A, 0x33F2C14E), 16));
+        cv.drawRoundRect(card, 90, 90, paint(tom(gold, 0xFF12D983, 0xFFE0A82E), 5));
 
         RectF ring = new RectF(60, 82, 296, 318);
-        cv.drawArc(ring, 0, 360, false, paint(TRACK, 26));
+        cv.drawArc(ring, 0, 360, false, paint(tom(gold, TRACK, 0xFF3D2C0D), 26));
         if (progress > 0) {
             float sweep = Math.max(2f, (float) (360 * progress));
-            cv.drawArc(ring, -90, sweep, false, paint(0x4400F58A, 40));
-            cv.drawArc(ring, -90, sweep, false, paint(GREEN, 26));
+            cv.drawArc(ring, -90, sweep, false, paint(tom(gold, 0x4400F58A, 0x44F2C14E), 40));
+            cv.drawArc(ring, -90, sweep, false, paint(accent, 26));
         }
-        icon(cv, WALK_PATH, 116, 138, 125, paint(GREEN, 0));
+        icon(cv, WALK_PATH, 116, 138, 125, paint(accent, 0));
 
         text(cv, steps, 350, 180, 150, 0xFFFFFFFF, true, 360);
-        text(cv, "passos", 354, 238, 58, 0xFFA5A9B4, false, 360);
+        text(cv, "passos", 354, 238, 58, tom(gold, 0xFFA5A9B4, 0xFFB5A88E), false, 360);
 
-        box(cv, 350, 268, 620, 352, 42, 0xCC15181A, 0xFF2A2F32);
+        box(cv, 350, 268, 620, 352, 42, tom(gold, 0xCC15181A, 0xCC17120A), tom(gold, 0xFF2A2F32, 0xFF4F3F20));
         icon(cv, SHOE_PATH, 374, 282, 56, paint(0xFFFFFFFF, 1.6f));
         text(cv, km, 448, 324, 42, 0xFFFFFFFF, false, 155);
-        cv.drawLine(645, 284, 645, 338, paint(0xFF4A5054, 3));
-        box(cv, 670, 268, 940, 352, 42, 0xCC15181A, 0xFF2A2F32);
+        cv.drawLine(645, 284, 645, 338, paint(tom(gold, 0xFF4A5054, 0xFF655942), 3));
+        box(cv, 670, 268, 940, 352, 42, tom(gold, 0xCC15181A, 0xCC17120A), tom(gold, 0xFF2A2F32, 0xFF4F3F20));
         icon(cv, FLAME_PATH, 694, 282, 56, paint(0xFFFFFFFF, 1.6f));
         text(cv, kcal, 768, 324, 42, 0xFFFFFFFF, false, 155);
 
         if (pct != null) {
-            int color = up ? GREEN : RED;
-            box(cv, 735, 48, 940, 124, 38, 0xFF0D211A, 0xFF1F5A40);
+            int color = up ? accent : RED;
+            box(cv, 735, 48, 940, 124, 38, tom(gold, 0xFF0D211A, 0xFF211806), tom(gold, 0xFF1F5A40, 0xFF614411));
             icon(cv, up ? TREND_UP_PATH : TREND_DOWN_PATH, 756, 62, 48, paint(color, 2.4f));
             text(cv, pct, 818, 100, 40, color, true, 105);
         }

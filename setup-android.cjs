@@ -2706,6 +2706,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             double avgPrev = call.getDouble("avgPrev", 0.0).doubleValue();
             String dateKey = call.getString("dateKey", "");
             StepsWidgetProvider.saveConfig(ctx, goal, avgPrev, dateKey, steps);
+            StepsWidgetProvider.saveTheme(ctx, call.getString("theme", "padrao"));
             StepsWidgetProvider.refresh(ctx);
             JSObject ret = new JSObject();
             ret.put("ok", true);
