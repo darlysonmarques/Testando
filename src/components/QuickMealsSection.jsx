@@ -143,7 +143,7 @@ export default function QuickMealsSection({ ctx }) {
               : 'bg-zinc-900 text-zinc-300 border-zinc-700/80')
           }
         >
-          <Heart className={'w-3.5 h-3.5 ' + (onlyFavoriteMeals ? 'fill-rose-400 text-rose-400' : '')} />
+          <Heart data-ouro className={'w-3.5 h-3.5 ' + (onlyFavoriteMeals ? 'fill-rose-400 text-rose-400' : '')} />
           <span>Favoritos</span>
         </button>
       </div>
@@ -247,7 +247,7 @@ export default function QuickMealsSection({ ctx }) {
                     aria-label="Favoritar"
                     className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center"
                   >
-                    <Heart
+                    <Heart data-ouro
                       className={'w-3 h-3 ' + (preset.favorite ? 'fill-rose-400 text-rose-400' : 'text-zinc-500')}
                     />
                   </button>

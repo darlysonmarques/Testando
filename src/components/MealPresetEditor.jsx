@@ -5,6 +5,8 @@ import { COMMON_FOODS_100G, MAX_MEAL_KCAL, MEAL_COLOR_PALETTE, MEAL_ICONS, MIN_M
 import { MealIcon } from './icons.jsx';
 import { randSuffix } from '../ids.js';
 import { normalizeSearchText } from '../utils/formatters.js';
+import { OURO } from '../theme/corAtalho.js';
+import { loadTheme } from '../theme/theme.js';
 import {
   MAX_ITEM_GRAMS,
   MAX_MEAL_ITEMS,
@@ -62,7 +64,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
   );
   const [kcalDraft, setKcalDraft] = useState(() => (preset?.kcal ? String(Math.round(preset.kcal)) : ''));
   const [icon, setIcon] = useState(preset?.icon || 'meal');
-  const [color, setColor] = useState(preset?.color || '#FB923C');
+  const [color, setColor] = useState(() => preset?.color || (loadTheme() === 'dourado' ? OURO : '#FB923C'));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
 
