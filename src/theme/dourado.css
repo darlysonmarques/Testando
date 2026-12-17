@@ -374,3 +374,13 @@
 [data-theme="dourado"] [data-orn="cores"] { gap: 0.9rem; }
 [data-theme="dourado"] [data-orn="cores"] > button { width: 1.9rem; height: 1.9rem; opacity: 1; border-color: rgb(185 132 47 / 0.35); }
 [data-theme="dourado"] [data-orn="cores"] > button[aria-pressed="true"] { border-color: #F6D58C; box-shadow: 0 0 0 2px #070605, 0 0 0 3px #B9842F, 0 0 12px rgb(226 166 70 / 0.6); }
+
+/* Folga no topo para a coroa não ser cortada pelo card. */
+[data-theme="dourado"] [data-orn="perfil"] { padding-top: 3rem; }
+
+/* Todos os botões "Abrir" no mesmo dourado. */
+[data-theme="dourado"] button[data-abrir] {
+  background: rgb(226 166 70 / 0.14) none;
+  border: 1px solid rgb(226 166 70 / 0.5);
+  color: #F0C470;
+}
