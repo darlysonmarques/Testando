@@ -102,6 +102,8 @@ import AlarmRingingOverlay from './components/overlays/AlarmRingingOverlay.jsx';
 import NotificationsCenterModal from './components/overlays/NotificationsCenterModal.jsx';
 import GlobalSearchModal from './components/overlays/GlobalSearchModal.jsx';
 import AppLockScreen from './components/overlays/AppLockScreen.jsx';
+import PermissionsScreen from './components/overlays/PermissionsScreen.jsx';
+import ActivityCalibratorScreen from './components/overlays/ActivityCalibratorScreen.jsx';
 import AppHeader from './components/overlays/AppHeader.jsx';
 import BottomNav from './components/overlays/BottomNav.jsx';
 
@@ -1433,7 +1435,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     notificationsCenterOpen: false,
     diaryPhotoViewerSrc: '',
     gamesOpen: false,
-    activeGame: null
+    activeGame: null,
+    showPermissionsDrawer: false,
+    showActivityCalibrator: false
   });
 
   backStateRef.current = {
@@ -1456,7 +1460,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     notificationsCenterOpen,
     diaryPhotoViewerSrc,
     gamesOpen,
-    activeGame
+    activeGame,
+    showPermissionsDrawer,
+    showActivityCalibrator
   };
 
   React.useEffect(() => {
@@ -1467,6 +1473,14 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       const cur = backStateRef.current;
 
+      if (cur.showPermissionsDrawer) {
+        setShowPermissionsDrawer(false);
+        return 'closed_modal';
+      }
+      if (cur.showActivityCalibrator) {
+        setShowActivityCalibrator(false);
+        return 'closed_modal';
+      }
       if (cur.foodCreatorOpen) {
         setFoodCreatorOpen(false);
         return 'closed_modal';
@@ -1772,6 +1786,10 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       <GlobalSearchModal ctx={{ filteredGlobalSearch, globalSearchCategory, globalSearchOpen, globalSearchQuery, handleEditRoutineFromSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, nightMode, setGlobalSearchCategory, setGlobalSearchOpen, setGlobalSearchQuery }} />
 
       <WorkoutSharePreviewModal ctx={{ handleShareAnimatedWorkoutVideo, handleShareWorkoutLog, setWorkoutSharePreviewLog, sharingAnimatedVideo, sharingWorkoutId, workoutShareAnimTick, workoutSharePreviewLog }} />
+
+      <PermissionsScreen ctx={{ handleOpenPermissionTarget, nightMode, permStatus, refreshPermissionsStatus, refreshingPerms, setShowPermissionsDrawer, showPermissionsDrawer }} />
+
+      <ActivityCalibratorScreen ctx={{ activeCardioFreqObj, nightMode, resetPhaseOverridesToFormula, setShowActivityCalibrator, setShowMetabolismHelp, showActivityCalibrator, showMetabolismHelp, state, updateActivityAndMetabolism }} />
 
       <AppLockScreen ctx={{ appLocked, setAppLocked, setUnlockErrorMsg, unlockErrorMsg }} />
       <AppHeader ctx={{ level, levelProgress, nightMode, setActiveTab, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth, setGlobalSearchOpen, setNotificationsCenterOpen, state, xpInCurrentLevel }} />
