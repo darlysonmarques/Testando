@@ -21,7 +21,7 @@ export default function TrendChart({
   data = [],
   type = 'bar',
   goal = null,
-  color = '#34D399',
+  color = 'rgb(var(--c-emerald-400, 52 211 153))',
   formatValue = (v) => String(Math.round(v)),
   minValue = null,
   ariaLabel = 'Gráfico de tendência'
@@ -113,11 +113,11 @@ export default function TrendChart({
         {selected && selected.value !== null ? `${selected.label} • ${formatValue(selected.value)}` : ''}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={ariaLabel}>
-        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + innerH} y2={PAD.t + innerH} stroke="#3f3f46" strokeWidth="1" />
+        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + innerH} y2={PAD.t + innerH} stroke="rgb(var(--c-zinc-700, 63 63 70))" strokeWidth="1" />
         {goalY !== null && (
           <>
-            <line x1={PAD.l} x2={W - PAD.r} y1={goalY} y2={goalY} stroke="#a1a1aa" strokeWidth="1" strokeDasharray="4 3" opacity="0.7" />
-            <text x={W - PAD.r} y={goalY - 3} textAnchor="end" fontSize="8" fill="#a1a1aa">
+            <line x1={PAD.l} x2={W - PAD.r} y1={goalY} y2={goalY} stroke="rgb(var(--c-zinc-400, 161 161 170))" strokeWidth="1" strokeDasharray="4 3" opacity="0.7" />
+            <text x={W - PAD.r} y={goalY - 3} textAnchor="end" fontSize="8" fill="rgb(var(--c-zinc-400, 161 161 170))">
               meta
             </text>
           </>
@@ -130,7 +130,7 @@ export default function TrendChart({
             y={H - 5}
             textAnchor={i === 0 ? 'start' : i === 1 ? 'middle' : 'end'}
             fontSize="9"
-            fill="#71717a"
+            fill="rgb(var(--c-zinc-500, 113 113 122))"
           >
             {d ? d.label : ''}
           </text>

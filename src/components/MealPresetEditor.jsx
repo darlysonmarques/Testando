@@ -436,7 +436,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 font-extrabold text-sm shadow-[0_4px_14px_rgba(251,146,60,0.3)] flex items-center justify-center gap-1.5"
+            className="flex-1 py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 font-extrabold text-sm shadow-[0_4px_14px_rgb(var(--c-orange-400,251_146_60)/0.3)] flex items-center justify-center gap-1.5"
           >
             <Check className="w-4 h-4" />
             <span>{isNew ? 'Criar refeição' : 'Salvar alterações'}</span>

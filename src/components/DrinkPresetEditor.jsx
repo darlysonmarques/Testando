@@ -190,7 +190,7 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-3 rounded-2xl bg-gradient-to-b from-sky-300 to-sky-500 text-zinc-950 font-extrabold text-sm shadow-[0_4px_14px_rgba(56,189,248,0.3)] flex items-center justify-center gap-1.5"
+            className="flex-1 py-3 rounded-2xl bg-gradient-to-b from-sky-300 to-sky-500 text-zinc-950 font-extrabold text-sm shadow-[0_4px_14px_rgb(var(--c-sky-400,56_189_248)/0.3)] flex items-center justify-center gap-1.5"
           >
             <Check className="w-4 h-4" />
             <span>{isNew ? 'Criar bebida' : 'Salvar alterações'}</span>

@@ -24,7 +24,7 @@ export default function PrimaryTabSelector({ tabs = PRIMARY_TABS, value, onChang
             onClick={() => onChange && onChange(id)}
             className={`flex h-[60px] min-w-0 items-center gap-3 rounded-2xl border px-3 text-left transition active:scale-[0.98] ${
               active
-                ? 'border-emerald-400/80 bg-emerald-500/10 text-zinc-50 shadow-[0_0_18px_rgba(52,211,153,0.35),inset_0_0_12px_rgba(52,211,153,0.12)]'
+                ? 'border-emerald-400/80 bg-emerald-500/10 text-zinc-50 shadow-[0_0_18px_rgb(var(--c-emerald-400,52_211_153)/0.35),inset_0_0_12px_rgb(var(--c-emerald-400,52_211_153)/0.12)]'
                 : 'border-zinc-800 bg-zinc-900/70 text-zinc-200 hover:border-zinc-700'
             }`}
           >

@@ -46,7 +46,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
   const [days, setDays] = useState(7);
 
   const cardCls =
-    'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-[#181C26]/85 border-slate-700/70');
+    'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70');
   const chipBase = 'w-full px-1 py-1.5 rounded-full border text-[11px] font-bold text-center truncate transition ';
   const chipOn = chipBase + 'bg-emerald-500 text-zinc-950 border-emerald-400';
   const chipOff = chipBase + 'bg-zinc-950/70 text-zinc-300 border-zinc-700';
@@ -151,7 +151,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
         <TrendChart
           type="line"
           data={weightData}
-          color="#34D399"
+          color="rgb(var(--c-emerald-400, 52 211 153))"
           formatValue={(v) => `${formatKg(v)} kg`}
           ariaLabel="Gráfico do peso corporal"
         />

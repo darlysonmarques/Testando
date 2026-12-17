@@ -56,7 +56,7 @@ export const SubscriptionBrandBadge = ({ presetId = 'custom', name = '', color =
         return (
           <svg viewBox="0 0 24 24" className={iconCls} fill="none">
             <rect x="3" y="6" width="18" height="12" rx="3.5" fill={accent} />
-            <path d="M10.2 9.4l4.8 2.6-4.8 2.6V9.4z" fill="#09090B" />
+            <path d="M10.2 9.4l4.8 2.6-4.8 2.6V9.4z" fill="rgb(var(--c-fundo-oled, 9 9 11))" />
           </svg>
         );
       case 'crunchyroll':
