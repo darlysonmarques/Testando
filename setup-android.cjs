@@ -74,6 +74,16 @@ if (fs.existsSync(manifestPath)) {
     xml = xml.replace("<application", `${tags}\n    <application`);
   }
 
+  // Cópia do backup em Documentos/Axion: permissões só necessárias até o Android 10
+  for (const p of ["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"]) {
+    if (!xml.includes(`android.permission.${p}`)) {
+      xml = xml.replace("<application", `<uses-permission android:name="android.permission.${p}" android:maxSdkVersion="29" />\n    <application`);
+    }
+  }
+  if (!xml.includes("requestLegacyExternalStorage")) {
+    xml = xml.replace("<application", '<application android:requestLegacyExternalStorage="true"');
+  }
+
   const javaDir = "android/app/src/main/java/com/axion/app";
   fs.mkdirSync(javaDir, { recursive: true });
 
