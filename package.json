@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "audit:cores": "node scripts/auditoria-cores.mjs",
     "preview": "vite preview",
     "test:backup": "node tests/backup-roundtrip.test.mjs",
     "test:active-burn": "node tests/active-burn.test.mjs",
