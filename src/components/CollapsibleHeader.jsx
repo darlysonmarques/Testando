@@ -2,12 +2,14 @@
 export default function CollapsibleHeader({ icon: Icon, title, summary, open, onToggle }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          {Icon && <Icon className="w-4 h-4 text-emerald-400 shrink-0" />}
+      <div className="flex items-center gap-3 min-w-0">
+        {Icon && (
+          <span className="w-10 h-10 shrink-0 rounded-2xl border bg-emerald-500/15 border-emerald-500/35 flex items-center justify-center"><Icon className="w-5 h-5 text-emerald-400" /></span>
+        )}
+        <div className="min-w-0">
           <h3 className="font-semibold text-sm text-zinc-100">{title}</h3>
-        </div>
         {summary && <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">{summary}</p>}
+        </div>
       </div>
       <button
         type="button"
