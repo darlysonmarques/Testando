@@ -374,35 +374,58 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
   }, []);
 
   // Envia ao widget de passos da tela inicial a meta, os passos e a média dos 7 dias anteriores.
+  const pushWidgetNow = (src) => {
+    if (!isNativeAndroid()) return;
+    try {
+      const st = src || latestStateRef.current || {};
+      const now = new Date();
+      const hist = st.stepsHistory && typeof st.stepsHistory === 'object' ? st.stepsHistory : {};
+      let sum = 0;
+      let days = 0;
+      for (let i = 1; i <= 7; i += 1) {
+        const key = getTodayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+        const v = Number(hist[key]) || 0;
+        if (v > 0) {
+          sum += v;
+          days += 1;
+        }
+      }
+      const todayKey = getTodayKey();
+      const p = NativeAlarm.syncStepsWidget({
+        goal: Math.max(500, Math.round(Number(st.stepsGoal) || 8000)),
+        steps: st.lastStepDate === todayKey ? Math.max(0, Math.round(Number(st.steps) || 0)) : 0,
+        dateKey: todayKey,
+        avgPrev: days > 0 ? sum / days : 0
+      });
+      if (p && typeof p.catch === 'function') p.catch((e) => logSoft('steps-widget-sync', e));
+    } catch (e) {
+      logSoft('steps-widget-sync', e);
+    }
+  };
+
+  // Debounce curto (250 ms): o widget acompanha o app quase em tempo real.
   useEffect(() => {
     if (!isNativeAndroid()) return undefined;
-    const timer = setTimeout(() => {
-      try {
-        const now = new Date();
-        const hist = state.stepsHistory && typeof state.stepsHistory === 'object' ? state.stepsHistory : {};
-        let sum = 0;
-        let days = 0;
-        for (let i = 1; i <= 7; i += 1) {
-          const key = getTodayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
-          const v = Number(hist[key]) || 0;
-          if (v > 0) {
-            sum += v;
-            days += 1;
-          }
-        }
-        const p = NativeAlarm.syncStepsWidget({
-          goal: Math.max(500, Math.round(Number(state.stepsGoal) || 8000)),
-          steps: Math.max(0, Math.round(Number(state.steps) || 0)),
-          dateKey: getTodayKey(),
-          avgPrev: days > 0 ? sum / days : 0
-        });
-        if (p && typeof p.catch === 'function') p.catch((e) => logSoft('steps-widget-sync', e));
-      } catch (e) {
-        logSoft('steps-widget-sync', e);
-      }
-    }, 1200);
+    const timer = setTimeout(() => pushWidgetNow(state), 250);
     return () => clearTimeout(timer);
   }, [state.steps, state.stepsGoal, state.stepsHistory, state.lastStepDate]);
+
+  // Ao sair do app (home, trocar de app, tela apagada) envia o valor final na hora, sem esperar o debounce.
+  useEffect(() => {
+    if (!isNativeAndroid()) return undefined;
+    const flush = () => pushWidgetNow();
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('blur', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('blur', flush);
+    };
+  }, []);
 
   return { stepsModuleOpen, setStepsModuleOpen, stepsSubTab, setStepsSubTab, stepsGoalDraft, setStepsGoalDraft, stepsManualAddDraft, setStepsManualAddDraft, stepsManualMode, setStepsManualMode, stepsManualKmDraft, setStepsManualKmDraft, stepsPerKmAvgDraft, setStepsPerKmAvgDraft, stepsHistoryMonth, setStepsHistoryMonth, stepsSelectedDayKey, setStepsSelectedDayKey };
 }
