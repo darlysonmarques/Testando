@@ -1981,7 +1981,7 @@ public class StepCounterForegroundService extends Service implements SensorEvent
         }
         ed.apply();
         try {
-            StepsWidgetProvider.refreshThrottled(ctx, 20000L);
+            StepsWidgetProvider.refreshThrottled(ctx, 3000L);
         } catch (Exception ignored) {}
     }
 
@@ -2687,6 +2687,15 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         }
     }
 
+
+    @PluginMethod
+    public void consumeOpenTarget(PluginCall call) {
+        SharedPreferences p = getContext().getSharedPreferences("axion_prefs", Context.MODE_PRIVATE);
+        JSObject ret = new JSObject();
+        ret.put("target", p.getString("open_target", ""));
+        p.edit().remove("open_target").apply();
+        call.resolve(ret);
+    }
 
     @PluginMethod
     public void syncStepsWidget(PluginCall call) {
@@ -3523,6 +3532,7 @@ public class MainActivity extends BridgeActivity {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
         StepCounterForegroundService.ensureStarted(this);
+        saveOpenTarget(getIntent());
 
         // Pede a maior taxa de atualização da tela (ex.: 120 Hz), sem trocar a resolução.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -3601,6 +3611,19 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        saveOpenTarget(intent);
+    }
+
+    private void saveOpenTarget(android.content.Intent intent) {
+        if (intent == null || intent.getStringExtra("axion_open") == null) return;
+        getSharedPreferences("axion_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().putString("open_target", intent.getStringExtra("axion_open")).apply();
+        intent.removeExtra("axion_open");
     }
 
     // ---- Miniatura na lista de apps recentes: borrada para não expor o conteúdo do app ----

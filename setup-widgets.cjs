@@ -32,6 +32,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -61,6 +66,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
     private static final String FLAME_PATH = "M12 3C12 3 6 8.5 6 14A6 6 0 0 0 18 14C18 11.5 16.7 10 15.5 8.7C15.3 10.6 14.5 11.6 13.4 11.9C13.8 8.6 12 3 12 3Z";
 
     private static volatile long lastRefreshMillis = 0L;
+    private static boolean pending = false;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) {
@@ -97,11 +103,16 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         ed.apply();
     }
 
-    public static void refreshThrottled(Context ctx, long minIntervalMillis) {
-        long now = System.currentTimeMillis();
-        if (now - lastRefreshMillis < minIntervalMillis) return;
-        lastRefreshMillis = now;
-        refresh(ctx);
+    public static synchronized void refreshThrottled(Context ctx, long minIntervalMillis) {
+        final Context app = ctx.getApplicationContext();
+        long wait = lastRefreshMillis + minIntervalMillis - System.currentTimeMillis();
+        if (pending) return;
+        pending = true;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            pending = false;
+            lastRefreshMillis = System.currentTimeMillis();
+            refresh(app);
+        }, Math.max(0L, Math.min(wait, minIntervalMillis)));
     }
 
     public static void refresh(Context ctx) {
@@ -135,36 +146,25 @@ public class StepsWidgetProvider extends AppWidgetProvider {
             Locale br = new Locale("pt", "BR");
             NumberFormat nf = NumberFormat.getIntegerInstance(br);
 
-            RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_steps);
-            views.setTextViewText(R.id.w_steps, nf.format(steps));
-            views.setTextViewText(R.id.w_km, String.format(br, "%.1f km", km));
-            views.setTextViewText(R.id.w_kcal, nf.format(kcal) + " kcal");
-            views.setImageViewBitmap(R.id.w_ring, buildRing(progress));
-            views.setImageViewBitmap(R.id.w_shoe, buildIcon(SHOE_PATH, GRAY));
-            views.setImageViewBitmap(R.id.w_flame, buildIcon(FLAME_PATH, GRAY));
-
-            // Variação: ritmo de hoje contra a média dos ultimos 7 dias, proporcional a hora do dia
-            // (considera o dia ativo entre 06:00 e 22:00). Escondida no inicio da manha.
+            String pct = null;
+            boolean up = true;
             Calendar c = Calendar.getInstance();
-            int minutes = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-            double frac = Math.min(1.0, (minutes - 360) / 960.0);
+            double frac = Math.min(1.0, (c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE) - 360) / 960.0);
             if (avgPrev > 0 && frac >= 0.15) {
                 double expected = avgPrev * frac;
-                long pct = Math.round((steps - expected) / expected * 100.0);
-                pct = Math.max(-99L, Math.min(999L, pct));
-                boolean up = pct >= 0;
-                int color = up ? GREEN : RED;
-                views.setViewVisibility(R.id.w_badge, android.view.View.VISIBLE);
-                views.setTextViewText(R.id.w_pct, (up ? "+" : "") + pct + "%");
-                views.setTextColor(R.id.w_pct, color);
-                views.setImageViewBitmap(R.id.w_trend, buildIcon(up ? TREND_UP_PATH : TREND_DOWN_PATH, color));
-            } else {
-                views.setViewVisibility(R.id.w_badge, android.view.View.INVISIBLE);
+                long v = Math.max(-99L, Math.min(999L, Math.round((steps - expected) / expected * 100.0)));
+                up = v >= 0;
+                pct = (up ? "+" : "") + v + "%";
             }
 
-            Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_steps);
+            views.setImageViewBitmap(R.id.w_card, buildCard(progress, nf.format(steps),
+                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up));
+
+            Intent launch = new Intent(ctx, MainActivity.class);
+            launch.putExtra("axion_open", "steps");
             if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -177,64 +177,99 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
-    private static Bitmap buildRing(double progress) {
-        int s = 240;
-        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(bmp);
-        float stroke = s * 0.10f;
-        float pad = stroke / 2f + 4f;
-        RectF rect = new RectF(pad, pad, s - pad, s - pad);
-
+    private static Paint paint(int color, float stroke) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(stroke);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setColor(TRACK);
-        cv.drawArc(rect, 0f, 360f, false, p);
-
-        if (progress > 0.0) {
-            p.setColor(GREEN);
-            float sweep = (float) (360.0 * Math.min(1.0, progress));
-            if (sweep < 1f) sweep = 1f;
-            cv.drawArc(rect, -90f, sweep, false, p);
-        }
-
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setStyle(Paint.Style.FILL);
-        fill.setColor(GREEN);
-        float k = (s * 0.40f) / 24f;
-        cv.save();
-        cv.translate(s / 2f - 12f * k, s / 2f - 12f * k);
-        cv.scale(k, k);
-        try {
-            Path walk = PathParser.createPathFromPathData(WALK_PATH);
-            cv.drawPath(walk, fill);
-        } catch (Exception e) {
-            cv.drawCircle(13.5f, 3.5f, 2f, fill);
-        }
-        cv.restore();
-        return bmp;
-    }
-
-    private static Bitmap buildIcon(String pathData, int color) {
-        int s = 72;
-        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.8f);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeJoin(Paint.Join.ROUND);
         p.setColor(color);
-        float k = s / 24f;
-        cv.scale(k, k);
-        try {
-            Path path = PathParser.createPathFromPathData(pathData);
-            cv.drawPath(path, p);
-        } catch (Exception ignored) {}
+        if (stroke > 0) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(stroke);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+        }
+        return p;
+    }
+
+    private static void icon(Canvas cv, String data, float x, float y, float size, Paint p) {
+        cv.save();
+        cv.translate(x, y);
+        cv.scale(size / 24f, size / 24f);
+        cv.drawPath(PathParser.createPathFromPathData(data), p);
+        cv.restore();
+    }
+
+    private static void box(Canvas cv, float l, float t, float r, float b, float rad, int fill, int line) {
+        RectF rect = new RectF(l, t, r, b);
+        cv.drawRoundRect(rect, rad, rad, paint(fill, 0));
+        cv.drawRoundRect(rect, rad, rad, paint(line, 2));
+    }
+
+    private static void text(Canvas cv, String value, float x, float y, float size, int color, boolean bold, float maxWidth) {
+        Paint p = paint(color, 0);
+        p.setTextSize(size);
+        if (bold) p.setTypeface(Typeface.DEFAULT_BOLD);
+        float w = p.measureText(value);
+        if (w > maxWidth) p.setTextSize(size * maxWidth / w);
+        cv.drawText(value, x, y, p);
+    }
+
+    private static Bitmap buildCard(double progress, String steps, String km, String kcal, String pct, boolean up) {
+        Bitmap bmp = Bitmap.createBitmap(1000, 400, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        RectF card = new RectF(10, 10, 990, 390);
+        Paint bg = paint(0xFF090B0C, 0);
+        bg.setShader(new LinearGradient(0, 0, 420, 0, 0xFF0C2A1C, 0xFF090B0C, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(card, 90, 90, bg);
+
+        // Ondas do fundo, recortadas pelo cartao
+        cv.save();
+        Path clip = new Path();
+        clip.addRoundRect(card, 90, 90, Path.Direction.CW);
+        cv.clipPath(clip);
+        Path left = new Path();
+        left.moveTo(0, 290);
+        left.cubicTo(110, 330, 260, 330, 340, 400);
+        left.lineTo(0, 400);
+        cv.drawPath(left, paint(0x1834E39B, 0));
+        Path right = new Path();
+        right.moveTo(560, 400);
+        right.cubicTo(700, 230, 930, 260, 1000, 90);
+        right.lineTo(1000, 400);
+        cv.drawPath(right, paint(0x1834E39B, 0));
+        cv.restore();
+
+        // Brilho e borda
+        cv.drawRoundRect(card, 90, 90, paint(0x3300F58A, 16));
+        cv.drawRoundRect(card, 90, 90, paint(0xFF12D983, 5));
+
+        RectF ring = new RectF(60, 82, 296, 318);
+        cv.drawArc(ring, 0, 360, false, paint(TRACK, 26));
+        if (progress > 0) {
+            float sweep = Math.max(2f, (float) (360 * progress));
+            cv.drawArc(ring, -90, sweep, false, paint(0x4400F58A, 40));
+            cv.drawArc(ring, -90, sweep, false, paint(GREEN, 26));
+        }
+        icon(cv, WALK_PATH, 116, 138, 125, paint(GREEN, 0));
+
+        text(cv, steps, 350, 180, 150, 0xFFFFFFFF, true, 360);
+        text(cv, "passos", 354, 238, 58, 0xFFA5A9B4, false, 360);
+
+        box(cv, 350, 268, 620, 352, 42, 0xCC15181A, 0xFF2A2F32);
+        icon(cv, SHOE_PATH, 374, 282, 56, paint(0xFFFFFFFF, 1.6f));
+        text(cv, km, 448, 324, 42, 0xFFFFFFFF, false, 155);
+        cv.drawLine(645, 284, 645, 338, paint(0xFF4A5054, 3));
+        box(cv, 670, 268, 940, 352, 42, 0xCC15181A, 0xFF2A2F32);
+        icon(cv, FLAME_PATH, 694, 282, 56, paint(0xFFFFFFFF, 1.6f));
+        text(cv, kcal, 768, 324, 42, 0xFFFFFFFF, false, 155);
+
+        if (pct != null) {
+            int color = up ? GREEN : RED;
+            box(cv, 735, 48, 940, 124, 38, 0xFF0D211A, 0xFF1F5A40);
+            icon(cv, up ? TREND_UP_PATH : TREND_DOWN_PATH, 756, 62, 48, paint(color, 2.4f));
+            text(cv, pct, 818, 100, 40, color, true, 105);
+        }
         return bmp;
     }
-}
+
 `;
 fs.writeFileSync(path.join(javaDir, "StepsWidgetProvider.java"), stepsWidgetCode, "utf8");
 
@@ -248,7 +283,7 @@ fs.writeFileSync(
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="180dp"
-    android:minResizeHeight="70dp"
+    android:minResizeHeight="40dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
@@ -302,144 +337,17 @@ fs.writeFileSync(
 fs.writeFileSync(
   path.join(resDir, "layout", "widget_steps.xml"),
   `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_steps_bg"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="10dp">
-
+    android:layout_height="match_parent">
     <ImageView
-        android:id="@+id/w_ring"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:contentDescription="Progresso de passos"
+        android:id="@+id/w_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Passos de hoje"
         android:scaleType="fitCenter" />
-
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="top"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/w_steps"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:text="8.472"
-                    android:textColor="#FFFFFF"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/w_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="passos"
-                    android:textColor="#8E8E99"
-                    android:textSize="14sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/w_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/widget_steps_badge_bg"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="4dp">
-
-                <ImageView
-                    android:id="@+id/w_trend"
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:contentDescription="Variação" />
-
-                <TextView
-                    android:id="@+id/w_pct"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="3dp"
-                    android:maxLines="1"
-                    android:text="+12%"
-                    android:textColor="#34E39B"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:id="@+id/w_shoe"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:contentDescription="Distância" />
-
-            <TextView
-                android:id="@+id/w_km"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:maxLines="1"
-                android:text="6,8 km"
-                android:textColor="#8E8E99"
-                android:textSize="12sp" />
-
-            <ImageView
-                android:id="@+id/w_div"
-                android:layout_width="1dp"
-                android:layout_height="12dp"
-                android:layout_marginStart="10dp"
-                android:layout_marginEnd="10dp"
-                android:background="#3A3A42"
-                android:contentDescription="@null" />
-
-            <ImageView
-                android:id="@+id/w_flame"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:contentDescription="Calorias" />
-
-            <TextView
-                android:id="@+id/w_kcal"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:maxLines="1"
-                android:text="320 kcal"
-                android:textColor="#8E8E99"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
-</LinearLayout>
+</FrameLayout>
 `,
   "utf8"
 );
