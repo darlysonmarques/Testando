@@ -1980,6 +1980,9 @@ public class StepCounterForegroundService extends Service implements SensorEvent
             ed.putLong("hist_" + today, nextSteps);
         }
         ed.apply();
+        try {
+            StepsWidgetProvider.refreshThrottled(ctx, 20000L);
+        } catch (Exception ignored) {}
     }
 
     public static synchronized void seedFromAppIfNeeded(Context ctx, String appDateKey, long appTodaySteps) {
@@ -2684,6 +2687,24 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         }
     }
 
+
+    @PluginMethod
+    public void syncStepsWidget(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            long goal = call.getLong("goal", 8000L).longValue();
+            long steps = call.getLong("steps", 0L).longValue();
+            double avgPrev = call.getDouble("avgPrev", 0.0).doubleValue();
+            String dateKey = call.getString("dateKey", "");
+            StepsWidgetProvider.saveConfig(ctx, goal, avgPrev, dateKey, steps);
+            StepsWidgetProvider.refresh(ctx);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.resolve();
+        }
+    }
 
     @PluginMethod
     public void shareWorkoutImage(PluginCall call) {
@@ -3946,3 +3967,6 @@ public class VoiceRecorderService extends Service {
   }
   console.log("Icone Axion aplicado.");
 })();
+
+// ---- Widgets de tela inicial ----
+require("./setup-widgets.cjs");
