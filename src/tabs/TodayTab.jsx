@@ -16,6 +16,8 @@ import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
+import { OURO } from '../theme/corAtalho.js';
+import { loadTheme } from '../theme/theme.js';
 
 const BEDTIME_WARNING_PRESETS = [10, 15, 20, 30];
 
@@ -169,7 +171,7 @@ export default function TodayTab({ ctx }) {
                 );
               };
 
-              const waterStroke = lastDrinkColor || '#38BDF8';
+              const waterStroke = loadTheme() === 'dourado' ? OURO : lastDrinkColor || '#38BDF8';
               const caloriesStroke = 'rgb(var(--c-orange-400, 251 146 60))';
               const stepsStroke = 'rgb(var(--c-emerald-400, 52 211 153))';
               const careStroke = 'rgb(var(--c-sky-300, 125 211 252))';
@@ -3043,7 +3045,7 @@ export default function TodayTab({ ctx }) {
                       </div>
                       <div className="flex items-center gap-1.5">
                         {overdueCount > 0 && (
-                          <span className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300">
+                          <span data-ouro className="text-xs font-extrabold tabular-nums px-2.5 py-1 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300">
                             {overdueCount} atrasada{overdueCount > 1 ? 's' : ''}
                           </span>
                         )}
@@ -3437,7 +3439,7 @@ export default function TodayTab({ ctx }) {
                           return (
                             <div
                               key={item.id}
-                              id={'item-todo-' + item.id}
+                              id={'item-todo-' + item.id} data-ouro={overdue || undefined}
                               className={'scroll-mt-24 rounded-2xl p-3 space-y-2 border overflow-hidden transition ' + (
                                 overdue
                                   ? 'bg-rose-950/30 border-rose-500/50'

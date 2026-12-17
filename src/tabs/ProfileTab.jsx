@@ -114,6 +114,7 @@ export default function ProfileTab({ ctx }) {
               <div className="flex flex-col items-center mb-4">
                 <div className="relative" data-orn="avatar">
                   <div
+                    data-orn="retrato"
                     onClick={() => {
                       if (state.profile.avatarUrl) setShowAvatarViewer(true);
                     }}
@@ -124,7 +125,7 @@ export default function ProfileTab({ ctx }) {
                       (state.profile.avatarUrl ? ' cursor-pointer' : '')
                     }
                   >
-                    <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
+                    <div data-cores="originais" className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
                       {state.profile.avatarUrl ? (
                         <img
                           src={state.profile.avatarUrl}
@@ -209,7 +210,7 @@ export default function ProfileTab({ ctx }) {
               <span className="text-xs text-zinc-400 mt-1">
               </span>
 
-              <div className="flex items-center gap-2 mt-4" data-cores="originais">
+              <div className="flex items-center gap-2 mt-4" data-cores="originais" data-orn="cores">
                 {AVATAR_GRADIENTS.map((grad) => (
                   <button
                     key={grad}
@@ -221,6 +222,7 @@ export default function ProfileTab({ ctx }) {
                       }))
                     }
                     title="Cor do aro do avatar"
+                    aria-pressed={state.profile.avatarGradient === grad}
                     className={'w-6 h-6 rounded-full bg-gradient-to-br ' + grad + ' border-2 transition ' + (
                       state.profile.avatarGradient === grad
                         ? 'border-white scale-110'

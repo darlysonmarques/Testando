@@ -10,8 +10,10 @@ import { DrinkIcon, MealIcon, SupplementBrandBadge } from '../components/icons.j
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { evaluateAdaptiveTdee, evaluateFastingSupplementWorkout, evaluateSupplementStock } from '../utils/nutritionInsights.js';
 import BottomSheet from '../components/BottomSheet.jsx';
+import { corDeRegistro, useTema } from '../theme/corAtalho.js';
 
 export default function NutritionTab({ ctx }) {
+  const tema = useTema();
   const {
     addCustomReminderTime,
     adjustMealPresetDirect,
@@ -469,7 +471,7 @@ export default function NutritionTab({ ctx }) {
                             cy="104"
                             r={ringRadius}
                             fill="none"
-                            stroke={lastMealColor}
+                            stroke={corDeRegistro(lastMealColor, tema)}
                             strokeWidth="14"
                             strokeLinecap="round"
                             strokeDasharray={(caloriePercent / 100) * ringCircumference + ' ' + ringCircumference}
@@ -1833,9 +1835,9 @@ export default function NutritionTab({ ctx }) {
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span
                                 className="w-3 h-3 rounded-full shrink-0"
-                                style={{ backgroundColor: log.color }}
+                                style={{ backgroundColor: corDeRegistro(log.color, tema) }}
                               />
-                              <MealIcon iconId={log.icon} className="w-4 h-4 shrink-0" color={log.color} />
+                              <MealIcon iconId={log.icon} className="w-4 h-4 shrink-0" color={corDeRegistro(log.color, tema)} />
                               <div className="min-w-0">
                                 <span className="text-xs font-semibold text-zinc-100 block truncate">
                                   {log.name} • {formatKcalLabel(log.kcal)}
@@ -2175,6 +2177,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Açúcares',
                   currentLabel: `${Math.round(drinkTotals.sugarG)} / ${sugarTargetG} g`,
                   pct: Math.min(100, Math.round((drinkTotals.sugarG / Math.max(1, sugarTargetG)) * 100)),
+                  ouro: true,
                   barColor: 'rgb(var(--c-rose-500, 244 63 94))',
                   iconColor: 'text-rose-400',
                   IconComp: Cookie
@@ -2307,7 +2310,7 @@ export default function NutritionTab({ ctx }) {
                             cy="104"
                             r={ringRadius}
                             fill="none"
-                            stroke={lastDrinkColor}
+                            stroke={corDeRegistro(lastDrinkColor, tema)}
                             strokeWidth="14"
                             strokeLinecap="round"
                             strokeDasharray={(waterPercent / 100) * ringCircumference + ' ' + ringCircumference}
@@ -2341,7 +2344,7 @@ export default function NutritionTab({ ctx }) {
                       {drinkMetricRows.map((dm) => {
                         const IconEl = dm.IconComp;
                         return (
-                          <div key={dm.id} className="space-y-1">
+                          <div key={dm.id} data-ouro={dm.ouro || undefined} className="space-y-1">
                             <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
                               <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
                                 <IconEl className={'w-3.5 h-3.5 shrink-0 ' + dm.iconColor} />
@@ -2387,7 +2390,7 @@ export default function NutritionTab({ ctx }) {
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {todayLogs.map((log) => {
                     const m = estimateDrinkMetrics(log);
-                    const tint = /^#[0-9a-fA-F]{6}$/.test(String(log.color || '')) ? log.color : '#38BDF8';
+                    const tint = /^#[0-9a-fA-F]{6}$/.test(String(log.color || '')) ? corDeRegistro(log.color, tema) : corDeRegistro('#38BDF8', tema);
                     return (
                       <div
                         key={log.id}
@@ -2526,7 +2529,7 @@ function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
               />
             </div>
             <div>
-              <span className="text-[10px] font-bold text-rose-300 block mb-1">Açúcar (g)</span>
+              <span data-ouro className="text-[10px] font-bold text-rose-300 block mb-1">Açúcar (g)</span>
               <input
                 type="text"
                 inputMode="numeric"
