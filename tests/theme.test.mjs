@@ -17,7 +17,10 @@ console.log('theme: ok');
 
 // Contraste dos pares de texto mais usados no tema dourado (WCAG).
 const css = fs.readFileSync('src/theme/dourado.css', 'utf8').split('[data-cores')[0];
-const cor = (n) => css.match(new RegExp(`--c-${n}: (\\d+) (\\d+) (\\d+);`)).slice(1).map(Number);
+// Cinzas não são trocados pelo tema: valem os originais do Tailwind.
+assert.ok(!/--c-(zinc|slate|fundo|anel)-/.test(css), 'o tema dourado não pode tingir fundos e cinzas');
+const NEUTROS = { 'zinc-100': [244, 244, 245], 'zinc-400': [161, 161, 170], 'zinc-500': [113, 113, 122], 'zinc-900': [24, 24, 27], 'zinc-950': [9, 9, 11] };
+const cor = (n) => NEUTROS[n] ?? css.match(new RegExp(`--c-${n}: (\\d+) (\\d+) (\\d+);`)).slice(1).map(Number);
 const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contraste = (a, b) => { const [x, y] = [lum(cor(a)), lum(cor(b))].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
@@ -27,3 +30,12 @@ for (const [texto, fundo, minimo] of [
 ]) assert.ok(contraste(texto, fundo) >= minimo, `contraste baixo: ${texto} sobre ${fundo} = ${contraste(texto, fundo).toFixed(2)}`);
 assert.equal(resolveTheme('dourado'), 'dourado');
 console.log('contraste: ok');
+
+const atalho = fs.readFileSync('src/theme/corAtalho.js', 'utf8');
+const corDoAtalho = new Function(`const OURO = '#E0A82E'; return ${atalho.match(/function corDoAtalho[\s\S]*?\n}/)[0]}`)();
+const padroes = [{ id: 'a', color: '#FACC15' }];
+assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'dourado'), '#E0A82E');
+assert.equal(corDoAtalho({ id: 'a', color: '#22C55E' }, padroes, '#FB923C', 'dourado'), '#22C55E');
+assert.equal(corDoAtalho({ id: 'novo', color: '#FB923C' }, padroes, '#FB923C', 'dourado'), '#E0A82E');
+assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'padrao'), '#FACC15');
+console.log('cor-atalho: ok');
