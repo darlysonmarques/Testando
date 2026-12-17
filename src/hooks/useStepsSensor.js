@@ -44,6 +44,28 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
     if (stepsModuleOpen && requestStepsPermissionRef.current) requestStepsPermissionRef.current();
   }, [stepsModuleOpen]);
 
+  // Toque no widget: abre direto o módulo de Passos.
+  useEffect(() => {
+    if (!isNativeAndroid()) return undefined;
+    const openFromWidget = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await NativeAlarm.consumeOpenTarget();
+        if (res && res.target === 'steps') {
+          setStepsSubTab('overview');
+          setStepsModuleOpen(true);
+        }
+      } catch (e) { logSoft('widget-open', e); }
+    };
+    openFromWidget();
+    document.addEventListener('visibilitychange', openFromWidget);
+    window.addEventListener('focus', openFromWidget);
+    return () => {
+      document.removeEventListener('visibilitychange', openFromWidget);
+      window.removeEventListener('focus', openFromWidget);
+    };
+  }, []);
+
   useEffect(() => {
     let pollTimer = null;
     let stepDetectedHandle = null;
