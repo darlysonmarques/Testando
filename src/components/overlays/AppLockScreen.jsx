@@ -14,7 +14,7 @@ export default function AppLockScreen({ ctx }) {
   return (
     <>
       {appLocked && (
-        <div className="fixed inset-0 z-[60] bg-zinc-950/98 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center space-y-5">
+        <div className="fixed inset-0 z-[200] bg-zinc-950/98 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center space-y-5">
           <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300">
             <ShieldCheck className="w-8 h-8" />
           </div>
