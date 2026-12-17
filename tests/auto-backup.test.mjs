@@ -32,7 +32,7 @@ try {
   const day = (d) => new Date(2026, 11, d, 12, 0, 0); // dezembro/2026, horário local
 
   // 1) Sem dados ainda: não cria nada
-  assert.equal((await ab.runAutoBackupIfDue({ now: day(14) })).status, 'nodata');
+  assert.equal((w.localStorage.setItem('axion_auto_backup_enabled_v1', '1'), await ab.runAutoBackupIfDue({ now: day(14) })).status, 'nodata');
   assert.equal(mem.size, 0);
 
   // 2) Com dados: cria o backup do dia, sem áudio inline e com a referência idb preservada
