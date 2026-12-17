@@ -107,6 +107,7 @@ await back(); // fecha Configurações do app
 await openCard('Backup e armazenamento');
 assert.ok($('[data-testid="auto-backup-toggle"]'), 'controle do backup automático não apareceu');
 assert.ok(/Backup automático/.test(text()), 'seção de backup automático não apareceu');
+await clickButton(/^Agora não$/, 'fechar convite do backup');
 await back();
 await openCard('Dados biométricos');
 assert.ok(/Gênero/.test(text()), 'sheet Dados biométricos não abriu');
