@@ -179,11 +179,11 @@ export function phaseWeightFeedback(phase, trend, currentKg) {
 // Séries para os gráficos de tendência
 // ---------------------------------------------------------------------------
 export const TREND_METRICS = [
-  { id: 'water', label: 'Água', unit: 'ml', color: '#38BDF8' },
-  { id: 'kcal', label: 'Calorias', unit: 'kcal', color: '#FB923C' },
-  { id: 'steps', label: 'Passos', unit: '', color: '#34D399' },
-  { id: 'sleep', label: 'Sono', unit: 'h', color: '#A78BFA' },
-  { id: 'cardio', label: 'Cardio', unit: 'min', color: '#F472B6' }
+  { id: 'water', label: 'Água', unit: 'ml', color: 'rgb(var(--c-sky-400, 56 189 248))' },
+  { id: 'kcal', label: 'Calorias', unit: 'kcal', color: 'rgb(var(--c-orange-400, 251 146 60))' },
+  { id: 'steps', label: 'Passos', unit: '', color: 'rgb(var(--c-emerald-400, 52 211 153))' },
+  { id: 'sleep', label: 'Sono', unit: 'h', color: 'rgb(var(--c-violet-400, 167 139 250))' },
+  { id: 'cardio', label: 'Cardio', unit: 'min', color: 'rgb(var(--c-pink-400, 244 114 182))' }
 ];
 
 export function buildTrendSeries(metric, state, days, todayKey) {
