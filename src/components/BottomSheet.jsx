@@ -4,6 +4,18 @@ const CLOSE_DISTANCE_PX = 90;
 const CLOSE_VELOCITY_PX_MS = 0.6;
 const TAP_TOLERANCE_PX = 6;
 
+// Pilha dos sheets abertos (o último aberto é o do topo). Permite que o botão voltar do Android
+// feche o sheet do topo em vez de sair do app.
+const openSheetStack = [];
+
+/** Fecha o sheet do topo. Devolve true se havia algum aberto. */
+export function closeTopBottomSheet() {
+  const top = openSheetStack[openSheetStack.length - 1];
+  if (!top) return false;
+  try { top.close(); } catch { /* ignore */ }
+  return true;
+}
+
 /**
  * Componente base reutilizável no padrão Bottom Sheet para sheets, formulários e edições.
  * Não há botão "X": a barrinha no topo é a alça — arraste para baixo (ou toque nela) para fechar.
@@ -24,6 +36,18 @@ export default function BottomSheet({
   const [dragging, setDragging] = useState(false);
   const [closing, setClosing] = useState(false);
   const dragRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open || !onClose) return undefined;
+    const entry = { close: () => onCloseRef.current && onCloseRef.current() };
+    openSheetStack.push(entry);
+    return () => {
+      const i = openSheetStack.indexOf(entry);
+      if (i >= 0) openSheetStack.splice(i, 1);
+    };
+  }, [open, Boolean(onClose)]);
 
   useEffect(() => {
     if (!open || !onClose) return;
