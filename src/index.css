@@ -5,8 +5,8 @@
 @layer base {
   html,
   body {
-    background-color: #09090B;
-    color: #F4F4F5;
+    background-color: rgb(var(--c-zinc-950, 9 9 11));
+    color: rgb(var(--c-zinc-100, 244 244 245));
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     user-select: none;

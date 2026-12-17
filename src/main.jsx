@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
+import { applyTheme, loadTheme } from './theme/theme.js'
 import { STATE_KEY, quarantineCorruptState } from './storage.js'
 import { formatBackupDay, getLatestAutoBackup, initAutoBackup, restoreAutoBackup } from './autoBackup.js'
 import { initPrivacyShield } from './utils/privacyShield.js'
@@ -100,6 +101,7 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
+applyTheme(loadTheme()); // antes da primeira renderização, para não piscar
 initPrivacyShield();
 initAutoBackup();
 
