@@ -3,6 +3,7 @@ import { logSoft } from '../log.js';
 import { getTodayKey } from '../utils/dates.js';
 import { NativeAlarm } from '../native.js';
 import { isNativeAndroid } from '../utils/device.js';
+import { THEME_EVENT, loadTheme } from '../theme/theme.js';
 
 /**
  * Passos: contagem pelo sensor do aparelho (nativo e acelerômetro), estados do módulo de passos e rascunhos de meta/entrada manual.
@@ -395,13 +396,21 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
         goal: Math.max(500, Math.round(Number(st.stepsGoal) || 8000)),
         steps: st.lastStepDate === todayKey ? Math.max(0, Math.round(Number(st.steps) || 0)) : 0,
         dateKey: todayKey,
-        avgPrev: days > 0 ? sum / days : 0
+        avgPrev: days > 0 ? sum / days : 0,
+        theme: loadTheme()
       });
       if (p && typeof p.catch === 'function') p.catch((e) => logSoft('steps-widget-sync', e));
     } catch (e) {
       logSoft('steps-widget-sync', e);
     }
   };
+
+  // Ao trocar o estilo, o widget é redesenhado na hora.
+  useEffect(() => {
+    const onTheme = () => pushWidgetNow();
+    window.addEventListener(THEME_EVENT, onTheme);
+    return () => window.removeEventListener(THEME_EVENT, onTheme);
+  }, []);
 
   // Debounce curto (250 ms): o widget acompanha o app quase em tempo real.
   useEffect(() => {
