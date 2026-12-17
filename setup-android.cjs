@@ -2385,6 +2385,20 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         call.resolve();
     }
 
+    // Liga/desliga o borrão da miniatura do app na lista de apps recentes (lido pela MainActivity).
+    @PluginMethod
+    public void setPrivacyBlur(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        try {
+            getContext()
+                .getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("privacy_blur", enabled)
+                .apply();
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
     @PluginMethod
     public void setMuted(PluginCall call) {
         boolean muted = Boolean.TRUE.equals(call.getBoolean("muted", false));
@@ -3556,6 +3570,70 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    // ---- Miniatura na lista de apps recentes: borrada para não expor o conteúdo do app ----
+    private android.view.View privacyCover = null;
+
+    private boolean isPrivacyBlurEnabled() {
+        try {
+            return getSharedPreferences("axion_prefs", android.content.Context.MODE_PRIVATE)
+                .getBoolean("privacy_blur", true);
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private void applyPrivacyBlur() {
+        if (!isPrivacyBlurEnabled()) return;
+        try {
+            android.view.View decor = getWindow().getDecorView();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Android 12+: borra a janela inteira (a miniatura é tirada com o efeito aplicado).
+                decor.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                    40f, 40f, android.graphics.Shader.TileMode.CLAMP));
+                decor.invalidate();
+            } else if (privacyCover == null && decor instanceof android.view.ViewGroup) {
+                // Android 8 a 11 não têm borrão nativo da janela: cobre com a cor de fundo do app.
+                android.view.View cover = new android.view.View(this);
+                cover.setBackgroundColor(0xFF09090B);
+                ((android.view.ViewGroup) decor).addView(cover, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                privacyCover = cover;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void clearPrivacyBlur() {
+        try {
+            android.view.View decor = getWindow().getDecorView();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                decor.setRenderEffect(null);
+            }
+            if (privacyCover != null && decor instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) decor).removeView(privacyCover);
+            }
+        } catch (Exception ignored) {}
+        privacyCover = null;
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        applyPrivacyBlur(); // antes do onPause: dá tempo de desenhar o quadro borrado
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        applyPrivacyBlur();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        clearPrivacyBlur();
     }
 }
 `;
