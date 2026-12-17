@@ -18,7 +18,7 @@ export default function ActivityCalibratorScreen({ ctx }) {
   if (!showActivityCalibrator) return null;
 
   const onClose = () => setShowActivityCalibrator(false);
-  const bg = nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]';
+  const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
 
   return (
     <div id="overlay-activity" className={'fixed inset-0 z-[65] flex flex-col transition-colors ' + bg}>

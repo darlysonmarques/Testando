@@ -46,12 +46,12 @@ export default function ActiveSessionScreen({ ctx }) {
         <div
           className={
             'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
-            (nightMode ? 'bg-[#09090B] text-zinc-100' : 'bg-[#12151C] text-zinc-100')
+            (nightMode ? 'bg-fundo-oled text-zinc-100' : 'bg-fundo-suave text-zinc-100')
           }
         >
           <div className="max-w-md md:max-w-2xl lg:max-w-4xl mx-auto min-h-screen flex flex-col">
             {/* Barra superior fixa estilo Strong */}
-            <div className={"sticky top-0 z-20 backdrop-blur-xl border-b border-zinc-800/90 px-4 py-3 flex items-center justify-between gap-2 transition-colors " + (nightMode ? "bg-zinc-950/95" : "bg-[#12151C]/95")}>
+            <div className={"sticky top-0 z-20 backdrop-blur-xl border-b border-zinc-800/90 px-4 py-3 flex items-center justify-between gap-2 transition-colors " + (nightMode ? "bg-zinc-950/95" : "bg-fundo-suave/95")}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -315,8 +315,8 @@ export default function ActiveSessionScreen({ ctx }) {
                               className={
                                 'relative z-10 grid grid-cols-12 gap-1 items-center p-1.5 rounded-xl border transition-transform duration-200 ' +
                                 (s.done
-                                  ? 'bg-[#0c261d] border-emerald-500/40'
-                                  : 'bg-[#0d0d10] border-zinc-800/80')
+                                  ? 'bg-fundo-serie-feita border-emerald-500/40'
+                                  : 'bg-fundo-serie border-zinc-800/80')
                               }
                             >
                               <div className="col-span-2">

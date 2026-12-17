@@ -13,7 +13,7 @@ export default function WorkoutCelebrationModal({ ctx }) {
   return (
     <>
       {workoutCelebration && (
-        <div className={"fixed inset-0 z-50 backdrop-blur-xl overflow-y-auto p-5 flex flex-col justify-between transition-colors " + (nightMode ? "bg-[#09090B]/95" : "bg-[#12151C]/95")}>
+        <div className={"fixed inset-0 z-50 backdrop-blur-xl overflow-y-auto p-5 flex flex-col justify-between transition-colors " + (nightMode ? "bg-fundo-oled/95" : "bg-fundo-suave/95")}>
           <div className="max-w-md md:max-w-xl mx-auto w-full space-y-6 my-auto">
             <div className="flex items-center justify-between">
               <button

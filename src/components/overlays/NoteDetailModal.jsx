@@ -35,10 +35,10 @@ export default function NoteDetailModal({ ctx }) {
 
         return (
           <div
-            className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}
+            className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}
           >
             <div
-              className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}
+              className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}
             >
               <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
                 <div className="flex items-center gap-1.5 min-w-0">

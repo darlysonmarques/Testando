@@ -49,13 +49,13 @@ export default function HydrationPopup({ ctx }) {
               <div className="flex items-center gap-4">
                 <div className="relative w-[84px] h-[84px] shrink-0">
                   <svg viewBox="0 0 84 84" className="w-full h-full -rotate-90">
-                    <circle cx="42" cy="42" r={R} fill="none" stroke="rgba(63,63,70,0.7)" strokeWidth="8" />
+                    <circle cx="42" cy="42" r={R} fill="none" stroke="rgb(var(--c-zinc-700, 63 63 70) / 0.7)" strokeWidth="8" />
                     <circle
                       cx="42"
                       cy="42"
                       r={R}
                       fill="none"
-                      stroke={reached ? '#34D399' : '#38BDF8'}
+                      stroke={reached ? 'rgb(var(--c-emerald-400, 52 211 153))' : 'rgb(var(--c-sky-400, 56 189 248))'}
                       strokeWidth="8"
                       strokeLinecap="round"
                       strokeDasharray={C}

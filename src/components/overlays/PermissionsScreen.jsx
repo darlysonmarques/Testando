@@ -15,7 +15,7 @@ export default function PermissionsScreen({ ctx }) {
   if (!showPermissionsDrawer) return null;
 
   const onClose = () => setShowPermissionsDrawer(false);
-  const bg = nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]';
+  const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
 
   return (
     <div id="overlay-permissions" className={'fixed inset-0 z-[65] flex flex-col transition-colors ' + bg}>

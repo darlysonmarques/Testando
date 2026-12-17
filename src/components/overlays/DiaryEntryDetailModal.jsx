@@ -378,7 +378,7 @@ export default function DiaryEntryDetailModal({
   if (!entry || typeof document === 'undefined') return null;
 
   const audios = typeof getEntryAudioList === 'function' ? getEntryAudioList(entry) : [];
-  const bg = nightMode ? 'bg-[#09090B]' : 'bg-[#12151C]';
+  const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
 
   return createPortal(
     <div className={'fixed inset-0 z-50 flex flex-col transition-colors ' + bg}>

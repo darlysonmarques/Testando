@@ -274,8 +274,8 @@ export default function SelfCareModal({ ctx }) {
         };
 
         return (
-          <div id="overlay-selfcare" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
-            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
+          <div id="overlay-selfcare" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -293,7 +293,7 @@ export default function SelfCareModal({ ctx }) {
                     <ArrowLeft className="w-4 h-4" />
                   </button>
 
-                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgb(var(--c-emerald-500,16_185_129)/0.2)]">
                     <Sparkles className="w-5 h-5" />
                   </div>
 
@@ -351,7 +351,7 @@ export default function SelfCareModal({ ctx }) {
                       className={
                         'py-2 px-1.5 rounded-full text-[10px] font-bold border flex items-center justify-center gap-1 truncate transition ' +
                         (active
-                          ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.16)]'
+                          ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-[0_0_14px_rgb(var(--c-emerald-500,16_185_129)/0.16)]'
                           : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200')
                       }
                     >
@@ -367,13 +367,13 @@ export default function SelfCareModal({ ctx }) {
                 {selfCareSubTab === 'routines' && (
                   <>
                     {/* Hero Card: Hoje (SVG Ring + Counters) */}
-                    <section className="bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-emerald-950/25 border border-emerald-500/20 rounded-3xl p-4 flex items-center gap-4 shadow-[0_0_24px_rgba(16,185,129,0.06)]">
+                    <section className="bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-emerald-950/25 border border-emerald-500/20 rounded-3xl p-4 flex items-center gap-4 shadow-[0_0_24px_rgb(var(--c-emerald-500,16_185_129)/0.06)]">
                       <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                         <svg className="w-24 h-24 -rotate-90" viewBox="0 0 96 96">
                           <defs>
                             <linearGradient id="scRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                              <stop offset="0%" stopColor="#10b981" />
-                              <stop offset="100%" stopColor="#34d399" />
+                              <stop offset="0%" stopColor="rgb(var(--c-emerald-500, 16 185 129))" />
+                              <stop offset="100%" stopColor="rgb(var(--c-emerald-400, 52 211 153))" />
                             </linearGradient>
                           </defs>
                           <circle
@@ -381,7 +381,7 @@ export default function SelfCareModal({ ctx }) {
                             cy="48"
                             r={ringRadius}
                             fill="none"
-                            stroke="rgba(39,39,42,0.9)"
+                            stroke="rgb(var(--c-zinc-800, 39 39 42) / 0.9)"
                             strokeWidth="7"
                           />
                           <circle

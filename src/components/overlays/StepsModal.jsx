@@ -138,8 +138,8 @@ export default function StepsModal({ ctx }) {
         const ringOffset = ringCirc * (1 - pctDisplay / 100);
 
         return (
-          <div id="overlay-steps" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
-            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
+          <div id="overlay-steps" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -152,7 +152,7 @@ export default function StepsModal({ ctx }) {
                     <ArrowLeft className="w-4 h-4" />
                   </button>
 
-                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgb(var(--c-emerald-500,16_185_129)/0.2)]">
                     <Footprints className="w-5 h-5" />
                   </div>
 
@@ -210,7 +210,7 @@ export default function StepsModal({ ctx }) {
                               cy="56"
                               r={ringRadius}
                               fill="none"
-                              stroke="#18181B"
+                              stroke="rgb(var(--c-zinc-900, 24 24 27))"
                               strokeWidth="10"
                             />
                             <circle
@@ -218,7 +218,7 @@ export default function StepsModal({ ctx }) {
                               cy="56"
                               r={ringRadius}
                               fill="none"
-                              stroke="#10B981"
+                              stroke="rgb(var(--c-emerald-500, 16 185 129))"
                               strokeWidth="10"
                               strokeLinecap="round"
                               strokeDasharray={ringCirc}

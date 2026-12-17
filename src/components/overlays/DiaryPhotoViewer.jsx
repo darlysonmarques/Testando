@@ -17,7 +17,7 @@ export default function DiaryPhotoViewer({ ctx }) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={"relative max-w-md w-full " + (nightMode ? "bg-zinc-950" : "bg-[#171B24]") + " border border-zinc-800 rounded-3xl p-3 space-y-2.5 shadow-2xl"}
+            className={"relative max-w-md w-full " + (nightMode ? "bg-zinc-950" : "bg-fundo-cartao") + " border border-zinc-800 rounded-3xl p-3 space-y-2.5 shadow-2xl"}
           >
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-bold text-zinc-200">Fotografia do diário</span>

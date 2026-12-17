@@ -27,7 +27,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
           <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto">
             <div
               key={workoutShareAnimTick}
-              className="w-full max-w-sm bg-gradient-to-br from-zinc-950 via-[#0D1117] to-zinc-950 border border-zinc-700/80 rounded-3xl p-5 shadow-2xl space-y-4 relative overflow-hidden"
+              className="w-full max-w-sm bg-gradient-to-br from-zinc-950 via-fundo-compartilhar to-zinc-950 border border-zinc-700/80 rounded-3xl p-5 shadow-2xl space-y-4 relative overflow-hidden"
               style={{ animation: 'apxFadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both' }}
             >
               <div className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-emerald-500/15 blur-2xl animate-pulse" />
