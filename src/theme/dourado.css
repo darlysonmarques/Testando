@@ -1,159 +1,159 @@
 /* Tema dourado: só destaques e efeitos; fundos e cinzas ficam iguais ao padrão. Nada aqui vale para o tema padrão. */
 [data-theme="dourado"] {
-  --c-emerald-50: 255 249 230;
-  --c-emerald-100: 255 240 194;
-  --c-emerald-200: 255 231 156;
-  --c-emerald-300: 250 214 117;
-  --c-emerald-400: 242 193 78;
-  --c-emerald-500: 224 168 46;
-  --c-emerald-600: 189 135 29;
-  --c-emerald-700: 145 101 23;
-  --c-emerald-800: 97 68 17;
-  --c-emerald-900: 61 44 13;
-  --c-emerald-950: 33 24 6;
-  --c-teal-50: 255 249 230;
-  --c-teal-100: 255 240 194;
-  --c-teal-200: 255 231 156;
-  --c-teal-300: 250 214 117;
-  --c-teal-400: 242 193 78;
-  --c-teal-500: 224 168 46;
-  --c-teal-600: 189 135 29;
-  --c-teal-700: 145 101 23;
-  --c-teal-800: 97 68 17;
-  --c-teal-900: 61 44 13;
-  --c-teal-950: 33 24 6;
-  --c-green-50: 255 249 230;
-  --c-green-100: 255 240 194;
-  --c-green-200: 255 231 156;
-  --c-green-300: 250 214 117;
-  --c-green-400: 242 193 78;
-  --c-green-500: 224 168 46;
-  --c-green-600: 189 135 29;
-  --c-green-700: 145 101 23;
-  --c-green-800: 97 68 17;
-  --c-green-900: 61 44 13;
-  --c-green-950: 33 24 6;
-  --c-sky-50: 255 249 230;
-  --c-sky-100: 255 240 194;
-  --c-sky-200: 255 231 156;
-  --c-sky-300: 250 214 117;
-  --c-sky-400: 242 193 78;
-  --c-sky-500: 224 168 46;
-  --c-sky-600: 189 135 29;
-  --c-sky-700: 145 101 23;
-  --c-sky-800: 97 68 17;
-  --c-sky-900: 61 44 13;
-  --c-sky-950: 33 24 6;
-  --c-cyan-50: 255 249 230;
-  --c-cyan-100: 255 240 194;
-  --c-cyan-200: 255 231 156;
-  --c-cyan-300: 250 214 117;
-  --c-cyan-400: 242 193 78;
-  --c-cyan-500: 224 168 46;
-  --c-cyan-600: 189 135 29;
-  --c-cyan-700: 145 101 23;
-  --c-cyan-800: 97 68 17;
-  --c-cyan-900: 61 44 13;
-  --c-cyan-950: 33 24 6;
-  --c-blue-50: 255 249 230;
-  --c-blue-100: 255 240 194;
-  --c-blue-200: 255 231 156;
-  --c-blue-300: 250 214 117;
-  --c-blue-400: 242 193 78;
-  --c-blue-500: 224 168 46;
-  --c-blue-600: 189 135 29;
-  --c-blue-700: 145 101 23;
-  --c-blue-800: 97 68 17;
-  --c-blue-900: 61 44 13;
-  --c-blue-950: 33 24 6;
-  --c-indigo-50: 255 249 230;
-  --c-indigo-100: 255 240 194;
-  --c-indigo-200: 255 231 156;
-  --c-indigo-300: 250 214 117;
-  --c-indigo-400: 242 193 78;
-  --c-indigo-500: 224 168 46;
-  --c-indigo-600: 189 135 29;
-  --c-indigo-700: 145 101 23;
-  --c-indigo-800: 97 68 17;
-  --c-indigo-900: 61 44 13;
-  --c-indigo-950: 33 24 6;
-  --c-violet-50: 255 249 230;
-  --c-violet-100: 255 240 194;
-  --c-violet-200: 255 231 156;
-  --c-violet-300: 250 214 117;
-  --c-violet-400: 242 193 78;
-  --c-violet-500: 224 168 46;
-  --c-violet-600: 189 135 29;
-  --c-violet-700: 145 101 23;
-  --c-violet-800: 97 68 17;
-  --c-violet-900: 61 44 13;
-  --c-violet-950: 33 24 6;
-  --c-purple-50: 255 249 230;
-  --c-purple-100: 255 240 194;
-  --c-purple-200: 255 231 156;
-  --c-purple-300: 250 214 117;
-  --c-purple-400: 242 193 78;
-  --c-purple-500: 224 168 46;
-  --c-purple-600: 189 135 29;
-  --c-purple-700: 145 101 23;
-  --c-purple-800: 97 68 17;
-  --c-purple-900: 61 44 13;
-  --c-purple-950: 33 24 6;
-  --c-fuchsia-50: 255 249 230;
-  --c-fuchsia-100: 255 240 194;
-  --c-fuchsia-200: 255 231 156;
-  --c-fuchsia-300: 250 214 117;
-  --c-fuchsia-400: 242 193 78;
-  --c-fuchsia-500: 224 168 46;
-  --c-fuchsia-600: 189 135 29;
-  --c-fuchsia-700: 145 101 23;
-  --c-fuchsia-800: 97 68 17;
-  --c-fuchsia-900: 61 44 13;
-  --c-fuchsia-950: 33 24 6;
-  --c-pink-50: 255 249 230;
-  --c-pink-100: 255 240 194;
-  --c-pink-200: 255 231 156;
-  --c-pink-300: 250 214 117;
-  --c-pink-400: 242 193 78;
-  --c-pink-500: 224 168 46;
-  --c-pink-600: 189 135 29;
-  --c-pink-700: 145 101 23;
-  --c-pink-800: 97 68 17;
-  --c-pink-900: 61 44 13;
-  --c-pink-950: 33 24 6;
-  --c-orange-50: 255 249 230;
-  --c-orange-100: 255 240 194;
-  --c-orange-200: 255 231 156;
-  --c-orange-300: 250 214 117;
-  --c-orange-400: 242 193 78;
-  --c-orange-500: 224 168 46;
-  --c-orange-600: 189 135 29;
-  --c-orange-700: 145 101 23;
-  --c-orange-800: 97 68 17;
-  --c-orange-900: 61 44 13;
-  --c-orange-950: 33 24 6;
-  --c-amber-50: 255 249 230;
-  --c-amber-100: 255 240 194;
-  --c-amber-200: 255 231 156;
-  --c-amber-300: 250 214 117;
-  --c-amber-400: 242 193 78;
-  --c-amber-500: 224 168 46;
-  --c-amber-600: 189 135 29;
-  --c-amber-700: 145 101 23;
-  --c-amber-800: 97 68 17;
-  --c-amber-900: 61 44 13;
-  --c-amber-950: 33 24 6;
-  --c-yellow-50: 255 249 230;
-  --c-yellow-100: 255 240 194;
-  --c-yellow-200: 255 231 156;
-  --c-yellow-300: 250 214 117;
-  --c-yellow-400: 242 193 78;
-  --c-yellow-500: 224 168 46;
-  --c-yellow-600: 189 135 29;
-  --c-yellow-700: 145 101 23;
-  --c-yellow-800: 97 68 17;
-  --c-yellow-900: 61 44 13;
-  --c-yellow-950: 33 24 6;
+  --c-emerald-50: 255 246 230;
+  --c-emerald-100: 252 233 196;
+  --c-emerald-200: 248 217 154;
+  --c-emerald-300: 240 196 112;
+  --c-emerald-400: 226 166 70;
+  --c-emerald-500: 201 138 43;
+  --c-emerald-600: 168 110 30;
+  --c-emerald-700: 132 84 22;
+  --c-emerald-800: 94 60 18;
+  --c-emerald-900: 61 39 13;
+  --c-emerald-950: 35 22 7;
+  --c-teal-50: 255 246 230;
+  --c-teal-100: 252 233 196;
+  --c-teal-200: 248 217 154;
+  --c-teal-300: 240 196 112;
+  --c-teal-400: 226 166 70;
+  --c-teal-500: 201 138 43;
+  --c-teal-600: 168 110 30;
+  --c-teal-700: 132 84 22;
+  --c-teal-800: 94 60 18;
+  --c-teal-900: 61 39 13;
+  --c-teal-950: 35 22 7;
+  --c-green-50: 255 246 230;
+  --c-green-100: 252 233 196;
+  --c-green-200: 248 217 154;
+  --c-green-300: 240 196 112;
+  --c-green-400: 226 166 70;
+  --c-green-500: 201 138 43;
+  --c-green-600: 168 110 30;
+  --c-green-700: 132 84 22;
+  --c-green-800: 94 60 18;
+  --c-green-900: 61 39 13;
+  --c-green-950: 35 22 7;
+  --c-sky-50: 255 246 230;
+  --c-sky-100: 252 233 196;
+  --c-sky-200: 248 217 154;
+  --c-sky-300: 240 196 112;
+  --c-sky-400: 226 166 70;
+  --c-sky-500: 201 138 43;
+  --c-sky-600: 168 110 30;
+  --c-sky-700: 132 84 22;
+  --c-sky-800: 94 60 18;
+  --c-sky-900: 61 39 13;
+  --c-sky-950: 35 22 7;
+  --c-cyan-50: 255 246 230;
+  --c-cyan-100: 252 233 196;
+  --c-cyan-200: 248 217 154;
+  --c-cyan-300: 240 196 112;
+  --c-cyan-400: 226 166 70;
+  --c-cyan-500: 201 138 43;
+  --c-cyan-600: 168 110 30;
+  --c-cyan-700: 132 84 22;
+  --c-cyan-800: 94 60 18;
+  --c-cyan-900: 61 39 13;
+  --c-cyan-950: 35 22 7;
+  --c-blue-50: 255 246 230;
+  --c-blue-100: 252 233 196;
+  --c-blue-200: 248 217 154;
+  --c-blue-300: 240 196 112;
+  --c-blue-400: 226 166 70;
+  --c-blue-500: 201 138 43;
+  --c-blue-600: 168 110 30;
+  --c-blue-700: 132 84 22;
+  --c-blue-800: 94 60 18;
+  --c-blue-900: 61 39 13;
+  --c-blue-950: 35 22 7;
+  --c-indigo-50: 255 246 230;
+  --c-indigo-100: 252 233 196;
+  --c-indigo-200: 248 217 154;
+  --c-indigo-300: 240 196 112;
+  --c-indigo-400: 226 166 70;
+  --c-indigo-500: 201 138 43;
+  --c-indigo-600: 168 110 30;
+  --c-indigo-700: 132 84 22;
+  --c-indigo-800: 94 60 18;
+  --c-indigo-900: 61 39 13;
+  --c-indigo-950: 35 22 7;
+  --c-violet-50: 255 246 230;
+  --c-violet-100: 252 233 196;
+  --c-violet-200: 248 217 154;
+  --c-violet-300: 240 196 112;
+  --c-violet-400: 226 166 70;
+  --c-violet-500: 201 138 43;
+  --c-violet-600: 168 110 30;
+  --c-violet-700: 132 84 22;
+  --c-violet-800: 94 60 18;
+  --c-violet-900: 61 39 13;
+  --c-violet-950: 35 22 7;
+  --c-purple-50: 255 246 230;
+  --c-purple-100: 252 233 196;
+  --c-purple-200: 248 217 154;
+  --c-purple-300: 240 196 112;
+  --c-purple-400: 226 166 70;
+  --c-purple-500: 201 138 43;
+  --c-purple-600: 168 110 30;
+  --c-purple-700: 132 84 22;
+  --c-purple-800: 94 60 18;
+  --c-purple-900: 61 39 13;
+  --c-purple-950: 35 22 7;
+  --c-fuchsia-50: 255 246 230;
+  --c-fuchsia-100: 252 233 196;
+  --c-fuchsia-200: 248 217 154;
+  --c-fuchsia-300: 240 196 112;
+  --c-fuchsia-400: 226 166 70;
+  --c-fuchsia-500: 201 138 43;
+  --c-fuchsia-600: 168 110 30;
+  --c-fuchsia-700: 132 84 22;
+  --c-fuchsia-800: 94 60 18;
+  --c-fuchsia-900: 61 39 13;
+  --c-fuchsia-950: 35 22 7;
+  --c-pink-50: 255 246 230;
+  --c-pink-100: 252 233 196;
+  --c-pink-200: 248 217 154;
+  --c-pink-300: 240 196 112;
+  --c-pink-400: 226 166 70;
+  --c-pink-500: 201 138 43;
+  --c-pink-600: 168 110 30;
+  --c-pink-700: 132 84 22;
+  --c-pink-800: 94 60 18;
+  --c-pink-900: 61 39 13;
+  --c-pink-950: 35 22 7;
+  --c-orange-50: 255 246 230;
+  --c-orange-100: 252 233 196;
+  --c-orange-200: 248 217 154;
+  --c-orange-300: 240 196 112;
+  --c-orange-400: 226 166 70;
+  --c-orange-500: 201 138 43;
+  --c-orange-600: 168 110 30;
+  --c-orange-700: 132 84 22;
+  --c-orange-800: 94 60 18;
+  --c-orange-900: 61 39 13;
+  --c-orange-950: 35 22 7;
+  --c-amber-50: 255 246 230;
+  --c-amber-100: 252 233 196;
+  --c-amber-200: 248 217 154;
+  --c-amber-300: 240 196 112;
+  --c-amber-400: 226 166 70;
+  --c-amber-500: 201 138 43;
+  --c-amber-600: 168 110 30;
+  --c-amber-700: 132 84 22;
+  --c-amber-800: 94 60 18;
+  --c-amber-900: 61 39 13;
+  --c-amber-950: 35 22 7;
+  --c-yellow-50: 255 246 230;
+  --c-yellow-100: 252 233 196;
+  --c-yellow-200: 248 217 154;
+  --c-yellow-300: 240 196 112;
+  --c-yellow-400: 226 166 70;
+  --c-yellow-500: 201 138 43;
+  --c-yellow-600: 168 110 30;
+  --c-yellow-700: 132 84 22;
+  --c-yellow-800: 94 60 18;
+  --c-yellow-900: 61 39 13;
+  --c-yellow-950: 35 22 7;
 }
 
 /* Áreas em que a cor identifica algo (peças e tabuleiros, seletor de cor) mantêm as originais. */
@@ -329,20 +329,48 @@
 }
 [data-theme="dourado"] :is(.bg-emerald-500, .bg-emerald-600).text-white { color: rgb(11 9 5); }
 
-[data-theme="dourado"] [data-orn="perfil"] { overflow: hidden; isolation: isolate; }
-[data-theme="dourado"] [data-orn="perfil"]::before,
-[data-theme="dourado"] [data-orn="perfil"]::after {
-  content: ""; position: absolute; bottom: 0; width: 40px; height: 160px; z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2040%20160%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23E0A82E%27%20stroke-width%3D%272%27%3E%3Cpath%20d%3D%27M4%206h32M8%2014h24M6%20150h28M2%20157h36M11%2020v126M17%2020v126M23%2020v126M29%2020v126%27/%3E%3Ccircle%20cx%3D%278%27%20cy%3D%2718%27%20r%3D%274%27/%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2718%27%20r%3D%274%27/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; opacity: 0.4; pointer-events: none;
+
+/* Ícones e avisos que no padrão são vermelhos/rosa e aqui acompanham o tema (marcados com data-ouro). */
+[data-theme="dourado"] [data-ouro] {
+  --c-rose-50: 255 246 230;
+  --c-rose-100: 252 233 196;
+  --c-rose-200: 248 217 154;
+  --c-rose-300: 240 196 112;
+  --c-rose-400: 226 166 70;
+  --c-rose-500: 201 138 43;
+  --c-rose-600: 168 110 30;
+  --c-rose-700: 132 84 22;
+  --c-rose-800: 94 60 18;
+  --c-rose-900: 61 39 13;
+  --c-rose-950: 35 22 7;
 }
-[data-theme="dourado"] [data-orn="perfil"]::before { left: 6px; }
-[data-theme="dourado"] [data-orn="perfil"]::after { right: 6px; }
-[data-theme="dourado"] [data-orn="avatar"] { isolation: isolate; }
-[data-theme="dourado"] [data-orn="avatar"]::before {
-  content: ""; position: absolute; inset: -32px; z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20160%20160%27%3E%3Cg%20fill%3D%27%23BD871D%27%3E%3Cellipse%20cx%3D%27103%27%20cy%3D%27142%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%2815%20103%20142%29%27/%3E%3Cellipse%20cx%3D%27124%27%20cy%3D%27129%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-7%20124%20129%29%27/%3E%3Cellipse%20cx%3D%27139%27%20cy%3D%27109%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-29%20139%20109%29%27/%3E%3Cellipse%20cx%3D%27146%27%20cy%3D%2785%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-51%20146%2085%29%27/%3E%3Cellipse%20cx%3D%27143%27%20cy%3D%2760%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-73%20143%2060%29%27/%3E%3Cellipse%20cx%3D%27131%27%20cy%3D%2738%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-95%20131%2038%29%27/%3E%3Cellipse%20cx%3D%27111%27%20cy%3D%2722%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-117%20111%2022%29%27/%3E%3Cellipse%20cx%3D%2757%27%20cy%3D%27142%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28-15%2057%20142%29%27/%3E%3Cellipse%20cx%3D%2736%27%20cy%3D%27129%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%287%2036%20129%29%27/%3E%3Cellipse%20cx%3D%2721%27%20cy%3D%27109%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%2829%2021%20109%29%27/%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%2785%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%2851%2014%2085%29%27/%3E%3Cellipse%20cx%3D%2717%27%20cy%3D%2760%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%2873%2017%2060%29%27/%3E%3Cellipse%20cx%3D%2729%27%20cy%3D%2738%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%2895%2029%2038%29%27/%3E%3Cellipse%20cx%3D%2749%27%20cy%3D%2722%27%20rx%3D%2712%27%20ry%3D%274.5%27%20transform%3D%27rotate%28117%2049%2022%29%27/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; opacity: 0.8; pointer-events: none;
+
+/* Dourado metálico nos preenchimentos sólidos: luz em cima, bronze embaixo. */
+[data-theme="dourado"] :is(.bg-emerald-400, .bg-emerald-500, .bg-emerald-600, .bg-sky-500, .bg-amber-500):not([data-cores="originais"], [data-cores="originais"] *) {
+  background-image: linear-gradient(180deg, #FBE3A6 0%, #E2A646 42%, #A86E1E 100%);
+  color: rgb(11 9 5);
 }
-[data-theme="dourado"] [data-orn="avatar"]::after {
-  content: ""; position: absolute; left: 50%; top: -20px; width: 32px; height: 20px; margin-left: -16px;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2032%2020%27%3E%3Cpath%20fill%3D%27%23F2C14E%27%20d%3D%27M2%204l8%206%206-9%206%209%208-6-3%2015H5z%27/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none;
+
+/* Card do perfil */
+[data-theme="dourado"] [data-orn="perfil"] {
+  overflow: hidden; isolation: isolate;
+  border-color: #B9842F;
+  background: #070605 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1400 900' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23F6D58C'/%3E%3Cstop offset='.45' stop-color='%238A5A14' stop-opacity='.25'/%3E%3Cstop offset='1' stop-color='%23E2A646'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)'%3E%3Cpath opacity='.55' d='M0 420C90 230 190 90 390 0H300C160 70 60 170 0 300Z'/%3E%3Cpath opacity='.22' d='M0 620C180 380 360 330 620 180C760 100 840 50 900 0H780C640 130 460 190 300 290C160 380 60 480 0 540Z'/%3E%3Cpath opacity='.5' d='M1400 430C1210 450 1130 560 990 700C900 790 800 860 690 900H820C960 850 1050 760 1150 660C1240 570 1310 530 1400 520Z'/%3E%3Cpath opacity='.18' d='M1400 270C1150 340 1040 520 820 640C640 740 420 740 0 900H300C560 800 760 820 960 660C1140 510 1220 420 1400 390Z'/%3E%3C/g%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='2'%3E%3Cpath d='M0 470C110 250 250 100 470 0M0 690C200 420 420 380 700 200C820 120 900 60 950 0M1400 410C1190 430 1100 560 960 700C860 800 750 870 620 900M1400 560C1260 580 1170 720 960 900'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  box-shadow: inset 0 1px 0 rgb(251 227 166 / 0.35), 0 0 18px rgb(226 166 70 / 0.22);
 }
+[data-theme="dourado"] [data-orn="perfil"] > button { background: rgb(8 7 5 / 0.85); border-color: rgb(185 132 47 / 0.6); color: #fff; }
+[data-theme="dourado"] [data-orn="retrato"] {
+  position: relative; width: 7rem; height: 7rem; padding: 5px;
+  background-image: linear-gradient(145deg, #FBE3A6 0%, #C98A2B 30%, #6E4712 55%, #F2C66E 80%, #9A661C 100%);
+  box-shadow: 0 0 0 7px #070605, 0 0 0 8px rgb(226 166 70 / 0.45), 0 0 26px rgb(226 166 70 / 0.35);
+}
+[data-theme="dourado"] [data-orn="retrato"] > div { padding: 4px; }
+[data-theme="dourado"] [data-orn="retrato"] > div > * { border-radius: 9999px; }
+[data-theme="dourado"] [data-orn="retrato"]::before {
+  content: ""; position: absolute; left: 50%; bottom: 100%; width: 44px; height: 30px; margin: 0 0 -3px -22px; z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 30'%3E%3Cdefs%3E%3ClinearGradient id='c' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FBE3A6'/%3E%3Cstop offset='.55' stop-color='%23E2A646'/%3E%3Cstop offset='1' stop-color='%23A86E1E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23c)'%3E%3Cpath d='M4 8l10 8 8-12 8 12 10-8-4 16H8z'/%3E%3Crect x='8' y='25' width='28' height='4' rx='1'/%3E%3Ccircle cx='4' cy='7' r='2.5'/%3E%3Ccircle cx='22' cy='3' r='2.5'/%3E%3Ccircle cx='40' cy='7' r='2.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+[data-theme="dourado"] [data-orn="retrato"] ~ button { background: #0B0905 none !important; border: 2px solid #D39A38; color: #F0C470 !important; box-shadow: 0 0 0 3px #070605; }
+[data-theme="dourado"] [data-orn="cores"] { gap: 0.9rem; }
+[data-theme="dourado"] [data-orn="cores"] > button { width: 1.9rem; height: 1.9rem; opacity: 1; border-color: rgb(185 132 47 / 0.35); }
+[data-theme="dourado"] [data-orn="cores"] > button[aria-pressed="true"] { border-color: #F6D58C; box-shadow: 0 0 0 2px #070605, 0 0 0 3px #B9842F, 0 0 12px rgb(226 166 70 / 0.6); }
