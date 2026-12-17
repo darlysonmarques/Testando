@@ -102,6 +102,7 @@ import AlarmRingingOverlay from './components/overlays/AlarmRingingOverlay.jsx';
 import NotificationsCenterModal from './components/overlays/NotificationsCenterModal.jsx';
 import GlobalSearchModal from './components/overlays/GlobalSearchModal.jsx';
 import AppLockScreen from './components/overlays/AppLockScreen.jsx';
+import { closeTopBottomSheet } from './components/BottomSheet.jsx';
 import PermissionsScreen from './components/overlays/PermissionsScreen.jsx';
 import ActivityCalibratorScreen from './components/overlays/ActivityCalibratorScreen.jsx';
 import AppHeader from './components/overlays/AppHeader.jsx';
@@ -1478,6 +1479,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       }
       if (cur.showActivityCalibrator) {
         setShowActivityCalibrator(false);
+        return 'closed_modal';
+      }
+      if (closeTopBottomSheet()) {
         return 'closed_modal';
       }
       if (cur.foodCreatorOpen) {
