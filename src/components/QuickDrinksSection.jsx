@@ -6,6 +6,7 @@ import { DrinkAddSheet } from './QuickAddSheets.jsx';
 import { MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
 import { clampRange } from '../utils/dates.js';
 import { estimateDrinkMetrics } from '../utils/nutrition.js';
+import { useCorBebida } from '../theme/corAtalho.js';
 
 const QUICK_AMOUNTS = [100, 200, 300, 500];
 const MAX_DRINK_PRESETS = 40;
@@ -93,6 +94,7 @@ export function QuickWaterLog({ ctx }) {
 
 /** Bebidas rápidas: registro rápido de água, cartões, editor (bottom sheet) e horário do registro. */
 export default function QuickDrinksSection({ ctx }) {
+  const corBebida = useCorBebida();
   const {
     consumeDrink,
     deletePreset,
@@ -173,7 +175,7 @@ export default function QuickDrinksSection({ ctx }) {
 
       <div className="grid grid-cols-2 gap-2.5">
         {visiblePresets.map((preset) => {
-          const color = preset.color || '#38BDF8';
+          const color = corBebida(preset);
           const m = estimateDrinkMetrics(preset);
           const pct = goal > 0 ? Math.round(((Number(preset.amountMl) || 0) / goal) * 100) : 0;
           return (

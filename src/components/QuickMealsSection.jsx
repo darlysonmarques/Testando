@@ -7,6 +7,7 @@ import { formatKcalLabel, formatShortDatePt, getTodayKey } from '../utils/dates.
 import { addDays } from '../utils/history.js';
 import { estimateMacrosForEntry, resolveMacroTargets } from '../utils/nutrition.js';
 import { getPresetNutrition } from '../utils/mealItems.js';
+import { useCorRefeicao } from '../theme/corAtalho.js';
 
 const logMacros = (log) =>
   Number.isFinite(Number(log?.protein)) && log?.protein !== undefined
@@ -15,6 +16,7 @@ const logMacros = (log) =>
 
 /** Refeições rápidas: cartões, editor, recentes, horário do registro e repetir o dia anterior. */
 export default function QuickMealsSection({ ctx }) {
+  const corRefeicao = useCorRefeicao();
   const {
     bmi,
     calorieGoalSafe,
@@ -214,7 +216,7 @@ export default function QuickMealsSection({ ctx }) {
         {visibleMealPresets.map((preset) => {
           const n = getPresetNutrition(preset);
           const st = statusFor(n.kcal);
-          const color = preset.color || '#FB923C';
+          const color = corRefeicao(preset);
           return (
             <div
               key={preset.id}

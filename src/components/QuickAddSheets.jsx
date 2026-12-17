@@ -5,6 +5,7 @@ import { DrinkIcon, MealIcon } from './icons.jsx';
 import { MAX_DRINK_ML, MIN_DRINK_ML } from '../data/constants.js';
 import { clampRange, formatKcalLabel } from '../utils/dates.js';
 import { estimateDrinkMetrics } from '../utils/nutrition.js';
+import { useCorBebida, useCorRefeicao } from '../theme/corAtalho.js';
 
 const nowHm = () => {
   const d = new Date();
@@ -50,6 +51,7 @@ function TimeField({ value, onChange, accent = 'focus:border-sky-500' }) {
  * `onConfirm({ ...drink, amountMl, sugarG, liquidKcal, caffeineMg, time })`
  */
 export function DrinkAddSheet({ open, onClose, drink, onConfirm }) {
+  const corBebida = useCorBebida();
   const [ml, setMl] = useState(200);
   const [time, setTime] = useState('');
 
@@ -75,7 +77,7 @@ export function DrinkAddSheet({ open, onClose, drink, onConfirm }) {
       }
     : {};
   const metrics = estimateDrinkMetrics({ ...drink, amountMl: ml, ...scaled });
-  const color = drink.color || '#38BDF8';
+  const color = corBebida(drink);
   const step = (delta) => setMl((v) => clampRange(v + delta, MIN_DRINK_ML, MAX_DRINK_ML, v));
 
   const confirm = () => {
@@ -166,6 +168,7 @@ const PORTIONS = [0.5, 1, 1.5, 2];
  * `onConfirm({ ...meal, kcal, protein, carbs, fat, items, time })`
  */
 export function MealAddSheet({ open, onClose, meal, remainingKcal, onConfirm }) {
+  const corRefeicao = useCorRefeicao();
   const [portion, setPortion] = useState(1);
   const [time, setTime] = useState('');
 
@@ -179,7 +182,7 @@ export function MealAddSheet({ open, onClose, meal, remainingKcal, onConfirm }) 
   if (!meal) return null;
   const scale = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * portion * 10) / 10 : v);
   const kcal = Math.round((Number(meal.kcal) || 0) * portion);
-  const color = meal.color || '#FB923C';
+  const color = corRefeicao(meal);
   const remaining = Number.isFinite(Number(remainingKcal)) ? Math.round(remainingKcal) : null;
   const after = remaining === null ? null : remaining - kcal;
 
