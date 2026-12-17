@@ -1461,8 +1461,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     diaryPhotoViewerSrc,
     gamesOpen,
     activeGame,
-    showPermissionsDrawer,
-    showActivityCalibrator
+    showPermissionsDrawer
   };
 
   React.useEffect(() => {
@@ -1655,6 +1654,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleSkipOnboarding,
     handleCompleteOnboarding
   } = useProfile({ addRestPreset, setState, state, triggerToast });
+
+  // showActivityCalibrator vem do useProfile (declarado depois de backStateRef): atualiza aqui para não ler antes da inicialização.
+  backStateRef.current.showActivityCalibrator = showActivityCalibrator;
 
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
 
