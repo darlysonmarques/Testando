@@ -1056,7 +1056,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   })();
 
   const renderPieceDisc = (owner, king, extraClass = '') => (
-    <div
+    <div data-cores="originais"
       className={
         'w-[76%] h-[76%] rounded-full flex items-center justify-center ' +
         (owner === 1
@@ -1157,7 +1157,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
+                  <div data-cores="originais" className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
                     <span className="rounded-sm bg-zinc-500 block" />
                     <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
                       <span className="w-3 h-3 rounded-full bg-amber-400" />
@@ -1203,7 +1203,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-3 grid-rows-3 gap-0.5 shrink-0">
+                  <div data-cores="originais" className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-3 grid-rows-3 gap-0.5 shrink-0">
                     <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
                     <span className="rounded-[2px] bg-zinc-700 block" />
                     <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
@@ -1656,7 +1656,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
 
             {/* Placar da sessão */}
-            <div className="grid grid-cols-3 gap-2">
+            <div data-cores="originais" className="grid grid-cols-3 gap-2">
               <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {tttMode === 'ai' ? 'Você (X)' : 'Jogador 1 (X)'}
@@ -1682,7 +1682,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
 
             {/* Status da rodada */}
-            <div className={'rounded-2xl px-3.5 py-2 border text-center ' + (
+            <div data-cores="originais" className={'rounded-2xl px-3.5 py-2 border text-center ' + (
               tttResult.winner === 'X'
                 ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
                 : tttResult.winner === 'O'
@@ -1697,7 +1697,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               const isBig = tttSize > 3;
               const markCls = isBig ? 'w-[72%] h-[72%]' : 'w-11 h-11';
               const grid = (
-                <div
+                <div data-cores="originais"
                   className={'grid aspect-square w-full ' + (
                     tttSize === 3 ? 'gap-2.5' : 'gap-[3px]'
                   )}
@@ -2212,7 +2212,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
           <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30 shrink-0" />
+              <span data-cores="originais" className="w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30 shrink-0" />
               <div className="min-w-0">
                 <span className="text-[10px] text-zinc-400 block leading-none">
                   {mode === 'ai' ? 'Você' : 'Jogador 1'}
@@ -2244,7 +2244,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   {counts.p2} {counts.p2 === 1 ? 'peça' : 'peças'}
                 </span>
               </div>
-              <span className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-400/30 shrink-0" />
+              <span data-cores="originais" className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-400/30 shrink-0" />
             </div>
           </div>
 
@@ -2272,7 +2272,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           {/* Tabuleiro 8x8 com animação leve via translate3d */}
           <div className="w-full max-w-[360px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-1.5">
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-600">
-              <div
+              <div data-cores="originais"
                 className="grid w-full h-full"
                 style={{
                   gridTemplateColumns: `repeat(${chkBoardN}, minmax(0, 1fr))`,
