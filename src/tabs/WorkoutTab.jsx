@@ -1279,10 +1279,10 @@ export default function WorkoutTab({ ctx }) {
 
                   const metricMeta =
                     prChartMetric === '1rm'
-                      ? { label: '1RM estimado', color: '#34D399', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
+                      ? { label: '1RM estimado', color: 'rgb(var(--c-emerald-400, 52 211 153))', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
                       : prChartMetric === 'weight'
-                      ? { label: 'Carga máxima', color: '#38BDF8', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
-                      : { label: 'Volume total', color: '#A78BFA', fmt: (v) => `${Math.round(Number(v))} kg` };
+                      ? { label: 'Carga máxima', color: 'rgb(var(--c-sky-400, 56 189 248))', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
+                      : { label: 'Volume total', color: 'rgb(var(--c-violet-400, 167 139 250))', fmt: (v) => `${Math.round(Number(v))} kg` };
 
                   return (
                     <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">

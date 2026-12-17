@@ -85,7 +85,7 @@ export default function ProfileTab({ ctx }) {
               'border rounded-3xl p-6 flex flex-col items-center text-center relative transition ' +
               (nightMode
                 ? 'bg-zinc-900/60 border-zinc-800'
-                : 'bg-[#181C26]/85 border-slate-700/70')
+                : 'bg-fundo-painel/85 border-slate-700/70')
             }>
               <button
                 type="button"

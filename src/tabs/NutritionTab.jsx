@@ -382,7 +382,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Proteínas',
                   current: Math.round(macroTotals.protein),
                   target: macroTargets.proteinG,
-                  barColor: '#38BDF8',
+                  barColor: 'rgb(var(--c-sky-400, 56 189 248))',
                   iconColor: 'text-sky-400',
                   IconComp: Utensils
                 },
@@ -391,7 +391,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Carboidratos',
                   current: Math.round(macroTotals.carbs),
                   target: macroTargets.carbsG,
-                  barColor: '#FB923C',
+                  barColor: 'rgb(var(--c-orange-400, 251 146 60))',
                   iconColor: 'text-orange-400',
                   IconComp: Sparkles
                 },
@@ -400,7 +400,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Gorduras',
                   current: Math.round(macroTotals.fat),
                   target: macroTargets.fatG,
-                  barColor: '#A855F7',
+                  barColor: 'rgb(var(--c-purple-500, 168 85 247))',
                   iconColor: 'text-purple-400',
                   IconComp: Droplets
                 }
@@ -428,7 +428,7 @@ export default function NutritionTab({ ctx }) {
                     <button
                       type="button"
                       onClick={() => setShowCustomMealForm(!showCustomMealForm)}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-[11px] shadow-[0_4px_14px_rgba(251,146,60,0.28)] transition active:scale-95"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-[11px] shadow-[0_4px_14px_rgb(var(--c-orange-400,251_146_60)/0.28)] transition active:scale-95"
                       title="Criar nova porção"
                     >
                       <span>Nova porção</span>
@@ -438,13 +438,13 @@ export default function NutritionTab({ ctx }) {
                   <div className="flex items-center gap-3.5">
                     <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
                       <svg className="w-full h-full -rotate-90" viewBox="0 0 208 208">
-                        <circle cx="104" cy="104" r={ringRadius - 7} fill="#0c0c0e" />
+                        <circle cx="104" cy="104" r={ringRadius - 7} fill="rgb(var(--c-anel-fundo, 12 12 14))" />
                         <circle
                           cx="104"
                           cy="104"
                           r={ringRadius}
                           fill="none"
-                          stroke="#1b1b1e"
+                          stroke="rgb(var(--c-anel-trilho, 27 27 30))"
                           strokeWidth="14"
                         />
 
@@ -557,7 +557,7 @@ export default function NutritionTab({ ctx }) {
                       onClick={() => setQuickFoodMode('grams')}
                       className={'px-2.5 py-1 rounded-full transition ' + (
                         quickFoodMode === 'grams'
-                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 shadow-[0_2px_8px_rgba(251,146,60,0.3)]'
+                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 shadow-[0_2px_8px_rgb(var(--c-orange-400,251_146_60)/0.3)]'
                           : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
@@ -568,7 +568,7 @@ export default function NutritionTab({ ctx }) {
                       onClick={() => setQuickFoodMode('kcal')}
                       className={'px-2.5 py-1 rounded-full transition ' + (
                         quickFoodMode === 'kcal'
-                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 shadow-[0_2px_8px_rgba(251,146,60,0.3)]'
+                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-zinc-950 shadow-[0_2px_8px_rgb(var(--c-orange-400,251_146_60)/0.3)]'
                           : 'text-zinc-400 hover:text-zinc-200'
                       )}
                     >
@@ -610,7 +610,7 @@ export default function NutritionTab({ ctx }) {
                     <button
                       type="button"
                       onClick={handleQuickFoodSubmit}
-                      className="px-4 py-2 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-xs shadow-[0_4px_14px_rgba(251,146,60,0.28)] transition active:scale-95 shrink-0"
+                      className="px-4 py-2 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-xs shadow-[0_4px_14px_rgb(var(--c-orange-400,251_146_60)/0.28)] transition active:scale-95 shrink-0"
                     >
                       Somar
                     </button>
@@ -637,7 +637,7 @@ export default function NutritionTab({ ctx }) {
                     <button
                       type="button"
                       onClick={handleQuickFoodSubmit}
-                      className="px-4 py-2 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-xs shadow-[0_4px_14px_rgba(251,146,60,0.28)] transition active:scale-95 shrink-0"
+                      className="px-4 py-2 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 font-extrabold text-xs shadow-[0_4px_14px_rgb(var(--c-orange-400,251_146_60)/0.28)] transition active:scale-95 shrink-0"
                     >
                       Somar
                     </button>
@@ -2166,7 +2166,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Água pura',
                   currentLabel: pureWaterCurrentLabel,
                   pct: Math.min(100, Math.round((drinkTotals.pureWaterMl / Math.max(1, state.waterGoal)) * 100)),
-                  barColor: '#38BDF8',
+                  barColor: 'rgb(var(--c-sky-400, 56 189 248))',
                   iconColor: 'text-sky-400',
                   IconComp: Droplets
                 },
@@ -2175,7 +2175,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Açúcares',
                   currentLabel: `${Math.round(drinkTotals.sugarG)} / ${sugarTargetG} g`,
                   pct: Math.min(100, Math.round((drinkTotals.sugarG / Math.max(1, sugarTargetG)) * 100)),
-                  barColor: '#F43F5E',
+                  barColor: 'rgb(var(--c-rose-500, 244 63 94))',
                   iconColor: 'text-rose-400',
                   IconComp: Cookie
                 },
@@ -2184,7 +2184,7 @@ export default function NutritionTab({ ctx }) {
                   label: 'Cafeína',
                   currentLabel: `${Math.round(drinkTotals.caffeineMg)} / ${caffeineTargetMg} mg`,
                   pct: Math.min(100, Math.round((drinkTotals.caffeineMg / Math.max(1, caffeineTargetMg)) * 100)),
-                  barColor: '#F59E0B',
+                  barColor: 'rgb(var(--c-amber-500, 245 158 11))',
                   iconColor: 'text-amber-400',
                   IconComp: Coffee
                 }
@@ -2282,7 +2282,7 @@ export default function NutritionTab({ ctx }) {
                           cy="104"
                           r={ringRadius}
                           fill="none"
-                          stroke="#18181B"
+                          stroke="rgb(var(--c-zinc-900, 24 24 27))"
                           strokeWidth="14"
                         />
 

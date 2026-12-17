@@ -146,7 +146,7 @@ export default function TodayTab({ ctx }) {
                         cy={ringSize / 2}
                         r={radius}
                         fill="none"
-                        stroke="rgba(63, 63, 70, 0.55)"
+                        stroke="rgb(var(--c-zinc-700, 63 63 70) / 0.55)"
                         strokeWidth={strokeWidth}
                       />
                       <circle
@@ -170,9 +170,9 @@ export default function TodayTab({ ctx }) {
               };
 
               const waterStroke = lastDrinkColor || '#38BDF8';
-              const caloriesStroke = '#FB923C';
-              const stepsStroke = '#34D399';
-              const careStroke = '#7DD3FC';
+              const caloriesStroke = 'rgb(var(--c-orange-400, 251 146 60))';
+              const stepsStroke = 'rgb(var(--c-emerald-400, 52 211 153))';
+              const careStroke = 'rgb(var(--c-sky-300, 125 211 252))';
 
               const careMetricLabel =
                 todayActiveItems.length > 0 ? `${doneTodayCount}/${todayActiveItems.length}` : '0%';
@@ -219,7 +219,7 @@ export default function TodayTab({ ctx }) {
                   pctText: `${caloriesPctSafe}%`,
                   subText: `${Number(totalCaloriesToday) || 0} kcal`,
                   icon: <Utensils className="w-4 h-4 text-orange-400" />,
-                  stripeStyle: { backgroundColor: '#FB923C' },
+                  stripeStyle: { backgroundColor: 'rgb(var(--c-orange-400, 251 146 60))' },
                   onOpen: () => {
                     setNutritionSubTab('calories');
                     setActiveTab('nutrition');
@@ -231,7 +231,7 @@ export default function TodayTab({ ctx }) {
                   pctText: `${stepsPctSafe}%`,
                   subText: `${(Number(state.steps) || 0).toLocaleString('pt-BR')}`,
                   icon: <Footprints className="w-4 h-4 text-emerald-400" />,
-                  stripeStyle: { backgroundColor: '#34D399' },
+                  stripeStyle: { backgroundColor: 'rgb(var(--c-emerald-400, 52 211 153))' },
                   onOpen: () => {
                     setStepsSubTab('overview');
                     setStepsGoalDraft(String(state.stepsGoal || 8000));
@@ -244,7 +244,7 @@ export default function TodayTab({ ctx }) {
                   pctText: careCompactMetric,
                   subText: careCompactSub,
                   icon: <Sparkles className="w-4 h-4 text-violet-400" />,
-                  stripeStyle: { backgroundColor: '#A78BFA' },
+                  stripeStyle: { backgroundColor: 'rgb(var(--c-violet-400, 167 139 250))' },
                   onOpen: () => {
                     setSelfCareSubTab('routines');
                     setSelfCareModuleOpen(true);
