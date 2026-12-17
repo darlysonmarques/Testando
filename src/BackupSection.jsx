@@ -315,9 +315,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         onClose={() => setOpen(false)}
         title={
           <span className="flex items-center gap-4">
-            <span className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center">
-              <Database className="w-6 h-6 text-emerald-400" />
-            </span>
+            <span className="w-10 h-10 shrink-0 rounded-2xl border bg-emerald-500/15 border-emerald-500/35 flex items-center justify-center"><Database className="w-5 h-5 text-emerald-400" /></span>
             Backup e armazenamento
           </span>
         }
@@ -423,9 +421,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
       <div className={box}>
         <div className="flex items-center gap-3">
-          <span className="w-12 h-12 shrink-0 rounded-full bg-emerald-500/10 flex items-center justify-center">
-            <History className="w-6 h-6 text-emerald-400" />
-          </span>
+          <span className="w-10 h-10 shrink-0 rounded-2xl border bg-emerald-500/15 border-emerald-500/35 flex items-center justify-center"><History className="w-5 h-5 text-emerald-400" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-zinc-100">Backup automático</p>
             <p className="text-xs text-zinc-400">Salva os {AUTO_BACKUP_KEEP} backups mais recentes.</p>
@@ -441,7 +437,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         </div>
         <fieldset disabled={!autoOn} className={autoOn ? '' : 'opacity-50'}>
             <div className="flex items-center gap-3 border-y border-zinc-800 my-3 py-3">
-              <CalendarDays className="w-6 h-6 mx-3 shrink-0 text-zinc-400" />
+              <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><CalendarDays className="w-5 h-5 text-zinc-300" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-zinc-100">Executar após</p>
                 <p className="text-xs text-zinc-400">O backup será realizado quando você abrir o app após esse horário.</p>
@@ -463,7 +459,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
               {check(withAudio, toggleAudio, 'Incluir áudios')}
               {check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
               <p className="flex gap-3 text-[11px] text-zinc-400">
-                <Info className="w-5 h-5 shrink-0" />
+                <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Info className="w-5 h-5 text-zinc-300" /></span>
                 Os arquivos de áudio podem aumentar consideravelmente o tamanho do backup.
               </p>
             </div>
@@ -471,14 +467,14 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       </div>
 
       <div className={box + ' flex gap-4'}>
-        <Info className="w-6 h-6 shrink-0 text-zinc-400" />
+        <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Info className="w-5 h-5 text-zinc-300" /></span>
         <div>
           <p className="text-sm font-semibold text-zinc-100">Onde os backups ficam</p>
           <p className="text-xs text-zinc-400 leading-relaxed">Na pasta interna do app (files/auto-backups), apagada ao desinstalar. A cópia opcional fica em Documentos/Axion.</p>
         </div>
       </div>
       <div className={box + ' flex gap-4'}>
-        <ShieldAlert className="w-6 h-6 shrink-0 text-amber-400" />
+        <span className="w-10 h-10 shrink-0 rounded-2xl border bg-amber-500/15 border-amber-500/35 flex items-center justify-center"><ShieldAlert className="w-5 h-5 text-amber-400" /></span>
         <div>
           <p className="text-sm font-semibold text-zinc-100">Atenção à segurança</p>
           <p className="text-xs text-zinc-400 leading-relaxed">A cópia em Documentos/Axion não é criptografada e pode ser acessada por outros aplicativos.</p>
@@ -514,7 +510,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       </button>
 
       <button type="button" aria-expanded={details} onClick={() => setDetails((v) => !v)} className={box + ' w-full flex items-center gap-4 text-left'}>
-        <Database className="w-6 h-6 shrink-0 text-zinc-400" />
+        <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Database className="w-5 h-5 text-zinc-300" /></span>
         <span className="flex-1">
           <span className="block text-sm font-semibold text-zinc-100">O que está incluído no backup</span>
           <span className="block text-xs text-zinc-400">Perfil, treinos, cardio, nutrição, finanças, notas, diário e configurações.</span>
