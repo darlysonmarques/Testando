@@ -27,6 +27,7 @@ import {
   runAutoBackupIfDue,
   setAutoBackupEnabled
 } from './autoBackup.js';
+import AutoBackupInvite from './AutoBackupInvite.jsx';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
 import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
 import BottomSheet from './components/BottomSheet.jsx';
@@ -94,8 +95,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
     };
   }, [open]);
 
-  const toggleAutoBackup = async () => {
-    const next = !autoOn;
+  const toggleAutoBackup = async (next = !autoOn) => {
     setAutoOn(next);
     setAutoBackupEnabled(next);
     if (next) {
@@ -433,14 +433,13 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           <button
             type="button"
             data-testid="auto-backup-toggle"
-            onClick={toggleAutoBackup}
+            onClick={() => toggleAutoBackup()}
             className={'px-4 py-2 rounded-full text-xs font-extrabold border shrink-0 ' + (autoOn ? 'bg-emerald-400 text-zinc-950 border-emerald-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700')}
           >
             {autoOn ? 'Ativado' : 'Desativado'}
           </button>
         </div>
-        {autoOn && (
-          <>
+        <fieldset disabled={!autoOn} className={autoOn ? '' : 'opacity-50'}>
             <div className="flex items-center gap-3 border-y border-zinc-800 my-3 py-3">
               <CalendarDays className="w-6 h-6 mx-3 shrink-0 text-zinc-400" />
               <div className="min-w-0 flex-1">
@@ -449,6 +448,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
               </div>
               <input
                 type="time"
+                disabled={!autoOn}
                 aria-label="Executar após"
                 value={time}
                 onChange={(e) => {
@@ -461,24 +461,22 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
             </div>
             <div className="space-y-3">
               {check(withAudio, toggleAudio, 'Incluir áudios')}
-              {Capacitor.isNativePlatform() && check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
+              {check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
               <p className="flex gap-3 text-[11px] text-zinc-400">
                 <Info className="w-5 h-5 shrink-0" />
                 Os arquivos de áudio podem aumentar consideravelmente o tamanho do backup.
               </p>
             </div>
-          </>
-        )}
+        </fieldset>
       </div>
 
       <div className={box + ' flex gap-4'}>
         <Info className="w-6 h-6 shrink-0 text-zinc-400" />
         <div>
           <p className="text-sm font-semibold text-zinc-100">Onde os backups ficam</p>
-          <p className="text-xs text-zinc-400 leading-relaxed">O backup interno é apagado quando o aplicativo é desinstalado.</p>
+          <p className="text-xs text-zinc-400 leading-relaxed">Na pasta interna do app (files/auto-backups), apagada ao desinstalar. A cópia opcional fica em Documentos/Axion.</p>
         </div>
       </div>
-      {publicCopy && (
       <div className={box + ' flex gap-4'}>
         <ShieldAlert className="w-6 h-6 shrink-0 text-amber-400" />
         <div>
@@ -486,7 +484,6 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           <p className="text-xs text-zinc-400 leading-relaxed">A cópia em Documentos/Axion não é criptografada e pode ser acessada por outros aplicativos.</p>
         </div>
       </div>
-      )}
 
       <p className="flex items-center gap-3 px-2 text-sm text-zinc-300">
         <Clock className="w-5 h-5 text-zinc-400" />
@@ -499,7 +496,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         onClick={stageLatestAutoBackup}
         className="w-full flex items-center justify-center gap-3 py-3.5 rounded-full border border-emerald-500/70 text-zinc-100 text-sm font-bold active:scale-95 transition disabled:opacity-40"
       >
-        <History className="w-5 h-5" /> Restaurar último backup
+        <History className="w-5 h-5" /> Restaurar o último backup
       </button>
       <button
         type="button"
@@ -531,6 +528,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       </button>
       </div>
 </BottomSheet>
+      <AutoBackupInvite show={open} onChoose={toggleAutoBackup} />
 
       {/* Fica por último e sempre montado (display:none não ocupa espaço no layout). Sempre montado: se o painel recolher enquanto o seletor está aberto, o onChange ainda é entregue */}
       <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={onFileChosen} />
