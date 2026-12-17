@@ -1,27 +1,5 @@
-/* Tema dourado: só variáveis e efeitos. Nada aqui vale para o tema padrão. */
+/* Tema dourado: só destaques e efeitos; fundos e cinzas ficam iguais ao padrão. Nada aqui vale para o tema padrão. */
 [data-theme="dourado"] {
-  --c-slate-50: 255 251 240;
-  --c-slate-100: 247 240 225;
-  --c-slate-200: 235 225 204;
-  --c-slate-300: 216 203 176;
-  --c-slate-400: 181 168 142;
-  --c-slate-500: 141 129 105;
-  --c-slate-600: 101 89 66;
-  --c-slate-700: 79 63 32;
-  --c-slate-800: 56 44 22;
-  --c-slate-900: 23 18 10;
-  --c-slate-950: 11 9 5;
-  --c-zinc-50: 255 251 240;
-  --c-zinc-100: 247 240 225;
-  --c-zinc-200: 235 225 204;
-  --c-zinc-300: 216 203 176;
-  --c-zinc-400: 181 168 142;
-  --c-zinc-500: 141 129 105;
-  --c-zinc-600: 101 89 66;
-  --c-zinc-700: 79 63 32;
-  --c-zinc-800: 56 44 22;
-  --c-zinc-900: 23 18 10;
-  --c-zinc-950: 11 9 5;
   --c-emerald-50: 255 249 230;
   --c-emerald-100: 255 240 194;
   --c-emerald-200: 255 231 156;
@@ -176,18 +154,9 @@
   --c-yellow-800: 97 68 17;
   --c-yellow-900: 61 44 13;
   --c-yellow-950: 33 24 6;
-  --c-fundo-oled: 7 5 3;
-  --c-fundo-suave: 14 11 7;
-  --c-fundo-cartao: 23 18 10;
-  --c-fundo-painel: 26 20 11;
-  --c-fundo-serie-feita: 42 31 10;
-  --c-fundo-serie: 17 13 7;
-  --c-fundo-compartilhar: 18 14 8;
-  --c-anel-fundo: 11 9 5;
-  --c-anel-trilho: 36 28 14;
 }
 
-/* Áreas em que a cor identifica algo (jogos, seletor de cor) mantêm as originais. */
+/* Áreas em que a cor identifica algo (peças e tabuleiros, seletor de cor) mantêm as originais. */
 [data-theme="dourado"] [data-cores="originais"] {
   --c-emerald-50: initial;
   --c-emerald-100: initial;
