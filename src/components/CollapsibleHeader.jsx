@@ -11,7 +11,7 @@ export default function CollapsibleHeader({ icon: Icon, title, summary, open, on
         {summary && <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">{summary}</p>}
         </div>
       </div>
-      <button
+      <button data-abrir
         type="button"
         onClick={onToggle}
         aria-haspopup="dialog"

@@ -156,7 +156,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             </div>
           </div>
         </div>
-        <button
+        <button data-abrir
           type="button"
           onClick={onToggle}
           aria-expanded={open}

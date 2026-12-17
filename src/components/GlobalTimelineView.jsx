@@ -510,7 +510,7 @@ export default function GlobalTimelineView({
                             {ev.details || 'Sem detalhes adicionais para este registro.'}
                           </p>
                           {typeof onNavigateEvent === 'function' && (
-                            <button
+                            <button data-abrir
                               type="button"
                               onClick={() => setDetailEvent(ev)}
                               className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-100 inline-flex items-center gap-1 shrink-0 transition"
