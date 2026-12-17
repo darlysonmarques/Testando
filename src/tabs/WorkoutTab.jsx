@@ -1297,7 +1297,7 @@ export default function WorkoutTab({ ctx }) {
                           </div>
                         </div>
 
-                        <button
+                        <button data-abrir
                           type="button"
                           onClick={() => setShowExercisePrCard((prev) => !prev)}
                           className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"

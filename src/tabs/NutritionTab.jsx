@@ -669,7 +669,7 @@ export default function NutritionTab({ ctx }) {
                   </div>
                 </div>
 
-                <button
+                <button data-abrir
                   type="button"
                   onClick={() => setShowCalorieGoalCard((prev) => !prev)}
                   className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
@@ -829,7 +829,7 @@ export default function NutritionTab({ ctx }) {
                     </span>
                   </div>
                 </div>
-                <button
+                <button data-abrir
                   type="button"
                   onClick={() => setShowSupplementsCard((prev) => !prev)}
                   className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
@@ -1301,7 +1301,7 @@ export default function NutritionTab({ ctx }) {
                       </div>
                     </div>
 
-                    <button
+                    <button data-abrir
                       type="button"
                       onClick={() => setShowFastingPanel((prev) => !prev)}
                       className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
@@ -2212,7 +2212,7 @@ export default function NutritionTab({ ctx }) {
                         : 'Anel: Última bebida'}
                     </button>
 
-                    <button
+                    <button data-abrir
                       type="button"
                       onClick={() => setShowWaterGoalCard((prev) => !prev)}
                       className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"

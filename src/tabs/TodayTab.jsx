@@ -400,7 +400,7 @@ export default function TodayTab({ ctx }) {
                       </p>
                     </div>
                   </div>
-                  <button
+                  <button data-abrir
                     type="button"
                     onClick={() => {
                       setNutritionSubTab('calories');
@@ -582,7 +582,7 @@ export default function TodayTab({ ctx }) {
                       </div>
                     </div>
 
-                    <button
+                    <button data-abrir
                       type="button"
                       onClick={() => setShowSleepPanel((prev) => !prev)}
                       className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
@@ -775,7 +775,7 @@ export default function TodayTab({ ctx }) {
                               (it) => it && it.period === 'night'
                             ).length;
                             return (
-                              <button
+                              <button data-abrir
                                 type="button"
                                 onClick={() => {
                                   setSelfCareSubTab('routines');
@@ -1508,7 +1508,7 @@ export default function TodayTab({ ctx }) {
                     {state.ambientSound.enabled ? 'ON' : 'OFF'}
                   </button>
 
-                  <button
+                  <button data-abrir
                     type="button"
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
                     className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
@@ -2145,7 +2145,7 @@ export default function TodayTab({ ctx }) {
                             <h3 className="text-sm font-bold text-zinc-100">Nova nota</h3>
                             <span className="text-[11px] text-zinc-400 block">Rascunhos e ideias</span>
                           </div>
-                          <button
+                          <button data-abrir
                             type="button"
                             onClick={() => setShowNewNoteCard((prev) => !prev)}
                             className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
@@ -2590,7 +2590,7 @@ export default function TodayTab({ ctx }) {
                       </div>
                     </div>
 
-                    <button
+                    <button data-abrir
                       type="button"
                       onClick={() => setShowDiaryPanel((prev) => !prev)}
                       className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
@@ -3115,7 +3115,7 @@ export default function TodayTab({ ctx }) {
                         </span>
                       </div>
 
-                      <button
+                      <button data-abrir
                         type="button"
                         onClick={() => setShowNewTaskCard((prev) => !prev)}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
@@ -4144,7 +4144,7 @@ export default function TodayTab({ ctx }) {
                             </span>
                           </div>
 
-                          <button
+                          <button data-abrir
                             type="button"
                             onClick={() => {
                               setShowSubscriptionsCard((prev) => {
@@ -4505,7 +4505,7 @@ export default function TodayTab({ ctx }) {
                           Despesas e entradas
                         </span>
                       </div>
-                      <button
+                      <button data-abrir
                         type="button"
                         onClick={() => setShowNewEntryCard((prev) => !prev)}
                         className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
