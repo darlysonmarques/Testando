@@ -450,7 +450,7 @@ export default function SelfCareModal({ ctx }) {
 
                           <div className="flex flex-col items-center text-center bg-zinc-950/60 border border-zinc-800/60 rounded-xl py-1.5 px-1">
                             <div className="flex items-center gap-1">
-                              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                              <AlertCircle data-ouro className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                               <span className="text-xs font-extrabold text-zinc-100 tabular-nums leading-none">
                                 {lateTodayCount}
                               </span>
@@ -1182,7 +1182,7 @@ export default function SelfCareModal({ ctx }) {
                                   </div>
 
                                   <div className="flex items-center gap-1.5 shrink-0">
-                                    <button
+                                    <button data-ouro
                                       type="button"
                                       onClick={() => handleToggleSelfCareDoneToday(item.id)}
                                       className={
