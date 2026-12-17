@@ -6,6 +6,7 @@ import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightK
 import { resolveMacroTargets } from '../utils/nutrition.js';
 import { applyWeightChange } from '../utils/nutritionCalc.js';
 import BackupSection from '../BackupSection.jsx';
+import PrivacyBlurToggle from '../components/PrivacyBlurToggle.jsx';
 import MacroTargetsEditor from '../components/MacroTargetsEditor.jsx';
 import ProgressSection from '../components/ProgressSection.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
@@ -470,6 +471,8 @@ export default function ProfileTab({ ctx }) {
                     </form>
                   </BottomSheet>
                 </div>
+
+                <PrivacyBlurToggle />
 
                 {/* Atalho de Permissões do App junto com o modo noturno na engrenagem */}
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
