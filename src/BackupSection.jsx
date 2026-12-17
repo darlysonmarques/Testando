@@ -14,6 +14,12 @@ import {
 import { getSoftLogText } from './log.js';
 import {
   AUTO_BACKUP_KEEP,
+  AUDIO_KEY,
+  PUBLIC_KEY,
+  TIME_KEY,
+  getPref,
+  setPref,
+  keepEnabledForExistingUsers,
   formatBackupDay,
   getLatestAutoBackup,
   isAutoBackupEnabled,
@@ -42,6 +48,9 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [open, setOpen] = useState(false);
   const [autoOn, setAutoOn] = useState(() => isAutoBackupEnabled());
   const [autoList, setAutoList] = useState([]); // backups automáticos guardados no aparelho
+  const [time, setTime] = useState(() => getPref(TIME_KEY, '00:00'));
+  const [withAudio, setWithAudio] = useState(() => getPref(AUDIO_KEY) === '1');
+  const [publicCopy, setPublicCopy] = useState(() => getPref(PUBLIC_KEY) === '1');
   const busyRef = useRef(false);
   busyRef.current = busy;
   // Decisões em andamento (restaurar? incluir áudios? texto colado) não podem ser recolhidas pelo app em segundo plano
@@ -68,9 +77,13 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
-    listAutoBackups()
+    keepEnabledForExistingUsers()
+      .then(listAutoBackups)
       .then((list) => {
-        if (alive) setAutoList(list);
+        if (alive) {
+          setAutoList(list);
+          setAutoOn(isAutoBackupEnabled());
+        }
       })
       .catch(() => {});
     return () => {
@@ -91,6 +104,41 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       }
     }
   };
+
+  const saveNow = async () => {
+    const res = await runAutoBackupIfDue({ force: true });
+    if (res.publicError) triggerToast('Não foi possível salvar em Documentos/Axion');
+    setAutoList(await listAutoBackups().catch(() => []));
+  };
+
+  const toggleAudio = async () => {
+    setWithAudio(!withAudio);
+    setPref(AUDIO_KEY, withAudio ? '0' : '1');
+    await saveNow();
+  };
+
+  const togglePublic = async () => {
+    if (!publicCopy) {
+      try {
+        const p = await Filesystem.requestPermissions();
+        if (p.publicStorage !== 'granted') return triggerToast('Permissão de armazenamento negada');
+      } catch (_) {
+        /* Android recente não exige permissão */
+      }
+    }
+    setPublicCopy(!publicCopy);
+    setPref(PUBLIC_KEY, publicCopy ? '0' : '1');
+    await saveNow();
+  };
+
+  const check = (on, onClick, label) => (
+    <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-2 text-left text-xs text-zinc-200">
+      <span className={'w-4 h-4 shrink-0 rounded-md border flex items-center justify-center text-[10px] font-black ' + (on ? 'bg-emerald-400 border-emerald-300 text-zinc-950' : 'border-zinc-600')}>
+        {on ? '✓' : ''}
+      </span>
+      {label}
+    </button>
+  );
 
   const stageLatestAutoBackup = async () => {
     try {
@@ -374,7 +422,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           <div className="min-w-0">
             <span className="text-xs font-bold text-zinc-100 block">Backup automático diário</span>
             <span className="text-[10px] text-zinc-400 block">
-              Guarda os {AUTO_BACKUP_KEEP} últimos no aparelho, sem os áudios gravados
+              Guarda os {AUTO_BACKUP_KEEP} últimos no aparelho
             </span>
           </div>
           <button
@@ -388,6 +436,30 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
             {autoOn ? 'Ativado' : 'Desativado'}
           </button>
         </div>
+        {autoOn && (
+          <div className="space-y-2">
+            <label className="flex items-center justify-between text-xs text-zinc-200">
+              Fazer a partir das
+              <input
+                type="time"
+                value={time}
+                onChange={(e) => {
+                  const v = e.target.value || '00:00';
+                  setTime(v);
+                  setPref(TIME_KEY, v);
+                }}
+                className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 text-zinc-100 [color-scheme:dark]"
+              />
+            </label>
+            <p className="text-[10px] text-zinc-500">É feito quando o app estiver aberto depois desse horário.</p>
+            {check(withAudio, toggleAudio, 'Incluir áudios (arquivos maiores)')}
+            {Capacitor.isNativePlatform() && check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
+          </div>
+        )}
+        <p className="text-[10px] text-zinc-400 leading-relaxed">
+          Salvo na área privada do app (files/auto-backups), que é apagada ao desinstalar.
+          {publicCopy ? ' A cópia em Documentos/Axion não é criptografada e pode ser lida por outros apps com acesso aos arquivos. Após reinstalar, restaure-a por Importar.' : ''}
+        </p>
         <p className="text-[11px] text-zinc-400 tabular-nums">
           {autoList.length
             ? 'Guardados: ' + autoList.map((b) => formatBackupDay(b.day)).join(' • ')
@@ -400,7 +472,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           onClick={stageLatestAutoBackup}
           className={btnCls + ' w-full disabled:opacity-40'}
         >
-          Restaurar último backup automático
+          Restaurar o último backup
         </button>
       </div>
 

@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import AutoBackupInvite from './AutoBackupInvite.jsx'
 import './index.css'
 import { STATE_KEY, quarantineCorruptState } from './storage.js'
 import { formatBackupDay, getLatestAutoBackup, initAutoBackup, restoreAutoBackup } from './autoBackup.js'
@@ -107,6 +108,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppErrorBoundary>
       <App />
+      <AutoBackupInvite />
     </AppErrorBoundary>
   </React.StrictMode>,
 )

@@ -7,7 +7,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
-import { applyBackupPayload, buildLightBackupPayload, isValidBackupApp } from './storage.js';
+import { applyBackupPayload, buildBackupWithReport, buildLightBackupPayload, isValidBackupApp } from './storage.js';
 import { logSoft } from './log.js';
 
 export const AUTO_BACKUP_KEEP = 3;
@@ -107,9 +107,9 @@ function getAdapter() {
 // ---------------------------------------------------------------------------
 export function isAutoBackupEnabled() {
   try {
-    return localStorage.getItem(AUTO_BACKUP_ENABLED_KEY) !== '0';
+    return localStorage.getItem(AUTO_BACKUP_ENABLED_KEY) === '1';
   } catch (_) {
-    return true;
+    return false;
   }
 }
 
@@ -118,6 +118,55 @@ export function setAutoBackupEnabled(enabled) {
     localStorage.setItem(AUTO_BACKUP_ENABLED_KEY, enabled ? '1' : '0');
   } catch (e) {
     logSoft('auto-backup-config', e);
+  }
+}
+
+export const TIME_KEY = 'axion_auto_backup_time_v1';
+export const AUDIO_KEY = 'axion_auto_backup_audio_v1';
+export const PUBLIC_KEY = 'axion_auto_backup_public_v1';
+export const PUBLIC_DIR = 'Axion';
+
+export function getPref(key, fallback = '') {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+export function setPref(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    logSoft('auto-backup-config', e);
+  }
+}
+
+// Quem já tinha backups (antes o padrão era ligado) continua com o automático ativo.
+export async function keepEnabledForExistingUsers() {
+  if (getPref(AUTO_BACKUP_ENABLED_KEY, null) === null && (await listAutoBackups()).length) {
+    setAutoBackupEnabled(true);
+  }
+}
+
+// Cópia visível em Documentos/Axion (só Android). Mantém as mais recentes que o app consegue apagar.
+async function writePublicCopy(day, text) {
+  const save = (file) =>
+    Filesystem.writeFile({ path: `${PUBLIC_DIR}/${file}`, data: text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+  try {
+    await save(`axion-backup-${day}.json`);
+  } catch (_) {
+    // arquivo de uma instalação anterior não pode ser sobrescrito: usa outro nome
+    await save(`axion-backup-${day}-${Date.now()}.json`);
+  }
+  try {
+    const r = await Filesystem.readdir({ path: PUBLIC_DIR, directory: Directory.Documents });
+    const names = (r.files || []).map((x) => x.name || x).filter((n) => /^axion-backup-\d{4}-\d{2}-\d{2}(-\d+)?\.json$/.test(n));
+    for (const n of names.sort().reverse().slice(AUTO_BACKUP_KEEP)) {
+      await Filesystem.deleteFile({ path: `${PUBLIC_DIR}/${n}`, directory: Directory.Documents });
+    }
+  } catch (e) {
+    logSoft('auto-backup-public-prune', e);
   }
 }
 
@@ -181,11 +230,14 @@ let running = null;
 
 // Cria o backup de hoje, se ainda não existir, e mantém só os AUTO_BACKUP_KEEP mais recentes.
 // status: 'created' | 'exists' | 'disabled' | 'nodata' | 'error'
-export function runAutoBackupIfDue({ now = new Date() } = {}) {
+export function runAutoBackupIfDue({ now = new Date(), force = false } = {}) {
   if (running) return running;
   running = (async () => {
-    if (!isAutoBackupEnabled()) return { status: 'disabled' };
     try {
+      await keepEnabledForExistingUsers();
+      if (!isAutoBackupEnabled()) return { status: 'disabled' };
+      const hhmm = now.toTimeString().slice(0, 5);
+      if (!force && hhmm < getPref(TIME_KEY, '00:00')) return { status: 'waiting' };
       const adapter = getAdapter();
       const today = localDay(now);
       const name = `backup-${today}.json`;
@@ -200,9 +252,12 @@ export function runAutoBackupIfDue({ now = new Date() } = {}) {
           }
         }
       }
-      if (names.includes(name)) return { status: 'exists', name };
-      const payload = buildLightBackupPayload();
+      if (!force && names.includes(name)) return { status: 'exists', name };
+      let payload = buildLightBackupPayload();
       if (!payload) return { status: 'nodata' };
+      if (getPref(AUDIO_KEY) === '1') {
+        payload = { ...(await buildBackupWithReport({ includeNativeAudio: true })).payload, auto: true };
+      }
       const text = JSON.stringify(payload);
       await adapter.write(name, text);
       // Só apaga os antigos depois de confirmar que o novo está na lista.
@@ -215,7 +270,16 @@ export function runAutoBackupIfDue({ now = new Date() } = {}) {
           logSoft('auto-backup-prune', e);
         }
       }
-      return { status: 'created', name, bytes: text.length };
+      let publicError = false;
+      if (getPref(PUBLIC_KEY) === '1' && Capacitor.isNativePlatform()) {
+        try {
+          await writePublicCopy(today, text);
+        } catch (e) {
+          publicError = true;
+          logSoft('auto-backup-public', e);
+        }
+      }
+      return { status: 'created', name, bytes: text.length, publicError };
     } catch (e) {
       logSoft('auto-backup', e);
       return { status: 'error', error: e };
@@ -241,6 +305,10 @@ export function initAutoBackup() {
     if (res.status === 'created' || res.status === 'exists') lastCheckedDay = today;
   };
   setTimeout(check, FIRST_RUN_DELAY_MS);
+  // cobre o caso de o app ficar aberto até passar do horário escolhido
+  setInterval(() => {
+    if (document.visibilityState === 'visible') check();
+  }, 60000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') check();
   });
