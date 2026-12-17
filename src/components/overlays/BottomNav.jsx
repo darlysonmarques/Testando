@@ -14,7 +14,7 @@ export default function BottomNav({ ctx }) {
 
   return (
     <>
-      <nav className={"fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40 transition-colors " + (nightMode ? "bg-fundo-oled/95" : "bg-fundo-suave/95")}>
+      <nav data-nav className={"fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl backdrop-blur-xl border-t border-zinc-800/90 px-3 md:px-6 py-3.5 z-40 transition-colors " + (nightMode ? "bg-fundo-oled/95" : "bg-fundo-suave/95")}>
         <div className="grid grid-cols-5 gap-1.5">
           {[
             { id: 'today', label: 'Hoje', icon: Flame },
@@ -28,6 +28,7 @@ export default function BottomNav({ ctx }) {
             return (
               <button
                 key={tab.id}
+                data-ativo={active}
                 onClick={() => {
                   if (tab.id === 'today') {
                     setActiveTab('today');
