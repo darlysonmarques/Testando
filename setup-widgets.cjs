@@ -269,7 +269,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         }
         return bmp;
     }
-
+}
 `;
 fs.writeFileSync(path.join(javaDir, "StepsWidgetProvider.java"), stepsWidgetCode, "utf8");
 
