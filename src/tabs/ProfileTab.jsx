@@ -1,4 +1,5 @@
 import { GamepadIcon } from '../components/icons.jsx';
+import EstiloPicker from '../theme/EstiloPicker.jsx';
 import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, HelpCircle, Minus, Moon, Plus, Ruler, Scale, Settings, ShieldCheck, Utensils } from 'lucide-react';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
@@ -81,7 +82,7 @@ export default function ProfileTab({ ctx }) {
 
   return (
 <>
-            <section className={
+            <section data-orn="perfil" className={
               'border rounded-3xl p-6 flex flex-col items-center text-center relative transition ' +
               (nightMode
                 ? 'bg-zinc-900/60 border-zinc-800'
@@ -111,7 +112,7 @@ export default function ProfileTab({ ctx }) {
               </button>
 
               <div className="flex flex-col items-center mb-4">
-                <div className="relative">
+                <div className="relative" data-orn="avatar">
                   <div
                     onClick={() => {
                       if (state.profile.avatarUrl) setShowAvatarViewer(true);
@@ -208,7 +209,7 @@ export default function ProfileTab({ ctx }) {
               <span className="text-xs text-zinc-400 mt-1">
               </span>
 
-              <div className="flex items-center gap-2 mt-4">
+              <div className="flex items-center gap-2 mt-4" data-cores="originais">
                 {AVATAR_GRADIENTS.map((grad) => (
                   <button
                     key={grad}
@@ -303,6 +304,8 @@ export default function ProfileTab({ ctx }) {
                     </div>
                   </div>
                 </div>
+
+                <EstiloPicker />
 
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center gap-2.5">
