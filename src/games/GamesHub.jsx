@@ -19,8 +19,8 @@ export class GamesErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="fixed inset-0 z-50 bg-[#09090B] flex items-center justify-center p-6">
-          <div className={"w-full max-w-xs " + (this.props.nightMode !== false ? "bg-zinc-900" : "bg-[#171B24]") + " border border-zinc-800 rounded-3xl p-5 text-center space-y-3"}>
+        <div className="fixed inset-0 z-50 bg-fundo-oled flex items-center justify-center p-6">
+          <div className={"w-full max-w-xs " + (this.props.nightMode !== false ? "bg-zinc-900" : "bg-fundo-cartao") + " border border-zinc-800 rounded-3xl p-5 text-center space-y-3"}>
             <p className="text-sm font-bold text-zinc-100">Não foi possível abrir o jogo</p>
             <p className="text-xs text-zinc-400">O restante do aplicativo continua intacto.</p>
             <button
@@ -1124,8 +1124,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   // ==========================================================
   if (!activeGame) {
     return (
-      <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
-        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
+      <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
@@ -1269,8 +1269,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         : `${tttSize}×${tttSize} • 2 Jogadores • Saída: J1 (X)`;
 
     return (
-      <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
-        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
+      <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -1808,8 +1808,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const selStyle = CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
 
   return (
-    <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
-      <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-[#09090B]" : "bg-[#12151C]")}>
+    <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+      <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
