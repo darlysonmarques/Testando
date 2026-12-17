@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload, Copy, HardDrive } from 'lucide-react';
+import { Download, Upload, Copy, HardDrive, Database, History, CalendarDays, Info, ShieldAlert, Clock, BarChart2, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -51,6 +51,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [time, setTime] = useState(() => getPref(TIME_KEY, '00:00'));
   const [withAudio, setWithAudio] = useState(() => getPref(AUDIO_KEY) === '1');
   const [publicCopy, setPublicCopy] = useState(() => getPref(PUBLIC_KEY) === '1');
+  const [details, setDetails] = useState(false);
   const busyRef = useRef(false);
   busyRef.current = busy;
   // Decisões em andamento (restaurar? incluir áudios? texto colado) não podem ser recolhidas pelo app em segundo plano
@@ -71,6 +72,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
     (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-[#181C26]/85 border-slate-700/70');
   const btnCls =
     'flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-200 text-xs font-bold active:scale-95 transition';
+
+  const box = 'rounded-3xl border border-zinc-800 bg-zinc-900/60 p-4';
 
   const refreshUsage = () => setUsage(getStorageUsageBytes());
 
@@ -132,8 +135,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   };
 
   const check = (on, onClick, label) => (
-    <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-2 text-left text-xs text-zinc-200">
-      <span className={'w-4 h-4 shrink-0 rounded-md border flex items-center justify-center text-[10px] font-black ' + (on ? 'bg-emerald-400 border-emerald-300 text-zinc-950' : 'border-zinc-600')}>
+    <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-4 pl-3 text-left text-sm text-zinc-100">
+      <span className={'w-6 h-6 shrink-0 rounded-md border-2 flex items-center justify-center text-sm font-black ' + (on ? 'bg-emerald-400 border-emerald-300 text-zinc-950' : 'border-zinc-600')}>
         {on ? '✓' : ''}
       </span>
       {label}
@@ -307,41 +310,42 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         }}
       />
 
-      <BottomSheet open={open} onClose={() => setOpen(false)} title="Backup e armazenamento">
+      <BottomSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={
+          <span className="flex items-center gap-4">
+            <span className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center">
+              <Database className="w-6 h-6 text-emerald-400" />
+            </span>
+            Backup e armazenamento
+          </span>
+        }
+      >
 <div className="space-y-3">
       <div className="space-y-1.5">
-        <div className="flex justify-between text-[11px] text-zinc-400 tabular-nums">
-          <span>Dados do app</span>
-          <span>
-            {formatBytes(usage)} de ~{formatBytes(STORAGE_SOFT_LIMIT_BYTES)} ({pct}%)
-          </span>
+        <p className="text-base font-bold text-zinc-100">Armazenamento utilizado</p>
+        <div className="flex justify-between items-baseline tabular-nums">
+          <span className="text-xl font-bold text-zinc-100">{formatBytes(usage)}</span>
+          <span className="text-sm text-zinc-400">de {formatBytes(STORAGE_SOFT_LIMIT_BYTES).replace('.00', '')} ({pct}%)</span>
         </div>
-        <div className="h-2 rounded-full bg-zinc-800 overflow-hidden">
-          <div className={'h-full rounded-full transition-all ' + barColor} style={{ width: pct + '%' }} />
+        <div className="h-2.5 rounded-full bg-zinc-800 overflow-hidden">
+          <div className={'h-full rounded-full transition-all ' + barColor} style={{ width: Math.max(2, pct) + '%' }} />
         </div>
         {pct >= 70 && (
-          <p className="text-[11px] text-amber-300 leading-relaxed">
-            O armazenamento está ficando cheio. Exporte um backup e remova itens antigos para evitar perda de dados.
-          </p>
+          <p className="text-[11px] text-amber-300">O armazenamento está ficando cheio. Exporte um backup e remova itens antigos.</p>
         )}
       </div>
 
-      <div className="flex gap-2">
-        <button type="button" onClick={onExportClick} disabled={busy} className={btnCls + ' disabled:opacity-50'}>
-          <Download className="w-3.5 h-3.5" /> {busy ? 'Aguarde…' : 'Exportar'}
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={onExportClick} disabled={busy} className="flex items-center justify-center gap-2 py-3.5 rounded-full border border-zinc-700 bg-zinc-900/60 text-zinc-100 text-xs font-semibold active:scale-95 transition disabled:opacity-50">
+          <Download className="w-4 h-4" /> {busy ? 'Aguarde…' : 'Exportar'}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            suppressBackgroundCollapse();
-            if (fileRef.current) fileRef.current.click();
-          }}
-          className={btnCls}
-        >
-          <Upload className="w-3.5 h-3.5" /> Importar
+        <button type="button" onClick={() => { suppressBackgroundCollapse(); if (fileRef.current) fileRef.current.click(); }} className="flex items-center justify-center gap-2 py-3.5 rounded-full border border-zinc-700 bg-zinc-900/60 text-zinc-100 text-xs font-semibold active:scale-95 transition disabled:opacity-50">
+          <Upload className="w-4 h-4" /> Importar
         </button>
-        <button type="button" onClick={() => setPasteOpen((v) => !v)} className={btnCls}>
-          <Copy className="w-3.5 h-3.5" /> Colar
+        <button type="button" onClick={() => setPasteOpen((v) => !v)} className="flex items-center justify-center gap-2 py-3.5 rounded-full border border-zinc-700 bg-zinc-900/60 text-zinc-100 text-xs font-semibold active:scale-95 transition disabled:opacity-50">
+          <Copy className="w-4 h-4" /> Colar
         </button>
       </div>
 
@@ -417,65 +421,86 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         </div>
       )}
 
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-xs font-bold text-zinc-100 block">Backup automático diário</span>
-            <span className="text-[10px] text-zinc-400 block">
-              Guarda os {AUTO_BACKUP_KEEP} últimos no aparelho
-            </span>
+      <div className={box}>
+        <div className="flex items-center gap-3">
+          <span className="w-12 h-12 shrink-0 rounded-full bg-emerald-500/10 flex items-center justify-center">
+            <History className="w-6 h-6 text-emerald-400" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-zinc-100">Backup automático</p>
+            <p className="text-xs text-zinc-400">Salva os {AUTO_BACKUP_KEEP} backups mais recentes.</p>
           </div>
           <button
             type="button"
             data-testid="auto-backup-toggle"
             onClick={toggleAutoBackup}
-            className={'px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition shrink-0 ' + (
-              autoOn ? 'bg-emerald-400 text-zinc-950 border-emerald-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700'
-            )}
+            className={'px-4 py-2 rounded-full text-xs font-extrabold border shrink-0 ' + (autoOn ? 'bg-emerald-400 text-zinc-950 border-emerald-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700')}
           >
             {autoOn ? 'Ativado' : 'Desativado'}
           </button>
         </div>
         {autoOn && (
-          <div className="space-y-2">
-            <label className="flex items-center justify-between text-xs text-zinc-200">
-              Fazer a partir das
+          <>
+            <div className="flex items-center gap-3 border-y border-zinc-800 my-3 py-3">
+              <CalendarDays className="w-6 h-6 mx-3 shrink-0 text-zinc-400" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-zinc-100">Executar após</p>
+                <p className="text-xs text-zinc-400">O backup será realizado quando você abrir o app após esse horário.</p>
+              </div>
               <input
                 type="time"
+                aria-label="Executar após"
                 value={time}
                 onChange={(e) => {
                   const v = e.target.value || '00:00';
                   setTime(v);
                   setPref(TIME_KEY, v);
                 }}
-                className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 text-zinc-100 [color-scheme:dark]"
+                className="shrink-0 rounded-2xl bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm font-bold text-zinc-100 [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden"
               />
-            </label>
-            <p className="text-[10px] text-zinc-500">É feito quando o app estiver aberto depois desse horário.</p>
-            {check(withAudio, toggleAudio, 'Incluir áudios (arquivos maiores)')}
-            {Capacitor.isNativePlatform() && check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
-          </div>
+            </div>
+            <div className="space-y-3">
+              {check(withAudio, toggleAudio, 'Incluir áudios')}
+              {Capacitor.isNativePlatform() && check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
+              <p className="flex gap-3 text-[11px] text-zinc-400">
+                <Info className="w-5 h-5 shrink-0" />
+                Os arquivos de áudio podem aumentar consideravelmente o tamanho do backup.
+              </p>
+            </div>
+          </>
         )}
-        <p className="text-[10px] text-zinc-400 leading-relaxed">
-          Salvo na área privada do app (files/auto-backups), que é apagada ao desinstalar.
-          {publicCopy ? ' A cópia em Documentos/Axion não é criptografada e pode ser lida por outros apps com acesso aos arquivos. Após reinstalar, restaure-a por Importar.' : ''}
-        </p>
-        <p className="text-[11px] text-zinc-400 tabular-nums">
-          {autoList.length
-            ? 'Guardados: ' + autoList.map((b) => formatBackupDay(b.day)).join(' • ')
-            : 'Nenhum backup automático guardado ainda.'}
-        </p>
-        <button
-          type="button"
-          data-testid="restore-auto-backup"
-          disabled={autoList.length === 0}
-          onClick={stageLatestAutoBackup}
-          className={btnCls + ' w-full disabled:opacity-40'}
-        >
-          Restaurar o último backup
-        </button>
       </div>
 
+      <div className={box + ' flex gap-4'}>
+        <Info className="w-6 h-6 shrink-0 text-zinc-400" />
+        <div>
+          <p className="text-sm font-semibold text-zinc-100">Onde os backups ficam</p>
+          <p className="text-xs text-zinc-400 leading-relaxed">O backup interno é apagado quando o aplicativo é desinstalado.</p>
+        </div>
+      </div>
+      {publicCopy && (
+      <div className={box + ' flex gap-4'}>
+        <ShieldAlert className="w-6 h-6 shrink-0 text-amber-400" />
+        <div>
+          <p className="text-sm font-semibold text-zinc-100">Atenção à segurança</p>
+          <p className="text-xs text-zinc-400 leading-relaxed">A cópia em Documentos/Axion não é criptografada e pode ser acessada por outros aplicativos.</p>
+        </div>
+      </div>
+      )}
+
+      <p className="flex items-center gap-3 px-2 text-sm text-zinc-300">
+        <Clock className="w-5 h-5 text-zinc-400" />
+        {autoList.length ? 'Último backup: ' + formatBackupDay(autoList[0].day) : 'Nenhum backup automático ainda.'}
+      </p>
+      <button
+        type="button"
+        data-testid="restore-auto-backup"
+        disabled={autoList.length === 0}
+        onClick={stageLatestAutoBackup}
+        className="w-full flex items-center justify-center gap-3 py-3.5 rounded-full border border-emerald-500/70 text-zinc-100 text-sm font-bold active:scale-95 transition disabled:opacity-40"
+      >
+        <History className="w-5 h-5" /> Restaurar último backup
+      </button>
       <button
         type="button"
         onClick={async () => {
@@ -486,16 +511,24 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
             triggerToast('Não foi possível copiar o log');
           }
         }}
-        className="w-full py-2 rounded-xl border border-zinc-800 text-zinc-400 text-[11px] font-semibold active:scale-95 transition"
+        className="w-full flex items-center justify-center gap-3 py-3 rounded-full border border-zinc-700 text-zinc-300 text-xs font-semibold active:scale-95 transition"
       >
-        Copiar log de falhas (diagnóstico)
+        <BarChart2 className="w-4 h-4" /> Copiar log de falhas (diagnóstico)
       </button>
 
-      <p className="text-[10px] text-zinc-500 leading-relaxed">
-        O backup inclui perfil, treinos, cardio, nutrição, finanças, notas, diário e configurações. Os áudios gravados
-        entram junto, mas no Android você escolhe incluir ou não, pois deixam o arquivo bem maior. Permissões do
-        Android (notificações, alarme exato, microfone, passos) não fazem parte do backup e precisam ser concedidas de novo.
-      </p>
+      <button type="button" aria-expanded={details} onClick={() => setDetails((v) => !v)} className={box + ' w-full flex items-center gap-4 text-left'}>
+        <Database className="w-6 h-6 shrink-0 text-zinc-400" />
+        <span className="flex-1">
+          <span className="block text-sm font-semibold text-zinc-100">O que está incluído no backup</span>
+          <span className="block text-xs text-zinc-400">Perfil, treinos, cardio, nutrição, finanças, notas, diário e configurações.</span>
+          {details && (
+            <span className="block text-xs text-zinc-400 mt-2">
+              Na exportação manual no Android, você escolhe se inclui os áudios. Permissões (notificações, alarme exato, microfone, passos) não entram e precisam ser concedidas de novo.
+            </span>
+          )}
+        </span>
+        <ChevronRight className={'w-5 h-5 shrink-0 text-zinc-400 transition-transform ' + (details ? 'rotate-90' : '')} />
+      </button>
       </div>
 </BottomSheet>
 
