@@ -11,9 +11,11 @@ import { DEFAULT_STATE } from '../data/defaultState.js';
 import { evaluateAdaptiveTdee, evaluateFastingSupplementWorkout, evaluateSupplementStock } from '../utils/nutritionInsights.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { corDeRegistro, useTema } from '../theme/corAtalho.js';
+import { buildFreeMealSummary, countDoneThisWeek, FREE_MEAL_TYPES, FREE_MEAL_WEEK_ROW, getFreeMealType, isFreeMealDay, patchFreeMeal, toggleFreeMealDone } from '../utils/freeMeal.js';
 
 export default function NutritionTab({ ctx }) {
   const tema = useTema();
+  const [showFreeMealPanel, setShowFreeMealPanel] = useState(false);
   const {
     addCustomReminderTime,
     adjustMealPresetDirect,
@@ -1676,6 +1678,286 @@ export default function NutritionTab({ ctx }) {
             })()}
 
             {(() => {
+              const fm = state.freeMeal || DEFAULT_STATE.freeMeal;
+              const fmDays = Array.isArray(fm.days) ? fm.days : [];
+              const fmTodayKey = getTodayKey();
+              const fmDoneToday = (fm.doneDates || []).includes(fmTodayKey);
+              const fmWeekDone = countDoneThisWeek(fm);
+              const fmLimit = clampRange(Number(fm.weeklyLimit), 1, 7, 2);
+              const fmIsToday = isFreeMealDay(fm);
+              const fmType = getFreeMealType(fm.mealType);
+              const fmUpdate = (patch) => patchFreeMeal(setState, patch);
+
+              return (
+                <section
+                  id="section-free-meal"
+                  className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-3xl p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0">
+                        <Cookie className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3 className="text-sm font-bold text-zinc-100 truncate">
+                            Refeição livre
+                          </h3>
+                          {fm.enabled && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
+                              {fmWeekDone}/{fmLimit}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 leading-snug truncate">
+                          {buildFreeMealSummary(fm)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button data-abrir
+                      type="button"
+                      onClick={() => setShowFreeMealPanel((prev) => !prev)}
+                      className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
+                    >
+                      Abrir
+                    </button>
+                  </div>
+
+                  <BottomSheet open={showFreeMealPanel} onClose={() => setShowFreeMealPanel(false)} title="Refeição livre">
+<div className="pt-2 border-t border-zinc-800/80 space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => fmUpdate({ enabled: !fm.enabled })}
+                        className="w-full py-2.5 px-3 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2.5 text-left transition"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-zinc-100 block">
+                            Ativar refeição livre
+                          </span>
+                          <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                            Reserva dias da semana para comer sem culpa
+                          </span>
+                        </div>
+                        <span
+                          className={
+                            'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                            (fm.enabled
+                              ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                              : 'bg-zinc-900 border-zinc-700 text-transparent')
+                          }
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      </button>
+
+                      {fm.enabled && (
+                        <>
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <div className="space-y-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Dias da semana
+                              </span>
+                              <div className="grid grid-cols-7 gap-1">
+                                {FREE_MEAL_WEEK_ROW.map((wd) => {
+                                  const active = fmDays.includes(wd.d);
+                                  return (
+                                    <button
+                                      key={'fm_wd_' + wd.d}
+                                      type="button"
+                                      onClick={() =>
+                                        fmUpdate({
+                                          days: active ? fmDays.filter((x) => x !== wd.d) : [...fmDays, wd.d]
+                                        })
+                                      }
+                                      className={
+                                        'py-1.5 rounded-lg text-[10px] font-extrabold border text-center transition ' +
+                                        (active
+                                          ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                                          : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300')
+                                      }
+                                    >
+                                      {wd.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Refeição
+                              </span>
+                              <div className="grid grid-cols-4 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                                {FREE_MEAL_TYPES.map((t) => (
+                                  <button
+                                    key={'fm_type_' + t.id}
+                                    type="button"
+                                    onClick={() => fmUpdate({ mealType: t.id })}
+                                    className={
+                                      'py-2 px-1 rounded-xl text-xs font-bold transition ' +
+                                      (fm.mealType === t.id
+                                        ? 'bg-emerald-400 text-zinc-950'
+                                        : 'text-zinc-400 hover:text-zinc-200')
+                                    }
+                                  >
+                                    {t.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
+                              <span className="text-[10px] font-bold text-zinc-400 block">
+                                Horário do lembrete
+                              </span>
+                              <input
+                                type="time"
+                                value={fm.time || '19:00'}
+                                onChange={(e) => fmUpdate({ time: e.target.value || '19:00' })}
+                                className="w-full bg-transparent text-xs font-extrabold text-zinc-100 tabular-nums focus:outline-none mt-0.5"
+                              />
+                            </label>
+                          </div>
+
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <button
+                              type="button"
+                              onClick={() => fmUpdate({ notify: !fm.notify })}
+                              className="w-full flex items-center justify-between gap-2.5 text-left transition"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-zinc-100 block">
+                                  Lembrar no horário
+                                </span>
+                                <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                                  Aviso nos dias escolhidos
+                                </span>
+                              </div>
+                              <span
+                                className={
+                                  'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                  (fm.notify
+                                    ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                    : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                }
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            </button>
+
+                            {fm.notify && (
+                              <>
+                                <div className="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                                  {[
+                                    { id: 'notification', label: 'Notificação' },
+                                    { id: 'alarm', label: 'Alarme' }
+                                  ].map((m) => (
+                                    <button
+                                      key={'fm_mode_' + m.id}
+                                      type="button"
+                                      onClick={() => fmUpdate({ notifyMode: m.id })}
+                                      className={
+                                        'py-2 px-2 rounded-xl text-xs font-bold transition ' +
+                                        (fm.notifyMode === m.id
+                                          ? 'bg-emerald-400 text-zinc-950'
+                                          : 'text-zinc-400 hover:text-zinc-200')
+                                      }
+                                    >
+                                      {m.label}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => fmUpdate({ remindEve: !fm.remindEve })}
+                                  className="w-full flex items-center justify-between gap-2.5 text-left transition"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="text-xs font-bold text-zinc-100 block">
+                                      Avisar na véspera
+                                    </span>
+                                    <span className="text-[10px] text-zinc-400 block leading-relaxed">
+                                      Lembrete às 20h do dia anterior
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={
+                                      'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
+                                      (fm.remindEve
+                                        ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                        : 'bg-zinc-900 border-zinc-700 text-transparent')
+                                    }
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+
+                          <div className="p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-zinc-100 block">
+                                  Limite por semana
+                                </span>
+                                <span className="text-[10px] text-zinc-400 block tabular-nums">
+                                  {fmWeekDone} de {fmLimit} usadas nesta semana
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => fmUpdate({ weeklyLimit: clampRange(fmLimit - 1, 1, 7, 2) })}
+                                  className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="w-8 text-center text-xs font-extrabold text-zinc-100 tabular-nums">
+                                  {fmLimit}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => fmUpdate({ weeklyLimit: clampRange(fmLimit + 1, 1, 7, 2) })}
+                                  className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nowDone = toggleFreeMealDone(setState, fmTodayKey);
+                                triggerToast(nowDone ? 'Refeição livre registrada!' : 'Registro de hoje desfeito');
+                              }}
+                              className={
+                                'w-full py-2.5 rounded-2xl text-xs font-bold transition border ' +
+                                (fmDoneToday
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                  : 'bg-emerald-400 border-emerald-400 text-zinc-950')
+                              }
+                            >
+                              {fmDoneToday ? 'Feita hoje • Desfazer' : 'Marcar como feita hoje'}
+                            </button>
+                            {fmIsToday && !fmDoneToday && (
+                              <p className="text-[10px] text-zinc-400 text-center leading-snug">
+                                Hoje é dia {fmType.phrase}.
+                              </p>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+</BottomSheet>
+                </section>
+              );
+            })()}
+
+            {(() => {
               const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
               const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
               const protocol = jf.protocol === 'custom' ? 'custom' : '16:8';
@@ -1773,6 +2055,31 @@ export default function NutritionTab({ ctx }) {
                       {todayCalorieLogs.length} {todayCalorieLogs.length === 1 ? 'registro' : 'registros'}
                     </span>
                   </div>
+
+                  {isFreeMealDay(state.freeMeal) && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-emerald-200 truncate">
+                          Hoje é dia de refeição livre
+                        </p>
+                        <p className="text-[10px] text-emerald-300/80 leading-snug">
+                          {(state.freeMeal.doneDates || []).includes(getTodayKey())
+                            ? 'Já registrada hoje. Aproveite!'
+                            : `Horário do lembrete: ${state.freeMeal.time}.`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nowDone = toggleFreeMealDone(setState, getTodayKey());
+                          triggerToast(nowDone ? 'Refeição livre registrada!' : 'Registro de hoje desfeito');
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-[10px] font-bold text-emerald-200 whitespace-nowrap shrink-0 transition"
+                      >
+                        {(state.freeMeal.doneDates || []).includes(getTodayKey()) ? 'Desfazer' : 'Marcar feita'}
+                      </button>
+                    </div>
+                  )}
 
                   {(isFastingActive || outsideWindowNow) && (
                     <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
