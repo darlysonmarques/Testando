@@ -364,13 +364,81 @@ export const summarizeSelfCareGroom = (items, logs, todayKey = getTodayKey()) =>
   return sum;
 };
 
-// 2 ids por item: [0] dia do vencimento, [1] dia anterior.
+// 5 ids por item: [0] dia do vencimento, [1] dia anterior, [2..4] avisos de atraso (hoje, amanhã, depois).
 export const getSelfCareGroomNotifIds = (itemId) => {
   const s = String(itemId || '');
   let hash = 0;
   for (let i = 0; i < s.length; i++) {
-    hash = ((hash * 31) + s.charCodeAt(i)) % 400;
+    hash = ((hash * 31) + s.charCodeAt(i)) % 200;
   }
-  const base = SELFCARE_GROOM_NOTIF_BASE_ID + Math.abs(hash) * 2;
-  return [base, base + 1];
+  const base = SELFCARE_GROOM_NOTIF_BASE_ID + Math.abs(hash) * 5;
+  return [0, 1, 2, 3, 4].map((offset) => base + offset);
+};
+
+const keyAtTime = (dateKey, hhmm) => {
+  const dt = parseLocalDateKey(dateKey);
+  if (!dt) return null;
+  const [hh, mm] = String(hhmm).split(':').map(Number);
+  return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), hh, mm, 0, 0);
+};
+
+/**
+ * Plano de notificações dos cuidados pessoais (função pura, testável).
+ * - dia do vencimento no horário escolhido;
+ * - opcional: dia anterior no mesmo horário;
+ * - se já venceu e ainda não foi feito: até 3 avisos de atraso (hoje/amanhã/depois), no mesmo horário.
+ * Marcar como feito muda o vencimento, então o sync recalcula tudo e os avisos antigos somem.
+ */
+export const buildSelfCareGroomReminderPlan = (items, logs, now = new Date()) => {
+  const todayKey = getTodayKey(now);
+  const minAt = now.getTime() + 5000;
+  const out = [];
+  (Array.isArray(items) ? items : []).forEach((item) => {
+    if (!item || item.active === false || !item.reminderEnabled || !TIME_RE.test(String(item.time || ''))) return;
+    const st = getGroomStatus(item, logs, todayKey);
+    if (!st || !st.dueKey) return;
+    const ids = getSelfCareGroomNotifIds(item.id);
+    const extra = { type: 'selfcare_groom_reminder', itemId: item.id };
+
+    const dueAt = keyAtTime(st.dueKey, item.time);
+    if (dueAt && dueAt.getTime() > minAt) {
+      out.push({
+        id: ids[0],
+        title: item.title,
+        body: 'Está na hora! Marque como feito no Autocuidado.',
+        schedule: { at: dueAt },
+        extra
+      });
+    }
+
+    if (item.remindDayBefore) {
+      const beforeAt = keyAtTime(addDaysToDateKey(st.dueKey, -1), item.time);
+      if (beforeAt && beforeAt.getTime() > minAt) {
+        out.push({
+          id: ids[1],
+          title: 'Amanhã: ' + item.title,
+          body: 'Lembrete antecipado de um dia.',
+          schedule: { at: beforeAt },
+          extra
+        });
+      }
+    }
+
+    if (st.dueKey <= todayKey) {
+      for (let k = 0; k < 3; k++) {
+        const dk = addDaysToDateKey(todayKey, k);
+        if (dk === st.dueKey) continue; // o aviso do vencimento já cobre este dia
+        const at = keyAtTime(dk, item.time);
+        if (!at || at.getTime() <= minAt) continue;
+        out.push({
+          id: ids[2 + k],
+          title: item.title + ' (atrasado)',
+          body: 'Marque como feito quando concluir.',
+          schedule: { at },
+          extra
+        });
+      }
+    }
+  });
+  return out.slice(0, 48);
 };

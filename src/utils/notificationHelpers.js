@@ -79,7 +79,7 @@ export const inferNotificationMeta = (msgText) => {
   if (low.includes('finanç') || low.includes('despesa') || low.includes('receita') || low.includes('assinatura') || low.includes('gasto') || low.includes('transação')) {
     return { category: 'today', label: 'Finanças', targetTab: 'today', targetRoute: 'finance' };
   }
-  if (low.includes('autocuidado') || low.includes('skincare') || low.includes('capilar') || low.includes('rotina') || low.includes('produto')) {
+  if (low.includes('autocuidado') || low.includes('cuidado') || low.includes('skincare') || low.includes('capilar') || low.includes('rotina') || low.includes('produto')) {
     return { category: 'today', label: 'Autocuidado', targetTab: 'today', targetRoute: 'selfcare' };
   }
   if (low.includes('passo')) {
