@@ -1683,7 +1683,8 @@ export default function NutritionTab({ ctx }) {
               const fmTodayKey = getTodayKey();
               const fmDoneToday = (fm.doneDates || []).includes(fmTodayKey);
               const fmWeekDone = countDoneThisWeek(fm);
-              const fmLimit = clampRange(Number(fm.weeklyLimit), 1, 7, 2);
+              // O limite semanal acompanha a quantidade de dias escolhidos.
+              const fmLimit = Math.max(1, fmDays.length);
               const fmIsToday = isFreeMealDay(fm);
               const fmType = getFreeMealType(fm.mealType);
               const fmUpdate = (patch) => patchFreeMeal(setState, patch);
@@ -1904,28 +1905,12 @@ export default function NutritionTab({ ctx }) {
                                   Limite por semana
                                 </span>
                                 <span className="text-[10px] text-zinc-400 block tabular-nums">
-                                  {fmWeekDone} de {fmLimit} usadas nesta semana
+                                  {fmWeekDone} de {fmLimit} usadas nesta semana • acompanha os dias escolhidos
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => fmUpdate({ weeklyLimit: clampRange(fmLimit - 1, 1, 7, 2) })}
-                                  className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
-                                >
-                                  <Minus className="w-3.5 h-3.5" />
-                                </button>
-                                <span className="w-8 text-center text-xs font-extrabold text-zinc-100 tabular-nums">
-                                  {fmLimit}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => fmUpdate({ weeklyLimit: clampRange(fmLimit + 1, 1, 7, 2) })}
-                                  className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 flex items-center justify-center"
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-extrabold text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
+                                {fmLimit} {fmLimit === 1 ? 'refeição' : 'refeições'}
+                              </span>
                             </div>
 
                             <button
@@ -1943,6 +1928,11 @@ export default function NutritionTab({ ctx }) {
                             >
                               {fmDoneToday ? 'Feita hoje • Desfazer' : 'Marcar como feita hoje'}
                             </button>
+                            {!fmDoneToday && fmWeekDone >= fmLimit && (
+                              <p className="text-[10px] text-amber-300 text-center leading-snug">
+                                Limite da semana atingido.
+                              </p>
+                            )}
                             {fmIsToday && !fmDoneToday && (
                               <p className="text-[10px] text-zinc-400 text-center leading-snug">
                                 Hoje é dia {fmType.phrase}.
