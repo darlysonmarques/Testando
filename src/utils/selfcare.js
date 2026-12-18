@@ -1,5 +1,10 @@
 import { clampRange, getTodayKey, parseLocalDateKey } from './dates.js';
-import { SELFCARE_NOTIF_BASE_ID } from '../data/constants.js';
+import {
+  SELFCARE_NOTIF_BASE_ID,
+  SELFCARE_GROOM_NOTIF_BASE_ID,
+  SELFCARE_GROOM_PRESETS,
+  SELFCARE_GROOM_MAX_ITEMS
+} from '../data/constants.js';
 
 export const getProductEffectiveExpiryDate = (prod) => {
   if (!prod) return null;
@@ -225,4 +230,147 @@ export const evaluateSelfCareItemForDate = (item, dateKey = getTodayKey()) => {
     };
   }
   return { isScheduled: true, statusLabel: 'Diário', isRestDay: false };
+};
+
+// ---------------------------------------------------------------------------
+// Cuidados pessoais recorrentes (cabelo, barba, sobrancelha...)
+// Modelo: item { id, title, icon, intervalDays, lastDoneDate, createdDate, active,
+//                reminderEnabled, time, remindDayBefore }
+// Marcações feitas pelo checkbox ficam em selfCareGroomLogs[itemId] = ['YYYY-MM-DD', ...].
+// "Última vez" = a data mais recente entre lastDoneDate (informada à mão) e esse log.
+// ---------------------------------------------------------------------------
+
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const GROOM_LOG_LIMIT = 120;
+
+export const addDaysToDateKey = (dateKey, days) => {
+  const base = parseLocalDateKey(dateKey);
+  if (!base) return '';
+  return getTodayKey(new Date(base.getFullYear(), base.getMonth(), base.getDate() + Math.round(days)));
+};
+
+export const diffDateKeysInDays = (fromKey, toKey) => {
+  const a = parseLocalDateKey(fromKey);
+  const b = parseLocalDateKey(toKey);
+  if (!a || !b) return null;
+  return Math.round((b.getTime() - a.getTime()) / 86400000);
+};
+
+export const normalizeSelfCareGroomItem = (raw) => {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = String(raw.id || '').trim();
+  if (!id) return null;
+  const icon = SELFCARE_GROOM_PRESETS.some((p) => p.id === raw.icon) ? raw.icon : 'other';
+  const title = String(raw.title || '').trim().slice(0, 40);
+  if (!title) return null;
+  const time = TIME_RE.test(String(raw.time || '').trim()) ? String(raw.time).trim() : '';
+  return {
+    id,
+    title,
+    icon,
+    intervalDays: clampRange(parseInt(raw.intervalDays, 10), 1, 365, 14),
+    lastDoneDate: DATE_KEY_RE.test(String(raw.lastDoneDate || '').trim()) ? String(raw.lastDoneDate).trim() : '',
+    createdDate: DATE_KEY_RE.test(String(raw.createdDate || '').trim()) ? String(raw.createdDate).trim() : '',
+    active: raw.active !== false,
+    reminderEnabled: Boolean(raw.reminderEnabled) && Boolean(time),
+    time,
+    remindDayBefore: Boolean(raw.remindDayBefore)
+  };
+};
+
+export const normalizeSelfCareGroomItems = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .map(normalizeSelfCareGroomItem)
+    .filter(Boolean)
+    .slice(0, SELFCARE_GROOM_MAX_ITEMS);
+
+export const normalizeSelfCareGroomLogs = (raw) => {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  Object.entries(raw).forEach(([itemId, dates]) => {
+    if (!Array.isArray(dates)) return;
+    const clean = [...new Set(dates.filter((d) => DATE_KEY_RE.test(String(d || ''))))].sort();
+    if (clean.length > 0) out[itemId] = clean.slice(-GROOM_LOG_LIMIT);
+  });
+  return out;
+};
+
+export const getGroomLastDoneKey = (item, logs) => {
+  if (!item) return '';
+  const done = Array.isArray(logs?.[item.id]) ? logs[item.id] : [];
+  const candidates = [...done, item.lastDoneDate].filter((d) => DATE_KEY_RE.test(String(d || '')));
+  return candidates.length > 0 ? candidates.sort()[candidates.length - 1] : '';
+};
+
+// state: 'inactive' | 'overdue' | 'today' | 'soon' (amanhã/depois) | 'ok'
+export const getGroomStatus = (item, logs, todayKey = getTodayKey()) => {
+  if (!item) return null;
+  const interval = clampRange(Number(item.intervalDays), 1, 365, 14);
+  const lastKey = getGroomLastDoneKey(item, logs);
+  const baseKey = lastKey || (DATE_KEY_RE.test(String(item.createdDate || '')) ? item.createdDate : todayKey);
+  const dueKey = addDaysToDateKey(baseKey, interval);
+  const daysUntilDue = diffDateKeysInDays(todayKey, dueKey);
+  const daysSinceLast = lastKey ? diffDateKeysInDays(lastKey, todayKey) : null;
+  const doneToday = Array.isArray(logs?.[item.id]) && logs[item.id].includes(todayKey);
+
+  let state = 'ok';
+  let label = '';
+  if (item.active === false) {
+    state = 'inactive';
+    label = 'Pausado';
+  } else if (doneToday) {
+    label = 'Feito hoje';
+  } else if (daysUntilDue === null) {
+    label = '';
+  } else if (daysUntilDue < 0) {
+    state = 'overdue';
+    label = `Atrasado há ${Math.abs(daysUntilDue)}d`;
+  } else if (daysUntilDue === 0) {
+    state = 'today';
+    label = 'Hoje';
+  } else if (daysUntilDue <= 2) {
+    state = 'soon';
+    label = daysUntilDue === 1 ? 'Amanhã' : `Em ${daysUntilDue} dias`;
+  } else {
+    label = `Em ${daysUntilDue} dias`;
+  }
+  return { state, label, lastKey, dueKey, daysUntilDue, daysSinceLast, doneToday, interval };
+};
+
+// Ordem de exibição: atrasados, hoje, em breve, em dia, pausados (dentro de cada grupo, vence antes primeiro).
+export const sortSelfCareGroomItems = (items, logs, todayKey = getTodayKey()) => {
+  const rank = { overdue: 0, today: 1, soon: 2, ok: 3, inactive: 4 };
+  return (Array.isArray(items) ? items : [])
+    .map((item) => ({ item, status: getGroomStatus(item, logs, todayKey) }))
+    .sort((a, b) => {
+      const ra = a.status.doneToday ? 3 : rank[a.status.state] ?? 3;
+      const rb = b.status.doneToday ? 3 : rank[b.status.state] ?? 3;
+      if (ra !== rb) return ra - rb;
+      return String(a.status.dueKey).localeCompare(String(b.status.dueKey));
+    });
+};
+
+export const summarizeSelfCareGroom = (items, logs, todayKey = getTodayKey()) => {
+  const sum = { total: 0, overdue: 0, dueToday: 0, ok: 0 };
+  (Array.isArray(items) ? items : []).forEach((item) => {
+    const st = getGroomStatus(item, logs, todayKey);
+    if (!st || st.state === 'inactive') return;
+    sum.total += 1;
+    if (st.state === 'overdue') sum.overdue += 1;
+    else if (st.state === 'today') sum.dueToday += 1;
+    else sum.ok += 1;
+  });
+  return sum;
+};
+
+// 2 ids por item: [0] dia do vencimento, [1] dia anterior.
+export const getSelfCareGroomNotifIds = (itemId) => {
+  const s = String(itemId || '');
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    hash = ((hash * 31) + s.charCodeAt(i)) % 400;
+  }
+  const base = SELFCARE_GROOM_NOTIF_BASE_ID + Math.abs(hash) * 2;
+  return [base, base + 1];
 };
