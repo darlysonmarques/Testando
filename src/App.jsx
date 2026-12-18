@@ -30,6 +30,7 @@ import { useFreeMealReminders } from './hooks/useFreeMealReminders.js';
 import { FREE_MEAL_CHANNEL_ID, sanitizeFreeMeal } from './utils/freeMeal.js';
 import { useTodos } from './hooks/useTodos.js';
 import { useSelfCare } from './hooks/useSelfCare.js';
+import { normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs } from './utils/selfcare.js';
 import { useAlarms } from './hooks/useAlarms.js';
 import { useNotes } from './hooks/useNotes.js';
 import { useDiary } from './hooks/useDiary.js';
@@ -213,6 +214,8 @@ export default function App() {
             parsed.selfCareLogs && typeof parsed.selfCareLogs === 'object'
               ? parsed.selfCareLogs
               : {},
+          selfCareGroomItems: normalizeSelfCareGroomItems(parsed.selfCareGroomItems),
+          selfCareGroomLogs: normalizeSelfCareGroomLogs(parsed.selfCareGroomLogs),
           selfCareStepLogs:
             parsed.selfCareStepLogs && typeof parsed.selfCareStepLogs === 'object'
               ? parsed.selfCareStepLogs
@@ -997,6 +1000,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleEditSelfCareProduct,
     handleDeleteSelfCareProduct,
     handleDeleteSelfCareItem,
+    handleSaveSelfCareGroomItem,
+    handleDeleteSelfCareGroomItem,
+    handleToggleSelfCareGroomDoneToday,
     handleToggleSelfCareDoneToday,
     handleToggleSelfCareStepToday
   } = useSelfCare({ setState, soundMuted, state, triggerToast });
@@ -1794,7 +1800,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <StepsModal ctx={{ awardDailyXp, nightMode, setState, setStepsGoalDraft, setStepsHistoryMonth, setStepsManualAddDraft, setStepsManualKmDraft, setStepsManualMode, setStepsModuleOpen, setStepsPerKmAvgDraft, setStepsSelectedDayKey, setStepsSubTab, state, stepsGoalDraft, stepsHistoryMonth, stepsManualAddDraft, stepsManualKmDraft, stepsManualMode, stepsModuleOpen, stepsPerKmAvgDraft, stepsSelectedDayKey, stepsSubTab, triggerToast }} />
 
-      <SelfCareModal ctx={{ editingSelfCareId, editingSelfCareProductId, handleDeleteSelfCareItem, handleDeleteSelfCareProduct, handleEditSelfCareItem, handleEditSelfCareProduct, handleSaveSelfCareItem, handleSaveSelfCareProduct, handleToggleSelfCareDoneToday, handleToggleSelfCareStepToday, nightMode, resetSelfCareDraftForm, resetSelfCareProductForm, scProdAddToFinanceDraft, scProdBrandDraft, scProdCatDraft, scProdExpiryDraft, scProdFinanceRecurringDraft, scProdIconTypeDraft, scProdMinQtyDraft, scProdNameDraft, scProdNoteDraft, scProdOpenedDraft, scProdPaoDraft, scProdPriceDraft, scProdQtyDraft, scProdUnitDraft, selfCareCategoryDraft, selfCareCategoryFilter, selfCareConsistencyMonth, selfCareConsistencySelectedDay, selfCareCustomStepDraft, selfCareCycleOffDraft, selfCareCycleOnDraft, selfCareCycleStartDraft, selfCareFreqTypeDraft, selfCareMenuOpenId, selfCareModuleOpen, selfCareNoteDraft, selfCareNoteFilter, selfCarePausedDraft, selfCarePeriodDraft, selfCareReminderDraft, selfCareStepsListDraft, selfCareSubTab, selfCareTimeDraft, selfCareTitleDraft, selfCareWeekDaysDraft, setEditingSelfCareProductId, setScProdAddToFinanceDraft, setScProdBrandDraft, setScProdCatDraft, setScProdExpiryDraft, setScProdFinanceRecurringDraft, setScProdIconTypeDraft, setScProdMinQtyDraft, setScProdNameDraft, setScProdNoteDraft, setScProdOpenedDraft, setScProdPaoDraft, setScProdPriceDraft, setScProdQtyDraft, setScProdUnitDraft, setSelfCareCategoryDraft, setSelfCareCategoryFilter, setSelfCareConsistencyMonth, setSelfCareConsistencySelectedDay, setSelfCareCustomStepDraft, setSelfCareCycleOffDraft, setSelfCareCycleOnDraft, setSelfCareCycleStartDraft, setSelfCareFreqTypeDraft, setSelfCareMenuOpenId, setSelfCareModuleOpen, setSelfCareNoteDraft, setSelfCareNoteFilter, setSelfCarePausedDraft, setSelfCarePeriodDraft, setSelfCareReminderDraft, setSelfCareStepsListDraft, setSelfCareSubTab, setSelfCareTimeDraft, setSelfCareTitleDraft, setSelfCareWeekDaysDraft, setShowSelfCareManager, setShowSelfCareProductForm, setShowUpcomingSelfCare, showSelfCareManager, showSelfCareProductForm, showUpcomingSelfCare, state, triggerToast }} />
+      <SelfCareModal ctx={{ editingSelfCareId, editingSelfCareProductId, handleDeleteSelfCareGroomItem, handleDeleteSelfCareItem, handleDeleteSelfCareProduct, handleEditSelfCareItem, handleEditSelfCareProduct, handleSaveSelfCareGroomItem, handleSaveSelfCareItem, handleSaveSelfCareProduct, handleToggleSelfCareDoneToday, handleToggleSelfCareGroomDoneToday, handleToggleSelfCareStepToday, nightMode, resetSelfCareDraftForm, resetSelfCareProductForm, scProdAddToFinanceDraft, scProdBrandDraft, scProdCatDraft, scProdExpiryDraft, scProdFinanceRecurringDraft, scProdIconTypeDraft, scProdMinQtyDraft, scProdNameDraft, scProdNoteDraft, scProdOpenedDraft, scProdPaoDraft, scProdPriceDraft, scProdQtyDraft, scProdUnitDraft, selfCareCategoryDraft, selfCareCategoryFilter, selfCareConsistencyMonth, selfCareConsistencySelectedDay, selfCareCustomStepDraft, selfCareCycleOffDraft, selfCareCycleOnDraft, selfCareCycleStartDraft, selfCareFreqTypeDraft, selfCareMenuOpenId, selfCareModuleOpen, selfCareNoteDraft, selfCareNoteFilter, selfCarePausedDraft, selfCarePeriodDraft, selfCareReminderDraft, selfCareStepsListDraft, selfCareSubTab, selfCareTimeDraft, selfCareTitleDraft, selfCareWeekDaysDraft, setEditingSelfCareProductId, setScProdAddToFinanceDraft, setScProdBrandDraft, setScProdCatDraft, setScProdExpiryDraft, setScProdFinanceRecurringDraft, setScProdIconTypeDraft, setScProdMinQtyDraft, setScProdNameDraft, setScProdNoteDraft, setScProdOpenedDraft, setScProdPaoDraft, setScProdPriceDraft, setScProdQtyDraft, setScProdUnitDraft, setSelfCareCategoryDraft, setSelfCareCategoryFilter, setSelfCareConsistencyMonth, setSelfCareConsistencySelectedDay, setSelfCareCustomStepDraft, setSelfCareCycleOffDraft, setSelfCareCycleOnDraft, setSelfCareCycleStartDraft, setSelfCareFreqTypeDraft, setSelfCareMenuOpenId, setSelfCareModuleOpen, setSelfCareNoteDraft, setSelfCareNoteFilter, setSelfCarePausedDraft, setSelfCarePeriodDraft, setSelfCareReminderDraft, setSelfCareStepsListDraft, setSelfCareSubTab, setSelfCareTimeDraft, setSelfCareTitleDraft, setSelfCareWeekDaysDraft, setShowSelfCareManager, setShowSelfCareProductForm, setShowUpcomingSelfCare, showSelfCareManager, showSelfCareProductForm, showUpcomingSelfCare, state, triggerToast }} />
 
       <NoteDetailModal ctx={{ activeNoteId, editNoteArea, editNoteContent, editNoteTitle, editingNoteId, handleConvertNoteToTodo, handleDeleteNote, handleSaveEditedNote, handleTogglePinNote, nightMode, setActiveNoteId, setEditNoteArea, setEditNoteContent, setEditNoteTitle, setEditingNoteId, startEditingNote, state }} />
 
