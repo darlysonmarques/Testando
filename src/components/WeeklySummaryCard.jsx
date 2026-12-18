@@ -8,7 +8,6 @@ import {
   CalendarDays,
   CheckSquare,
   ChevronDown,
-  ChevronRight,
   Droplet,
   Dumbbell,
   Flame,
@@ -160,10 +159,9 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+          className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
         >
           Abrir
-          <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.2} />
         </button>
       </div>
 

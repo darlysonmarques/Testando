@@ -513,10 +513,9 @@ export default function GlobalTimelineView({
                             <button data-abrir
                               type="button"
                               onClick={() => setDetailEvent(ev)}
-                              className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-100 inline-flex items-center gap-1 shrink-0 transition"
+                              className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                             >
-                              <span>Abrir</span>
-                              <ExternalLink className="w-3 h-3" />
+                              Abrir
                             </button>
                           )}
                         </div>
