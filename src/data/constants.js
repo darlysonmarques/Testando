@@ -376,38 +376,65 @@ export const SELFCARE_PERIODS = [
   { id: 'night', label: 'Noite' }
 ];
 
+// Símbolos de produto. Cada um vale para uma ou mais categorias (ver SELFCARE_CATEGORIES);
+// 'other' aparece em todas. Os ids antigos (sunscreen, moisturizer, serum, cleanser, hair, other)
+// continuam válidos para não perder o ícone dos produtos já cadastrados. `legacy` = não é mais
+// oferecido no seletor, mas segue funcionando se o produto já usa esse símbolo.
+const PT_SKIN = 'text-sky-300 bg-sky-500/15 border-sky-500/35';
+const PT_HAIR = 'text-violet-300 bg-violet-500/15 border-violet-500/35';
+const PT_BODY = 'text-amber-300 bg-amber-500/15 border-amber-500/35';
+const PT_GENERAL = 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35';
+const PT_OTHER = 'text-zinc-300 bg-zinc-800/80 border-zinc-700';
+
 export const SELFCARE_PRODUCT_TYPES = [
-  {
-    id: 'sunscreen',
-    label: 'Protetor',
-    badge: 'text-amber-300 bg-amber-500/15 border-amber-500/35'
-  },
-  {
-    id: 'moisturizer',
-    label: 'Hidratante',
-    badge: 'text-sky-300 bg-sky-500/15 border-sky-500/35'
-  },
-  {
-    id: 'serum',
-    label: 'Sérum',
-    badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35'
-  },
-  {
-    id: 'cleanser',
-    label: 'Limpeza',
-    badge: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/35'
-  },
-  {
-    id: 'hair',
-    label: 'Capilar',
-    badge: 'text-violet-300 bg-violet-500/15 border-violet-500/35'
-  },
-  {
-    id: 'other',
-    label: 'Outro',
-    badge: 'text-zinc-300 bg-zinc-800/80 border-zinc-700'
-  }
+  // Skincare
+  { id: 'sunscreen', label: 'Protetor solar', badge: 'text-amber-300 bg-amber-500/15 border-amber-500/35', categories: ['skincare', 'corporal'] },
+  { id: 'moisturizer', label: 'Hidratante', badge: 'text-sky-300 bg-sky-500/15 border-sky-500/35', categories: ['skincare', 'corporal'] },
+  { id: 'serum', label: 'Sérum', badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35', categories: ['skincare'] },
+  { id: 'cleanser', label: 'Limpeza', badge: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/35', categories: ['skincare'] },
+  { id: 'toner', label: 'Tônico', badge: PT_SKIN, categories: ['skincare'] },
+  { id: 'face_mask', label: 'Máscara facial', badge: PT_SKIN, categories: ['skincare'] },
+  { id: 'eye_care', label: 'Área dos olhos', badge: PT_SKIN, categories: ['skincare'] },
+  { id: 'lip_care', label: 'Lábios', badge: PT_SKIN, categories: ['skincare'] },
+  { id: 'exfoliant', label: 'Esfoliante', badge: PT_SKIN, categories: ['skincare', 'corporal'] },
+  // Capilar
+  { id: 'shampoo', label: 'Shampoo', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'conditioner', label: 'Condicionador', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'hair_mask', label: 'Máscara capilar', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'leave_in', label: 'Leave-in', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'hair_oil', label: 'Óleo capilar', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'styling', label: 'Finalizador', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'hair_loss', label: 'Anti-queda', badge: PT_HAIR, categories: ['capilar'] },
+  { id: 'hair', label: 'Capilar', badge: 'text-violet-300 bg-violet-500/15 border-violet-500/35', categories: ['capilar'], legacy: true },
+  // Corporal
+  { id: 'body_wash', label: 'Sabonete', badge: PT_BODY, categories: ['corporal'] },
+  { id: 'deodorant', label: 'Desodorante', badge: PT_BODY, categories: ['corporal'] },
+  { id: 'perfume', label: 'Perfume', badge: PT_BODY, categories: ['corporal'] },
+  { id: 'hand_foot', label: 'Mãos e pés', badge: PT_BODY, categories: ['corporal'] },
+  // Geral
+  { id: 'toothpaste', label: 'Creme dental', badge: PT_GENERAL, categories: ['geral'] },
+  { id: 'mouthwash', label: 'Enxaguante', badge: PT_GENERAL, categories: ['geral'] },
+  { id: 'floss', label: 'Fio dental', badge: PT_GENERAL, categories: ['geral'] },
+  { id: 'shave', label: 'Barbear', badge: PT_GENERAL, categories: ['geral'] },
+  // Todas as categorias
+  { id: 'other', label: 'Outro', badge: PT_OTHER, categories: [] }
 ];
+
+export const getSelfCareProductType = (id) =>
+  SELFCARE_PRODUCT_TYPES.find((t) => t.id === id) ||
+  SELFCARE_PRODUCT_TYPES.find((t) => t.id === 'other');
+
+// Símbolos oferecidos para uma categoria ('other' sempre por último). Se o produto já usa um símbolo
+// que não pertence à lista (dado antigo), ele é incluído para continuar visível e selecionado.
+export const getSelfCareProductTypesForCategory = (categoryId, currentId = '') => {
+  const list = SELFCARE_PRODUCT_TYPES.filter(
+    (t) => !t.legacy && t.id !== 'other' && t.categories.includes(categoryId)
+  );
+  const other = SELFCARE_PRODUCT_TYPES.find((t) => t.id === 'other');
+  const current = currentId ? SELFCARE_PRODUCT_TYPES.find((t) => t.id === currentId) : null;
+  if (current && current.id !== 'other' && !list.some((t) => t.id === current.id)) list.push(current);
+  return [...list, other];
+};
 
 // Cuidados pessoais recorrentes (cabelo, barba, sobrancelha...): intervalo em dias desde a última vez.
 export const SELFCARE_GROOM_PRESETS = [
