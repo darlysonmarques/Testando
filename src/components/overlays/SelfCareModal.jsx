@@ -6,7 +6,7 @@ import { requestNotificationPermissionOnDemand } from '../../utils/permissionDem
 import { logSoft } from '../../log.js';
 import { randSuffix } from '../../ids.js';
 import { Calendar, Sparkles, Check, X, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play } from 'lucide-react';
-import { DAYS_SHORT, MONTHS_PT, SELFCARE_CATEGORIES, SELFCARE_PERIODS, SELFCARE_PRODUCT_TYPES } from '../../data/constants.js';
+import { DAYS_SHORT, MONTHS_PT, SELFCARE_CATEGORIES, SELFCARE_PERIODS, getSelfCareProductType, getSelfCareProductTypesForCategory } from '../../data/constants.js';
 import { applyGenericDateMask, getTodayKey } from '../../utils/dates.js';
 import { evaluateSelfCareItemForDate, getProductAlertInfo, normalizeSelfCarePeriod, normalizeSelfCareSteps } from '../../utils/selfcare.js';
 import { renderSelfCareProductIcon } from '../../components/icons.jsx';
@@ -687,9 +687,7 @@ export default function SelfCareModal({ ctx }) {
                                     ? allProducts.find((p) => p.id === st.productId)
                                     : null;
                                   const typeObj =
-                                    SELFCARE_PRODUCT_TYPES.find(
-                                      (t) => t.id === (linkedP?.iconType || 'other')
-                                    ) || SELFCARE_PRODUCT_TYPES[5];
+                                    getSelfCareProductType(linkedP?.iconType || 'other');
                                   return (
                                     <div
                                       key={'draft_st_' + st.id + '_' + idx}
@@ -800,9 +798,7 @@ export default function SelfCareModal({ ctx }) {
                                       (s) => s.productId === prod.id
                                     );
                                     const typeObj =
-                                      SELFCARE_PRODUCT_TYPES.find(
-                                        (t) => t.id === (prod.iconType || 'other')
-                                      ) || SELFCARE_PRODUCT_TYPES[5];
+                                      getSelfCareProductType(prod.iconType || 'other');
                                     return (
                                       <button
                                         key={'pick_prod_' + prod.id}
@@ -1271,9 +1267,7 @@ export default function SelfCareModal({ ctx }) {
                                         ? allProducts.find((p) => p.id === stObj.productId)
                                         : null;
                                       const typeObj = linkedProd
-                                        ? SELFCARE_PRODUCT_TYPES.find(
-                                            (t) => t.id === (linkedProd.iconType || 'other')
-                                          ) || SELFCARE_PRODUCT_TYPES[5]
+                                        ? getSelfCareProductType(linkedProd.iconType || 'other')
                                         : null;
                                       return (
                                         <button
@@ -1537,9 +1531,7 @@ export default function SelfCareModal({ ctx }) {
                                     className={
                                       'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ' +
                                       (
-                                        SELFCARE_PRODUCT_TYPES.find(
-                                          (t) => t.id === (prod.iconType || 'other')
-                                        ) || SELFCARE_PRODUCT_TYPES[5]
+                                        getSelfCareProductType(prod.iconType || 'other')
                                       ).badge
                                     }
                                   >
@@ -1654,7 +1646,13 @@ export default function SelfCareModal({ ctx }) {
                                 <button
                                   key={'pcat_' + c.id}
                                   type="button"
-                                  onClick={() => setScProdCatDraft(c.id)}
+                                  onClick={() => {
+                                    setScProdCatDraft(c.id);
+                                    const options = getSelfCareProductTypesForCategory(c.id);
+                                    if (!options.some((t) => t.id === scProdIconTypeDraft)) {
+                                      setScProdIconTypeDraft(options[0].id);
+                                    }
+                                  }}
                                   className={
                                     'py-1.5 px-1 rounded-lg text-[10px] font-bold truncate transition ' +
                                     (scProdCatDraft === c.id
@@ -1673,7 +1671,7 @@ export default function SelfCareModal({ ctx }) {
                               Símbolo do produto
                             </span>
                             <div className="grid grid-cols-3 gap-1.5">
-                              {SELFCARE_PRODUCT_TYPES.map((tp) => {
+                              {getSelfCareProductTypesForCategory(scProdCatDraft, scProdIconTypeDraft).map((tp) => {
                                 const selected = scProdIconTypeDraft === tp.id;
                                 return (
                                   <button
@@ -1898,9 +1896,7 @@ export default function SelfCareModal({ ctx }) {
                                         className={
                                           'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ' +
                                           (
-                                            SELFCARE_PRODUCT_TYPES.find(
-                                              (t) => t.id === (prod.iconType || 'other')
-                                            ) || SELFCARE_PRODUCT_TYPES[5]
+                                            getSelfCareProductType(prod.iconType || 'other')
                                           ).badge
                                         }
                                       >
