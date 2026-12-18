@@ -1,4 +1,4 @@
-import { Apple, Banana, Bean, Beef, Cake, Candy, Carrot, Cherry, ChefHat, Citrus, CloudRain, Coffee, Cookie, CookingPot, Croissant, CupSoda, Donut, Droplets, Drumstick, Dumbbell, Egg, EggFried, Fish, FlaskConical, GlassWater, Grape, Leaf, Milk, Moon, Nut, Package, Pizza, Popcorn, Salad, Sandwich, ShieldCheck, Snowflake, Soup, Sparkles, Sun, Utensils, Vegan, Waves, Wheat, Wind, Zap } from 'lucide-react';
+import { Apple, Banana, Bean, Beef, Cake, Candy, Carrot, ChefHat, Cherry, Citrus, CloudRain, Coffee, Cookie, CookingPot, Croissant, CupSoda, Donut, Drama, Droplet, Droplets, Drumstick, Dumbbell, Egg, EggFried, Eye, Fish, FlaskConical, Flower2, GlassWater, Grape, Hand, Heart, Leaf, Milk, Moon, Nut, Package, Pipette, Pizza, Popcorn, Salad, Sandwich, Scissors, ShieldCheck, ShowerHead, Smile, Snowflake, Soup, Sparkles, SprayCan, Sprout, Sun, Utensils, Vegan, Waves, Wheat, Wind, Zap } from 'lucide-react';
 
 export const FinanceCategoryIcon = ({ categoryId = 'essencial', className = 'w-3.5 h-3.5' }) => {
   if (categoryId === 'rotina') {
@@ -361,6 +361,59 @@ export const AmbientSoundIcon = ({ iconId, className = 'w-4 h-4' }) => {
   return <Wind className={className} />;
 };
 
+// Desenhos próprios (a biblioteca de ícones não tem frasco, pote nem bisnaga), no mesmo traço dos demais.
+const SvgGlyph = ({ className, children }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+
+// Frasco com válvula pump (shampoo).
+const BottlePumpIcon = ({ className }) => (
+  <SvgGlyph className={className}>
+    <path d="M12 6V3h3.5" />
+    <path d="M10 6h4" />
+    <rect x="6.5" y="9" width="11" height="12" rx="3" />
+    <path d="M10 15h4" />
+  </SvgGlyph>
+);
+
+// Frasco com tampa larga (condicionador).
+const BottleCapIcon = ({ className }) => (
+  <SvgGlyph className={className}>
+    <rect x="8" y="2.5" width="8" height="4" rx="1" />
+    <path d="M7 10a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v9a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19z" />
+    <path d="M10 14h4" />
+  </SvgGlyph>
+);
+
+// Pote de creme (máscara capilar).
+const JarIcon = ({ className }) => (
+  <SvgGlyph className={className}>
+    <rect x="5" y="4" width="14" height="4" rx="1" />
+    <path d="M6 8v10a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V8" />
+    <path d="M9 14h6" />
+  </SvgGlyph>
+);
+
+// Bisnaga (finalizador, creme dental).
+const TubeIcon = ({ className }) => (
+  <SvgGlyph className={className}>
+    <rect x="9" y="2.5" width="6" height="3" rx="0.8" />
+    <path d="M7 5.5h10l-1 14a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z" />
+    <path d="M9.5 10.5h5" />
+  </SvgGlyph>
+);
+
 export const renderSelfCareProductIcon = (iconType, className = 'w-4 h-4') => {
   switch (iconType) {
     case 'sunscreen':
@@ -368,11 +421,51 @@ export const renderSelfCareProductIcon = (iconType, className = 'w-4 h-4') => {
     case 'moisturizer':
       return <Droplets className={className} />;
     case 'serum':
-      return <Sparkles className={className} />;
+      return <Pipette className={className} />;
     case 'cleanser':
       return <Waves className={className} />;
+    case 'toner':
+      return <Droplet className={className} />;
+    case 'face_mask':
+      return <Drama className={className} />;
+    case 'eye_care':
+      return <Eye className={className} />;
+    case 'lip_care':
+      return <Heart className={className} />;
+    case 'exfoliant':
+      return <Sparkles className={className} />;
+    case 'shampoo':
+      return <BottlePumpIcon className={className} />;
+    case 'conditioner':
+      return <BottleCapIcon className={className} />;
+    case 'hair_mask':
+      return <JarIcon className={className} />;
+    case 'leave_in':
+      return <SprayCan className={className} />;
+    case 'hair_oil':
+      return <Droplet className={className} />;
+    case 'styling':
+      return <TubeIcon className={className} />;
+    case 'hair_loss':
+      return <Sprout className={className} />;
     case 'hair':
       return <Wind className={className} />;
+    case 'body_wash':
+      return <ShowerHead className={className} />;
+    case 'deodorant':
+      return <SprayCan className={className} />;
+    case 'perfume':
+      return <Flower2 className={className} />;
+    case 'hand_foot':
+      return <Hand className={className} />;
+    case 'toothpaste':
+      return <TubeIcon className={className} />;
+    case 'mouthwash':
+      return <GlassWater className={className} />;
+    case 'floss':
+      return <Smile className={className} />;
+    case 'shave':
+      return <Scissors className={className} />;
     default:
       return <Package className={className} />;
   }
