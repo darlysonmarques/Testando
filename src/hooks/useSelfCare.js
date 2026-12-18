@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { formatIsoGenericDateToBr, parseBrGenericDateToIso, clampRange, getTodayKey } from '../utils/dates.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS } from '../data/constants.js';
+import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS, SELFCARE_GROOM_NOTIF_BASE_ID, SELFCARE_GROOM_NOTIF_RANGE } from '../data/constants.js';
 import { logSoft } from '../log.js';
-import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds, normalizeSelfCareGroomItem, normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs, getGroomStatus } from '../utils/selfcare.js';
+import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds, normalizeSelfCareGroomItem, normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs, getGroomStatus, buildSelfCareGroomReminderPlan } from '../utils/selfcare.js';
 import { randSuffix } from '../ids.js';
 
 /**
@@ -193,6 +193,42 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     };
     syncSelfCareReminders();
   }, [state.selfCareItems, state.selfCareProducts, state.selfCareLogs]);
+
+  // Lembretes dos cuidados pessoais (cabelo, barba, sobrancelha...): recalcula a cada mudança de itens/marcações.
+  useEffect(() => {
+    let cancelled = false;
+    const syncGroomReminders = async () => {
+      try {
+        const pending = await LocalNotifications.getPending();
+        const toCancel = (Array.isArray(pending?.notifications) ? pending.notifications : [])
+          .filter(
+            (n) =>
+              n?.extra?.type === 'selfcare_groom_reminder' ||
+              (Number(n?.id) >= SELFCARE_GROOM_NOTIF_BASE_ID &&
+                Number(n?.id) < SELFCARE_GROOM_NOTIF_BASE_ID + SELFCARE_GROOM_NOTIF_RANGE)
+          )
+          .map((n) => ({ id: n.id }));
+        if (toCancel.length > 0) {
+          await LocalNotifications.cancel({ notifications: toCancel });
+        }
+      } catch (e) { logSoft('selfcare-groom-cancel', e); }
+      if (cancelled) return;
+
+      const items = normalizeSelfCareGroomItems(state.selfCareGroomItems);
+      const logs = normalizeSelfCareGroomLogs(state.selfCareGroomLogs);
+      const plan = buildSelfCareGroomReminderPlan(items, logs, new Date());
+      if (plan.length === 0) return;
+      try {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm?.display !== 'granted' || cancelled) return;
+        await LocalNotifications.schedule({ notifications: plan });
+      } catch (e) { logSoft('selfcare-groom-schedule', e); }
+    };
+    syncGroomReminders();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.selfCareGroomItems, state.selfCareGroomLogs]);
 
   const resetSelfCareDraftForm = () => {
     setEditingSelfCareId(null);
