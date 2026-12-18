@@ -672,7 +672,7 @@ export default function NutritionTab({ ctx }) {
                 <button data-abrir
                   type="button"
                   onClick={() => setShowCalorieGoalCard((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+                  className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                 >
                   Abrir
                 </button>
@@ -832,7 +832,7 @@ export default function NutritionTab({ ctx }) {
                 <button data-abrir
                   type="button"
                   onClick={() => setShowSupplementsCard((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+                  className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                 >
                   Abrir
                 </button>
@@ -1304,7 +1304,7 @@ export default function NutritionTab({ ctx }) {
                     <button data-abrir
                       type="button"
                       onClick={() => setShowFastingPanel((prev) => !prev)}
-                      className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+                      className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                     >
                       Abrir
                     </button>
@@ -2215,7 +2215,7 @@ export default function NutritionTab({ ctx }) {
                     <button data-abrir
                       type="button"
                       onClick={() => setShowWaterGoalCard((prev) => !prev)}
-                      className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-200 hover:border-zinc-700 whitespace-nowrap shrink-0 transition"
+                      className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                     >
                       Abrir
                     </button>

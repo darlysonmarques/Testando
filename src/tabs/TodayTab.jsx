@@ -412,7 +412,7 @@ export default function TodayTab({ ctx }) {
                         } catch {}
                       }, 80);
                     }}
-                    className="px-4 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition"
+                    className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                   >
                     Abrir
                   </button>
@@ -585,10 +585,9 @@ export default function TodayTab({ ctx }) {
                     <button data-abrir
                       type="button"
                       onClick={() => setShowSleepPanel((prev) => !prev)}
-                      className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
+                      className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                     >
-                      <span>Abrir</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
+                      Abrir
                     </button>
                   </div>
 
@@ -789,7 +788,7 @@ export default function TodayTab({ ctx }) {
                                     {nightCount > 0 ? `Rotina noturna (${nightCount})` : 'Criar rotina noturna'}
                                   </span>
                                 </span>
-                                <span className="text-sky-300 shrink-0">Abrir</span>
+                                <span data-abrir className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 inline-flex items-center justify-center">Abrir</span>
                               </button>
                             );
                           })()}
@@ -1418,16 +1417,15 @@ export default function TodayTab({ ctx }) {
                     : 'Sem treino criado'}
                 </span>
               </button>
-              <button
+              <button data-abrir
                 type="button"
                 onClick={() => {
                   if (activeRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
                   else setActiveTab('workout');
                 }}
-                className="px-3 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 inline-flex items-center gap-0.5 text-xs font-semibold text-violet-300 hover:text-violet-200 transition shrink-0 whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
               >
-                <span>{activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}</span>
-                <ChevronRight className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={2} />
+                {activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}
               </button>
 
               <BottomSheet
@@ -1511,7 +1509,7 @@ export default function TodayTab({ ctx }) {
                   <button data-abrir
                     type="button"
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                    className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                   >
                     Abrir
                   </button>
@@ -2148,7 +2146,7 @@ export default function TodayTab({ ctx }) {
                           <button data-abrir
                             type="button"
                             onClick={() => setShowNewNoteCard((prev) => !prev)}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                            className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                           >
                             Abrir
                           </button>
@@ -2593,7 +2591,7 @@ export default function TodayTab({ ctx }) {
                     <button data-abrir
                       type="button"
                       onClick={() => setShowDiaryPanel((prev) => !prev)}
-                      className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-xs font-bold text-zinc-200 whitespace-nowrap shrink-0 transition"
+                      className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                     >
                       Abrir
                     </button>
@@ -3118,7 +3116,7 @@ export default function TodayTab({ ctx }) {
                       <button data-abrir
                         type="button"
                         onClick={() => setShowNewTaskCard((prev) => !prev)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                        className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                       >
                         Abrir
                       </button>
@@ -4153,7 +4151,7 @@ export default function TodayTab({ ctx }) {
                                 return next;
                               });
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                            className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                           >
                             Abrir
                           </button>
@@ -4508,7 +4506,7 @@ export default function TodayTab({ ctx }) {
                       <button data-abrir
                         type="button"
                         onClick={() => setShowNewEntryCard((prev) => !prev)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 transition shrink-0"
+                        className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                       >
                         Abrir
                       </button>
