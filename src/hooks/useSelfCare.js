@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { formatIsoGenericDateToBr, parseBrGenericDateToIso, clampRange, getTodayKey } from '../utils/dates.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS, SELFCARE_GROOM_NOTIF_BASE_ID, SELFCARE_GROOM_NOTIF_RANGE } from '../data/constants.js';
+import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS, SELFCARE_GROOM_NOTIF_BASE_ID, SELFCARE_GROOM_NOTIF_RANGE, getSelfCareProductType } from '../data/constants.js';
 import { logSoft } from '../log.js';
 import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds, normalizeSelfCareGroomItem, normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs, getGroomStatus, buildSelfCareGroomReminderPlan } from '../utils/selfcare.js';
 import { randSuffix } from '../ids.js';
@@ -474,7 +474,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
                   name: cleanName,
                   brand: cleanBrand,
                   category: cleanCat,
-                  iconType: scProdIconTypeDraft || 'serum',
+                  iconType: getSelfCareProductType(scProdIconTypeDraft || 'serum').id,
                   quantity: cleanQty,
                   initialQuantity: Math.max(Number(p.initialQuantity) || 0, cleanQty),
                   unit: cleanUnit,
@@ -534,7 +534,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
         name: cleanName,
         brand: cleanBrand,
         category: cleanCat,
-        iconType: scProdIconTypeDraft || 'serum',
+        iconType: getSelfCareProductType(scProdIconTypeDraft || 'serum').id,
         quantity: cleanQty,
         initialQuantity: cleanQty,
         unit: cleanUnit,
