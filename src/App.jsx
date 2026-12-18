@@ -1245,6 +1245,10 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       } else if (notif?.extra?.type === 'free_meal') {
         setActiveTab('nutrition');
         setNutritionSubTab('calories');
+      } else if (notif?.extra?.type === 'selfcare_groom_reminder') {
+        setActiveTab('today');
+        setSelfCareSubTab('routines');
+        setSelfCareModuleOpen(true);
       } else if (notif?.extra?.type === 'weight_reminder_7d') {
         setActiveTab('profile');
         setShowBiometricsSection(true);
