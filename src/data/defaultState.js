@@ -115,6 +115,8 @@ export const DEFAULT_STATE = {
   selfCareProducts: [],
   selfCareLogs: {},
   selfCareStepLogs: {},
+  selfCareGroomItems: [],
+  selfCareGroomLogs: {},
   intermittentFasting: {
     enabled: false,
     protocol: '16:8',

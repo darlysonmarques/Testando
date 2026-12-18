@@ -409,6 +409,22 @@ export const SELFCARE_PRODUCT_TYPES = [
   }
 ];
 
+// Cuidados pessoais recorrentes (cabelo, barba, sobrancelha...): intervalo em dias desde a última vez.
+export const SELFCARE_GROOM_PRESETS = [
+  { id: 'hair', label: 'Cortar cabelo', intervalDays: 21 },
+  { id: 'beard', label: 'Fazer a barba', intervalDays: 3 },
+  { id: 'eyebrow', label: 'Sobrancelha', intervalDays: 14 },
+  { id: 'nails', label: 'Cortar as unhas', intervalDays: 10 },
+  { id: 'waxing', label: 'Depilação', intervalDays: 15 },
+  { id: 'other', label: 'Outro', intervalDays: 30 }
+];
+
+export const SELFCARE_GROOM_MAX_ITEMS = 40;
+
+// Faixa própria dos lembretes de cuidados pessoais (2 ids por item: dia do vencimento e dia anterior).
+// Fica fora de 995000+BILL_REMINDER_MAX, 996500 (refeição livre) e 997000-1006999 (rotinas), que são limpos por seus próprios syncs.
+export const SELFCARE_GROOM_NOTIF_BASE_ID = 994000;
+
 export const BIRTHDAY_NOTIF_ID = 998100;
 
 export const SELFCARE_NOTIF_BASE_ID = 997000;
