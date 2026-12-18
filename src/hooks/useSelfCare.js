@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { formatIsoGenericDateToBr, parseBrGenericDateToIso, clampRange, getTodayKey } from '../utils/dates.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID } from '../data/constants.js';
+import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS } from '../data/constants.js';
 import { logSoft } from '../log.js';
-import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds } from '../utils/selfcare.js';
+import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds, normalizeSelfCareGroomItem, normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs, getGroomStatus } from '../utils/selfcare.js';
 import { randSuffix } from '../ids.js';
 
 /**
@@ -619,6 +619,90 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     triggerToast('Item removido');
   };
 
+  // ---- Cuidados pessoais recorrentes (cabelo, barba, sobrancelha...) ----
+  // payload: { title, icon, intervalDays, lastDoneDate, reminderEnabled, time, remindDayBefore, active }
+  // Devolve true se salvou.
+  const handleSaveSelfCareGroomItem = (payload, editingId = null) => {
+    const currentCount = Array.isArray(state.selfCareGroomItems) ? state.selfCareGroomItems.length : 0;
+    if (!editingId && currentCount >= SELFCARE_GROOM_MAX_ITEMS) {
+      triggerToast('Limite de cuidados atingido');
+      return false;
+    }
+    const todayKey = getTodayKey();
+    const draft = normalizeSelfCareGroomItem({
+      ...payload,
+      id: editingId || 'groom_' + Date.now().toString(36) + randSuffix(4),
+      createdDate: todayKey
+    });
+    if (!draft) {
+      triggerToast('Informe um nome para o cuidado');
+      return false;
+    }
+    // Não aceita "última vez" no futuro.
+    if (draft.lastDoneDate && draft.lastDoneDate > todayKey) draft.lastDoneDate = todayKey;
+
+    setState((prev) => {
+      const list = normalizeSelfCareGroomItems(prev.selfCareGroomItems);
+      if (editingId) {
+        const exists = list.some((it) => it.id === editingId);
+        if (!exists) return prev;
+        return {
+          ...prev,
+          selfCareGroomItems: list.map((it) =>
+            it.id === editingId ? { ...draft, createdDate: it.createdDate || draft.createdDate } : it
+          )
+        };
+      }
+      return { ...prev, selfCareGroomItems: [...list, draft] };
+    });
+    triggerToast(editingId ? 'Cuidado atualizado' : 'Cuidado adicionado');
+    return true;
+  };
+
+  const handleDeleteSelfCareGroomItem = (itemId) => {
+    setState((prev) => {
+      const logs = normalizeSelfCareGroomLogs(prev.selfCareGroomLogs);
+      delete logs[itemId];
+      return {
+        ...prev,
+        selfCareGroomItems: normalizeSelfCareGroomItems(prev.selfCareGroomItems).filter(
+          (it) => it.id !== itemId
+        ),
+        selfCareGroomLogs: logs
+      };
+    });
+    triggerToast('Cuidado removido');
+  };
+
+  // Checkbox: marca "feito hoje" (reinicia a contagem) ou desfaz a marcação de hoje.
+  const handleToggleSelfCareGroomDoneToday = (itemId) => {
+    const todayKey = getTodayKey();
+    const items = normalizeSelfCareGroomItems(state.selfCareGroomItems);
+    const item = items.find((it) => it.id === itemId);
+    if (!item) return;
+    const logsNow = normalizeSelfCareGroomLogs(state.selfCareGroomLogs);
+    const wasDone = Array.isArray(logsNow[itemId]) && logsNow[itemId].includes(todayKey);
+    if (wasDone) {
+      triggerToast('Marcação desfeita');
+    } else {
+      playSelfCareCompleteSound(soundMuted);
+      const nextLogs = { ...logsNow, [itemId]: [...(logsNow[itemId] || []), todayKey] };
+      const next = getGroomStatus(item, nextLogs, todayKey);
+      triggerToast(`${item.title}: feito! Próximo em ${next ? next.interval : item.intervalDays} dias`);
+    }
+    setState((prev) => {
+      const logs = normalizeSelfCareGroomLogs(prev.selfCareGroomLogs);
+      const dates = Array.isArray(logs[itemId]) ? logs[itemId] : [];
+      const nextDates = dates.includes(todayKey)
+        ? dates.filter((d) => d !== todayKey)
+        : [...dates, todayKey].sort();
+      const merged = { ...logs };
+      if (nextDates.length > 0) merged[itemId] = nextDates.slice(-120);
+      else delete merged[itemId];
+      return { ...prev, selfCareGroomLogs: merged };
+    });
+  };
+
   const handleToggleSelfCareDoneToday = (itemId) => {
     const todayKey = getTodayKey();
     const curDoneList = Array.isArray(state.selfCareLogs?.[todayKey])
@@ -871,6 +955,9 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     handleDeleteSelfCareProduct,
     handleDeleteSelfCareItem,
     handleToggleSelfCareDoneToday,
-    handleToggleSelfCareStepToday
+    handleToggleSelfCareStepToday,
+    handleSaveSelfCareGroomItem,
+    handleDeleteSelfCareGroomItem,
+    handleToggleSelfCareGroomDoneToday
   };
 }
