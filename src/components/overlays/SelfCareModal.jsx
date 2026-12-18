@@ -1,5 +1,6 @@
 import React from 'react';
 import BottomSheet from '../BottomSheet.jsx';
+import SelfCareGroomCard from './SelfCareGroomCard.jsx';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { requestNotificationPermissionOnDemand } from '../../utils/permissionDemand.js';
 import { logSoft } from '../../log.js';
@@ -16,13 +17,16 @@ export default function SelfCareModal({ ctx }) {
   const {
     editingSelfCareId,
     editingSelfCareProductId,
+    handleDeleteSelfCareGroomItem,
     handleDeleteSelfCareItem,
     handleDeleteSelfCareProduct,
     handleEditSelfCareItem,
     handleEditSelfCareProduct,
+    handleSaveSelfCareGroomItem,
     handleSaveSelfCareItem,
     handleSaveSelfCareProduct,
     handleToggleSelfCareDoneToday,
+    handleToggleSelfCareGroomDoneToday,
     handleToggleSelfCareStepToday,
     nightMode,
     resetSelfCareDraftForm,
@@ -1562,6 +1566,15 @@ export default function SelfCareModal({ ctx }) {
                         </div>
                       )}
                     </section>
+
+                    {/* Section: Cuidados pessoais (cabelo, barba, sobrancelha...) */}
+                    <SelfCareGroomCard
+                      state={state}
+                      triggerToast={triggerToast}
+                      onSave={handleSaveSelfCareGroomItem}
+                      onDelete={handleDeleteSelfCareGroomItem}
+                      onToggleDone={handleToggleSelfCareGroomDoneToday}
+                    />
                   </>
                 )}
 
