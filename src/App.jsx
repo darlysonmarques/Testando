@@ -26,6 +26,8 @@ import { NativeAlarm } from './native.js';
 import ProfileTab from './tabs/ProfileTab.jsx';
 import { useFinance } from './hooks/useFinance.js';
 import { useBillReminders, BILL_REMINDER_CHANNEL_ID } from './hooks/useBillReminders.js';
+import { useFreeMealReminders } from './hooks/useFreeMealReminders.js';
+import { FREE_MEAL_CHANNEL_ID, sanitizeFreeMeal } from './utils/freeMeal.js';
 import { useTodos } from './hooks/useTodos.js';
 import { useSelfCare } from './hooks/useSelfCare.js';
 import { useAlarms } from './hooks/useAlarms.js';
@@ -252,6 +254,7 @@ export default function App() {
               ? parsed.intermittentFasting.completedDates
               : []
           },
+          freeMeal: sanitizeFreeMeal(parsed.freeMeal, DEFAULT_STATE.freeMeal),
           // Refeições rápidas: mantém as do usuário e, uma única vez, acrescenta as novas (com alimentos do banco).
           mealPresets:
             Array.isArray(parsed.mealPresets) && parsed.mealPresets.length > 0
@@ -1205,6 +1208,14 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
           visibility: 1,
           vibration: true
         });
+        await LocalNotifications.createChannel({
+          id: FREE_MEAL_CHANNEL_ID,
+          name: 'Refeição livre',
+          description: 'Lembretes dos dias de refeição livre',
+          importance: 4,
+          visibility: 1,
+          vibration: true
+        });
         if (typeof LocalNotifications?.checkPermissions === 'function') {
           await LocalNotifications.checkPermissions().catch(() => {});
         }
@@ -1225,6 +1236,9 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         openHydrationPopup(notif.extra?.time || '');
       } else if (notif?.extra?.type === 'bill_reminder') {
         setActiveTab('today');
+      } else if (notif?.extra?.type === 'free_meal') {
+        setActiveTab('nutrition');
+        setNutritionSubTab('calories');
       } else if (notif?.extra?.type === 'weight_reminder_7d') {
         setActiveTab('profile');
         setShowBiometricsSection(true);
@@ -1239,6 +1253,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   usePersistence({ autoSchedule, nightMode, setState, state, themeMode, triggerToast });
   useBillReminders({ state });
+  useFreeMealReminders({ state });
 
   const { level, xpInCurrentLevel, levelProgress } = useXpLevel({ state });
 
