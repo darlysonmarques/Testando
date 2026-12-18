@@ -130,6 +130,17 @@ export const DEFAULT_STATE = {
     autoLastStartKey: '',
     autoLastEndKey: ''
   },
+  freeMeal: {
+    enabled: false,
+    days: [6],
+    mealType: 'jantar',
+    time: '19:00',
+    notify: true,
+    notifyMode: 'notification',
+    remindEve: false,
+    weeklyLimit: 2,
+    doneDates: []
+  },
   notificationsInbox: [],
   diaryEntries: [],
   dayTotals: {},
