@@ -1017,10 +1017,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <button data-abrir
                 type="button"
                 onClick={() => setMateriasSectionOpen(true)}
-                className="min-h-[32px] px-3.5 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-bold text-zinc-200 transition inline-flex items-center gap-1.5 shrink-0"
+                className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
               >
-                <span>Abrir</span>
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                Abrir
               </button>
             </div>
 
