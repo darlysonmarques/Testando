@@ -421,9 +421,10 @@ export const SELFCARE_GROOM_PRESETS = [
 
 export const SELFCARE_GROOM_MAX_ITEMS = 40;
 
-// Faixa própria dos lembretes de cuidados pessoais (2 ids por item: dia do vencimento e dia anterior).
+// Faixa própria dos lembretes de cuidados pessoais: 994000-994999 (5 ids por item: vencimento, dia anterior e 3 avisos de atraso).
 // Fica fora de 995000+BILL_REMINDER_MAX, 996500 (refeição livre) e 997000-1006999 (rotinas), que são limpos por seus próprios syncs.
 export const SELFCARE_GROOM_NOTIF_BASE_ID = 994000;
+export const SELFCARE_GROOM_NOTIF_RANGE = 1000;
 
 export const BIRTHDAY_NOTIF_ID = 998100;
 
