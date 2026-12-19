@@ -44,10 +44,11 @@ const STATUS_CHIP = {
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+// Já abre com o primeiro tipo selecionado e o nome/intervalo dele preenchidos.
 const emptyForm = () => ({
-  icon: 'hair',
-  title: '',
-  interval: '21',
+  icon: SELFCARE_GROOM_PRESETS[0].id,
+  title: SELFCARE_GROOM_PRESETS[0].label,
+  interval: String(SELFCARE_GROOM_PRESETS[0].intervalDays),
   intervalTouched: false,
   lastDoneBr: '',
   time: '',
