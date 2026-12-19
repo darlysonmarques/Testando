@@ -1054,6 +1054,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        data-sel
+                        aria-pressed={historySortMode === 'custom'}
                         onClick={() => setHistorySortMode('custom')}
                         className={
                           'px-2.5 py-1 rounded-full text-[10px] font-bold border transition ' +
@@ -1066,6 +1068,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       </button>
                       <button
                         type="button"
+                        data-sel
+                        aria-pressed={historySortMode === 'alpha'}
                         onClick={() => setHistorySortMode('alpha')}
                         className={
                           'px-2.5 py-1 rounded-full text-[10px] font-bold border transition ' +
@@ -1078,6 +1082,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                       </button>
                       <button
                         type="button"
+                        data-sel
+                        aria-pressed={historySortMode === 'created_first'}
                         onClick={() => setHistorySortMode('created_first')}
                         className={
                           'px-2.5 py-1 rounded-full text-[10px] font-bold border transition ' +
