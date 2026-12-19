@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isNativeAndroid } from '../utils/device.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
 import { logSoft } from '../log.js';
 import { getTodayKey } from '../utils/dates.js';
 import { NativeAlarm } from '../native.js';
@@ -39,7 +40,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
         const d = new Date(snoozeUntil);
         const tLabel = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
         await LocalNotifications.cancel({ notifications: [{ id: 5099 }] }).catch(() => {});
-        await LocalNotifications.schedule({
+        await agendarNotificacoes({
           notifications: [
             {
               id: 5099,
@@ -126,7 +127,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
         });
 
         if (notifications.length > 0) {
-          await LocalNotifications.schedule({ notifications });
+          await agendarNotificacoes({ notifications });
         }
 
         await NativeAlarm.syncHydrationAlarms({

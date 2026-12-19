@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { formatIsoGenericDateToBr, parseBrGenericDateToIso, clampRange, getTodayKey } from '../utils/dates.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
 import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS, SELFCARE_GROOM_NOTIF_BASE_ID, SELFCARE_GROOM_NOTIF_RANGE, getSelfCareProductType } from '../data/constants.js';
 import { logSoft } from '../log.js';
 import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds, normalizeSelfCareGroomItem, normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs, getGroomStatus, buildSelfCareGroomReminderPlan } from '../utils/selfcare.js';
@@ -90,7 +91,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
       try {
         const perm = await LocalNotifications.checkPermissions();
         if (perm?.display !== 'granted') return;
-        await LocalNotifications.schedule({
+        await agendarNotificacoes({
           notifications: [
             {
               id: BIRTHDAY_NOTIF_ID,
@@ -185,7 +186,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
         });
 
         if (notificationsToSchedule.length > 0) {
-          await LocalNotifications.schedule({
+          await agendarNotificacoes({
             notifications: notificationsToSchedule.slice(0, 48)
           });
         }
@@ -221,7 +222,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
       try {
         const perm = await LocalNotifications.checkPermissions();
         if (perm?.display !== 'granted' || cancelled) return;
-        await LocalNotifications.schedule({ notifications: plan });
+        await agendarNotificacoes({ notifications: plan });
       } catch (e) { logSoft('selfcare-groom-schedule', e); }
     };
     syncGroomReminders();

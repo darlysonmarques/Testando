@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
 import { isNativeAndroid } from '../utils/device.js';
 import { requestNotificationPermissionOnDemand } from '../utils/permissionDemand.js';
 import {
@@ -36,7 +37,7 @@ export function useFreeMealReminders({ state }) {
         if (!granted) return;
 
         const channelId = fm.notifyMode === 'alarm' ? 'axion_alarms' : FREE_MEAL_CHANNEL_ID;
-        await LocalNotifications.schedule({
+        await agendarNotificacoes({
           notifications: plan.map((item, idx) => ({
             id: FREE_MEAL_NOTIF_BASE_ID + idx,
             title: item.title,

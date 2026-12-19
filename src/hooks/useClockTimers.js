@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NativeAlarm } from '../native.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
 import { requestNotificationPermissionOnDemand } from '../utils/permissionDemand.js';
 import { STOPWATCH_NOTIF_ID, TIMER_ACTIVE_NOTIF_ID, TIMER_DONE_NOTIF_ID } from '../utils/notificationHelpers.js';
 import { logSoft } from '../log.js';
@@ -73,7 +74,7 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
       if (!granted) return;
       const elapsedStr = formatCompactClock(elapsedMsNow);
       const lapsSuffix = lapsCount > 0 ? ` • ${lapsCount} ${lapsCount === 1 ? 'volta' : 'voltas'}` : '';
-      await LocalNotifications.schedule({
+      await agendarNotificacoes({
         notifications: [
           {
             id: STOPWATCH_NOTIF_ID,
@@ -116,7 +117,7 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
       const remMs = Math.max(0, endsAtTs - Date.now());
       const remStr = formatCompactClock(remMs);
       const finishStr = formatFinishClock(endsAtTs);
-      await LocalNotifications.schedule({
+      await agendarNotificacoes({
         notifications: [
           {
             id: TIMER_ACTIVE_NOTIF_ID,

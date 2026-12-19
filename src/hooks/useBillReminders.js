@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
 import { isNativeAndroid } from '../utils/device.js';
 import { BILL_REMINDER_NOTIF_BASE_ID } from '../data/constants.js';
 import { buildBillReminderPlan, BILL_REMINDER_MAX } from '../utils/billReminders.js';
@@ -40,7 +41,7 @@ export function useBillReminders({ state }) {
       try {
         const perm = await LocalNotifications.checkPermissions();
         if (perm?.display !== 'granted') return;
-        await LocalNotifications.schedule({
+        await agendarNotificacoes({
           notifications: plan.map((item, idx) => ({
             id: BILL_REMINDER_NOTIF_BASE_ID + idx,
             title: item.title,
