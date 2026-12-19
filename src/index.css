@@ -36,6 +36,16 @@
   100% { opacity: 1; transform: translateX(0); }
 }
 
+/* Texto que NUNCA é cortado com reticências: quebra de linha, inclusive em palavras longas.
+   Use no lugar de `truncate` em nomes e textos digitados pelo usuário (e em rótulos que possam não caber).
+   Em itens de flex, o pai precisa de min-w-0 (já incluso aqui para o próprio elemento). */
+.apx-wrap {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
 input[type="time"].apx-time-input {
   -webkit-appearance: none;
   appearance: none;
