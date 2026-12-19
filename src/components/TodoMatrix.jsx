@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
-import { EISENHOWER_QUADRANTS, getQuadrantInfo, getTodoQuadrantId } from '../utils/eisenhower.js';
+import {
+  EISENHOWER_QUADRANTS,
+  MATRIX_SORT_OPTIONS,
+  getQuadrantInfo,
+  getTodoQuadrantId,
+  sortMatrixTodos,
+  summarizeMatrixTodos
+} from '../utils/eisenhower.js';
 
 // Visual da Matriz de Eisenhower. Não guarda dados nem tem regra própria:
 // recebe as tarefas já filtradas pela aba Tarefas (mesma busca, Área, Prioridade e visão da lista)
@@ -46,15 +53,21 @@ export default function TodoMatrix({
   formatDueBadge,
   onToggle,
   onReclassify,
-  onEditInList
+  onEditInList,
+  sortMode = 'due',
+  onSortChange
 }) {
   const [openId, setOpenId] = useState(null); // 'q1'..'q4' | 'none' | null
   const [pickerTodoId, setPickerTodoId] = useState(null);
 
   const list = Array.isArray(todos) ? todos : [];
+  const summary = summarizeMatrixTodos(list, isOverdue);
   const groups = { q1: [], q2: [], q3: [], q4: [], none: [] };
   list.forEach((t) => {
     groups[getTodoQuadrantId(t) || 'none'].push(t);
+  });
+  Object.keys(groups).forEach((id) => {
+    groups[id] = sortMatrixTodos(groups[id], sortMode);
   });
   // A contagem e a prévia mostram só o que falta fazer, exceto na visão "Feitas".
   const visible = (id) => groups[id].filter((t) => includeCompleted || !t.completed);
@@ -110,6 +123,9 @@ export default function TodoMatrix({
                     )}
                   >
                     {item.title}
+                    {formatDueBadge(item) && (
+                      <span className="block text-[10px] font-normal text-zinc-500">{formatDueBadge(item)}</span>
+                    )}
                   </button>
                 </div>
               );
@@ -208,6 +224,33 @@ export default function TodoMatrix({
 
   return (
     <div className="space-y-2">
+      {/* Indicadores: calculados a partir das tarefas filtradas que a matriz está mostrando */}
+      <div className="grid grid-cols-3 gap-1.5">
+        {[
+          { label: 'Pendentes', value: summary.pending, tone: 'text-zinc-100' },
+          { label: 'Atrasadas', value: summary.overdue, tone: summary.overdue > 0 ? 'text-rose-300' : 'text-zinc-100' },
+          { label: 'Concluídas', value: summary.done, tone: 'text-zinc-100' }
+        ].map((s) => (
+          <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-2.5 py-1.5 min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 apx-wrap">{s.label}</p>
+            <p className={'text-base font-extrabold leading-tight ' + s.tone}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <label className="flex items-center justify-between gap-2 px-1">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Ordenar por</span>
+        <select
+          value={sortMode}
+          onChange={(e) => onSortChange && onSortChange(e.target.value)}
+          className="apx-select bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1 text-[11px] text-zinc-200"
+        >
+          {MATRIX_SORT_OPTIONS.map((o) => (
+            <option key={o.id} value={o.id}>{o.label}</option>
+          ))}
+        </select>
+      </label>
+
       <div className="grid grid-cols-2 gap-2">
         {EISENHOWER_QUADRANTS.map((q) => renderQuadrant(q))}
       </div>
