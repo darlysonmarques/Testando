@@ -154,7 +154,7 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
                 }
               >
                 <DrinkIcon iconId={ic.id} className="w-4 h-4" color={color} />
-                <span className="max-w-full truncate px-0.5">{ic.label}</span>
+                <span className="max-w-full apx-wrap px-0.5">{ic.label}</span>
               </button>
             ))}
           </div>

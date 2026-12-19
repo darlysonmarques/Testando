@@ -47,7 +47,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
 
   const cardCls =
     'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70');
-  const chipBase = 'w-full px-1 py-1.5 rounded-full border text-[11px] font-bold text-center truncate transition ';
+  const chipBase = 'w-full px-1 py-1.5 rounded-full border text-[11px] font-bold text-center apx-wrap transition ';
   const chipOn = chipBase + 'bg-emerald-500 text-zinc-950 border-emerald-400';
   const chipOff = chipBase + 'bg-zinc-950/70 text-zinc-300 border-zinc-700';
 

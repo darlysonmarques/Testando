@@ -156,7 +156,7 @@ export default function BottomSheet({
           {showHeader && (
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                {title && <h3 className="font-bold text-base text-zinc-100 truncate">{title}</h3>}
+                {title && <h3 className="font-bold text-base text-zinc-100 apx-wrap">{title}</h3>}
                 {subtitle && <p className="text-xs text-zinc-400 mt-0.5">{subtitle}</p>}
               </div>
               {headerRight && <div className="flex items-center gap-2 shrink-0">{headerRight}</div>}

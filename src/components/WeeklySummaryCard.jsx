@@ -149,7 +149,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
             <h3 className="text-sm font-bold text-zinc-100 leading-snug">Sua evolução</h3>
             <div className="flex items-center gap-1 min-w-0">
               <CalendarDays className="w-3 h-3 text-zinc-500 shrink-0" strokeWidth={1.9} />
-              <span className="text-[11px] text-zinc-400 leading-snug tabular-nums min-w-0 truncate">
+              <span className="text-[11px] text-zinc-400 leading-snug tabular-nums min-w-0 apx-wrap">
                 {subtitleText}
               </span>
             </div>
@@ -183,7 +183,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
               return (
                 <div key={ind.id} className="flex items-center gap-2 min-w-0">
                   <FactIcon className="w-4 h-4 text-zinc-400 shrink-0" strokeWidth={1.8} />
-                  <span className="text-[11px] text-zinc-400 tabular-nums leading-snug truncate">{ind.short}</span>
+                  <span className="text-[11px] text-zinc-400 tabular-nums leading-snug apx-wrap">{ind.short}</span>
                 </div>
               );
             })}
@@ -206,7 +206,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                     setShowAll(false);
                   }}
                   className={
-                    'py-1.5 px-2 rounded-full text-[11px] font-bold transition truncate ' +
+                    'py-1.5 px-2 rounded-full text-[11px] font-bold transition apx-wrap ' +
                     (active ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-300 hover:text-zinc-100')
                   }
                 >
@@ -260,7 +260,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] text-zinc-400 truncate leading-tight">{ind.label}</span>
+                              <span className="text-[11px] text-zinc-400 apx-wrap leading-tight">{ind.label}</span>
                               {badge && (
                                 <span
                                   className={
@@ -269,13 +269,13 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                                   }
                                 >
                                   <BadgeIcon className="w-3 h-3 shrink-0" />
-                                  <span className="truncate">{badge.text}</span>
+                                  <span className="apx-wrap">{badge.text}</span>
                                 </span>
                               )}
                             </div>
 
                             <div className="flex items-baseline justify-between gap-2 mt-0.5">
-                              <strong className="text-sm font-bold text-zinc-100 tabular-nums truncate leading-tight">
+                              <strong className="text-sm font-bold text-zinc-100 tabular-nums apx-wrap leading-tight">
                                 {ind.formattedCurrent}
                               </strong>
                               {hasPrevious && (
@@ -327,7 +327,7 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
                 <div className="bg-zinc-950/85 border border-zinc-800/85 rounded-2xl p-3 space-y-2 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="text-[11px] font-bold text-zinc-200 truncate">Destaques</span>
+                    <span className="text-[11px] font-bold text-zinc-200 apx-wrap">Destaques</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {summary.highlights.map((hl) => (

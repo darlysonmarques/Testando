@@ -37,7 +37,7 @@ export default function PhaseTargetsAndActivityBlock({ ctx }) {
           className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1 min-w-0"
         >
           <SlidersHorizontal className="w-3 h-3 text-orange-400 shrink-0" />
-          <span className="truncate">
+          <span className="apx-wrap">
             Metabolismo e atividade
           </span>
         </button>

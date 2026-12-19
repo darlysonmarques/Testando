@@ -131,7 +131,7 @@ export default function QuickMealsSection({ ctx }) {
       <div className="flex items-center justify-between gap-2 rounded-[2rem] border border-zinc-800/80 bg-gradient-to-b from-zinc-900/90 to-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] pl-4 pr-3 py-3">
         <h3 className="font-extrabold text-base text-zinc-50 flex items-center gap-2 min-w-0">
           <Flame className="w-5 h-5 text-orange-400 shrink-0" />
-          <span className="truncate">Refeições rápidas</span>
+          <span className="apx-wrap">Refeições rápidas</span>
         </h3>
         <button
           type="button"
@@ -204,7 +204,7 @@ export default function QuickMealsSection({ ctx }) {
                 className="shrink-0 inline-flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full bg-zinc-900/80 border border-zinc-800 active:scale-95 transition"
               >
                 <MealIcon iconId={u.icon} className="w-4 h-4" color={u.color} />
-                <span className="text-[11px] font-semibold text-zinc-200 max-w-[8.5rem] truncate">{u.name}</span>
+                <span className="text-[11px] font-semibold text-zinc-200 max-w-[8.5rem] apx-wrap">{u.name}</span>
                 <span className="text-[10px] font-bold tabular-nums text-orange-300">{u.kcal}</span>
               </button>
             ))}
@@ -260,7 +260,7 @@ export default function QuickMealsSection({ ctx }) {
                   onClick={() => registerPreset(preset)}
                   className="min-w-0 flex-1 text-left active:opacity-80"
                 >
-                  <span className="line-clamp-2 break-words text-[11px] leading-tight text-zinc-400 pr-4">{preset.name}</span>
+                  <span className="break-words text-[11px] leading-tight text-zinc-400 pr-4">{preset.name}</span>
                   <span className="flex items-baseline gap-1 mt-0.5 whitespace-nowrap">
                     <span className="text-lg font-extrabold tabular-nums text-white leading-none">
                       {n.kcal.toLocaleString('pt-BR')}

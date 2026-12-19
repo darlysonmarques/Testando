@@ -225,7 +225,7 @@ export default function GlobalTimelineView({
                 type="button"
                 onClick={() => setPeriodMode(opt.id)}
                 className={
-                  'py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate ' +
+                  'py-1.5 px-2 rounded-lg text-[11px] font-bold transition apx-wrap ' +
                   (active
                     ? 'bg-emerald-500 text-zinc-950'
                     : 'text-zinc-400 hover:text-zinc-200')
@@ -256,7 +256,7 @@ export default function GlobalTimelineView({
                 className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center gap-1.5 text-xs font-bold text-zinc-100 tabular-nums transition"
               >
                 <CalendarIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="truncate">
+                <span className="apx-wrap">
                   {activeDateKey === todayKey ? `Hoje • ${activeDateKey}` : activeDateKey}
                 </span>
               </button>
@@ -292,7 +292,7 @@ export default function GlobalTimelineView({
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-xs font-bold text-zinc-100 truncate">
+                  <span className="text-xs font-bold text-zinc-100 apx-wrap">
                     {monthLabel}
                   </span>
                   <button
@@ -459,7 +459,7 @@ export default function GlobalTimelineView({
           {filteredGroups.map((grp) => (
             <div key={grp.dateKey} className="space-y-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-bold text-zinc-300 capitalize truncate">
+                <span className="text-[11px] font-bold text-zinc-300 capitalize apx-wrap">
                   {grp.dayLabel}
                 </span>
                 <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
@@ -488,7 +488,7 @@ export default function GlobalTimelineView({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <strong className="text-xs font-bold text-zinc-100 truncate">
+                            <strong className="text-xs font-bold text-zinc-100 apx-wrap">
                               {ev.title}
                             </strong>
                             {ev.time && (
@@ -497,7 +497,7 @@ export default function GlobalTimelineView({
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-zinc-400 block truncate">
+                          <span className="text-[11px] text-zinc-400 block apx-wrap">
                             {catMeta ? `${catMeta.label} • ` : ''}
                             {ev.subtitle}
                           </span>

@@ -8,7 +8,7 @@ export default function CollapsibleHeader({ icon: Icon, title, summary, open, on
         )}
         <div className="min-w-0">
           <h3 className="font-semibold text-sm text-zinc-100">{title}</h3>
-        {summary && <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">{summary}</p>}
+        {summary && <p className="text-[11px] text-zinc-400 apx-wrap mt-0.5 tabular-nums">{summary}</p>}
         </div>
       </div>
       <button data-abrir

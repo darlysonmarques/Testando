@@ -35,7 +35,7 @@ export default function PrimaryTabSelector({ tabs = PRIMARY_TABS, value, onChang
             >
               <Icon size={active ? 20 : 22} strokeWidth={2} aria-hidden="true" />
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-bold">{label}</span>
+            <span className="min-w-0 flex-1 apx-wrap text-sm font-bold">{label}</span>
             <ChevronRight
               size={16}
               strokeWidth={2}

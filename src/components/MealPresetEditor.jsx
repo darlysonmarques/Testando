@@ -266,7 +266,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
                       className="w-full bg-transparent text-xs font-semibold text-zinc-100 focus:outline-none placeholder:text-zinc-600"
                     />
                   ) : (
-                    <span className="block text-xs font-semibold text-zinc-100 truncate">{it.name}</span>
+                    <span className="block text-xs font-semibold text-zinc-100 apx-wrap">{it.name}</span>
                   )}
                   {isCustom ? (
                     <div className="flex items-center gap-1 text-[10px] text-zinc-500">
@@ -355,7 +355,7 @@ export default function MealPresetEditor({ preset, customFoods, onSave, onDelete
                     className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-zinc-900 active:bg-zinc-800 text-left"
                   >
                     <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-zinc-100 truncate">{f.name}</span>
+                      <span className="block text-xs font-semibold text-zinc-100 apx-wrap">{f.name}</span>
                       <span className="block text-[10px] text-zinc-500">{f.group || 'Alimento'}</span>
                     </span>
                     <span className="text-[10px] font-bold tabular-nums text-orange-300 shrink-0">

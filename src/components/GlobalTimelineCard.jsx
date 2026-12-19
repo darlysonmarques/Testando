@@ -57,7 +57,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
           className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
         >
           <Clock className="w-4 h-4 text-cyan-400 shrink-0" strokeWidth={2} />
-          <span className="text-sm font-semibold text-zinc-100 truncate">Linha do tempo</span>
+          <span className="text-sm font-semibold text-zinc-100 apx-wrap">Linha do tempo</span>
         </button>
 
         <button
@@ -107,7 +107,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <strong className="text-xs font-bold text-zinc-100 truncate">
+                          <strong className="text-xs font-bold text-zinc-100 apx-wrap">
                             {ev.title}
                           </strong>
                           {ev.time && (
@@ -116,7 +116,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-zinc-400 block truncate">
+                        <span className="text-[11px] text-zinc-400 block apx-wrap">
                           {catMeta ? `${catMeta.label} • ` : ''}
                           {ev.subtitle}
                         </span>
@@ -150,7 +150,7 @@ export default function GlobalTimelineCard({ state, open, onToggle, onOpenFullTi
 
           {typeof onOpenFullTimeline === 'function' && (
             <div className="pt-1 flex items-center justify-between gap-2">
-              <span className="text-[10px] text-zinc-500 tabular-nums truncate">
+              <span className="text-[10px] text-zinc-500 tabular-nums apx-wrap">
                 {timeline.events.length} no histórico total
               </span>
               <button
