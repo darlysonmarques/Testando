@@ -1,4 +1,6 @@
 import { MAX_FINANCE_ENTRY_AMOUNT } from './sanitizers.js';
+import { clampDayToMonth } from './subscriptions.js';
+import { getTodayKey } from './dates.js';
 
 export const MAX_DEBT_INSTALLMENTS = 480;
 export const MAX_DEBT_RATE = 99.99;
@@ -44,6 +46,13 @@ export const normalizeDebts = (finObj) => {
     if (originalAmount <= 0) continue;
     const installmentAmount = cleanMoney(d.installmentAmount) || Number((originalAmount / installments).toFixed(2));
     const rate = Number(d.interestRate);
+    const createdAt = ISO_DATE.test(String(d.createdAt || '')) ? d.createdAt : '';
+    // Dívidas da etapa 1 não têm vencimento: usa o dia/mês em que foram cadastradas.
+    const rawDay = Math.floor(Number(d.dueDay));
+    const dueDay = rawDay >= 1 && rawDay <= 31 ? rawDay : (Number(createdAt.slice(8, 10)) || 10);
+    const firstDueMonth = /^\d{4}-\d{2}$/.test(String(d.firstDueMonth || ''))
+      ? d.firstDueMonth
+      : (createdAt ? createdAt.slice(0, 7) : getTodayKey().slice(0, 7));
     out.push({
       id: String(d.id),
       name: String(d.name || 'Dívida').trim().slice(0, 40) || 'Dívida',
@@ -51,7 +60,9 @@ export const normalizeDebts = (finObj) => {
       installments,
       installmentAmount,
       interestRate: Number.isFinite(rate) && rate > 0 ? Number(Math.min(MAX_DEBT_RATE, rate).toFixed(2)) : 0,
-      createdAt: ISO_DATE.test(String(d.createdAt || '')) ? d.createdAt : '',
+      createdAt,
+      dueDay,
+      firstDueMonth,
       payments: (Array.isArray(d.payments) ? d.payments : []).map(normalizePayment).filter(Boolean)
     });
   }
@@ -84,4 +95,116 @@ export const getDebtsOverview = (finObj) => {
   const active = summaries.filter((s) => !s.done).length;
   const remaining = Number(summaries.reduce((acc, s) => acc + s.remaining, 0).toFixed(2));
   return { debts, active, remaining };
+};
+
+// ---------- Cronograma, previsão e simulação (etapa 2) ----------
+
+const monthIndexOf = (ym) => {
+  const [y, m] = String(ym).split('-').map(Number);
+  return y * 12 + (m - 1);
+};
+
+/** Soma `n` meses a um mês "AAAA-MM". */
+export const addMonthsToKey = (ym, n) => {
+  const idx = monthIndexOf(ym) + n;
+  const y = Math.floor(idx / 12);
+  return `${y}-${String((idx % 12) + 1).padStart(2, '0')}`;
+};
+
+/** Data de vencimento (AAAA-MM-DD) da parcela de número `k` (1 = primeira). */
+export const getInstallmentDueDate = (debt, k) => {
+  const ym = addMonthsToKey(debt.firstDueMonth, k - 1);
+  const [y, m] = ym.split('-').map(Number);
+  return clampDayToMonth(y, m - 1, debt.dueDay);
+};
+
+/** Quantas parcelas inteiras ainda faltam, contando parcela final menor. */
+export const getRemainingInstallmentCount = (debt) => {
+  const s = getDebtSummary(debt);
+  if (s.done || debt.installmentAmount <= 0) return 0;
+  return Math.max(1, Math.ceil(s.remaining / debt.installmentAmount - 0.005));
+};
+
+/** Próximo vencimento e previsão de quitação de uma dívida em aberto. */
+export const getDebtSchedule = (debt) => {
+  const s = getDebtSummary(debt);
+  if (s.done) return { done: true, nextDueDate: '', nextInstallment: 0, remainingCount: 0, payoffDate: '' };
+  const remainingCount = getRemainingInstallmentCount(debt);
+  const nextInstallment = s.paidInstallments + 1;
+  return {
+    done: false,
+    nextInstallment,
+    nextDueDate: getInstallmentDueDate(debt, nextInstallment),
+    remainingCount,
+    payoffDate: getInstallmentDueDate(debt, s.paidInstallments + remainingCount)
+  };
+};
+
+/** Valor que a dívida deve pesar no mês `monthKey` ("AAAA-MM"), pelo cronograma das parcelas em aberto. */
+export const getDebtAmountForMonth = (debt, monthKey) => {
+  const s = getDebtSummary(debt);
+  if (s.done) return 0;
+  const k = monthIndexOf(monthKey) - monthIndexOf(debt.firstDueMonth) + 1;
+  const first = s.paidInstallments + 1;
+  const count = getRemainingInstallmentCount(debt);
+  if (k < first || k > s.paidInstallments + count) return 0;
+  const isLast = k === s.paidInstallments + count;
+  if (!isLast) return debt.installmentAmount;
+  return Number(Math.min(debt.installmentAmount, s.remaining - (count - 1) * debt.installmentAmount).toFixed(2));
+};
+
+/** Total de parcelas de dívidas previstas para o mês, somando todas as dívidas. */
+export const getDebtsForecastForMonth = (finObj, monthKey) =>
+  Number(normalizeDebts(finObj).reduce((acc, d) => acc + getDebtAmountForMonth(d, monthKey), 0).toFixed(2));
+
+/** Parcela fixa (tabela Price) para o valor, número de parcelas e juros (% ao mês) informados. */
+export const calcInstallmentWithRate = (original, installments, ratePercent) => {
+  const r = Number(ratePercent) / 100;
+  if (!(r > 0)) return Number((original / installments).toFixed(2));
+  const pmt = (original * r) / (1 - Math.pow(1 + r, -installments));
+  return Number(Math.min(MAX_FINANCE_ENTRY_AMOUNT, pmt).toFixed(2));
+};
+
+/**
+ * Simula pagar `extra` a mais por mês. Devolve meses até quitar, total pago, meses ganhos e economia
+ * estimada. Com juros informado, recalcula o saldo mês a mês; sem juros, só encurta o prazo.
+ */
+export const simulateExtraPayment = (debt, extra) => {
+  const s = getDebtSummary(debt);
+  const add = Number(extra);
+  if (s.done || !(add > 0)) return null;
+  const baseCount = getRemainingInstallmentCount(debt);
+  const pay = debt.installmentAmount + add;
+  const r = debt.interestRate / 100;
+
+  let months;
+  let totalPaid;
+  if (r > 0) {
+    const k = s.paidInstallments;
+    const g = Math.pow(1 + r, k);
+    let balance = debt.originalAmount * g - (debt.installmentAmount * (g - 1)) / r;
+    if (!(balance > 0)) balance = s.remaining;
+    if (pay <= balance * r) return null;
+    months = 0;
+    totalPaid = 0;
+    while (balance > 0.005 && months < 600) {
+      balance += balance * r;
+      const p = Math.min(pay, balance);
+      balance -= p;
+      totalPaid += p;
+      months += 1;
+    }
+    if (balance > 0.005) return null;
+  } else {
+    months = Math.ceil(s.remaining / pay - 0.005);
+    totalPaid = s.remaining;
+  }
+  totalPaid = Number(totalPaid.toFixed(2));
+  return {
+    months,
+    monthsSaved: Math.max(0, baseCount - months),
+    totalPaid,
+    savings: Math.max(0, Number((s.remaining - totalPaid).toFixed(2))),
+    payoffDate: getInstallmentDueDate(debt, s.paidInstallments + months)
+  };
 };

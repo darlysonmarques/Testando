@@ -5,6 +5,7 @@ import {
   computeSubscriptionCycleInfo,
   findMatchingFinanceEntry
 } from './subscriptions.js';
+import { getDebtSchedule, getDebtSummary, getInstallmentDueDate, normalizeDebts } from './debtHelpers.js';
 
 export const BILL_REMINDER_HOUR = 9;
 export const BILL_REMINDER_MAX = 60;
@@ -79,6 +80,29 @@ export const buildBillReminderPlan = (state, nowMs = Date.now(), hour = BILL_REM
         body: `Assinatura de ${formatMoney(sub.amount)} • vencimento ${formatDueShort(dueDate)}`
       });
     });
+  });
+
+  // Dívidas em aberto: próxima parcela e a seguinte (se houver), com aviso no dia anterior.
+  normalizeDebts(state?.finances).forEach((debt) => {
+    const sched = getDebtSchedule(debt);
+    if (sched.done) return;
+    const name = String(debt.name || 'Dívida').trim() || 'Dívida';
+    const summary = getDebtSummary(debt);
+    for (let i = 0; i < Math.min(2, sched.remainingCount); i += 1) {
+      const k = sched.nextInstallment + i;
+      const dueDate = getInstallmentDueDate(debt, k);
+      const notifyAt = getNoticeMillis(dueDate, hour);
+      if (!notifyAt || notifyAt <= nowMs) continue;
+      const amount = Math.min(debt.installmentAmount, summary.remaining - i * debt.installmentAmount);
+      plan.push({
+        key: `debt:${debt.id}:${dueDate}`,
+        kind: 'debt',
+        dueDate,
+        notifyAt,
+        title: `${name} vence amanhã`,
+        body: `Parcela ${k}/${debt.installments} de ${formatMoney(amount)} • vencimento ${formatDueShort(dueDate)}`
+      });
+    }
   });
 
   // Contas (despesas com vencimento, ainda não pagas). Ficam de fora:
