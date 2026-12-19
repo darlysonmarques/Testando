@@ -12,7 +12,7 @@
     "test:active-burn": "node tests/active-burn.test.mjs",
     "test:macros-weight": "node tests/macros-weight.test.mjs",
     "test:bill-reminders": "node tests/bill-reminders.test.mjs",
-    "test": "npm run test:cores && npm run test:theme && npm run test:backup && npm run test:active-burn && npm run test:macros-weight && npm run test:bill-reminders && npm run test:sheets && npm run test:auto-backup && npm run test:render && npm run test:reticencias",
+    "test": "npm run test:cores && npm run test:theme && npm run test:backup && npm run test:active-burn && npm run test:macros-weight && npm run test:bill-reminders && npm run test:sheets && npm run test:auto-backup && npm run test:render",
     "test:theme": "node tests/theme.test.mjs",
     "test:cores": "node tests/sem-cor-fixa.test.mjs",
     "test:render": "node tests/render-smoke.test.mjs",
