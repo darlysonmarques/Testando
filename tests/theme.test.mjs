@@ -39,3 +39,13 @@ assert.equal(corDoAtalho({ id: 'a', color: '#22C55E' }, padroes, '#FB923C', 'dou
 assert.equal(corDoAtalho({ id: 'novo', color: '#FB923C' }, padroes, '#FB923C', 'dourado'), '#E2A646');
 assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'padrao'), '#FACC15');
 console.log('cor-atalho: ok');
+
+// Botão marcado em dourado (Matriz) e tela nativa do alarme acompanhando o tema.
+{
+  const cssFonte = fs.readFileSync('src/theme/dourado.css', 'utf8');
+  assert.ok(cssFonte.includes('button[data-sel][aria-pressed="true"]'), 'dourado.css sem a regra do botão marcado');
+  const nativoFonte = fs.readFileSync('setup-android.cjs', 'utf8');
+  assert.ok(nativoFonte.includes('public void setTheme(PluginCall call)'), 'plugin sem setTheme');
+  assert.ok(nativoFonte.includes('gold = "dourado".equals('), 'AlarmActivity não lê o tema');
+  console.log('theme-alarme-matriz: ok');
+}
