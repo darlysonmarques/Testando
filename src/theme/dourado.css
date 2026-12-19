@@ -392,3 +392,8 @@
   color: #F0C470;
   box-shadow: 0 0 0 1px rgb(226 166 70 / 0.25);
 }
+
+/* Avatar do cabeçalho: aro dourado igual ao do perfil; a cor escolhida aparece no preenchimento. */
+[data-theme="dourado"] [data-orn="anel"] {
+  background-image: linear-gradient(145deg, #FBE3A6 0%, #C98A2B 30%, #6E4712 55%, #F2C66E 80%, #9A661C 100%);
+}
