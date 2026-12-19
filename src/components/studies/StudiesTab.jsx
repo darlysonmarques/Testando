@@ -74,7 +74,7 @@ function StudySelect({ value, onChange, children, ariaLabel, label, compact = fa
           value={value}
           onChange={onChange}
           className={
-            'w-full min-w-0 appearance-none bg-zinc-950 border border-zinc-800  rounded-2xl pl-3.5 pr-10 text-xs font-semibold text-zinc-100 truncate focus:outline-none ' +
+            'w-full min-w-0 appearance-none bg-zinc-950 border border-zinc-800  rounded-2xl pl-3.5 pr-10 text-xs font-semibold text-zinc-100 apx-wrap focus:outline-none ' +
             (compact ? 'py-2' : 'py-2.5')
           }
         >
@@ -660,7 +660,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{label}</span>
+                <span className="apx-wrap">{label}</span>
               </button>
             );
           })}
@@ -742,7 +742,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <strong className="text-sm font-extrabold text-zinc-100 tabular-nums block">
                 A revisar: {dashboardMetrics.dueFlashcardsCount}
               </strong>
-              <span className="text-[11px] text-zinc-400 truncate block">
+              <span className="text-[11px] text-zinc-400 apx-wrap block">
                 {dashboardMetrics.nextExam
                   ? `Próxima prova: ${dashboardMetrics.nextExam.dateKey}`
                   : 'Nenhuma prova agendada'}
@@ -779,21 +779,21 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
             <button
               type="button"
               onClick={() => setSection('timer')}
-              className="min-h-[38px] py-2 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs transition truncate"
+              className="min-h-[38px] py-2 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs transition apx-wrap"
             >
               Cronômetro
             </button>
             <button
               type="button"
               onClick={() => setSection('plan')}
-              className="min-h-[38px] py-2 px-3 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs transition truncate"
+              className="min-h-[38px] py-2 px-3 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs transition apx-wrap"
             >
               Planejamento
             </button>
             <button
               type="button"
               onClick={() => setSection('cards')}
-              className="min-h-[38px] py-2 px-3 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 font-bold text-xs transition truncate"
+              className="min-h-[38px] py-2 px-3 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 font-bold text-xs transition apx-wrap"
             >
               Revisar cards
             </button>
@@ -840,7 +840,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     type="button"
                     onClick={() => setTimerPhase(ph.id)}
                     className={
-                      'min-h-[34px] py-1.5 px-2.5 rounded-full text-[11px] font-bold border transition truncate ' +
+                      'min-h-[34px] py-1.5 px-2.5 rounded-full text-[11px] font-bold border transition apx-wrap ' +
                       (timer.phase === ph.id
                         ? 'bg-sky-500/20 border-sky-500/45 text-sky-300'
                         : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
@@ -1012,7 +1012,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 min-w-0">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="text-xs font-extrabold text-zinc-100 truncate">Matérias</span>
+                <span className="text-xs font-extrabold text-zinc-100 apx-wrap">Matérias</span>
               </div>
               <button data-abrir
                 type="button"
@@ -1146,7 +1146,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                   className="w-2.5 h-2.5 rounded-full shrink-0"
                                   style={{ backgroundColor: item.color }}
                                 />
-                                <span className="font-bold text-zinc-200 truncate">{item.name}</span>
+                                <span className="font-bold text-zinc-200 apx-wrap">{item.name}</span>
                               </div>
 
                               <button
@@ -1304,7 +1304,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         className="flex items-center gap-2.5 text-left min-w-0 w-full"
                       >
                         <BookOpen className="w-5 h-5 shrink-0" style={{ color: subj.color }} />
-                        <span className="text-sm font-extrabold text-zinc-100 leading-snug truncate">
+                        <span className="text-sm font-extrabold text-zinc-100 leading-snug apx-wrap">
                           {subj.name}
                         </span>
                       </button>
@@ -1521,7 +1521,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   type="button"
                   onClick={() => setPlanSubTab(st.id)}
                   className={
-                    'min-h-[34px] py-1.5 px-2 rounded-full text-[11px] font-bold transition truncate ' +
+                    'min-h-[34px] py-1.5 px-2 rounded-full text-[11px] font-bold transition apx-wrap ' +
                     (planSubTab === st.id ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
                   }
                 >
@@ -1908,7 +1908,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                               <div className="min-w-0">
                                 <span className="font-bold text-zinc-100 tabular-nums">{blk.startTime}</span>
                                 <span className="text-zinc-400 tabular-nums"> ({blk.durationMinutes}m)</span>
-                                <span className="font-semibold text-zinc-200 block truncate">
+                                <span className="font-semibold text-zinc-200 block apx-wrap">
                                   {subj ? subj.name : 'Estudo livre'}
                                   {blk.label ? ` • ${blk.label}` : ''}
                                 </span>
@@ -2099,10 +2099,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
                         <FileText className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span className="text-xs font-extrabold text-zinc-100 truncate min-w-0 flex-1">
+                        <span className="text-xs font-extrabold text-zinc-100 apx-wrap min-w-0 flex-1">
                           {nt.title}
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-300 shrink-0 max-w-[88px] truncate">
+                        <span className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-300 shrink-0 max-w-[88px] apx-wrap">
                           {nt.folder}
                         </span>
                         <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -2138,7 +2138,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         </div>
                       </div>
                       {subj && (
-                        <div className="text-[10px] font-bold truncate pl-5" style={{ color: subj.color }}>
+                        <div className="text-[10px] font-bold apx-wrap pl-5" style={{ color: subj.color }}>
                           {subj.name}
                         </div>
                       )}
@@ -2162,7 +2162,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                       <FileText className="w-4 h-4" />
                     </div>
-                    <h3 className="text-sm font-extrabold text-zinc-100 truncate">Editar anotação</h3>
+                    <h3 className="text-sm font-extrabold text-zinc-100 apx-wrap">Editar anotação</h3>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {(() => {
@@ -2280,7 +2280,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 type="button"
                 onClick={() => setCardsMode('review')}
                 className={
-                  'min-h-[34px] py-1.5 px-3 rounded-full text-[11px] font-bold transition truncate ' +
+                  'min-h-[34px] py-1.5 px-3 rounded-full text-[11px] font-bold transition apx-wrap ' +
                   (cardsMode === 'review' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
                 }
               >
@@ -2290,7 +2290,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 type="button"
                 onClick={() => setCardsMode('manage')}
                 className={
-                  'min-h-[34px] py-1.5 px-3 rounded-full text-[11px] font-bold transition truncate ' +
+                  'min-h-[34px] py-1.5 px-3 rounded-full text-[11px] font-bold transition apx-wrap ' +
                   (cardsMode === 'manage' ? 'bg-emerald-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200')
                 }
               >
@@ -2327,7 +2327,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   return (
                     <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-3.5 min-w-0">
                       <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                        <span className="font-bold text-violet-300 truncate">{subj ? subj.name : 'Sem matéria'}</span>
+                        <span className="font-bold text-violet-300 apx-wrap">{subj ? subj.name : 'Sem matéria'}</span>
                         <span className="tabular-nums shrink-0">
                           Restantes: {dueCardsQueue.length} • Rep.: {currentCard.repetitions || 0}
                         </span>
@@ -2476,7 +2476,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         <span className="text-xs font-bold text-zinc-100 leading-snug break-words block">
                           {fc.front}
                         </span>
-                        <span className="text-[11px] text-zinc-400 line-clamp-1 block">{fc.back}</span>
+                        <span className="text-[11px] text-zinc-400 apx-wrap block">{fc.back}</span>
                         <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 tabular-nums">
                           <span>Próx. revisão: {fc.dueDateKey}</span>
                           {subj && (
@@ -2539,7 +2539,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     }}
                     className="w-full text-left bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2"
                   >
-                    <span className="font-bold text-emerald-300 block truncate">Nota: {n.title}</span>
+                    <span className="font-bold text-emerald-300 block apx-wrap">Nota: {n.title}</span>
                     <span className="text-[11px] text-zinc-400 line-clamp-1">{String(n.body || '').replace(/(\*\*\*|\*\*|\*|^#{1,3} |^- )/gm, '')}</span>
                   </button>
                 ))}
@@ -2554,8 +2554,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     }}
                     className="w-full text-left bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2"
                   >
-                    <span className="font-bold text-violet-300 block truncate">Card: {c.front}</span>
-                    <span className="text-[11px] text-zinc-400 line-clamp-1">{c.back}</span>
+                    <span className="font-bold text-violet-300 block apx-wrap">Card: {c.front}</span>
+                    <span className="text-[11px] text-zinc-400 apx-wrap">{c.back}</span>
                   </button>
                 ))}
               </div>
@@ -2584,7 +2584,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: item.color }}
                       />
-                      <span className="font-bold text-zinc-200 truncate">{item.label}</span>
+                      <span className="font-bold text-zinc-200 apx-wrap">{item.label}</span>
                     </div>
                     <span className="text-[11px] font-semibold text-zinc-400 tabular-nums shrink-0">
                       {item.minutes} min ({item.count}x)
@@ -2624,7 +2624,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     className="flex items-center justify-between gap-2 bg-zinc-950/85 border border-zinc-800/75 rounded-2xl px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <span className="font-bold text-zinc-100 truncate block">{ses.subjectName || 'Sem matéria'}</span>
+                      <span className="font-bold text-zinc-100 apx-wrap block">{ses.subjectName || 'Sem matéria'}</span>
                       <span className="text-[10px] text-zinc-400 tabular-nums">
                         {ses.dateKey} • {ses.mode === 'free' ? 'Cronômetro livre' : 'Pomodoro'}
                       </span>
