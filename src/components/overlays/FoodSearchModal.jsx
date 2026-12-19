@@ -78,7 +78,7 @@ export default function FoodSearchModal({ ctx }) {
               className="flex items-center justify-between gap-2 bg-zinc-900/80 hover:bg-zinc-900 border border-zinc-800 hover:border-orange-500/40 rounded-2xl px-3 py-2.5 cursor-pointer transition"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-zinc-100 truncate">{fd.name}</p>
+                <p className="text-xs font-bold text-zinc-100 apx-wrap">{fd.name}</p>
                 <p className="text-[10px] text-zinc-400 tabular-nums">
                   {fd.group || 'Alimento'} • Padrão {fd.defaultGrams || 100} g
                 </p>

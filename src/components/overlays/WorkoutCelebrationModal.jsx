@@ -70,7 +70,7 @@ export default function WorkoutCelebrationModal({ ctx }) {
                     key={item.id}
                     className="flex items-center justify-between gap-3 text-xs py-1"
                   >
-                    <span className="text-zinc-300 truncate">
+                    <span className="text-zinc-300 apx-wrap">
                       <strong className="text-zinc-100">{item.setsCount} ×</strong> {item.name}
                     </span>
                     <span className="text-zinc-200 font-semibold tabular-nums shrink-0 flex items-center gap-1.5">

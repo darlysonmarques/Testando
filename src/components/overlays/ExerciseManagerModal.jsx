@@ -248,7 +248,7 @@ export default function ExerciseManagerModal({ ctx }) {
                   className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
                 <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
-                  <span className={'truncate pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                  <span className={'apx-wrap pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
                     {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
@@ -415,7 +415,7 @@ export default function ExerciseManagerModal({ ctx }) {
                         className="flex items-center justify-between gap-2 bg-zinc-900/75 border border-zinc-800/90 rounded-2xl px-3 py-2.5"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-zinc-100 truncate">{item.name}</p>
+                          <p className="text-xs font-bold text-zinc-100 apx-wrap">{item.name}</p>
                           <p className="text-[11px] text-zinc-400">
                             {catLabel} • {item.muscle || 'Geral'} • {Number(item.defaultWeight) || 0} kg × {Number(item.defaultReps) || 0} reps • {setsSummary} (RIR {rirVal})
                           </p>

@@ -47,7 +47,7 @@ export default function NotificationsCenterModal({ ctx }) {
                     <Bell className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-extrabold text-zinc-100 truncate">
+                    <h3 className="text-sm font-extrabold text-zinc-100 apx-wrap">
                       Central de notificações
                     </h3>
                     <p className="text-[11px] text-zinc-400 tabular-nums">

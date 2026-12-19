@@ -129,7 +129,7 @@ export default function GlobalSearchModal({ ctx }) {
                           <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0">
                             {res.categoryLabel}
                           </span>
-                          <span className="text-xs font-bold text-zinc-100 truncate">
+                          <span className="text-xs font-bold text-zinc-100 apx-wrap">
                             {res.title}
                           </span>
                         </div>

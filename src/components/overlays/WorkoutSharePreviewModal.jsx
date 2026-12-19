@@ -82,7 +82,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
                     <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 block">
                       {m.label}
                     </span>
-                    <span className={'text-sm font-extrabold tabular-nums block truncate ' + m.colorClass}>
+                    <span className={'text-sm font-extrabold tabular-nums block apx-wrap ' + m.colorClass}>
                       {m.value}
                     </span>
                   </div>
@@ -105,7 +105,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
                           animation: `apxFadeSlideRight 0.45s cubic-bezier(0.16, 1, 0.3, 1) ${(0.32 + idx * 0.06).toFixed(2)}s both`
                         }}
                       >
-                        <div className="min-w-0 truncate">
+                        <div className="min-w-0 apx-wrap">
                           <span className="font-extrabold text-emerald-400 tabular-nums">
                             {ex.setsCount || 1}×{' '}
                           </span>

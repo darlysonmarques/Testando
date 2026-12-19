@@ -109,7 +109,7 @@ export default function EditRoutineTemplateModal({ ctx }) {
                         (Boolean(ex.muscle) && !availGroups.includes(ex.muscle));
                       return (
                         <div className="relative w-28 shrink-0 flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200">
-                          <span className={'truncate pr-1 ' + (ex.muscle || isCustomGrp ? 'text-zinc-200 font-medium' : 'text-zinc-400')}>
+                          <span className={'apx-wrap pr-1 ' + (ex.muscle || isCustomGrp ? 'text-zinc-200 font-medium' : 'text-zinc-400')}>
                             {isCustomGrp ? (ex.muscle || 'Personalizar') : (ex.muscle || 'Grupo')}
                           </span>
                           <ChevronDown className="w-3 h-3 text-zinc-400 shrink-0" />
@@ -299,7 +299,7 @@ export default function EditRoutineTemplateModal({ ctx }) {
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
               />
               <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100">
-                <span className={'truncate pr-2 ' + ((editTplNewExMuscleCustomMode || editTplNewExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                <span className={'apx-wrap pr-2 ' + ((editTplNewExMuscleCustomMode || editTplNewExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
                   {editTplNewExMuscleCustomMode ? 'Personalizar' : (editTplNewExMuscle || 'Selecionar grupo muscular')}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />

@@ -34,8 +34,8 @@ export default function PermissionsScreen({ ctx }) {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-extrabold text-zinc-100 leading-tight truncate">Permissões e sistema</h3>
-            <p className="text-[11px] text-zinc-400 truncate">Ative o que o app precisa para funcionar bem</p>
+            <h3 className="text-base font-extrabold text-zinc-100 leading-tight apx-wrap">Permissões e sistema</h3>
+            <p className="text-[11px] text-zinc-400 apx-wrap">Ative o que o app precisa para funcionar bem</p>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-4 pb-10">

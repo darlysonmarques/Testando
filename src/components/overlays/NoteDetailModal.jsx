@@ -48,7 +48,7 @@ export default function NoteDetailModal({ ctx }) {
                     </span>
                   )}
                   {activeDateLabel && (
-                    <span className="text-[10px] text-zinc-400 tabular-nums truncate">
+                    <span className="text-[10px] text-zinc-400 tabular-nums apx-wrap">
                       {activeDateLabel}
                     </span>
                   )}

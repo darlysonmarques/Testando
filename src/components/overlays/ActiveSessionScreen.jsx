@@ -119,7 +119,7 @@ export default function ActiveSessionScreen({ ctx }) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="text-xl font-extrabold text-zinc-100 truncate">
+                      <h2 className="text-xl font-extrabold text-zinc-100 apx-wrap">
                         {activeSession.routineName}
                       </h2>
                       <span
@@ -132,7 +132,7 @@ export default function ActiveSessionScreen({ ctx }) {
                       </span>
                     </div>
                     {activeSession.routineFocus && (
-                      <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                      <p className="text-xs text-zinc-400 mt-0.5 apx-wrap">
                         {activeSession.routineFocus}
                       </p>
                     )}
@@ -344,7 +344,7 @@ export default function ActiveSessionScreen({ ctx }) {
                                 </button>
                               </div>
 
-                              <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums truncate">
+                              <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums apx-wrap">
                                 {s.previousLabel || '—'}
                               </div>
 

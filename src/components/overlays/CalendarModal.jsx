@@ -229,7 +229,7 @@ export default function CalendarModal({ ctx }) {
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Calendário</h3>
-                    <p className="text-[10px] text-zinc-400 truncate">
+                    <p className="text-[10px] text-zinc-400 apx-wrap">
                       Eventos, tarefas, alarmes, finanças e treinos
                     </p>
                   </div>
@@ -447,7 +447,7 @@ export default function CalendarModal({ ctx }) {
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70">
-                          <span className="text-[10px] text-zinc-400 truncate tabular-nums">
+                          <span className="text-[10px] text-zinc-400 apx-wrap tabular-nums">
                             {SHORT_MONTHS[month]}/{year} →{' '}
                             <strong className="text-emerald-300 font-bold">
                               {SHORT_MONTHS[calendarPickerDraft.month]}/{calendarPickerDraft.year}
@@ -531,7 +531,7 @@ export default function CalendarModal({ ctx }) {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="text-xs font-extrabold text-zinc-100 truncate">
+                      <h4 className="text-xs font-extrabold text-zinc-100 apx-wrap">
                         {calendarSelectedDate === todayStr ? 'Hoje' : selLabel}
                       </h4>
                       <p className="text-[10px] text-zinc-500 tabular-nums">
@@ -674,7 +674,7 @@ export default function CalendarModal({ ctx }) {
                                   {ev.time} •
                                 </span>
                               )}
-                              <p className="text-xs font-bold text-zinc-100 truncate">
+                              <p className="text-xs font-bold text-zinc-100 apx-wrap">
                                 {String(ev.title || '').slice(0, 40)}
                               </p>
                             </div>
@@ -720,7 +720,7 @@ export default function CalendarModal({ ctx }) {
                             {t.completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                           </button>
                           <div className="min-w-0 flex-1">
-                            <p className={'text-xs font-bold truncate ' + (t.completed ? 'line-through text-zinc-500' : 'text-zinc-100')}>
+                            <p className={'text-xs font-bold apx-wrap ' + (t.completed ? 'line-through text-zinc-500' : 'text-zinc-100')}>
                               {t.title}
                             </p>
                             <p className="text-[10px] text-emerald-400">
@@ -765,7 +765,7 @@ export default function CalendarModal({ ctx }) {
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-zinc-100 truncate">{s.name}</p>
+                            <p className="text-xs font-bold text-zinc-100 apx-wrap">{s.name}</p>
                             <p className="text-[10px] text-orange-300">Assinatura • vence dia {s.billingDay}</p>
                           </div>
                           <span className="text-xs font-extrabold text-orange-300 tabular-nums shrink-0">
@@ -780,7 +780,7 @@ export default function CalendarModal({ ctx }) {
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-zinc-100 truncate">{f.title}</p>
+                            <p className="text-xs font-bold text-zinc-100 apx-wrap">{f.title}</p>
                             <p className="text-[10px] text-orange-300">
                               {f.kind === 'income' ? 'Entrada financeira' : 'Despesa'}
                             </p>
@@ -799,7 +799,7 @@ export default function CalendarModal({ ctx }) {
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-zinc-100 truncate">{wl.routineName || 'Treino concluído'}</p>
+                            <p className="text-xs font-bold text-zinc-100 apx-wrap">{wl.routineName || 'Treino concluído'}</p>
                             <p className="text-[10px] text-sky-300">
                               Treino concluído{wl.totalVolumeKg ? ' • ' + wl.totalVolumeKg + ' kg' : ''}
                             </p>

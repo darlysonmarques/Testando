@@ -157,10 +157,10 @@ export default function StepsModal({ ctx }) {
                   </div>
 
                   <div className="min-w-0">
-                    <h3 className="text-base font-extrabold text-zinc-100 leading-tight truncate">
+                    <h3 className="text-base font-extrabold text-zinc-100 leading-tight apx-wrap">
                       Passos
                     </h3>
-                    <p className="text-[11px] text-zinc-400 truncate">
+                    <p className="text-[11px] text-zinc-400 apx-wrap">
                       Passos e metas diárias
                     </p>
                   </div>
@@ -189,7 +189,7 @@ export default function StepsModal({ ctx }) {
                         }
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{label}</span>
+                        <span className="apx-wrap">{label}</span>
                       </button>
                     );
                   })}
@@ -250,7 +250,7 @@ export default function StepsModal({ ctx }) {
                               style={{ width: `${pctDisplay}%` }}
                             />
                           </div>
-                          <p className="text-[11px] text-zinc-400 tabular-nums truncate">
+                          <p className="text-[11px] text-zinc-400 tabular-nums apx-wrap">
                             {currentSteps >= dailyGoal
                               ? 'Meta diária concluída!'
                               : `Faltam ${(dailyGoal - currentSteps).toLocaleString('pt-BR')} passos`}
@@ -288,12 +288,12 @@ export default function StepsModal({ ctx }) {
                           <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
                             <Trophy className="w-4 h-4" />
                           </div>
-                          <span className="text-xs font-bold text-zinc-200 truncate">Recorde</span>
+                          <span className="text-xs font-bold text-zinc-200 apx-wrap">Recorde</span>
                         </div>
                         <p className="text-lg font-extrabold text-zinc-100 tabular-nums pt-1">
                           {recordSteps.toLocaleString('pt-BR')}
                         </p>
-                        <p className="text-[10px] text-zinc-400 truncate">
+                        <p className="text-[10px] text-zinc-400 apx-wrap">
                           {recordDateKey
                             ? recordDateKey === todayKey
                               ? 'Maior marca (hoje)'
@@ -307,14 +307,14 @@ export default function StepsModal({ ctx }) {
                           <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                             <BarChart3 className="w-4 h-4" />
                           </div>
-                          <span className="text-xs font-bold text-zinc-200 truncate">
+                          <span className="text-xs font-bold text-zinc-200 apx-wrap">
                             Média 7 dias
                           </span>
                         </div>
                         <p className="text-lg font-extrabold text-zinc-100 tabular-nums pt-1">
                           {avg7d.toLocaleString('pt-BR')}
                         </p>
-                        <p className="text-[10px] text-zinc-400 tabular-nums truncate">
+                        <p className="text-[10px] text-zinc-400 tabular-nums apx-wrap">
                           {goalDays7d}/7 metas • Sequência {goalStreak}d
                         </p>
                       </section>
@@ -497,7 +497,7 @@ export default function StepsModal({ ctx }) {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <h4 className="text-xs font-extrabold text-zinc-100 truncate">
+                          <h4 className="text-xs font-extrabold text-zinc-100 apx-wrap">
                             Calendário de passos
                           </h4>
                         </div>

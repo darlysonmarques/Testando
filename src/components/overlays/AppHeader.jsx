@@ -49,8 +49,8 @@ export default function AppHeader({ ctx }) {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="font-semibold text-[13px] text-zinc-100 whitespace-nowrap truncate leading-tight">
-                  {(state.profile.name || 'Atleta').slice(0, 20)}
+                <h1 className="font-semibold text-[13px] text-zinc-100 apx-wrap leading-tight">
+                  {state.profile.name || 'Atleta'}
                 </h1>
               </div>
               <div className="flex items-center gap-1.5 mt-1">

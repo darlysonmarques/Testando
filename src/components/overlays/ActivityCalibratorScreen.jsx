@@ -37,8 +37,8 @@ export default function ActivityCalibratorScreen({ ctx }) {
             <SlidersHorizontal className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-extrabold text-zinc-100 leading-tight truncate">Metabolismo e atividade</h3>
-            <p className="text-[11px] text-zinc-400 truncate">Ritmo metabólico, treino e cárdio</p>
+            <h3 className="text-base font-extrabold text-zinc-100 leading-tight apx-wrap">Metabolismo e atividade</h3>
+            <p className="text-[11px] text-zinc-400 apx-wrap">Ritmo metabólico, treino e cárdio</p>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-4 pb-10">
