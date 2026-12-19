@@ -14,9 +14,24 @@ export function loadTheme() {
   }
 }
 
+// Ao trocar de tema, desliga as transições por um instante: sem isso, cada elemento com `transition`
+// anima a cor do tema antigo para o novo (~150 ms), e dá a sensação de delay (verde sumindo, dourado entrando).
+let unfreezeTimer = 0;
+function freezeTransitions() {
+  const root = document.documentElement;
+  root.classList.add('apx-theme-switching');
+  if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(unfreezeTimer);
+  // Dois frames: garante que o React já aplicou as classes novas (ex.: botão selecionado) antes de religar.
+  unfreezeTimer = window.requestAnimationFrame(() => {
+    unfreezeTimer = window.requestAnimationFrame(() => root.classList.remove('apx-theme-switching'));
+  });
+}
+
 export function applyTheme(id) {
   const theme = resolveTheme(id);
-  document.documentElement.setAttribute('data-theme', theme);
+  const root = document.documentElement;
+  if (root.getAttribute('data-theme') !== theme) freezeTransitions();
+  root.setAttribute('data-theme', theme);
   return theme;
 }
 
