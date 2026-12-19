@@ -9,7 +9,8 @@ import { randSuffix } from '../ids.js';
 import { isTodoForToday } from '../utils/todoHelpers.js';
 import TodoMatrix from '../components/TodoMatrix.jsx';
 import EisenhowerHelp from '../components/EisenhowerHelp.jsx';
-import { describeClassification, flagToSelectValue, selectValueToFlag } from '../utils/eisenhower.js';
+import { describeClassification } from '../utils/eisenhower.js';
+import EisenhowerAxes from '../components/EisenhowerAxes.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
@@ -3202,30 +3203,12 @@ export default function TodayTab({ ctx }) {
                           {describeClassification(todoImportant, todoUrgent)}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {[
-                          { key: 'important', value: todoImportant, set: setTodoImportant, yes: 'Importante', no: 'Não importante' },
-                          { key: 'urgent', value: todoUrgent, set: setTodoUrgent, yes: 'Urgente', no: 'Não urgente' }
-                        ].map((axis) => (
-                          <div key={axis.key} className="grid grid-cols-1 gap-1.5">
-                            {[{ flag: true, label: axis.yes }, { flag: false, label: axis.no }].map((opt) => (
-                              <button
-                                key={String(opt.flag)}
-                                type="button"
-                                aria-pressed={axis.value === opt.flag}
-                                onClick={() => axis.set(axis.value === opt.flag ? null : opt.flag)}
-                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold apx-wrap transition ' + (
-                                  axis.value === opt.flag
-                                    ? 'bg-zinc-800 border-zinc-600 text-zinc-100 ring-1 ring-white/15'
-                                    : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
-                                )}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
+                      <EisenhowerAxes
+                        important={todoImportant}
+                        urgent={todoUrgent}
+                        onImportant={setTodoImportant}
+                        onUrgent={setTodoUrgent}
+                      />
                     </div>
 
                     {/* Prazo, Hora e Repetir */}
@@ -3691,28 +3674,12 @@ export default function TodayTab({ ctx }) {
                                         {describeClassification(editTodoImportant, editTodoUrgent)}
                                       </span>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-1.5">
-                                      <select
-                                        aria-label="Importância"
-                                        value={flagToSelectValue(editTodoImportant)}
-                                        onChange={(e) => setEditTodoImportant(selectValueToFlag(e.target.value))}
-                                        className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
-                                      >
-                                        <option value="">Importância</option>
-                                        <option value="yes">Importante</option>
-                                        <option value="no">Não importante</option>
-                                      </select>
-                                      <select
-                                        aria-label="Urgência"
-                                        value={flagToSelectValue(editTodoUrgent)}
-                                        onChange={(e) => setEditTodoUrgent(selectValueToFlag(e.target.value))}
-                                        className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
-                                      >
-                                        <option value="">Urgência</option>
-                                        <option value="yes">Urgente</option>
-                                        <option value="no">Não urgente</option>
-                                      </select>
-                                    </div>
+                                    <EisenhowerAxes
+                                      important={editTodoImportant}
+                                      urgent={editTodoUrgent}
+                                      onImportant={setEditTodoImportant}
+                                      onUrgent={setEditTodoUrgent}
+                                    />
                                   </div>
 
                                   <div className="grid grid-cols-2 gap-1.5">
