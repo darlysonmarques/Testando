@@ -37,7 +37,7 @@ export function drawCrop(ctx, size, img, rot, zoom, off) {
 }
 
 /**
- * Editor da foto de perfil: arrastar, zoom (pinça ou controle), girar e redefinir.
+ * Editor da foto de perfil: arrastar, zoom (pinça), girar e redefinir.
  * `source` é o arquivo original (data URL). Ao confirmar devolve o recorte quadrado em JPEG.
  */
 export default function AvatarCropSheet({ open, source, onClose, onConfirm, onLoadError }) {
@@ -208,22 +208,7 @@ export default function AvatarCropSheet({ open, source, onClose, onConfirm, onLo
           </div>
         </div>
 
-        <p className="text-[11px] text-zinc-400 text-center">Arraste para posicionar. Use a pinça ou o controle para dar zoom.</p>
-
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] text-zinc-400 w-10">Zoom</span>
-          <input
-            type="range"
-            min={1}
-            max={MAX_ZOOM}
-            step={0.01}
-            value={zoom}
-            onChange={(e) => setZoomSafe(Number(e.target.value))}
-            disabled={!ready}
-            className="flex-1 accent-emerald-400"
-            aria-label="Zoom da foto"
-          />
-        </div>
+        <p className="text-[11px] text-zinc-400 text-center">Arraste para posicionar. Pince para dar zoom.</p>
 
         <div className="grid grid-cols-2 gap-2">
           <button
