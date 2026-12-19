@@ -1370,6 +1370,8 @@ export default function WorkoutTab({ ctx }) {
                               <button
                                 key={m.id}
                                 type="button"
+                                data-sel
+                                aria-pressed={prChartMetric === m.id}
                                 onClick={() => setPrChartMetric(m.id)}
                                 className={
                                   'py-1.5 rounded-xl transition apx-wrap ' +
