@@ -1,6 +1,6 @@
 import { MAX_FINANCE_ENTRY_AMOUNT } from './sanitizers.js';
 import { clampDayToMonth } from './subscriptions.js';
-import { getTodayKey } from './dates.js';
+import { getTodayKey, parseLocalDateKey } from './dates.js';
 
 export const MAX_DEBT_INSTALLMENTS = 480;
 export const MAX_DEBT_RATE = 99.99;
@@ -89,13 +89,7 @@ export const getDebtSummary = (debt) => {
   };
 };
 
-export const getDebtsOverview = (finObj) => {
-  const debts = normalizeDebts(finObj);
-  const summaries = debts.map(getDebtSummary);
-  const active = summaries.filter((s) => !s.done).length;
-  const remaining = Number(summaries.reduce((acc, s) => acc + s.remaining, 0).toFixed(2));
-  return { debts, active, remaining };
-};
+
 
 // ---------- Cronograma, previsão e simulação (etapa 2) ----------
 
@@ -207,4 +201,41 @@ export const simulateExtraPayment = (debt, extra) => {
     savings: Math.max(0, Number((s.remaining - totalPaid).toFixed(2))),
     payoffDate: getInstallmentDueDate(debt, s.paidInstallments + months)
   };
+};
+
+// ---------- Atraso e relatório comparativo (etapa 3) ----------
+
+/** Parcela em atraso: o próximo vencimento em aberto já passou. */
+export const getDebtOverdue = (debt, todayKey = getTodayKey()) => {
+  const sched = getDebtSchedule(debt);
+  if (sched.done || !sched.nextDueDate || sched.nextDueDate >= todayKey) {
+    return { overdue: false, daysLate: 0, amount: 0 };
+  }
+  const due = parseLocalDateKey(sched.nextDueDate);
+  const today = parseLocalDateKey(todayKey);
+  const daysLate = due && today ? Math.max(1, Math.round((today.getTime() - due.getTime()) / 86400000)) : 1;
+  const amount = Math.min(debt.installmentAmount, getDebtSummary(debt).remaining);
+  return { overdue: true, daysLate, amount: Number(amount.toFixed(2)) };
+};
+
+/** Total pago em dívidas no mês "AAAA-MM", pela data de cada pagamento. */
+export const getDebtPaidInMonth = (finObj, monthKey) =>
+  Number(
+    normalizeDebts(finObj)
+      .reduce((acc, d) => acc + d.payments.filter((p) => p.date.startsWith(monthKey)).reduce((a, p) => a + p.amount, 0), 0)
+      .toFixed(2)
+  );
+
+export const getDebtsOverview = (finObj, todayKey = getTodayKey()) => {
+  const debts = normalizeDebts(finObj);
+  const summaries = debts.map(getDebtSummary);
+  const active = summaries.filter((s) => !s.done).length;
+  const remaining = Number(summaries.reduce((acc, s) => acc + s.remaining, 0).toFixed(2));
+  const overdueList = debts.map((d) => getDebtOverdue(d, todayKey)).filter((o) => o.overdue);
+  const overdueCount = overdueList.length;
+  const overdueAmount = Number(overdueList.reduce((acc, o) => acc + o.amount, 0).toFixed(2));
+  const thisMonth = todayKey.slice(0, 7);
+  const paidThisMonth = getDebtPaidInMonth(finObj, thisMonth);
+  const paidPrevMonth = getDebtPaidInMonth(finObj, addMonthsToKey(thisMonth, -1));
+  return { debts, active, remaining, overdueCount, overdueAmount, paidThisMonth, paidPrevMonth };
 };
