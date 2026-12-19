@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { AlarmClock, Bookmark, Calendar, ChevronDown, Clock, HelpCircle, Pause, Pencil, Play, Repeat, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { AlarmCalendarPicker } from '../components/AlarmCalendarPicker.jsx';
 import { DAYS_SHORT } from '../data/constants.js';
 import { formatShortDatePt } from '../utils/dates.js';
 import { FinanceCategoryIcon } from '../components/icons.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
+import AlarmQuickEditSheet from '../components/AlarmQuickEditSheet.jsx';
 
 export default function AlarmsTab({ ctx }) {
   const {
@@ -23,6 +25,7 @@ export default function AlarmsTab({ ctx }) {
     editAlarmRotative,
     editAlarmTime,
     editingAlarmId,
+    findAlarmSlotConflict,
     formatBRL,
     getFinanceCategoriesList,
     getOrUnlockFxAudioCtx,
@@ -69,6 +72,10 @@ export default function AlarmsTab({ ctx }) {
     setSwStartedAt,
     setTasksSectionMode,
     setTodaySubTab,
+    setTodoAreaFilter,
+    setTodoPriorityFilter,
+    setTodoSearchQuery,
+    setTodoViewFilter,
     showAddAlarm,
     showRotativeAlarmHelp,
     startEditingAlarm,
@@ -85,8 +92,10 @@ export default function AlarmsTab({ ctx }) {
     toggleAlarmDay,
     toggleAlarmRotativeDirect,
     toggleDateInList,
-    triggerHaptic
+    triggerHaptic,
+    triggerToast
   } = ctx;
+  const [quickEdit, setQuickEdit] = useState(null);
 
   return (
 <>
@@ -953,6 +962,7 @@ export default function AlarmsTab({ ctx }) {
                 .filter((td) => td && !td.completed && Boolean(td.alarmEnabled) && /^\d{2}:\d{2}$/.test(String(td.dueTime || '').trim()))
                 .map((td) => ({
                   id: 'other_tab_todo_' + td.id,
+                  entityId: td.id,
                   source: 'task',
                   originLabel: 'Tarefas',
                   title: td.title || 'Tarefa',
@@ -960,6 +970,12 @@ export default function AlarmsTab({ ctx }) {
                   dateLabel: td.dueDate ? td.dueDate.split('-').reverse().join('/') : 'Hoje',
                   badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
                   onEdit: () => {
+                    // Zera os filtros da lista: o Sheet de edição mora dentro do cartão da tarefa,
+                    // então se um filtro esconder a tarefa o Sheet não abriria.
+                    if (typeof setTodoViewFilter === 'function') setTodoViewFilter('all');
+                    if (typeof setTodoSearchQuery === 'function') setTodoSearchQuery('');
+                    if (typeof setTodoAreaFilter === 'function') setTodoAreaFilter('all');
+                    if (typeof setTodoPriorityFilter === 'function') setTodoPriorityFilter('all');
                     setActiveTab('today');
                     setTodaySubTab('tasks');
                     setTasksSectionMode('tasks');
@@ -974,6 +990,7 @@ export default function AlarmsTab({ ctx }) {
                   const cleanTime = /^\d{2}:\d{2}$/.test(String(fe.alarmTime || '').trim()) ? String(fe.alarmTime).trim() : '09:00';
                   return {
                     id: 'other_tab_fin_' + fe.id,
+                    entityId: fe.id,
                     source: 'finance',
                     originLabel: catObj ? `Finanças • ${catObj.label}` : 'Finanças',
                     expenseType: fe.expenseType || 'essencial',
@@ -1043,7 +1060,7 @@ export default function AlarmsTab({ ctx }) {
 
                         <button
                           type="button"
-                          onClick={item.onEdit}
+                          onClick={() => setQuickEdit({ source: item.source, id: item.entityId, mirrorId: item.id })}
                           className="px-3.5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0 transition"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -1052,6 +1069,25 @@ export default function AlarmsTab({ ctx }) {
                       </div>
                     ))}
                   </div>
+
+                  {quickEdit && (
+                    <AlarmQuickEditSheet
+                      key={quickEdit.mirrorId}
+                      target={quickEdit}
+                      state={state}
+                      setState={setState}
+                      triggerToast={triggerToast}
+                      findAlarmSlotConflict={findAlarmSlotConflict}
+                      renderRedConflictCard={renderRedConflictCard}
+                      formatBRL={formatBRL}
+                      onClose={() => setQuickEdit(null)}
+                      onOpenFull={() => {
+                        const mirror = allOtherTabAlarms.find((m) => m.id === quickEdit.mirrorId);
+                        setQuickEdit(null);
+                        if (mirror) mirror.onEdit();
+                      }}
+                    />
+                  )}
                 </div>
               );
             })()}

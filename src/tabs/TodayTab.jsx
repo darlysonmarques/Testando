@@ -6,6 +6,7 @@ import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SU
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '../components/icons.jsx';
 import { randSuffix } from '../ids.js';
+import { isTodoForToday } from '../utils/todoHelpers.js';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
 import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
@@ -1670,7 +1671,7 @@ export default function TodayTab({ ctx }) {
             {todaySubTab === 'tasks' && (() => {
               const allTodos = Array.isArray(state.todos) ? state.todos : [];
               const todayKey = getTodayKey();
-              const isTaskForToday = (t) => Boolean(t.myDay) || t.dueDate === todayKey || isTodoOverdue(t);
+              const isTaskForToday = (t) => isTodoForToday(t, todayKey);
 
               const todayTodos = allTodos.filter(isTaskForToday);
               const todayDoneCount = todayTodos.filter((t) => t.completed).length;
