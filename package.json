@@ -13,7 +13,7 @@
     "test:macros-weight": "node tests/macros-weight.test.mjs",
     "test:bill-reminders": "node tests/bill-reminders.test.mjs",
     "test:eisenhower": "node tests/eisenhower.test.mjs",
-    "test": "npm run test:cores && npm run test:theme && npm run test:backup && npm run test:active-burn && npm run test:macros-weight && npm run test:bill-reminders && npm run test:eisenhower && npm run test:alarm-countdown && npm run test:alarm-quick-edit && npm run test:flashcards && npm run test:sheets && npm run test:auto-backup && npm run test:render",
+    "test": "npm run test:cores && npm run test:theme && npm run test:backup && npm run test:active-burn && npm run test:macros-weight && npm run test:bill-reminders && npm run test:eisenhower && npm run test:debts && npm run test:alarm-countdown && npm run test:alarm-quick-edit && npm run test:flashcards && npm run test:sheets && npm run test:auto-backup && npm run test:render",
     "test:theme": "node tests/theme.test.mjs",
     "test:cores": "node tests/sem-cor-fixa.test.mjs",
     "test:render": "node tests/render-smoke.test.mjs",
@@ -22,7 +22,8 @@
     "test:alarm-quick-edit": "node tests/alarm-quick-edit.test.mjs",
     "test:flashcards": "node tests/flashcard-srs.test.mjs",
     "test:auto-backup": "node tests/auto-backup.test.mjs",
-    "test:reticencias": "node tests/sem-reticencias.test.mjs"
+    "test:reticencias": "node tests/sem-reticencias.test.mjs",
+    "test:debts": "node tests/debts.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
