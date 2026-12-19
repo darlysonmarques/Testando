@@ -186,6 +186,7 @@ export const DEFAULT_STATE = {
     height: 171,
     weight: 68.0,
     avatarUrl: '',
+    avatarOriginalUrl: '',
     avatarGradient: 'from-emerald-500 to-teal-700'
   },
   studies: DEFAULT_STUDIES_STATE
