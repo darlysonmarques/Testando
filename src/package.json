@@ -1,0 +1,48 @@
+{
+  "name": "axion",
+  "private": true,
+  "version": "1.18.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "audit:cores": "node scripts/auditoria-cores.mjs",
+    "preview": "vite preview",
+    "test:backup": "node tests/backup-roundtrip.test.mjs",
+    "test:active-burn": "node tests/active-burn.test.mjs",
+    "test:macros-weight": "node tests/macros-weight.test.mjs",
+    "test:bill-reminders": "node tests/bill-reminders.test.mjs",
+    "test:eisenhower": "node tests/eisenhower.test.mjs",
+    "test": "npm run test:cores && npm run test:theme && npm run test:lockscreen && npm run test:backup && npm run test:active-burn && npm run test:macros-weight && npm run test:bill-reminders && npm run test:eisenhower && npm run test:alarm-countdown && npm run test:alarm-quick-edit && npm run test:flashcards && npm run test:sheets && npm run test:auto-backup && npm run test:render",
+    "test:theme": "node tests/theme.test.mjs",
+    "test:lockscreen": "node tests/lockscreen.test.mjs",
+    "test:cores": "node tests/sem-cor-fixa.test.mjs",
+    "test:render": "node tests/render-smoke.test.mjs",
+    "test:sheets": "node tests/bottomsheet-back.test.mjs",
+    "test:alarm-countdown": "node tests/alarm-countdown.test.mjs",
+    "test:alarm-quick-edit": "node tests/alarm-quick-edit.test.mjs",
+    "test:flashcards": "node tests/flashcard-srs.test.mjs",
+    "test:auto-backup": "node tests/auto-backup.test.mjs",
+    "test:reticencias": "node tests/sem-reticencias.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/local-notifications": "^6.0.0",
+    "@capacitor/share": "^6.0.0",
+    "lucide-react": "^0.454.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "esbuild": "^0.28.2",
+    "jsdom": "^26.1.0",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "vite": "^5.4.10"
+  }
+}

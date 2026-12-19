@@ -174,8 +174,7 @@ public class HydrationFloatingReceiver extends BroadcastReceiver {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
-            .setContentIntent(contentPi)
-            .setFullScreenIntent(contentPi, true);
+            .setContentIntent(contentPi);
 
         nm.notify(notifId, builder.build());
     }
@@ -209,6 +208,12 @@ public class AlarmActivity extends Activity {
     private String alarmTime = "";
     private boolean alarmRotative = false;
     private boolean isMuted = false;
+    // Tema escolhido no app: "dourado" troca as cores de destaque desta tela.
+    private boolean gold = false;
+
+    private int tom(String padrao, String dourado) {
+        return Color.parseColor(gold ? dourado : padrao);
+    }
 
     private void applyLockscreenFlags() {
         try {
@@ -239,6 +244,8 @@ public class AlarmActivity extends Activity {
 
         applyLockscreenFlags();
 
+        gold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+
         Intent src = getIntent();
         if (src != null) {
             if (src.getStringExtra("alarm_id") != null) alarmId = src.getStringExtra("alarm_id");
@@ -258,20 +265,20 @@ public class AlarmActivity extends Activity {
 
         boolean isTaskAlarm = alarmId != null && alarmId.startsWith("al_todo_");
         boolean isFinanceAlarm = alarmId != null && alarmId.startsWith("al_fin_");
-        int finAccentColor = Color.parseColor("#38BDF8");
+        int finAccentColor = tom("#38BDF8", "#E2A646");
         if (isFinanceAlarm) {
             String catBadge = "FINANÇAS • ESSENCIAL";
-            int catBgColor = Color.parseColor("#082F49");
+            int catBgColor = tom("#082F49", "#231607");
             String catSymbol = "🛡";
             if ("rotina".equals(alarmPriority)) {
                 catBadge = "FINANÇAS • LAZER";
-                finAccentColor = Color.parseColor("#E879F9");
-                catBgColor = Color.parseColor("#4A044E");
+                finAccentColor = tom("#E879F9", "#E2A646");
+                catBgColor = tom("#4A044E", "#231607");
                 catSymbol = "✨";
             } else if ("objetivo".equals(alarmPriority)) {
                 catBadge = "FINANÇAS • PROJETOS";
-                finAccentColor = Color.parseColor("#34D399");
-                catBgColor = Color.parseColor("#022C22");
+                finAccentColor = tom("#34D399", "#E2A646");
+                catBgColor = tom("#022C22", "#231607");
                 catSymbol = "⚡";
             }
 
@@ -309,7 +316,7 @@ public class AlarmActivity extends Activity {
 
                 TextView badge = new TextView(this);
                 badge.setText(weekTag);
-                badge.setTextColor(Color.parseColor("#34D399"));
+                badge.setTextColor(tom("#34D399", "#E2A646"));
                 badge.setTextSize(13f);
                 badge.setTypeface(Typeface.DEFAULT_BOLD);
                 badge.setGravity(Gravity.CENTER);
@@ -318,8 +325,8 @@ public class AlarmActivity extends Activity {
             }
         } else {
             String prioTitle = "PRIORIDADE MÉDIA";
-            int mainColor = Color.parseColor("#F59E0B");
-            int rimColor = Color.parseColor("#FBBF24");
+            int mainColor = tom("#F59E0B", "#C98A2B");
+            int rimColor = tom("#FBBF24", "#E2A646");
 
             if ("high".equals(alarmPriority)) {
                 prioTitle = "PRIORIDADE ALTA";
@@ -327,8 +334,8 @@ public class AlarmActivity extends Activity {
                 rimColor = Color.parseColor("#F87171");
             } else if ("low".equals(alarmPriority)) {
                 prioTitle = "PRIORIDADE BAIXA";
-                mainColor = Color.parseColor("#16A34A");
-                rimColor = Color.parseColor("#4ADE80");
+                mainColor = tom("#16A34A", "#A86E1E");
+                rimColor = tom("#4ADE80", "#E2A646");
             }
 
             final int fMain = mainColor;
@@ -596,8 +603,8 @@ public class AlarmActivity extends Activity {
 
                             GradientDrawable updatedMarkBg = new GradientDrawable();
                             if (nowChecked) {
-                                updatedMarkBg.setColor(Color.parseColor("#10B981"));
-                                updatedMarkBg.setStroke(dp(2), Color.parseColor("#34D399"));
+                                updatedMarkBg.setColor(tom("#10B981", "#C98A2B"));
+                                updatedMarkBg.setStroke(dp(2), tom("#34D399", "#E2A646"));
                                 boxMark.setText("✓");
                                 boxMark.setTextColor(Color.parseColor("#09090B"));
                                 labelTv.setTextColor(Color.parseColor("#71717A"));
@@ -669,11 +676,16 @@ public class AlarmActivity extends Activity {
 
         Button dismissBtn = new Button(this);
         dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA." : "CONFIRMAR DESPERTAR"));
-        dismissBtn.setTextColor(Color.parseColor("#09090B"));
+        dismissBtn.setTextColor(gold ? Color.parseColor("#0B0905") : Color.parseColor("#09090B"));
         dismissBtn.setTextSize(16f);
         dismissBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable dismissBg = new GradientDrawable();
-        dismissBg.setColor(Color.parseColor("#10B981"));
+        if (gold) {
+            dismissBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            dismissBg.setColors(new int[] { Color.parseColor("#FBE3A6"), Color.parseColor("#E2A646"), Color.parseColor("#A86E1E") });
+        } else {
+            dismissBg.setColor(Color.parseColor("#10B981"));
+        }
         dismissBg.setCornerRadius(dp(18));
         dismissBtn.setBackground(dismissBg);
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
@@ -716,7 +728,7 @@ public class AlarmActivity extends Activity {
         snoozeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable snoozeBg = new GradientDrawable();
         snoozeBg.setColor(Color.parseColor(isFinanceAlarm ? "#1C1917" : "#18181B"));
-        snoozeBg.setStroke(dp(isFinanceAlarm ? 2 : 1), Color.parseColor(isFinanceAlarm ? "#F59E0B" : "#27272A"));
+        snoozeBg.setStroke(dp(isFinanceAlarm ? 2 : 1), (isFinanceAlarm ? tom("#F59E0B", "#C98A2B") : Color.parseColor("#27272A")));
         snoozeBg.setCornerRadius(dp(18));
         snoozeBtn.setBackground(snoozeBg);
         LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(
@@ -898,7 +910,11 @@ public class AlarmForegroundService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        // Tema dourado: ícone da notificação em dourado (padrão: cor do sistema).
+        boolean notifGold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setColor(notifGold ? 0xFFE2A646 : NotificationCompat.COLOR_DEFAULT)
                 .setContentTitle(time.isEmpty() ? "Alarme" : time)
                 .setContentText(title.isEmpty() ? "Toque para abrir a tela do alarme" : title)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -2697,6 +2713,19 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         call.resolve(ret);
     }
 
+    // Guarda o tema do app para a tela nativa do alarme usar as mesmas cores.
+    @PluginMethod
+    public void setTheme(PluginCall call) {
+        try {
+            String theme = call.getString("theme", "padrao");
+            getContext().getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("theme", "dourado".equals(theme) ? "dourado" : "padrao")
+                .apply();
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
     @PluginMethod
     public void syncStepsWidget(PluginCall call) {
         try {
@@ -2706,6 +2735,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             double avgPrev = call.getDouble("avgPrev", 0.0).doubleValue();
             String dateKey = call.getString("dateKey", "");
             StepsWidgetProvider.saveConfig(ctx, goal, avgPrev, dateKey, steps);
+            StepsWidgetProvider.saveTheme(ctx, call.getString("theme", "padrao"));
             StepsWidgetProvider.refresh(ctx);
             JSObject ret = new JSObject();
             ret.put("ok", true);
@@ -3522,15 +3552,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeAlarmPlugin.class);
         super.onCreate(savedInstanceState);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
-        }
-        getWindow().addFlags(
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        );
+        // O app principal não aparece sobre a tela bloqueada nem liga a tela (só a AlarmActivity faz isso).
+        // A tela continua acesa enquanto o app está aberto.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         StepCounterForegroundService.ensureStarted(this);
         saveOpenTarget(getIntent());
 
@@ -3927,13 +3951,6 @@ public class VoiceRecorderService extends Service {
     xml = xml.replace(
       "</application>",
       '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />\n    </application>'
-    );
-  }
-
-  if (xml.includes("<activity") && !xml.includes("android:showWhenLocked")) {
-    xml = xml.replace(
-      "<activity",
-      '<activity\n            android:showWhenLocked="true"\n            android:turnScreenOn="true"'
     );
   }
 
