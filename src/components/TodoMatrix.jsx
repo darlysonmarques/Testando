@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
+import EisenhowerHelp from './EisenhowerHelp.jsx';
 import {
   EISENHOWER_QUADRANTS,
   MATRIX_SORT_OPTIONS,
@@ -238,7 +239,9 @@ export default function TodoMatrix({
         ))}
       </div>
 
-      <label className="flex items-center justify-between gap-2 px-1">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <EisenhowerHelp label="Como funciona" />
+        <label className="flex items-center gap-2">
         <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Ordenar por</span>
         <select
           value={sortMode}
@@ -249,7 +252,8 @@ export default function TodoMatrix({
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}
         </select>
-      </label>
+        </label>
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         {EISENHOWER_QUADRANTS.map((q) => renderQuadrant(q))}
