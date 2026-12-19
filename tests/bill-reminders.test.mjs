@@ -70,4 +70,23 @@ const many = {
 };
 assert.equal(buildBillReminderPlan(many, NOW).length, 60);
 
+// 7) dívida em aberto: aviso no dia anterior da próxima parcela e da seguinte
+const debtState = {
+  subscriptions: [],
+  finances: {
+    entries: [],
+    debts: [
+      { id: 'd1', name: 'Cartão', originalAmount: 300, installments: 3, installmentAmount: 100, dueDay: 15, firstDueMonth: '2026-12', createdAt: '2026-12-01', payments: [] },
+      { id: 'd2', name: 'Quitada', originalAmount: 100, installments: 1, installmentAmount: 100, dueDay: 20, firstDueMonth: '2026-12', createdAt: '2026-12-01', payments: [{ id: 'p', amount: 100, date: '2026-12-02' }] }
+    ]
+  }
+};
+const dplan = buildBillReminderPlan(debtState, NOW).filter((p) => p.kind === 'debt');
+assert.equal(dplan.length, 2, 'dívida em aberto avisa a próxima e a seguinte; quitada não avisa');
+assert.equal(dplan[0].dueDate, '2026-12-15');
+assert.equal(dplan[0].notifyAt, notice(2026, 12, 14));
+assert.equal(dplan[0].title, 'Cartão vence amanhã');
+assert.ok(dplan[0].body.includes('Parcela 1/3'));
+assert.equal(dplan[1].dueDate, '2027-01-15');
+
 console.log('bill-reminders: ok');
