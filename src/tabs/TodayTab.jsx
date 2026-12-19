@@ -21,6 +21,7 @@ import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
+import DebtsCard from '../components/DebtsCard.jsx';
 import { OURO } from '../theme/corAtalho.js';
 import { loadTheme } from '../theme/theme.js';
 
@@ -4967,6 +4968,9 @@ export default function TodayTab({ ctx }) {
                       </div>
 </BottomSheet>
                   </form>
+
+                  {/* Dívidas */}
+                  <DebtsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
 
                   {/* Previsão Financeira (Próximos 3 meses) */}
                   {(() => {
