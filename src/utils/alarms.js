@@ -73,3 +73,30 @@ export const buildHydrationTriggerTimestamps = (hr, nowMillis = Date.now()) => {
 
   return results.sort((a, b) => a - b);
 };
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+// Tempo até uma data, no estilo do alarme nativo: "2 dias, 9 horas e 23 minutos".
+// Os minutos são arredondados para cima, então bate com o relógio na tela.
+export const formatTimeUntil = (target, nowMillis = Date.now()) => {
+  const diffMs = (target instanceof Date ? target.getTime() : Number(target)) - nowMillis;
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return '';
+  const totalMinutes = Math.max(1, Math.ceil(diffMs / 60000));
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts = [];
+  if (days) parts.push(plural(days, 'dia', 'dias'));
+  if (hours) parts.push(plural(hours, 'hora', 'horas'));
+  if (minutes) parts.push(plural(minutes, 'minuto', 'minutos'));
+  if (parts.length === 1) return parts[0];
+  return `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
+};
+
+// Mensagem do toast ao ligar/criar um alarme. Vazia se ele não tem próxima ocorrência.
+export const getAlarmRingMessage = (alarm, currentRotationWeek, nowMillis = Date.now()) => {
+  const next = getNextAlarmOccurrence(alarm, currentRotationWeek);
+  if (!next) return '';
+  const text = formatTimeUntil(next, nowMillis);
+  return text ? `O alarme disparará em ${text}.` : '';
+};

@@ -33,6 +33,23 @@ export const isTodoOverdue = (t) => {
   return false;
 };
 
+// Tarefa recorrente sem data ("Diária", "Seg–Sex") acontece todo dia: conta como de hoje
+// mesmo sem estar marcada em "Hoje" e sem data de vencimento.
+export const isRecurringWithoutDateToday = (t, now = new Date()) => {
+  if (!t || t.dueDate) return false;
+  if (t.repeat === 'daily') return true;
+  if (t.repeat === 'weekdays') {
+    const dow = now.getDay();
+    return dow >= 1 && dow <= 5;
+  }
+  return false;
+};
+
+// Regra única da aba "Hoje": marcada em Hoje, vence hoje, está atrasada
+// ou é recorrente sem data que cai hoje.
+export const isTodoForToday = (t, todayKey = getTodayKey(), now = new Date()) =>
+  Boolean(t && (t.myDay || t.dueDate === todayKey || isTodoOverdue(t) || isRecurringWithoutDateToday(t, now)));
+
 export const formatTodoWhatToDo = (title, subtasks = [], areaId = '') => {
   const cleanTitle = String(title || 'Tarefa').trim();
   return cleanTitle || 'Tarefa';
