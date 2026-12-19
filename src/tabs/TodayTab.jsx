@@ -4996,6 +4996,12 @@ export default function TodayTab({ ctx }) {
                       0
                     );
 
+                    // Receitas marcadas como recorrentes entram todo mês no saldo projetado.
+                    const recurringIncomeTotal = allEntries
+                      .filter((it) => it && it.kind === 'income' && Boolean(it.recurring))
+                      .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+                    let runningBalance = Number(finData.totalBalance) || 0;
+
                     const forecastMonths = [1, 2, 3].map((offset) => {
                       const d = new Date(baseYear, baseMonthIdx + offset, 1);
                       const y = d.getFullYear();
@@ -5016,6 +5022,7 @@ export default function TodayTab({ ctx }) {
 
                       const debtsTotal = getDebtsForecastForMonth(state.finances, mKey);
                       const totalProjected = recurringTotal + subscriptionsMonthlyTotal + scheduledOneOff + debtsTotal;
+                      runningBalance = Number((runningBalance + recurringIncomeTotal - totalProjected).toFixed(2));
                       return {
                         mKey,
                         label,
@@ -5023,6 +5030,7 @@ export default function TodayTab({ ctx }) {
                         subscriptionsTotal: subscriptionsMonthlyTotal,
                         scheduledOneOff,
                         debtsTotal,
+                        projectedBalance: runningBalance,
                         totalProjected
                       };
                     });
@@ -5043,7 +5051,7 @@ export default function TodayTab({ ctx }) {
                               Previsão: próximos 3 meses
                             </h3>
                             <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês), assinaturas ({formatBRL(subscriptionsMonthlyTotal)}/mês), parcelas de dívidas e vencimentos futuros agendados
+                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês), assinaturas ({formatBRL(subscriptionsMonthlyTotal)}/mês), parcelas de dívidas e vencimentos futuros agendados. O saldo projetado parte do saldo atual e soma as receitas fixas
                             </p>
                           </div>
                           <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-extrabold tabular-nums shrink-0">
@@ -5093,6 +5101,9 @@ export default function TodayTab({ ctx }) {
                                       : fm.subscriptionsTotal > 0 && fm.recurringTotal <= 0
                                         ? 'Assinaturas'
                                         : 'Fixas'}
+                                </span>
+                                <span className={'block text-[10px] font-semibold apx-wrap ' + (fm.projectedBalance < 0 ? 'text-rose-300' : 'text-zinc-400')}>
+                                  Saldo {formatBRL(fm.projectedBalance)}
                                 </span>
                               </div>
                             );
