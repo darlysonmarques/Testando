@@ -1133,7 +1133,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-zinc-100 leading-tight">Jogos offline</h3>
-                <p className="text-[10px] text-zinc-400 truncate">
+                <p className="text-[10px] text-zinc-400 apx-wrap">
                   Escolha um jogo para jogar sem internet
                 </p>
               </div>
@@ -1291,10 +1291,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
+                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight apx-wrap">
                   {tttSubTab === 'history' ? 'Histórico • Jogo da velha' : 'Jogo da velha'}
                 </h3>
-                <p className="text-[10px] text-zinc-400 truncate">
+                <p className="text-[10px] text-zinc-400 apx-wrap">
                   {tttSubTab === 'history'
                     ? `${tttHistoryCount} ${tttHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
                     : `Tabuleiro ${tttSize}×${tttSize} • ${tttSize === 3 ? 'Minimax' : tttWinLen + ' em linha'}`}
@@ -1479,7 +1479,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-zinc-400 truncate">
+                            <p className="text-[11px] text-zinc-400 apx-wrap">
                               Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong> • {item.movesCount || 0} jogadas
                             </p>
                           </div>
@@ -1501,7 +1501,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <>
             <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-zinc-300 truncate">
+                <span className="text-[11px] font-semibold text-zinc-300 apx-wrap">
                   {tttConfigSummary}
                 </span>
                 <button
@@ -1566,7 +1566,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                     <button
                       type="button"
                       onClick={() => resetTttRound('ai', tttDifficulty, tttStarter, true)}
-                      className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                      className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
                         tttMode === 'ai'
                           ? 'bg-emerald-500 text-zinc-950'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -1577,7 +1577,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                     <button
                       type="button"
                       onClick={() => resetTttRound('pvp', tttDifficulty, 'human', true)}
-                      className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                      className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
                         tttMode === 'pvp'
                           ? 'bg-emerald-500 text-zinc-950'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -1593,7 +1593,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         <button
                           type="button"
                           onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
-                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
                             tttDifficulty === 'normal'
                               ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                               : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
@@ -1604,7 +1604,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         <button
                           type="button"
                           onClick={() => resetTttRound('ai', 'medium', tttStarter, false)}
-                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
                             tttDifficulty === 'medium'
                               ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
                               : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
@@ -1615,7 +1615,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         <button
                           type="button"
                           onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
-                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
                             tttDifficulty === 'unbeatable'
                               ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
                               : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
@@ -1831,10 +1831,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <ChevronLeft className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <h3 className="text-sm font-extrabold text-zinc-100 leading-tight truncate">
+              <h3 className="text-sm font-extrabold text-zinc-100 leading-tight apx-wrap">
                 {checkersSubTab === 'history' ? 'Histórico • Damas' : chkVariantInfo.title}
               </h3>
-              <p className="text-[10px] text-zinc-400 truncate">
+              <p className="text-[10px] text-zinc-400 apx-wrap">
                 {checkersSubTab === 'history'
                   ? `${chkHistoryCount} ${chkHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
                   : `Tabuleiro ${chkVariantInfo.board} • Regras ${checkersVariant === 'international' ? 'internacionais' : 'brasileiras'}`}
@@ -2034,7 +2034,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-zinc-400 truncate">
+                          <p className="text-[11px] text-zinc-400 apx-wrap">
                             Saída: <strong className="text-zinc-300 font-semibold">{item.starterLabel}</strong>
                             {item.startMode === 'random' ? ' (Sorteio)' : ''}
                             {item.remainingPieces ? ` • Placar ${item.remainingPieces}` : ''}
@@ -2072,7 +2072,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
           <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-300 truncate">
+              <span className="text-[11px] font-semibold text-zinc-300 apx-wrap">
                 {chkConfigSummary}
               </span>
               <button
@@ -2135,7 +2135,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   <button
                     type="button"
                     onClick={() => resetGame('ai', difficulty)}
-                    className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                    className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
                       mode === 'ai'
                         ? 'bg-emerald-500 text-zinc-950'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -2146,7 +2146,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   <button
                     type="button"
                     onClick={() => resetGame('pvp', difficulty)}
-                    className={'py-1.5 px-2 rounded-lg text-xs font-bold whitespace-nowrap truncate transition-colors ' + (
+                    className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
                       mode === 'pvp'
                         ? 'bg-emerald-500 text-zinc-950'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -2163,7 +2163,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         key={lvl}
                         type="button"
                         onClick={() => resetGame('ai', lvl)}
-                        className={'py-1 px-1 rounded-lg text-[11px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                        className={'py-1 px-1 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
                           difficulty === lvl
                             ? lvl === 'master'
                               ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
@@ -2195,7 +2195,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         key={'chk_start_' + opt.id}
                         type="button"
                         onClick={() => resetGame(mode, difficulty, opt.id)}
-                        className={'py-1 px-1.5 rounded-lg text-[10px] font-bold border whitespace-nowrap truncate transition-colors ' + (
+                        className={'py-1 px-1.5 rounded-lg text-[10px] font-bold border apx-wrap transition-colors ' + (
                           checkersStartMode === opt.id
                             ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
                             : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
@@ -2224,7 +2224,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
 
             <div className="text-center px-2 min-w-0 flex-1">
-              <span className={'text-[11px] font-bold block truncate ' + (
+              <span className={'text-[11px] font-bold block apx-wrap ' + (
                 gameResult.status === 'win'
                   ? 'text-emerald-300'
                   : mustCapture || chainState
@@ -2255,7 +2255,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   <Trophy className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-zinc-100 truncate">{statusText}</p>
+                  <p className="text-xs font-extrabold text-zinc-100 apx-wrap">{statusText}</p>
                   <p className="text-[10px] text-zinc-400">Toque em Jogar de novo para outra partida.</p>
                 </div>
               </div>
