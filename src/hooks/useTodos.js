@@ -4,7 +4,7 @@ import { randSuffix, uniqueNotiId } from '../ids.js';
 import { getNowTimeHHMM, getTomorrowKey } from '../utils/timeMath.js';
 import { buildLinkedAlarmForTodo, getNextRecurringDateKey } from '../utils/todoHelpers.js';
 import { flashAndScroll } from '../utils/flash.js';
-import { normalizeEisenhowerFlag } from '../utils/eisenhower.js';
+import { normalizeEisenhowerFlag, withClassification } from '../utils/eisenhower.js';
 
 /**
  * Tarefas (to-do): criação, conclusão, edição, subtarefas, "Meu Dia" e alarmes vinculados.
@@ -21,6 +21,7 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
   const [todoUrgent, setTodoUrgent] = useState(null); // true | false | null
   const [todoSubtaskDraft, setTodoSubtaskDraft] = useState('');
   const [todoDraftSubtasks, setTodoDraftSubtasks] = useState([]);
+  const [todoLayout, setTodoLayout] = useState('list'); // 'list' | 'matrix' (visualização da aba Tarefas)
   const [todoViewFilter, setTodoViewFilter] = useState('today'); // 'today' | 'all' | 'overdue' | 'done'
   const [todoAreaFilter, setTodoAreaFilter] = useState('all');
   const [todoPriorityFilter, setTodoPriorityFilter] = useState('all');
@@ -235,6 +236,18 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     if (spawnedNext) {
       triggerToast('Próxima recorrência agendada');
     }
+  };
+
+  // Reclassifica pela Matriz: altera só importance/urgência da mesma tarefa (mesmo id, data, alarme, subtarefas).
+  const handleSetTodoClassification = (todoId, { important, urgent }) => {
+    setState((prev) => {
+      const list = Array.isArray(prev.todos) ? prev.todos : [];
+      if (!list.some((t) => t.id === todoId)) return prev;
+      return {
+        ...prev,
+        todos: list.map((t) => (t.id === todoId ? withClassification(t, { important, urgent }) : t))
+      };
+    });
   };
 
   const handleToggleTodoAlarm = (todoId) => {
@@ -581,6 +594,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setTodoSubtaskDraft,
     todoDraftSubtasks,
     setTodoDraftSubtasks,
+    todoLayout,
+    setTodoLayout,
     todoViewFilter,
     setTodoViewFilter,
     todoAreaFilter,
@@ -627,6 +642,7 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     commitTodoCreation,
     handleAddTodo,
     handleToggleTodo,
+    handleSetTodoClassification,
     handleToggleTodoAlarm,
     handleToggleTodoMyDay,
     handleToggleSubtask,
