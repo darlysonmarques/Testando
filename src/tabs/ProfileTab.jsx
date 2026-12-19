@@ -237,7 +237,7 @@ export default function ProfileTab({ ctx }) {
                   onClick={() =>
                     setState((prev) => ({
                       ...prev,
-                      profile: { ...prev.profile, avatarUrl: '' }
+                      profile: { ...prev.profile, avatarUrl: '', avatarOriginalUrl: '' }
                     }))
                   }
                   className="mt-2 text-[11px] text-zinc-400 hover:text-rose-300 transition"
