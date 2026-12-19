@@ -8,9 +8,13 @@ import {
   MAX_DEBT_INSTALLMENTS,
   MAX_DEBT_RATE,
   MAX_DEBTS,
+  addMonthsToKey,
+  calcInstallmentWithRate,
+  getDebtSchedule,
   getDebtSummary,
   getDebtsOverview,
-  parseMoneyText
+  parseMoneyText,
+  simulateExtraPayment
 } from '../utils/debtHelpers.js';
 
 const INPUT_CLASS =
@@ -18,6 +22,8 @@ const INPUT_CLASS =
 
 const onlyMoneyChars = (v) => String(v || '').replace(/[^0-9.,]/g, '').slice(0, 10);
 const formatDatePt = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.split('-').reverse().join('/') : '');
+const formatMonthPt = (iso) => (/^\d{4}-\d{2}/.test(iso || '') ? `${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const todayDayOfMonth = () => String(new Date().getDate());
 
 /**
  * Dívidas: cadastro, pagamentos e quanto falta.
@@ -34,6 +40,9 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   const [installmentsDraft, setInstallmentsDraft] = useState('');
   const [installmentValueDraft, setInstallmentValueDraft] = useState('');
   const [rateDraft, setRateDraft] = useState('');
+  const [dueDayDraft, setDueDayDraft] = useState(todayDayOfMonth);
+  const [dueDayEdits, setDueDayEdits] = useState({});
+  const [extraDrafts, setExtraDrafts] = useState({});
 
   const [payAmountDrafts, setPayAmountDrafts] = useState({});
   const [payDateDrafts, setPayDateDrafts] = useState({});
@@ -47,6 +56,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
     setInstallmentsDraft('');
     setInstallmentValueDraft('');
     setRateDraft('');
+    setDueDayDraft(todayDayOfMonth());
   };
 
   const handleAddDebt = () => {
@@ -64,9 +74,16 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
       triggerToast('Valor da parcela inválido');
       return;
     }
-    const installmentAmount = typedInstallment || Number((originalAmount / installments).toFixed(2));
     const rawRate = parseFloat(String(rateDraft).replace(',', '.'));
     const interestRate = Number.isFinite(rawRate) && rawRate > 0 ? Number(Math.min(MAX_DEBT_RATE, rawRate).toFixed(2)) : 0;
+    // Parcela do contrato, se informada; senão calcula com o juros informado (parcela fixa) ou divide sem juros.
+    const installmentAmount = typedInstallment || calcInstallmentWithRate(originalAmount, installments, interestRate);
+    const dueDay = Math.floor(Number(dueDayDraft));
+    if (!Number.isFinite(dueDay) || dueDay < 1 || dueDay > 31) { triggerToast('Dia do vencimento: de 1 a 31'); return; }
+    const now = new Date();
+    const daysThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const nowYm = getTodayKey().slice(0, 7);
+    const firstDueMonth = Math.min(dueDay, daysThisMonth) >= now.getDate() ? nowYm : addMonthsToKey(nowYm, 1);
 
     const newDebt = {
       id: 'debt_' + Date.now() + '_' + randSuffix(6),
@@ -76,6 +93,8 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
       installmentAmount,
       interestRate,
       createdAt: getTodayKey(),
+      dueDay,
+      firstDueMonth,
       payments: []
     };
 
@@ -171,6 +190,18 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
         }
       };
     });
+  };
+
+  const handleSaveDueDay = (debtId) => {
+    const day = Math.floor(Number(dueDayEdits[debtId]));
+    if (!Number.isFinite(day) || day < 1 || day > 31) { triggerToast('Dia do vencimento: de 1 a 31'); return; }
+    setState((prev) => {
+      const fin = prev.finances && typeof prev.finances === 'object' ? prev.finances : { totalBalance: 0, entries: [] };
+      const list = Array.isArray(fin.debts) ? fin.debts : [];
+      return { ...prev, finances: { ...fin, debts: list.map((d) => (d.id === debtId ? { ...d, dueDay: day } : d)) } };
+    });
+    setDueDayEdits((p) => { const n = { ...p }; delete n[debtId]; return n; });
+    triggerToast('Vencimento atualizado');
   };
 
   const handleDeleteDebt = (debtId) => {
@@ -286,8 +317,20 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                   />
                 </div>
               </div>
+              <div className="min-w-0">
+                <label className="text-[10px] text-zinc-400 block mb-1 apx-wrap">Dia do vencimento (1 a 31)</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  value={dueDayDraft}
+                  onChange={(e) => setDueDayDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
+                  className={INPUT_CLASS}
+                />
+              </div>
               <p className="text-[10px] text-zinc-500 leading-snug apx-wrap">
-                Se deixar o valor da parcela vazio, divido o valor original pelo número de parcelas. Informe a parcela do contrato quando ela já inclui juros.
+                Com a parcela vazia: sem juros, divido o valor original pelas parcelas; com juros, calculo a parcela fixa. Se o contrato já traz a parcela, informe-a.
               </p>
               <button
                 type="button"
@@ -309,6 +352,10 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
             {debts.map((debt) => {
               const s = getDebtSummary(debt);
               const isOpen = expandedId === debt.id;
+              const sched = getDebtSchedule(debt);
+              const extraValue = parseMoneyText(extraDrafts[debt.id]);
+              const sim = isOpen && extraValue ? simulateExtraPayment(debt, extraValue) : null;
+              const simInvalid = isOpen && Boolean(extraValue) && !sim;
               return (
                 <div key={debt.id} className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-3 space-y-2 min-w-0">
                   <button
@@ -349,6 +396,41 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                         <span className="apx-wrap">Parcelas restantes: <strong className="text-zinc-200">{s.remainingInstallments}</strong></span>
                       </div>
 
+                      {!sched.done && (
+                        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 space-y-0.5 tabular-nums">
+                          <span className="text-[11px] text-zinc-200 block apx-wrap">
+                            Próximo vencimento: <strong>{formatDatePt(sched.nextDueDate)}</strong> (parcela {sched.nextInstallment}/{debt.installments})
+                          </span>
+                          <span className="text-[11px] text-amber-300 font-semibold block apx-wrap">
+                            Previsão de quitação: {formatMonthPt(sched.payoffDate)} ({sched.remainingCount} {sched.remainingCount === 1 ? 'parcela' : 'parcelas'})
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex items-end gap-2">
+                        <div className="min-w-0 flex-1">
+                          <label className="text-[10px] text-zinc-400 block mb-1 apx-wrap">Dia do vencimento</label>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={31}
+                            value={dueDayEdits[debt.id] ?? String(debt.dueDay)}
+                            onChange={(e) => setDueDayEdits((p) => ({ ...p, [debt.id]: e.target.value.replace(/[^0-9]/g, '').slice(0, 2) }))}
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        {dueDayEdits[debt.id] !== undefined && String(dueDayEdits[debt.id]) !== String(debt.dueDay) && (
+                          <button
+                            type="button"
+                            onClick={() => handleSaveDueDay(debt.id)}
+                            className="shrink-0 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold transition"
+                          >
+                            Salvar
+                          </button>
+                        )}
+                      </div>
+
                       {!s.done && (
                         <div className="space-y-1.5">
                           <span className="text-[11px] font-bold text-zinc-300 block">Registrar pagamento</span>
@@ -377,6 +459,41 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                           </button>
                           <p className="text-[10px] text-zinc-500 leading-snug apx-wrap">
                             O pagamento vira uma despesa do mês e desconta do saldo. Deixe o valor vazio para pagar a parcela inteira.
+                          </p>
+                        </div>
+                      )}
+
+                      {!s.done && (
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-bold text-zinc-300 block">E se eu pagar a mais?</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={extraDrafts[debt.id] ?? ''}
+                            onChange={(e) => setExtraDrafts((p) => ({ ...p, [debt.id]: onlyMoneyChars(e.target.value) }))}
+                            placeholder="Valor extra por mês (R$)"
+                            className={INPUT_CLASS}
+                          />
+                          {sim && (
+                            <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 space-y-0.5 tabular-nums">
+                              <span className="text-[11px] text-zinc-200 block apx-wrap">
+                                Quita em <strong>{formatMonthPt(sim.payoffDate)}</strong> ({sim.months} {sim.months === 1 ? 'mês' : 'meses'})
+                              </span>
+                              <span className="text-[11px] text-emerald-300 font-semibold block apx-wrap">
+                                {sim.monthsSaved > 0 ? `${sim.monthsSaved} ${sim.monthsSaved === 1 ? 'mês' : 'meses'} a menos` : 'Mesmo prazo'}
+                                {sim.savings > 0 ? ` • economia estimada de ${formatBRL(sim.savings)}` : ''}
+                              </span>
+                            </div>
+                          )}
+                          {simInvalid && (
+                            <span className="text-[10px] text-zinc-500 block apx-wrap">
+                              Não consegui estimar com esse valor e o juros informado.
+                            </span>
+                          )}
+                          <p className="text-[10px] text-zinc-500 leading-snug apx-wrap">
+                            {debt.interestRate > 0
+                              ? 'A economia é uma estimativa calculada com o juros informado.'
+                              : 'Sem juros informado, o valor extra só encurta o prazo.'}
                           </p>
                         </div>
                       )}
