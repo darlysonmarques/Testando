@@ -56,5 +56,5 @@ export function useBillReminders({ state }) {
 
     // Uma sincronização por vez, na ordem em que o estado mudou.
     queueRef.current = queueRef.current.then(sync).catch(() => {});
-  }, [state.subscriptions, state.subscriptionPayments, state.finances?.entries]);
+  }, [state.subscriptions, state.subscriptionPayments, state.finances?.entries, state.finances?.debts]);
 }
