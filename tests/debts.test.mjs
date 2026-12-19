@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {
   calcInstallmentWithRate,
   getDebtAmountForMonth,
+  getDebtOverdue,
+  getDebtPaidInMonth,
   getDebtSchedule,
   getDebtSummary,
   getDebtsForecastForMonth,
@@ -90,5 +92,24 @@ const simRate = simulateExtraPayment(withRate, 100);
 assert.ok(simRate.months < 12 && simRate.monthsSaved > 0, 'extra encurta o prazo');
 assert.ok(simRate.savings > 0, 'extra economiza juros');
 assert.equal(simulateExtraPayment({ ...withRate, interestRate: 99 }, 1), null, 'parcela que não cobre os juros não converge');
+
+
+// ---- Etapa 3: atraso e comparativo de pagamentos ----
+const late = getDebtOverdue(d, '2026-12-10');
+assert.equal(late.overdue, true);
+assert.equal(late.daysLate, 5);
+assert.equal(late.amount, 100);
+assert.equal(getDebtOverdue(d, '2026-12-05').overdue, false, 'no dia do vencimento ainda não está atrasada');
+assert.equal(getDebtOverdue(d, '2026-12-01').overdue, false);
+assert.equal(getDebtOverdue({ ...d, payments: [{ id: 'x', amount: 1200, date: '' }] }, '2030-01-01').overdue, false, 'quitada nunca atrasa');
+
+assert.equal(getDebtPaidInMonth({ debts: [d] }, '2026-11'), 150);
+assert.equal(getDebtPaidInMonth({ debts: [d] }, '2026-12'), 0);
+const ov2 = getDebtsOverview({ debts: [d] }, '2026-12-10');
+assert.equal(ov2.overdueCount, 1);
+assert.equal(ov2.overdueAmount, 100);
+assert.equal(ov2.paidThisMonth, 0);
+assert.equal(ov2.paidPrevMonth, 150);
+assert.equal(getDebtsOverview({ debts: [d] }, '2026-12-01').overdueCount, 0);
 
 console.log('debts.test.mjs OK');
