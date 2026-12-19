@@ -25,6 +25,7 @@ export default function AppHeader({ ctx }) {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setActiveTab('profile')}
+              data-orn="anel"
               className={"relative w-12 h-12 rounded-full p-0.5 bg-gradient-to-tr " + (state.profile.avatarGradient || "from-emerald-500 to-teal-700") + " shrink-0"}
             >
               <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
@@ -36,6 +37,7 @@ export default function AppHeader({ ctx }) {
                   />
                 ) : (
                   <div
+                    data-cores="originais"
                     className={'w-full h-full bg-gradient-to-br ' + state.profile.avatarGradient + ' flex items-center justify-center text-white font-bold text-base'}
                   >
                     {(state.profile.name || 'A')[0].toUpperCase()}
