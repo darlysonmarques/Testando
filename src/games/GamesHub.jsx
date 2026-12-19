@@ -1408,6 +1408,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         <button
                           key={'ttt_hf_' + f.id}
                           type="button"
+                          data-sel
+                          aria-pressed={tttHistFilter === f.id}
                           onClick={() => {
                             setTttHistFilter(f.id);
                             setConfirmClearTttHist(false);
@@ -1963,6 +1965,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                       <button
                         key={'chk_hf_' + f.id}
                         type="button"
+                        data-sel
+                        aria-pressed={checkersHistFilter === f.id}
                         onClick={() => {
                           setCheckersHistFilter(f.id);
                           setConfirmClearChkHist(false);
