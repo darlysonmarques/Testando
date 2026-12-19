@@ -4,6 +4,7 @@ import { randSuffix } from '../ids.js';
 import {
   normalizeStudiesState
 } from '../studies/studyMigration.js';
+import { getReviewQueueInfo, reviewFlashcardState } from '../studies/flashcardSrs.js';
 import {
   STUDY_COUNT_LIMITS,
   STUDY_PRIORITY_META,
@@ -18,12 +19,6 @@ const getYesterdayKey = (dateKey) => {
   const dt = parseLocalDateKey(dateKey) || new Date();
   const prev = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - 1);
   return formatIsoDateKey(prev.getFullYear(), prev.getMonth(), prev.getDate());
-};
-
-const addDaysToDateKey = (dateKey, deltaDays) => {
-  const dt = parseLocalDateKey(dateKey) || new Date();
-  const next = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + Math.round(deltaDays));
-  return formatIsoDateKey(next.getFullYear(), next.getMonth(), next.getDate());
 };
 
 const getPhaseDurationMs = (timer, phaseOverride = null) => {
@@ -943,6 +938,8 @@ export function useStudies({ setState, state, triggerToast }) {
       easeFactor: 2.5,
       repetitions: 0,
       lapses: 0,
+      learning: false,
+      introducedDateKey: '',
       dueDateKey: todayKey,
       lastReviewedAt: null,
       createdAt: Date.now()
@@ -956,50 +953,44 @@ export function useStudies({ setState, state, triggerToast }) {
     return true;
   };
 
-  // rating: 'again' (1) | 'hard' (3) | 'good' (4) | 'easy' (5)
+  // rating: 'again' | 'hard' | 'good' | 'easy' (regras em studies/flashcardSrs.js)
   const reviewFlashcard = (cardId, rating) => {
     const todayKey = getTodayKey();
     const now = Date.now();
-    const qualityMap = { again: 1, hard: 3, good: 4, easy: 5 };
-    const q = qualityMap[rating] || 4;
-
     mutateStudies((cur) => ({
       ...cur,
-      flashcards: cur.flashcards.map((card) => {
-        if (card.id !== cardId) return card;
-
-        let ease = Number(card.easeFactor) || 2.5;
-        let reps = Number(card.repetitions) || 0;
-        let interval = Number(card.intervalDays) || 0;
-        let lapses = Number(card.lapses) || 0;
-
-        if (q < 3) {
-          reps = 0;
-          interval = 1;
-          lapses += 1;
-        } else {
-          if (reps === 0) interval = 1;
-          else if (reps === 1) interval = 6;
-          else interval = Math.max(1, Math.round(interval * ease));
-
-          if (rating === 'hard') interval = Math.max(1, Math.round(interval * 0.8));
-          if (rating === 'easy') interval = Math.max(2, Math.round(interval * 1.3));
-          reps += 1;
-        }
-
-        ease = Math.min(3.5, Math.max(1.3, Number((ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2))));
-
-        return {
-          ...card,
-          easeFactor: ease,
-          repetitions: reps,
-          intervalDays: interval,
-          lapses,
-          dueDateKey: addDaysToDateKey(todayKey, interval),
-          lastReviewedAt: now
-        };
-      })
+      flashcards: cur.flashcards.map((card) => (card.id === cardId ? reviewFlashcardState(card, rating, todayKey, now) : card))
     }));
+  };
+
+  // Edita frente, verso e matéria sem mexer no agendamento da revisão.
+  const updateFlashcard = (cardId, { subjectId = '', front, back }) => {
+    const cleanFront = String(front || '').trim().slice(0, STUDY_TEXT_LIMITS.flashcardFront);
+    const cleanBack = String(back || '').trim().slice(0, STUDY_TEXT_LIMITS.flashcardBack);
+    if (!cleanFront || !cleanBack) {
+      if (typeof triggerToast === 'function') triggerToast('Preencha a frente e o verso do flashcard.');
+      return false;
+    }
+    mutateStudies((cur) => ({
+      ...cur,
+      flashcards: cur.flashcards.map((card) =>
+        card.id === cardId
+          ? {
+              ...card,
+              front: cleanFront,
+              back: cleanBack,
+              subjectId: cur.subjects.some((sj) => sj.id === subjectId) ? subjectId : ''
+            }
+          : card
+      )
+    }));
+    if (typeof triggerToast === 'function') triggerToast('Flashcard atualizado.');
+    return true;
+  };
+
+  const setFlashcardNewPerDay = (value) => {
+    const n = Math.max(0, Math.min(500, Math.round(Number(value)) || 0));
+    mutateStudies((cur) => ({ ...cur, cardNewPerDay: n }));
   };
 
   const deleteFlashcard = (cardId) => {
@@ -1068,7 +1059,10 @@ export function useStudies({ setState, state, triggerToast }) {
       });
     });
 
-    const dueFlashcardsCount = studies.flashcards.filter((c) => (c.dueDateKey || todayKey) <= todayKey).length;
+    const dueFlashcardsCount = getReviewQueueInfo(studies.flashcards, {
+      todayKey,
+      newPerDay: studies.cardNewPerDay
+    }).queue.length;
     const upcomingExams = studies.exams
       .filter((ex) => !ex.completed && ex.dateKey >= todayKey)
       .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
@@ -1137,6 +1131,8 @@ export function useStudies({ setState, state, triggerToast }) {
     deleteStudyNote,
     addFlashcard,
     reviewFlashcard,
+    updateFlashcard,
+    setFlashcardNewPerDay,
     deleteFlashcard
   };
 }
