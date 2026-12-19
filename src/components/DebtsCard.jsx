@@ -10,6 +10,7 @@ import {
   MAX_DEBTS,
   addMonthsToKey,
   calcInstallmentWithRate,
+  getDebtOverdue,
   getDebtSchedule,
   getDebtSummary,
   getDebtsOverview,
@@ -48,7 +49,8 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   const [payDateDrafts, setPayDateDrafts] = useState({});
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const { debts, active, remaining } = getDebtsOverview(state.finances);
+  const { debts, active, remaining, overdueCount, overdueAmount, paidThisMonth, paidPrevMonth } = getDebtsOverview(state.finances);
+  const paidDiff = Number((paidThisMonth - paidPrevMonth).toFixed(2));
 
   const resetForm = () => {
     setNameDraft('');
@@ -227,6 +229,11 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
               ? 'Nenhuma dívida cadastrada'
               : `${active} em aberto • Faltam ${formatBRL(remaining)}`}
           </span>
+          {overdueCount > 0 && (
+            <span className="text-[11px] font-bold text-rose-300 tabular-nums block mt-0.5 apx-wrap">
+              {overdueCount === 1 ? '1 parcela atrasada' : `${overdueCount} parcelas atrasadas`} ({formatBRL(overdueAmount)})
+            </span>
+          )}
         </div>
         <button data-abrir type="button" onClick={() => setOpen(true)} className={ABRIR_BTN_CLASS}>
           Abrir
@@ -245,6 +252,38 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
               <strong className="text-xs font-bold text-rose-300 tabular-nums block apx-wrap">{formatBRL(remaining)}</strong>
             </div>
           </div>
+
+          {overdueCount > 0 && (
+            <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl px-3 py-2 min-w-0">
+              <span className="text-[11px] font-bold text-rose-300 block apx-wrap">
+                {overdueCount === 1 ? '1 parcela atrasada' : `${overdueCount} parcelas atrasadas`}: {formatBRL(overdueAmount)}
+              </span>
+              <span className="text-[10px] text-zinc-400 block apx-wrap">
+                Pague ou ajuste o dia do vencimento na dívida para o aviso sair.
+              </span>
+            </div>
+          )}
+
+          {(paidThisMonth > 0 || paidPrevMonth > 0) && (
+            <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 space-y-1 min-w-0 tabular-nums">
+              <span className="text-[11px] font-bold text-zinc-300 block">Pago em dívidas</span>
+              <div className="grid grid-cols-2 gap-2">
+                <span className="text-[10px] text-zinc-400 apx-wrap">
+                  Este mês: <strong className="text-zinc-100">{formatBRL(paidThisMonth)}</strong>
+                </span>
+                <span className="text-[10px] text-zinc-400 apx-wrap">
+                  Mês anterior: <strong className="text-zinc-100">{formatBRL(paidPrevMonth)}</strong>
+                </span>
+              </div>
+              <span className="text-[10px] text-zinc-400 block apx-wrap">
+                {paidDiff > 0
+                  ? `${formatBRL(paidDiff)} a mais que no mês anterior`
+                  : paidDiff < 0
+                    ? `${formatBRL(Math.abs(paidDiff))} a menos que no mês anterior`
+                    : 'Igual ao mês anterior'}
+              </span>
+            </div>
+          )}
 
           <button
             type="button"
@@ -353,6 +392,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
               const s = getDebtSummary(debt);
               const isOpen = expandedId === debt.id;
               const sched = getDebtSchedule(debt);
+              const late = getDebtOverdue(debt);
               const extraValue = parseMoneyText(extraDrafts[debt.id]);
               const sim = isOpen && extraValue ? simulateExtraPayment(debt, extraValue) : null;
               const simInvalid = isOpen && Boolean(extraValue) && !sim;
@@ -384,6 +424,11 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                     <span className="text-[10px] text-zinc-400 tabular-nums block mt-1 apx-wrap">
                       {s.paidInstallments}/{debt.installments} parcelas • {formatBRL(s.paid)} pagos de {formatBRL(s.total)} ({s.pct}%)
                     </span>
+                    {late.overdue && (
+                      <span className="text-[10px] font-bold text-rose-300 block mt-0.5 apx-wrap">
+                        Atrasada há {late.daysLate} {late.daysLate === 1 ? 'dia' : 'dias'}
+                      </span>
+                    )}
                   </button>
 
                   {isOpen && (
@@ -397,9 +442,9 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                       </div>
 
                       {!sched.done && (
-                        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 space-y-0.5 tabular-nums">
+                        <div className={'rounded-xl px-3 py-2 space-y-0.5 tabular-nums border ' + (late.overdue ? 'bg-rose-500/10 border-rose-500/30' : 'bg-amber-500/10 border-amber-500/25')}>
                           <span className="text-[11px] text-zinc-200 block apx-wrap">
-                            Próximo vencimento: <strong>{formatDatePt(sched.nextDueDate)}</strong> (parcela {sched.nextInstallment}/{debt.installments})
+                            {late.overdue ? 'Venceu em' : 'Próximo vencimento:'} <strong>{formatDatePt(sched.nextDueDate)}</strong> (parcela {sched.nextInstallment}/{debt.installments})
                           </span>
                           <span className="text-[11px] text-amber-300 font-semibold block apx-wrap">
                             Previsão de quitação: {formatMonthPt(sched.payoffDate)} ({sched.remainingCount} {sched.remainingCount === 1 ? 'parcela' : 'parcelas'})
