@@ -49,3 +49,18 @@ console.log('cor-atalho: ok');
   assert.ok(nativoFonte.includes('gold = "dourado".equals('), 'AlarmActivity não lê o tema');
   console.log('theme-alarme-matriz: ok');
 }
+
+// Notificações agendadas: ícone dourado só no tema dourado.
+{
+  const fonte = fs.readFileSync('src/theme/notifColor.js', 'utf8');
+  const comCor = new Function(`${fonte.match(/const ICON_COLOR_DOURADO[^\n]*\n/)[0]} ${fonte.match(/function comCorDoTema[\s\S]*?\n}/)[0]}; return comCorDoTema;`)();
+  const base = { notifications: [{ id: 1 }, { id: 2, iconColor: '#FF0000' }] };
+  assert.deepEqual(comCor(base, 'padrao'), base);
+  assert.deepEqual(comCor(base, 'dourado').notifications.map((n) => n.iconColor), ['#E2A646', '#FF0000']);
+  assert.equal(comCor(undefined, 'dourado'), undefined);
+  assert.ok(fs.readFileSync('setup-android.cjs', 'utf8').includes('.setColor(notifGold ?'), 'serviço do alarme sem cor do tema');
+  for (const f of ['hooks/useBillReminders.js', 'hooks/useHydrationReminders.js', 'hooks/useFreeMealReminders.js', 'hooks/useClockTimers.js', 'hooks/useSelfCare.js', 'utils/notificationHelpers.js']) {
+    assert.ok(!fs.readFileSync('src/' + f, 'utf8').includes('LocalNotifications.schedule('), f + ' agenda sem a cor do tema');
+  }
+  console.log('theme-notificacoes: ok');
+}
