@@ -42,6 +42,7 @@ import {
   STUDY_WEEKDAYS
 } from '../../studies/studyLimits.js';
 import * as StudyLimits from '../../studies/studyLimits.js';
+import { NEW_PER_DAY_OPTIONS, getReviewQueueInfo, previewIntervalLabels } from '../../studies/flashcardSrs.js';
 import NoteRichEditor from './NoteRichEditor.jsx';
 import BottomSheet from '../BottomSheet.jsx';
 
@@ -216,6 +217,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     deleteStudyNote,
     addFlashcard,
     reviewFlashcard,
+    updateFlashcard,
+    setFlashcardNewPerDay,
     deleteFlashcard
   } = studiesApi;
 
@@ -361,6 +364,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   const [cardBackDraft, setCardBackDraft] = useState('');
   const [cardSubjectDraft, setCardSubjectDraft] = useState('');
   const [flippedCardId, setFlippedCardId] = useState('');
+  const [editingCardId, setEditingCardId] = useState('');
+  const [confirmDeleteCardId, setConfirmDeleteCardId] = useState('');
+  // Resumo da sessão de revisão (some ao sair da aba)
+  const [reviewLog, setReviewLog] = useState({ again: 0, hard: 0, good: 0, easy: 0 });
 
   // Etapa 8, 9 e 10: Histórico, Busca, Insights/Metas Semanais & Exportação
   const [historySubjectFilter, setHistorySubjectFilter] = useState('all');
@@ -452,11 +459,25 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   }, [studies.notes, selectedFolder, noteSearch]);
 
   const todayKey = getTodayKey();
-  const dueCardsQueue = useMemo(() => {
-    return (studies.flashcards || []).filter((c) => {
-      if (cardSubjectFilter !== 'all' && c.subjectId !== cardSubjectFilter) return false;
-      return (c.dueDateKey || todayKey) <= todayKey;
-    });
+  const reviewInfo = useMemo(
+    () =>
+      getReviewQueueInfo(studies.flashcards, {
+        todayKey,
+        newPerDay: studies.cardNewPerDay,
+        subjectId: cardSubjectFilter
+      }),
+    [studies.flashcards, studies.cardNewPerDay, cardSubjectFilter, todayKey]
+  );
+  const dueCardsQueue = reviewInfo.queue;
+
+  // Próxima data com revisão marcada (para o resumo ao esvaziar a fila).
+  const nextCardDueKey = useMemo(() => {
+    const keys = (studies.flashcards || [])
+      .filter((c) => cardSubjectFilter === 'all' || c.subjectId === cardSubjectFilter)
+      .map((c) => c.dueDateKey)
+      .filter((k) => typeof k === 'string' && k > todayKey)
+      .sort();
+    return keys[0] || '';
   }, [studies.flashcards, cardSubjectFilter, todayKey]);
 
   const filteredAllCards = useMemo(() => {
@@ -2312,13 +2333,50 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           {cardsMode === 'review' && (
             <div className="space-y-3 min-w-0">
               {dueCardsQueue.length === 0 ? (
-                <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-5 text-center space-y-2">
-                  <Layers className="w-6 h-6 text-emerald-400 mx-auto" />
-                  <p className="text-xs font-bold text-zinc-100">Nenhuma revisão pendente para hoje!</p>
-                  <p className="text-[11px] text-zinc-400">
-                    Crie novos flashcards ou aguarde o próximo intervalo espaçado.
-                  </p>
-                </div>
+                (() => {
+                  const reviewedTotal = reviewLog.again + reviewLog.hard + reviewLog.good + reviewLog.easy;
+                  const nextLabel = nextCardDueKey ? nextCardDueKey.split('-').reverse().slice(0, 2).join('/') : '';
+                  return (
+                    <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-5 text-center space-y-2.5">
+                      <Layers className="w-6 h-6 text-emerald-400 mx-auto" />
+                      <p className="text-xs font-bold text-zinc-100">
+                        {reviewedTotal > 0 ? 'Sessão concluída!' : 'Nenhuma revisão pendente para hoje!'}
+                      </p>
+                      {reviewedTotal > 0 && (
+                        <>
+                          <p className="text-[11px] text-zinc-300 tabular-nums">
+                            {reviewedTotal} {reviewedTotal === 1 ? 'revisão' : 'revisões'} feitas
+                          </p>
+                          <div className="grid grid-cols-4 gap-1.5 text-[10px] tabular-nums">
+                            <span className="py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300">De novo {reviewLog.again}</span>
+                            <span className="py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300">Difícil {reviewLog.hard}</span>
+                            <span className="py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">Bom {reviewLog.good}</span>
+                            <span className="py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/35 text-sky-300">Fácil {reviewLog.easy}</span>
+                          </div>
+                        </>
+                      )}
+                      {reviewInfo.heldBackNew > 0 && (
+                        <p className="text-[11px] text-amber-300">
+                          {reviewInfo.heldBackNew} {reviewInfo.heldBackNew === 1 ? 'cartão novo espera' : 'cartões novos esperam'} amanhã (limite diário de novos).
+                        </p>
+                      )}
+                      <p className="text-[11px] text-zinc-400">
+                        {nextLabel
+                          ? `Próxima revisão em ${nextLabel}. Você também pode criar novos flashcards.`
+                          : 'Crie novos flashcards ou aguarde o próximo intervalo espaçado.'}
+                      </p>
+                      {reviewedTotal > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setReviewLog({ again: 0, hard: 0, good: 0, easy: 0 })}
+                          className="text-[11px] text-zinc-400 hover:text-emerald-300 transition"
+                        >
+                          Limpar resumo
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()
               ) : (
                 (() => {
                   const currentCard = dueCardsQueue[0];
@@ -2333,7 +2391,23 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         </span>
                       </div>
 
-                      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 min-h-[130px] flex flex-col justify-center space-y-2">
+                      <div
+                        role={isFlipped ? undefined : 'button'}
+                        tabIndex={isFlipped ? undefined : 0}
+                        onClick={() => {
+                          if (!isFlipped) setFlippedCardId(currentCard.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (!isFlipped && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            setFlippedCardId(currentCard.id);
+                          }
+                        }}
+                        className={
+                          'bg-zinc-950 border border-zinc-800 rounded-2xl p-4 min-h-[130px] flex flex-col justify-center space-y-2' +
+                          (isFlipped ? '' : ' cursor-pointer')
+                        }
+                      >
                         <span className="text-[10px] font-bold uppercase text-zinc-500">
                           {isFlipped ? 'Resposta (Verso)' : 'Pergunta (Frente)'}
                         </span>
@@ -2348,7 +2422,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                           onClick={() => setFlippedCardId(currentCard.id)}
                           className="w-full min-h-[40px] py-2.5 px-4 rounded-full bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 font-extrabold text-xs transition"
                         >
-                          Mostrar resposta
+                          Mostrar resposta (ou toque no cartão)
                         </button>
                       ) : (
                         <div className="space-y-1.5">
@@ -2356,45 +2430,29 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                             Como foi lembrar desta resposta?
                           </span>
                           <div className="grid grid-cols-4 gap-1.5">
-                            {[
-                              {
-                                id: 'again',
-                                label: 'De novo',
-                                sub: '1d',
-                                cls: 'bg-rose-500/15 border-rose-500/35 text-rose-300'
-                              },
-                              {
-                                id: 'hard',
-                                label: 'Difícil',
-                                sub: 'Curto',
-                                cls: 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                              },
-                              {
-                                id: 'good',
-                                label: 'Bom',
-                                sub: 'Normal',
-                                cls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                              },
-                              {
-                                id: 'easy',
-                                label: 'Fácil',
-                                sub: 'Longo',
-                                cls: 'bg-sky-500/15 border-sky-500/35 text-sky-300'
-                              }
-                            ].map((btn) => (
-                              <button
-                                key={btn.id}
-                                type="button"
-                                onClick={() => {
-                                  reviewFlashcard(currentCard.id, btn.id);
-                                  setFlippedCardId('');
-                                }}
-                                className={`py-2 px-1 rounded-2xl border text-center transition ${btn.cls}`}
-                              >
-                                <span className="text-[11px] font-extrabold block">{btn.label}</span>
-                                <span className="text-[9px] opacity-80 block">{btn.sub}</span>
-                              </button>
-                            ))}
+                            {(() => {
+                              const labels = previewIntervalLabels(currentCard);
+                              return [
+                                { id: 'again', label: 'De novo', cls: 'bg-rose-500/15 border-rose-500/35 text-rose-300' },
+                                { id: 'hard', label: 'Difícil', cls: 'bg-amber-500/15 border-amber-500/35 text-amber-300' },
+                                { id: 'good', label: 'Bom', cls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' },
+                                { id: 'easy', label: 'Fácil', cls: 'bg-sky-500/15 border-sky-500/35 text-sky-300' }
+                              ].map((btn) => (
+                                <button
+                                  key={btn.id}
+                                  type="button"
+                                  onClick={() => {
+                                    reviewFlashcard(currentCard.id, btn.id);
+                                    setReviewLog((prev) => ({ ...prev, [btn.id]: prev[btn.id] + 1 }));
+                                    setFlippedCardId('');
+                                  }}
+                                  className={`py-2 px-1 rounded-2xl border text-center transition ${btn.cls}`}
+                                >
+                                  <span className="text-[11px] font-extrabold block">{btn.label}</span>
+                                  <span className="text-[9px] opacity-80 block tabular-nums">{labels[btn.id]}</span>
+                                </button>
+                              ));
+                            })()}
                           </div>
                         </div>
                       )}
@@ -2410,20 +2468,18 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const ok = addFlashcard({
-                    subjectId: cardSubjectDraft,
-                    front: cardFrontDraft,
-                    back: cardBackDraft
-                  });
+                  const payload = { subjectId: cardSubjectDraft, front: cardFrontDraft, back: cardBackDraft };
+                  const ok = editingCardId ? updateFlashcard(editingCardId, payload) : addFlashcard(payload);
                   if (ok) {
                     setCardFrontDraft('');
                     setCardBackDraft('');
+                    setEditingCardId('');
                   }
                 }}
                 className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-zinc-100">Novo flashcard</span>
+                  <span className="text-xs font-bold text-zinc-100">{editingCardId ? 'Editar flashcard' : 'Novo flashcard'}</span>
                   <span className="text-[10px] text-zinc-400 tabular-nums">
                     {studies.flashcards.length}/{STUDY_COUNT_LIMITS.maxFlashcards}
                   </span>
@@ -2460,9 +2516,41 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                   type="submit"
                   className="w-full min-h-[40px] py-2.5 px-4 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs transition"
                 >
-                  Adicionar flashcard
+                  {editingCardId ? 'Salvar alterações' : 'Adicionar flashcard'}
                 </button>
+                {editingCardId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCardId('');
+                      setCardFrontDraft('');
+                      setCardBackDraft('');
+                    }}
+                    className="w-full min-h-[36px] py-2 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-semibold text-xs transition"
+                  >
+                    Cancelar edição
+                  </button>
+                )}
               </form>
+
+              <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-3.5 space-y-1.5 min-w-0">
+                <StudySelect
+                  compact
+                  ariaLabel="Limite de cartões novos por dia"
+                  label="Cartões novos por dia"
+                  value={String(studies.cardNewPerDay ?? 20)}
+                  onChange={(e) => setFlashcardNewPerDay(Number(e.target.value))}
+                >
+                  {NEW_PER_DAY_OPTIONS.map((n) => (
+                    <option key={n} value={String(n)}>
+                      {n === 0 ? 'Sem limite' : `${n} por dia`}
+                    </option>
+                  ))}
+                </StudySelect>
+                <p className="text-[10px] text-zinc-500">
+                  Evita que centenas de cartões novos vençam no mesmo dia. As revisões dos já estudados não têm limite.
+                </p>
+              </div>
 
               <div className="space-y-2">
                 {filteredAllCards.map((fc) => {
@@ -2486,13 +2574,57 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteFlashcard(fc.id)}
-                        className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {confirmDeleteCardId === fc.id ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteFlashcard(fc.id);
+                              setConfirmDeleteCardId('');
+                              if (editingCardId === fc.id) {
+                                setEditingCardId('');
+                                setCardFrontDraft('');
+                                setCardBackDraft('');
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold"
+                          >
+                            Excluir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCardId('')}
+                            className="px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 text-[11px] font-semibold"
+                          >
+                            Não
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            title="Editar flashcard"
+                            onClick={() => {
+                              setEditingCardId(fc.id);
+                              setCardSubjectDraft(fc.subjectId || '');
+                              setCardFrontDraft(fc.front);
+                              setCardBackDraft(fc.back);
+                              if (typeof window !== 'undefined') window.scrollTo?.({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="p-1 text-zinc-500 hover:text-emerald-300"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Excluir flashcard"
+                            onClick={() => setConfirmDeleteCardId(fc.id)}
+                            className="p-1 text-zinc-500 hover:text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
