@@ -141,6 +141,16 @@ export function getStorageUsageBytes() {
 
 // Redimensiona e comprime uma imagem (recorte quadrado) para data URL JPEG.
 // Mantém o avatar em dezenas de KB em vez de vários MB dentro do localStorage.
+// Lê o arquivo exatamente como veio (bytes originais, sem recompressão) como data URL.
+export function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error || new Error('Falha ao ler imagem'));
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function compressImageToDataUrl(file, size = 320, quality = 0.85) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -154,11 +164,13 @@ export function compressImageToDataUrl(file, size = 320, quality = 0.85) {
           const side = Math.min(img.width, img.height);
           const sx = Math.floor((img.width - side) / 2);
           const sy = Math.floor((img.height - side) / 2);
+          const outSize = Math.max(1, Math.min(size, side)); // nunca amplia a imagem
           const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
+          canvas.width = outSize;
+          canvas.height = outSize;
           const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, outSize, outSize);
           const out = canvas.toDataURL('image/jpeg', quality);
           resolve(out && out.length < original.length ? out : original);
         } catch (_) {
@@ -241,8 +253,12 @@ function refFor(data) {
   return ref;
 }
 
+// Campos de mídia pesada que vão para o IndexedDB: áudios e a foto de perfil original.
+const MEDIA_KEYS = ['audioDataUrl', 'avatarOriginalUrl'];
+const isMediaKey = (k) => MEDIA_KEYS.includes(k);
+
 function isInlineAudio(k, v) {
-  return k === 'audioDataUrl' && typeof v === 'string' && v.length > AUDIO_MIN_CHARS && v.startsWith('data:');
+  return isMediaKey(k) && typeof v === 'string' && v.length > AUDIO_MIN_CHARS && v.startsWith('data:');
 }
 
 function queueAudioPut(ref, data) {
@@ -333,7 +349,7 @@ export function applyAudioMap(node, map) {
     let out = null;
     Object.keys(node).forEach((k) => {
       const v = node[k];
-      const nv = k === 'audioDataUrl' && typeof v === 'string' && v.startsWith('idb:') && map[v] ? map[v] : applyAudioMap(v, map);
+      const nv = isMediaKey(k) && typeof v === 'string' && v.startsWith('idb:') && map[v] ? map[v] : applyAudioMap(v, map);
       if (nv !== v) {
         if (!out) out = { ...node };
         out[k] = nv;
@@ -532,6 +548,7 @@ export async function buildBackupWithReport({ includeNativeAudio = false } = {})
     // Referências que não puderam ser lidas continuariam como "idb:..." no arquivo: conta para avisar
     walkObjects(stateObj, (o) => {
       if (typeof o.audioDataUrl === 'string' && o.audioDataUrl.startsWith('idb:')) report.unresolvedAudio += 1;
+      if (typeof o.avatarOriginalUrl === 'string' && o.avatarOriginalUrl.startsWith('idb:')) report.unresolvedAudio += 1;
     });
     const paths = Capacitor.isNativePlatform() ? collectNativeAudioPaths(stateObj) : [];
     if (includeNativeAudio) {
