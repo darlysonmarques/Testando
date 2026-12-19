@@ -911,7 +911,11 @@ public class AlarmForegroundService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        // Tema dourado: ícone da notificação em dourado (padrão: cor do sistema).
+        boolean notifGold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setColor(notifGold ? 0xFFE2A646 : NotificationCompat.COLOR_DEFAULT)
                 .setContentTitle(time.isEmpty() ? "Alarme" : time)
                 .setContentText(title.isEmpty() ? "Toque para abrir a tela do alarme" : title)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
