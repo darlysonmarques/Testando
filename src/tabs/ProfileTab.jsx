@@ -7,6 +7,7 @@ import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightK
 import { resolveMacroTargets } from '../utils/nutrition.js';
 import { applyWeightChange } from '../utils/nutritionCalc.js';
 import BackupSection from '../BackupSection.jsx';
+import AvatarCropSheet from '../components/AvatarCropSheet.jsx';
 import PrivacyBlurToggle from '../components/PrivacyBlurToggle.jsx';
 import MacroTargetsEditor from '../components/MacroTargetsEditor.jsx';
 import ProgressSection from '../components/ProgressSection.jsx';
@@ -27,6 +28,11 @@ export default function ProfileTab({ ctx }) {
     formatBytesReadable,
     getBmiLabel,
     handleAvatarUpload,
+    avatarCrop,
+    handleAvatarReadjust,
+    handleAvatarCropClose,
+    handleAvatarCropConfirm,
+    handleAvatarCropLoadError,
     handleChangeLockTimeout,
     handleOpenPermissionTarget,
     handleSaveAvatarPhoto,
@@ -194,6 +200,14 @@ export default function ProfileTab({ ctx }) {
                 </div>
               </BottomSheet>
 
+              <AvatarCropSheet
+                open={Boolean(avatarCrop)}
+                source={avatarCrop ? avatarCrop.src : ''}
+                onClose={handleAvatarCropClose}
+                onConfirm={handleAvatarCropConfirm}
+                onLoadError={handleAvatarCropLoadError}
+              />
+
               <input
                 type="text"
                 maxLength={20}
@@ -231,6 +245,15 @@ export default function ProfileTab({ ctx }) {
                   />
                 ))}
               </div>
+              {state.profile.avatarOriginalUrl && (
+                <button
+                  type="button"
+                  onClick={handleAvatarReadjust}
+                  className="mt-2 mr-3 text-[11px] text-zinc-400 hover:text-emerald-300 transition"
+                >
+                  Reajustar enquadramento
+                </button>
+              )}
               {state.profile.avatarUrl && (
                 <button
                   type="button"
