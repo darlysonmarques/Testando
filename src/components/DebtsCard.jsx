@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Landmark, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { Landmark, Trash2, CheckCircle2 } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 import { ABRIR_BTN_CLASS } from './abrirButton.js';
 import { getTodayKey } from '../utils/dates.js';
@@ -288,13 +288,12 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
           <button
             type="button"
             onClick={() => setShowForm((p) => !p)}
-            className={'w-full px-3 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition ' + (
+            className={'w-full px-3 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center transition ' + (
               showForm
                 ? 'bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-300'
                 : 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'
             )}
           >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{showForm ? 'Cancelar' : 'Nova dívida'}</span>
           </button>
 
