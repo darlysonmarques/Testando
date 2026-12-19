@@ -432,6 +432,15 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     setShowSelfCareManager(true);
   };
 
+  // Abre o Autocuidado direto no formulário de uma nova rotina do período informado (ex.: atalho do Sono).
+  const handleOpenNewSelfCareRoutine = (period = 'morning') => {
+    resetSelfCareDraftForm();
+    setSelfCarePeriodDraft(normalizeSelfCarePeriod(period));
+    setSelfCareSubTab('routines');
+    setShowSelfCareManager(true);
+    setSelfCareModuleOpen(true);
+  };
+
   const handleSaveSelfCareProduct = (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const cleanName = String(scProdNameDraft || '').trim().slice(0, 50);
@@ -994,6 +1003,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     handleToggleSelfCareStepToday,
     handleSaveSelfCareGroomItem,
     handleDeleteSelfCareGroomItem,
-    handleToggleSelfCareGroomDoneToday
+    handleToggleSelfCareGroomDoneToday,
+    handleOpenNewSelfCareRoutine
   };
 }
