@@ -4,6 +4,7 @@ import { randSuffix, uniqueNotiId } from '../ids.js';
 import { getNowTimeHHMM, getTomorrowKey } from '../utils/timeMath.js';
 import { buildLinkedAlarmForTodo, getNextRecurringDateKey } from '../utils/todoHelpers.js';
 import { flashAndScroll } from '../utils/flash.js';
+import { normalizeEisenhowerFlag } from '../utils/eisenhower.js';
 
 /**
  * Tarefas (to-do): criação, conclusão, edição, subtarefas, "Meu Dia" e alarmes vinculados.
@@ -15,6 +16,9 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
   const [todoDueMode, setTodoDueMode] = useState('today'); // 'today' | 'tomorrow' | 'custom' | 'none'
   const [todoCustomDate, setTodoCustomDate] = useState(() => getTodayKey());
   const [todoRepeat, setTodoRepeat] = useState('none'); // 'none' | 'daily' | 'weekdays' | 'weekly'
+  // Matriz de Eisenhower: independentes da prioridade. null = ainda não definido.
+  const [todoImportant, setTodoImportant] = useState(null); // true | false | null
+  const [todoUrgent, setTodoUrgent] = useState(null); // true | false | null
   const [todoSubtaskDraft, setTodoSubtaskDraft] = useState('');
   const [todoDraftSubtasks, setTodoDraftSubtasks] = useState([]);
   const [todoViewFilter, setTodoViewFilter] = useState('today'); // 'today' | 'all' | 'overdue' | 'done'
@@ -33,6 +37,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
   const [editTodoCustomDate, setEditTodoCustomDate] = useState(() => getTodayKey());
   const [editTodoDueTime, setEditTodoDueTime] = useState('');
   const [editTodoRepeat, setEditTodoRepeat] = useState('none');
+  const [editTodoImportant, setEditTodoImportant] = useState(null);
+  const [editTodoUrgent, setEditTodoUrgent] = useState(null);
   const [editTodoAlarmEnabled, setEditTodoAlarmEnabled] = useState(false);
   const [editTodoSubtasks, setEditTodoSubtasks] = useState([]);
   const [editTodoSubtaskDraft, setEditTodoSubtaskDraft] = useState('');
@@ -97,6 +103,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
       alarmEnabled: wantsAlarm,
       myDay: todoDueMode === 'today' || dueDate === todayKey,
       repeat: todoRepeat,
+      important: normalizeEisenhowerFlag(todoImportant),
+      urgent: normalizeEisenhowerFlag(todoUrgent),
       completed: false,
       completedDate: '',
       subtasks: todoDraftSubtasks,
@@ -127,6 +135,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setTodoDraftSubtasks([]);
     setTodoSubtaskDraft('');
     setTodoRepeat('none');
+    setTodoImportant(null);
+    setTodoUrgent(null);
     // Feedback de salvamento: fecha o Sheet, garante que a tarefa apareça na lista
     // (ajustando filtros que a esconderiam), rola até ela e a destaca.
     if (typeof setShowNewTaskCard === 'function') setShowNewTaskCard(false);
@@ -420,6 +430,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setEditTodoCustomDate(cDate);
     setEditTodoDueTime(todoItem.dueTime || '');
     setEditTodoRepeat(todoItem.repeat || 'none');
+    setEditTodoImportant(normalizeEisenhowerFlag(todoItem.important));
+    setEditTodoUrgent(normalizeEisenhowerFlag(todoItem.urgent));
     setEditTodoAlarmEnabled(Boolean(todoItem.alarmEnabled && !todoItem.completed && todoItem.dueTime));
     setEditTodoSubtasks(
       Array.isArray(todoItem.subtasks)
@@ -502,6 +514,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
           completedDate: '',
           myDay: editTodoDueMode === 'today' || dueDate === todayKey,
           repeat: editTodoRepeat,
+          important: normalizeEisenhowerFlag(editTodoImportant),
+          urgent: normalizeEisenhowerFlag(editTodoUrgent),
           subtasks: finalSubtasks
         };
         return updatedTodoObj;
@@ -559,6 +573,10 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setTodoCustomDate,
     todoRepeat,
     setTodoRepeat,
+    todoImportant,
+    setTodoImportant,
+    todoUrgent,
+    setTodoUrgent,
     todoSubtaskDraft,
     setTodoSubtaskDraft,
     todoDraftSubtasks,
@@ -595,6 +613,10 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setEditTodoDueTime,
     editTodoRepeat,
     setEditTodoRepeat,
+    editTodoImportant,
+    setEditTodoImportant,
+    editTodoUrgent,
+    setEditTodoUrgent,
     editTodoAlarmEnabled,
     setEditTodoAlarmEnabled,
     editTodoSubtasks,
