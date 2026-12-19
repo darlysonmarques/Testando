@@ -22,6 +22,7 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
   const [todoSubtaskDraft, setTodoSubtaskDraft] = useState('');
   const [todoDraftSubtasks, setTodoDraftSubtasks] = useState([]);
   const [todoLayout, setTodoLayout] = useState('list'); // 'list' | 'matrix' (visualização da aba Tarefas)
+  const [todoMatrixSort, setTodoMatrixSort] = useState('due'); // 'due' | 'priority' | 'time' | 'created'
   const [todoViewFilter, setTodoViewFilter] = useState('today'); // 'today' | 'all' | 'overdue' | 'done'
   const [todoAreaFilter, setTodoAreaFilter] = useState('all');
   const [todoPriorityFilter, setTodoPriorityFilter] = useState('all');
@@ -425,6 +426,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
 
   const startEditingTodo = (todoItem) => {
     if (!todoItem) return;
+    // O sheet de edição mora no cartão da lista: de qualquer origem (matriz, Alarmes, busca), edita na Lista.
+    setTodoLayout('list');
     const todayKey = getTodayKey();
     const tomorrowKey = getTomorrowKey();
     let mode = 'none';
@@ -596,6 +599,8 @@ export function useTodos({ findAlarmSlotConflict, setAlarmConflictWarning, setDi
     setTodoDraftSubtasks,
     todoLayout,
     setTodoLayout,
+    todoMatrixSort,
+    setTodoMatrixSort,
     todoViewFilter,
     setTodoViewFilter,
     todoAreaFilter,
