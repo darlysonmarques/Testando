@@ -187,3 +187,11 @@ html.axion-bg-blur body::after {
   background: rgba(9, 9, 11, 0.35);
   pointer-events: none;
 }
+
+/* Troca de tema instantânea (ver theme/theme.js). */
+.apx-theme-switching,
+.apx-theme-switching *,
+.apx-theme-switching *::before,
+.apx-theme-switching *::after {
+  transition: none !important;
+}
