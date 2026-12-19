@@ -298,6 +298,7 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
     setState((prev) => ({
       ...prev,
       finances: {
+        ...(prev.finances && typeof prev.finances === 'object' ? prev.finances : {}),
         totalBalance: nextTotal,
         entries: Array.isArray(prev.finances?.entries) ? prev.finances.entries : []
       }
