@@ -5,7 +5,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { requestNotificationPermissionOnDemand } from '../../utils/permissionDemand.js';
 import { logSoft } from '../../log.js';
 import { randSuffix } from '../../ids.js';
-import { Calendar, Sparkles, Check, X, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Repeat, Play } from 'lucide-react';
+import { Calendar, Sparkles, Check, X, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, BarChart3, Settings, ListChecks, Package, History, CheckCircle2, Clock, AlertCircle, Sun, Moon, Bell, ChevronUp, MoreVertical, Pencil, Play, Repeat, Trash2 } from 'lucide-react';
 import { DAYS_SHORT, MONTHS_PT, SELFCARE_CATEGORIES, SELFCARE_PERIODS, getSelfCareProductType, getSelfCareProductTypesForCategory } from '../../data/constants.js';
 import { applyGenericDateMask, getTodayKey } from '../../utils/dates.js';
 import { evaluateSelfCareItemForDate, getProductAlertInfo, normalizeSelfCarePeriod, normalizeSelfCareSteps } from '../../utils/selfcare.js';
@@ -305,7 +305,7 @@ export default function SelfCareModal({ ctx }) {
                     <h3 className="text-base font-extrabold text-zinc-100 leading-tight">
                       Autocuidado
                     </h3>
-                    <p className="text-[11px] text-zinc-400 truncate">
+                    <p className="text-[11px] text-zinc-400 apx-wrap">
                       Rotinas, produtos e bem-estar
                     </p>
                   </div>
@@ -353,14 +353,14 @@ export default function SelfCareModal({ ctx }) {
                         setSelfCareSubTab(id);
                       }}
                       className={
-                        'py-2 px-1.5 rounded-full text-[10px] font-bold border flex items-center justify-center gap-1 truncate transition ' +
+                        'py-2 px-1.5 rounded-full text-[10px] font-bold border flex items-center justify-center gap-1 apx-wrap leading-tight transition ' +
                         (active
                           ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-[0_0_14px_rgb(var(--c-emerald-500,16_185_129)/0.16)]'
                           : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200')
                       }
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{label}</span>
+                      <span className="apx-wrap leading-tight">{label}</span>
                     </button>
                   );
                 })}
@@ -472,7 +472,7 @@ export default function SelfCareModal({ ctx }) {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <h4 className="text-sm font-extrabold text-zinc-100 truncate">
+                          <h4 className="text-sm font-extrabold text-zinc-100 apx-wrap">
                             Minhas rotinas
                           </h4>
                         </div>
@@ -552,7 +552,7 @@ export default function SelfCareModal({ ctx }) {
                                   type="button"
                                   onClick={() => setSelfCareCategoryDraft(cat.id)}
                                   className={
-                                    'py-1.5 px-1 rounded-lg text-[10px] font-bold truncate transition ' +
+                                    'py-1.5 px-1 rounded-lg text-[10px] font-bold apx-wrap leading-tight transition ' +
                                     (selfCareCategoryDraft === cat.id
                                       ? 'bg-emerald-500 text-zinc-950'
                                       : 'text-zinc-400 hover:text-zinc-200')
@@ -642,7 +642,7 @@ export default function SelfCareModal({ ctx }) {
                                             : 'text-zinc-500')
                                         }
                                       />
-                                      <span className="text-xs font-medium text-zinc-200 truncate">
+                                      <span className="text-xs font-medium text-zinc-200 apx-wrap">
                                         Notificar no horário
                                       </span>
                                     </div>
@@ -711,7 +711,7 @@ export default function SelfCareModal({ ctx }) {
                                             <Check className="w-3 h-3" />
                                           </span>
                                         )}
-                                        <span className="text-xs font-semibold text-zinc-100 truncate">
+                                        <span className="text-xs font-semibold text-zinc-100 apx-wrap">
                                           {st.label}
                                         </span>
                                       </div>
@@ -832,7 +832,7 @@ export default function SelfCareModal({ ctx }) {
                                         <span className={typeObj.badge.split(' ')[0]}>
                                           {renderSelfCareProductIcon(prod.iconType, 'w-3.5 h-3.5')}
                                         </span>
-                                        <span className="truncate max-w-[130px]">{prod.name}</span>
+                                        <span className="apx-wrap max-w-[170px] text-left leading-tight">{prod.name}</span>
                                       </button>
                                     );
                                   })}
@@ -1086,7 +1086,7 @@ export default function SelfCareModal({ ctx }) {
                               type="button"
                               onClick={() => setSelfCareCategoryFilter(cat.id)}
                               className={
-                                'py-1.5 px-1 rounded-full text-[10px] font-bold border truncate text-center transition ' +
+                                'py-1.5 px-1 rounded-full text-[10px] font-bold border apx-wrap leading-tight text-center transition ' +
                                 (selfCareCategoryFilter === cat.id
                                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                                   : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
@@ -1171,10 +1171,10 @@ export default function SelfCareModal({ ctx }) {
                                       )}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="text-sm font-bold text-zinc-100 truncate">
+                                      <p className="text-sm font-bold text-zinc-100 apx-wrap">
                                         {item.title}
                                       </p>
-                                      <p className="text-[11px] text-zinc-400 truncate">
+                                      <p className="text-[11px] text-zinc-400 apx-wrap">
                                         {catObj.label} • {periodObj.label}
                                         {item.freqType === 'cycle' ? ` • ${evalInfo.statusLabel}` : ''}
                                       </p>
@@ -1319,9 +1319,9 @@ export default function SelfCareModal({ ctx }) {
                                     )}
                                     <span>{item.time || periodObj.label}</span>
                                   </span>
-                                  <span className="flex items-center gap-1 truncate">
+                                  <span className="flex items-center gap-1 apx-wrap">
                                     <Repeat className="w-3 h-3 text-zinc-500 shrink-0" />
-                                    <span className="truncate">{freqLabel}</span>
+                                    <span className="apx-wrap">{freqLabel}</span>
                                   </span>
                                   {startShort && (
                                     <span className="flex items-center gap-1 tabular-nums shrink-0">
@@ -1373,7 +1373,7 @@ export default function SelfCareModal({ ctx }) {
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
                               <Bell className="w-4 h-4 text-emerald-400 shrink-0" />
-                              <h4 className="text-sm font-extrabold text-zinc-100 truncate">
+                              <h4 className="text-sm font-extrabold text-zinc-100 apx-wrap">
                                 Próximas rotinas
                               </h4>
                               <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-[10px] font-bold text-sky-300 tabular-nums shrink-0">
@@ -1415,10 +1415,10 @@ export default function SelfCareModal({ ctx }) {
                                   )}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="text-sm font-bold text-zinc-100 truncate">
+                                  <p className="text-sm font-bold text-zinc-100 apx-wrap">
                                     {uItem.title}
                                   </p>
-                                  <p className="text-[11px] text-zinc-400 truncate">
+                                  <p className="text-[11px] text-zinc-400 apx-wrap">
                                     {uCat.label} • {uPeriod.label}
                                   </p>
                                 </div>
@@ -1538,10 +1538,10 @@ export default function SelfCareModal({ ctx }) {
                                     {renderSelfCareProductIcon(prod.iconType, 'w-4 h-4')}
                                   </div>
                                   <div className="min-w-0">
-                                    <p className="text-xs font-bold text-zinc-100 truncate">
+                                    <p className="text-xs font-bold text-zinc-100 apx-wrap">
                                       {prod.name}
                                     </p>
-                                    <p className="text-[10px] text-zinc-400 truncate tabular-nums">
+                                    <p className="text-[10px] text-zinc-400 apx-wrap tabular-nums">
                                       {subText}
                                     </p>
                                   </div>
@@ -1582,7 +1582,7 @@ export default function SelfCareModal({ ctx }) {
                           type="button"
                           onClick={() => setSelfCareCategoryFilter(cat.id)}
                           className={
-                            'py-1.5 px-1 rounded-full text-[10px] font-bold border truncate text-center transition ' +
+                            'py-1.5 px-1 rounded-full text-[10px] font-bold border apx-wrap leading-tight text-center transition ' +
                             (selfCareCategoryFilter === cat.id
                               ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
                               : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200')
@@ -1654,7 +1654,7 @@ export default function SelfCareModal({ ctx }) {
                                     }
                                   }}
                                   className={
-                                    'py-1.5 px-1 rounded-lg text-[10px] font-bold truncate transition ' +
+                                    'py-1.5 px-1 rounded-lg text-[10px] font-bold apx-wrap leading-tight transition ' +
                                     (scProdCatDraft === c.id
                                       ? 'bg-emerald-500 text-zinc-950'
                                       : 'text-zinc-400 hover:text-zinc-200')
@@ -1686,7 +1686,7 @@ export default function SelfCareModal({ ctx }) {
                                     }
                                   >
                                     {renderSelfCareProductIcon(tp.id, 'w-3.5 h-3.5 shrink-0')}
-                                    <span className="truncate">{tp.label}</span>
+                                    <span className="apx-wrap leading-tight text-center">{tp.label}</span>
                                   </button>
                                 );
                               })}
@@ -1903,7 +1903,7 @@ export default function SelfCareModal({ ctx }) {
                                         {renderSelfCareProductIcon(prod.iconType, 'w-4 h-4')}
                                       </div>
                                       <div className="min-w-0">
-                                      <p className="text-xs font-bold text-zinc-100 truncate">
+                                      <p className="text-xs font-bold text-zinc-100 apx-wrap">
                                         {prod.name}
                                         {prod.brand ? ` • ${prod.brand}` : ''}
                                       </p>
@@ -1915,20 +1915,22 @@ export default function SelfCareModal({ ctx }) {
                                       </p>
                                       </div>
                                     </div>
-                                    <div className="flex items-center gap-2 shrink-0">
+                                    <div className="flex items-center gap-1.5 shrink-0">
                                       <button
                                         type="button"
+                                        aria-label={'Editar ' + prod.name}
                                         onClick={() => handleEditSelfCareProduct(prod)}
-                                        className="text-xs font-semibold text-emerald-400 hover:underline"
+                                        className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-emerald-400 flex items-center justify-center transition"
                                       >
-                                        Editar
+                                        <Pencil className="w-3.5 h-3.5" />
                                       </button>
                                       <button
                                         type="button"
+                                        aria-label={'Remover ' + prod.name}
                                         onClick={() => handleDeleteSelfCareProduct(prod.id)}
-                                        className="text-xs text-zinc-500 hover:text-rose-400"
+                                        className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 flex items-center justify-center transition"
                                       >
-                                        Remover
+                                        <Trash2 className="w-3.5 h-3.5" />
                                       </button>
                                     </div>
                                   </div>
@@ -2088,7 +2090,7 @@ export default function SelfCareModal({ ctx }) {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <h4 className="text-xs font-extrabold text-zinc-100 truncate">
+                          <h4 className="text-xs font-extrabold text-zinc-100 apx-wrap">
                             Calendário de consistência
                           </h4>
                         </div>
@@ -2224,7 +2226,7 @@ export default function SelfCareModal({ ctx }) {
                           </span>
                         </div>
                         {selectedDayInfo.completedTitles.length > 0 && (
-                          <p className="text-[10px] text-zinc-400 truncate">
+                          <p className="text-[10px] text-zinc-400 apx-wrap">
                             Concluídas: {selectedDayInfo.completedTitles.join(' • ')}
                           </p>
                         )}

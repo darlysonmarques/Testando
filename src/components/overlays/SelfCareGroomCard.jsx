@@ -179,7 +179,7 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
             <Scissors className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <h4 className="text-sm font-extrabold text-zinc-100">Cuidados pessoais</h4>
-              <p className="text-[10px] text-zinc-400 truncate">
+              <p className="text-[10px] text-zinc-400 apx-wrap">
                 {items.length === 0
                   ? 'Cabelo, barba, sobrancelha e mais, com lembrete'
                   : nextItem
@@ -253,8 +253,8 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
                         {renderGroomIcon(item.icon, 'w-4 h-4')}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-zinc-100 truncate">{item.title}</p>
-                        <p className="text-[10px] text-zinc-400 truncate tabular-nums">
+                        <p className="text-xs font-bold text-zinc-100 apx-wrap">{item.title}</p>
+                        <p className="text-[10px] text-zinc-400 apx-wrap tabular-nums">
                           A cada {item.intervalDays} {item.intervalDays === 1 ? 'dia' : 'dias'}
                           {status.lastKey ? ` · última: ${formatShortDatePt(status.lastKey)}` : ' · sem registro'}
                         </p>
@@ -325,7 +325,7 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
                     }
                   >
                     {renderGroomIcon(preset.id, 'w-4 h-4')}
-                    <span className="truncate max-w-full">{preset.label}</span>
+                    <span className="apx-wrap leading-tight text-center">{preset.label}</span>
                   </button>
                 );
               })}
@@ -427,7 +427,7 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
                 <Bell
                   className={'w-3.5 h-3.5 shrink-0 ' + (form.reminder && validTime ? 'text-emerald-400' : 'text-zinc-500')}
                 />
-                <span className="text-xs font-medium text-zinc-200 truncate">Avisar no dia do vencimento</span>
+                <span className="text-xs font-medium text-zinc-200 apx-wrap">Avisar no dia do vencimento</span>
               </div>
               <span className={toggleRowClass(form.reminder && validTime)}>
                 <Check className="w-3.5 h-3.5" />
@@ -443,7 +443,7 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
                 (form.reminder && validTime ? '' : 'opacity-50')
               }
             >
-              <span className="text-xs font-medium text-zinc-200 truncate">Avisar também 1 dia antes</span>
+              <span className="text-xs font-medium text-zinc-200 apx-wrap">Avisar também 1 dia antes</span>
               <span className={toggleRowClass(form.reminder && validTime && form.remindDayBefore)}>
                 <Check className="w-3.5 h-3.5" />
               </span>
