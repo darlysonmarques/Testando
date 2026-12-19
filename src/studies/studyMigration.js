@@ -37,7 +37,8 @@ export const DEFAULT_STUDIES_STATE = {
   weeklyBlocks: [], // { id, dayOfWeek, subjectId, startTime, durationMinutes, label }
   noteFolders: ['Geral'],
   notes: [],        // { id, folder, subjectId, title, body, pinned, updatedAt, createdAt }
-  flashcards: [],   // { id, subjectId, front, back, intervalDays, easeFactor, repetitions, lapses, dueDateKey, lastReviewedAt, createdAt }
+  cardNewPerDay: 20, // limite de cartões novos por dia (0 = sem limite)
+  flashcards: [],   // { id, subjectId, front, back, intervalDays, easeFactor, repetitions, lapses, learning, introducedDateKey, dueDateKey, lastReviewedAt, createdAt }
   timer: { ...DEFAULT_STUDIES_TIMER }
 };
 
@@ -204,6 +205,9 @@ export function normalizeFlashcardItem(raw, idx = 0) {
     easeFactor: clampFloat(obj.easeFactor, 1.3, 3.5, 2.5),
     repetitions: clampNum(obj.repetitions, 0, 500, 0),
     lapses: clampNum(obj.lapses, 0, 500, 0),
+    learning: obj.learning === true,
+    introducedDateKey:
+      typeof obj.introducedDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.introducedDateKey) ? obj.introducedDateKey : '',
     dueDateKey,
     lastReviewedAt: Number.isFinite(Number(obj.lastReviewedAt)) ? Number(obj.lastReviewedAt) : null,
     createdAt: Number.isFinite(Number(obj.createdAt)) ? Number(obj.createdAt) : Date.now()
@@ -316,6 +320,7 @@ export function normalizeStudiesState(raw) {
       weeklyBlocks,
       noteFolders: Array.from(folderSet),
       notes,
+      cardNewPerDay: src.cardNewPerDay === undefined ? 20 : clampNum(src.cardNewPerDay, 0, 500, 20),
       flashcards,
       timer
     };
