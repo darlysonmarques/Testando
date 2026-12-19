@@ -1,4 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
 import { isNativeAndroid } from './device.js';
 import { requestNotificationPermissionOnDemand } from './permissionDemand.js';
 
@@ -29,7 +30,7 @@ export const syncWeightReminderNotification = async (enabled, nextReminderAtMs =
     const granted = await requestNotificationPermissionOnDemand('weight_reminder_7d');
     if (!granted) return;
     const times = getWeeklyReminderTimes(nextReminderAtMs);
-    await LocalNotifications.schedule({
+    await agendarNotificacoes({
       notifications: WEIGHT_REMINDER_IDS.map((id, i) => ({
         id,
         title: 'Atualização de peso (7 dias)',
