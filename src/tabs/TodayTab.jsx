@@ -8,6 +8,7 @@ import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '.
 import { randSuffix } from '../ids.js';
 import { isTodoForToday } from '../utils/todoHelpers.js';
 import TodoMatrix from '../components/TodoMatrix.jsx';
+import EisenhowerHelp from '../components/EisenhowerHelp.jsx';
 import { describeClassification, flagToSelectValue, selectValueToFlag } from '../utils/eisenhower.js';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import WeeklySummaryCard from '../components/WeeklySummaryCard.jsx';
@@ -3191,8 +3192,11 @@ export default function TodayTab({ ctx }) {
                     {/* Matriz de Eisenhower: importância e urgência (independentes da prioridade) */}
                     <div className="space-y-1.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
-                          Matriz de Eisenhower
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Matriz de Eisenhower
+                          </span>
+                          <EisenhowerHelp />
                         </span>
                         <span className="text-[10px] text-zinc-500 apx-wrap text-right">
                           {describeClassification(todoImportant, todoUrgent)}
