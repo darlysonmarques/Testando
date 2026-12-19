@@ -546,20 +546,20 @@ export default function ProfileTab({ ctx }) {
 
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="min-w-0 bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                      <span className="text-[10px] text-zinc-400 block truncate">Dados</span>
-                      <span className="text-xs font-bold tabular-nums text-zinc-100 block mt-0.5 truncate">
+                      <span className="text-[10px] text-zinc-400 block apx-wrap">Dados</span>
+                      <span className="text-xs font-bold tabular-nums text-zinc-100 block mt-0.5 apx-wrap">
                         {formatBytesReadable(storageInfo.webBytes + storageInfo.appDataBytes)}
                       </span>
                     </div>
                     <div className="min-w-0 bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                      <span className="text-[10px] text-zinc-400 block truncate">Cache</span>
-                      <span className="text-xs font-bold tabular-nums text-zinc-200 block mt-0.5 truncate">
+                      <span className="text-[10px] text-zinc-400 block apx-wrap">Cache</span>
+                      <span className="text-xs font-bold tabular-nums text-zinc-200 block mt-0.5 apx-wrap">
                         {formatBytesReadable(storageInfo.cacheBytes)}
                       </span>
                     </div>
                     <div className="min-w-0 bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-2">
-                      <span className="text-[10px] text-emerald-300 block truncate">Total</span>
-                      <span className="text-xs font-bold tabular-nums text-emerald-300 block mt-0.5 truncate">
+                      <span className="text-[10px] text-emerald-300 block apx-wrap">Total</span>
+                      <span className="text-xs font-bold tabular-nums text-emerald-300 block mt-0.5 apx-wrap">
                         {formatBytesReadable(storageInfo.totalBytes)}
                       </span>
                     </div>

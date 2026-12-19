@@ -182,7 +182,7 @@ export default function WorkoutTab({ ctx }) {
                   )}
                 >
                   <span className="block text-[10px] text-zinc-400">Ficha selecionada</span>
-                  <strong className="font-bold text-zinc-100 truncate block">
+                  <strong className="font-bold text-zinc-100 apx-wrap block">
                     {activeRoutine ? activeRoutine.name : 'Nenhum treino'}
                   </strong>
                 </button>
@@ -625,7 +625,7 @@ export default function WorkoutTab({ ctx }) {
                                   className="min-w-0 flex-1 text-left"
                                 >
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <strong className="text-xs font-bold text-zinc-100 truncate">
+                                    <strong className="text-xs font-bold text-zinc-100 apx-wrap">
                                       {tpl.label ? tpl.label : tpl.modality}
                                     </strong>
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
@@ -953,7 +953,7 @@ export default function WorkoutTab({ ctx }) {
                                   <span className="text-[10px] font-extrabold uppercase text-emerald-400 block">
                                     Treino de força
                                   </span>
-                                  <strong className="text-xs font-bold text-zinc-100 truncate block">
+                                  <strong className="text-xs font-bold text-zinc-100 apx-wrap block">
                                     {w.routineName || 'Treino'}
                                   </strong>
                                   <span className="text-[11px] text-zinc-400 tabular-nums">
@@ -973,7 +973,7 @@ export default function WorkoutTab({ ctx }) {
                                   <span className="text-[10px] font-extrabold uppercase text-amber-400 block">
                                     Cárdio • {c.intensity}
                                   </span>
-                                  <strong className="text-xs font-bold text-zinc-100 truncate block">
+                                  <strong className="text-xs font-bold text-zinc-100 apx-wrap block">
                                     {c.modality}
                                   </strong>
                                   <span className="text-[11px] text-zinc-400 tabular-nums">
@@ -1058,7 +1058,7 @@ export default function WorkoutTab({ ctx }) {
                                 Treino anterior (base)
                               </span>
                               <div className="relative flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-[11px] text-zinc-200">
-                                <span className="truncate pr-1 font-semibold">
+                                <span className="apx-wrap pr-1 font-semibold">
                                   #{baseLog.workoutNumber} • {baseLog.routineName}
                                 </span>
                                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
@@ -1084,7 +1084,7 @@ export default function WorkoutTab({ ctx }) {
                                 Treino comparado
                               </span>
                               <div className="relative flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-[11px] text-zinc-200">
-                                <span className="truncate pr-1 font-semibold">
+                                <span className="apx-wrap pr-1 font-semibold">
                                   #{targetLog.workoutNumber} • {targetLog.routineName}
                                 </span>
                                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
@@ -1167,7 +1167,7 @@ export default function WorkoutTab({ ctx }) {
                                       className="bg-zinc-950/75 border border-zinc-800/70 rounded-xl px-3 py-2 text-xs space-y-1"
                                     >
                                       <div className="flex items-center justify-between gap-2">
-                                        <span className="font-semibold text-zinc-100 truncate">{exName}</span>
+                                        <span className="font-semibold text-zinc-100 apx-wrap">{exName}</span>
                                         {tEx?.isPR && (
                                           <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9px] font-extrabold shrink-0">
                                             PR
@@ -1175,11 +1175,11 @@ export default function WorkoutTab({ ctx }) {
                                         )}
                                       </div>
                                       <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
-                                        <div className="text-zinc-400 truncate">
+                                        <div className="text-zinc-400 apx-wrap">
                                           <span className="text-zinc-500">#{baseLog.workoutNumber}: </span>
                                           <span>{bEx && bEx.wasDone ? `${bEx.setsCount}× (${bEx.bestSetLabel})` : '—'}</span>
                                         </div>
-                                        <div className="text-zinc-200 font-semibold truncate text-right">
+                                        <div className="text-zinc-200 font-semibold apx-wrap text-right">
                                           <span className="text-zinc-500 font-normal">#{targetLog.workoutNumber}: </span>
                                           <span>{tEx && tEx.wasDone ? `${tEx.setsCount}× (${tEx.bestSetLabel})` : '—'}</span>
                                         </div>
@@ -1290,8 +1290,8 @@ export default function WorkoutTab({ ctx }) {
                         <div className="flex items-center gap-2 min-w-0">
                           <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
                           <div className="min-w-0">
-                            <h3 className="text-xs font-bold text-zinc-100 truncate">Recordes (PR) e 1RM estimado</h3>
-                            <p className="text-[10px] text-zinc-400 truncate">
+                            <h3 className="text-xs font-bold text-zinc-100 apx-wrap">Recordes (PR) e 1RM estimado</h3>
+                            <p className="text-[10px] text-zinc-400 apx-wrap">
                               {displayName} • 1RM {pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : '—'}
                             </p>
                           </div>
@@ -1334,7 +1334,7 @@ export default function WorkoutTab({ ctx }) {
                             const prog = evaluateExerciseProgression(activeEntry, state.workoutLogs);
                             return (
                               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-[11px] flex items-center justify-between gap-2 min-w-0">
-                                <span className="text-zinc-300 font-medium truncate">
+                                <span className="text-zinc-300 font-medium apx-wrap">
                                   {prog.progressionNote}
                                 </span>
                                 {prog.deloadSuggested && (
@@ -1349,13 +1349,13 @@ export default function WorkoutTab({ ctx }) {
                           <div className="grid grid-cols-2 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
                             <div className="min-w-0">
                               <span className="text-[10px] text-zinc-400 block">1RM estimado (PR)</span>
-                              <strong className="text-emerald-300 font-bold truncate block">
+                              <strong className="text-emerald-300 font-bold apx-wrap block">
                                 {pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : 'Sem dados'}
                               </strong>
                             </div>
                             <div className="min-w-0">
                               <span className="text-[10px] text-zinc-400 block">Maior carga</span>
-                              <strong className="text-sky-300 font-bold truncate block">
+                              <strong className="text-sky-300 font-bold apx-wrap block">
                                 {prWeight > 0 ? `${String(prWeight).replace('.', ',')} kg` : 'Sem dados'}
                               </strong>
                             </div>
@@ -1372,7 +1372,7 @@ export default function WorkoutTab({ ctx }) {
                                 type="button"
                                 onClick={() => setPrChartMetric(m.id)}
                                 className={
-                                  'py-1.5 rounded-xl transition truncate ' +
+                                  'py-1.5 rounded-xl transition apx-wrap ' +
                                   (prChartMetric === m.id
                                     ? 'bg-zinc-800 text-zinc-100 font-bold'
                                     : 'text-zinc-400 hover:text-zinc-200')
@@ -1476,7 +1476,7 @@ export default function WorkoutTab({ ctx }) {
                               key={exSum.id}
                               className="flex items-center justify-between gap-2 text-xs py-1 border-b border-zinc-800/60 last:border-b-0"
                             >
-                              <span className={exSum.wasDone ? 'text-zinc-200 truncate' : 'text-zinc-500 line-through truncate'}>
+                              <span className={exSum.wasDone ? 'text-zinc-200 apx-wrap' : 'text-zinc-500 line-through apx-wrap'}>
                                 {exSum.wasDone ? `${exSum.setsCount} × ` : '0 × '}
                                 {exSum.name}
                               </span>
@@ -1796,7 +1796,7 @@ export default function WorkoutTab({ ctx }) {
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
                       />
                       <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100">
-                        <span className={'truncate pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                        <span className={'apx-wrap pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
                           {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
                         </span>
                         <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
@@ -2075,7 +2075,7 @@ export default function WorkoutTab({ ctx }) {
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                         />
                         <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
-                          <span className={'truncate pr-2 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
+                          <span className={'apx-wrap pr-2 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
                             {customExMuscleCustomMode ? 'Personalizar' : (customExMuscle || 'Selecionar grupo muscular')}
                           </span>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
@@ -2173,7 +2173,7 @@ export default function WorkoutTab({ ctx }) {
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400 block">
                                 {idx + 1}. {ex.muscle || 'Geral'}
                               </span>
-                              <p className="text-xs font-bold text-zinc-100 truncate">
+                              <p className="text-xs font-bold text-zinc-100 apx-wrap">
                                 {ex.name}
                               </p>
                             </div>

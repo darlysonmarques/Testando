@@ -502,9 +502,9 @@ export default function NutritionTab({ ctx }) {
                         return (
                           <div key={mr.id} className="space-y-1">
                             <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 apx-wrap">
                                 <IconEl className={'w-3.5 h-3.5 shrink-0 ' + mr.iconColor} />
-                                <span className="truncate">{mr.label}</span>
+                                <span className="apx-wrap">{mr.label}</span>
                               </span>
                               <span className="font-extrabold text-zinc-100 shrink-0">
                                 {mr.current} / {mr.target} g
@@ -751,7 +751,7 @@ export default function NutritionTab({ ctx }) {
                 <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-3.5 space-y-2 text-[11px] min-w-0">
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-semibold text-zinc-200 truncate">TDEE adaptativo</span>
+                      <span className="font-semibold text-zinc-200 apx-wrap">TDEE adaptativo</span>
                       <button
                         type="button"
                         onClick={() => setShowTdeeHelp((prev) => !prev)}
@@ -823,8 +823,8 @@ export default function NutritionTab({ ctx }) {
                     <Sparkles className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="font-semibold text-sm text-zinc-100 truncate">Suplementação</h3>
-                    <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                    <h3 className="font-semibold text-sm text-zinc-100 apx-wrap">Suplementação</h3>
+                    <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 apx-wrap">
                       {supplementsList.length === 0
                         ? 'Nenhum suplemento cadastrado'
                         : `${activeSupplements.length} ${activeSupplements.length === 1 ? 'ativo' : 'ativos'} • ${supplementsList.length} ${supplementsList.length === 1 ? 'cadastrado' : 'cadastrados'}`}
@@ -920,7 +920,7 @@ export default function NutritionTab({ ctx }) {
                                   color={preset.color}
                                   size="sm"
                                 />
-                                <span className="text-[11px] font-semibold whitespace-nowrap truncate">{preset.name}</span>
+                                <span className="text-[11px] font-semibold apx-wrap">{preset.name}</span>
                               </button>
                             );
                           })}
@@ -958,7 +958,7 @@ export default function NutritionTab({ ctx }) {
                         ) : (
                           <div
                             title="Nome do template"
-                            className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 whitespace-nowrap truncate select-none flex items-center"
+                            className="col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 apx-wrap select-none flex items-center"
                           >
                             {suppNameDraft}
                           </div>
@@ -1015,7 +1015,7 @@ export default function NutritionTab({ ctx }) {
                                   size="sm"
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <p className={'text-xs font-bold whitespace-nowrap truncate ' + (
+                                  <p className={'text-xs font-bold apx-wrap ' + (
                                     isTakenToday && isActive ? 'text-emerald-300' : 'text-zinc-100'
                                   )}>
                                     {supp.name}
@@ -1282,7 +1282,7 @@ export default function NutritionTab({ ctx }) {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <h3 className="text-sm font-bold text-zinc-100 truncate">
+                          <h3 className="text-sm font-bold text-zinc-100 apx-wrap">
                             Jejum intermitente
                           </h3>
                           {(isEnabled || isFastingActive || completedDates.length > 0) && (
@@ -1397,7 +1397,7 @@ export default function NutritionTab({ ctx }) {
                         {protocol === 'custom' && (
                           <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <span className="text-xs font-bold text-zinc-200 block truncate">
+                              <span className="text-xs font-bold text-zinc-200 block apx-wrap">
                                 Horas de jejum (1–23h)
                               </span>
                               <span className="text-[10px] text-zinc-400 tabular-nums">
@@ -1701,7 +1701,7 @@ export default function NutritionTab({ ctx }) {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <h3 className="text-sm font-bold text-zinc-100 truncate">
+                          <h3 className="text-sm font-bold text-zinc-100 apx-wrap">
                             Refeição livre
                           </h3>
                           {fm.enabled && (
@@ -1710,7 +1710,7 @@ export default function NutritionTab({ ctx }) {
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-zinc-400 leading-snug truncate">
+                        <p className="text-[11px] text-zinc-400 leading-snug apx-wrap">
                           {buildFreeMealSummary(fm)}
                         </p>
                       </div>
@@ -2049,7 +2049,7 @@ export default function NutritionTab({ ctx }) {
                   {isFreeMealDay(state.freeMeal) && (
                     <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-emerald-200 truncate">
+                        <p className="text-[11px] font-semibold text-emerald-200 apx-wrap">
                           Hoje é dia de refeição livre
                         </p>
                         <p className="text-[10px] text-emerald-300/80 leading-snug">
@@ -2074,7 +2074,7 @@ export default function NutritionTab({ ctx }) {
                   {(isFastingActive || outsideWindowNow) && (
                     <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-amber-200 truncate">
+                        <p className="text-[11px] font-semibold text-amber-200 apx-wrap">
                           {goalReached
                             ? `Meta de jejum (${fastHours}h) concluída`
                             : isFastingActive
@@ -2101,7 +2101,7 @@ export default function NutritionTab({ ctx }) {
 
                   {!isFastingActive && jf.enabled && todayCalorieLogs.length > 0 && (
                     <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-emerald-300 truncate">
+                      <span className="text-[11px] text-emerald-300 apx-wrap">
                         Janela alimentar aberta • Última refeição às {todayCalorieLogs[0].time}
                       </span>
                       <button
@@ -2136,7 +2136,7 @@ export default function NutritionTab({ ctx }) {
                               />
                               <MealIcon iconId={log.icon} className="w-4 h-4 shrink-0" color={corDeRegistro(log.color, tema)} />
                               <div className="min-w-0">
-                                <span className="text-xs font-semibold text-zinc-100 block truncate">
+                                <span className="text-xs font-semibold text-zinc-100 block apx-wrap">
                                   {log.name} • {formatKcalLabel(log.kcal)}
                                 </span>
                                 <div className="flex items-center gap-1.5 mt-0.5">
@@ -2196,7 +2196,7 @@ export default function NutritionTab({ ctx }) {
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 min-w-0 text-xs font-semibold text-zinc-200">
                   <Bell className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                  <span className="tabular-nums truncate">{reminderSummaryText}</span>
+                  <span className="tabular-nums apx-wrap">{reminderSummaryText}</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -2643,9 +2643,9 @@ export default function NutritionTab({ ctx }) {
                         return (
                           <div key={dm.id} data-ouro={dm.ouro || undefined} className="space-y-1">
                             <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 truncate">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 apx-wrap">
                                 <IconEl className={'w-3.5 h-3.5 shrink-0 ' + dm.iconColor} />
-                                <span className="truncate">{dm.label}</span>
+                                <span className="apx-wrap">{dm.label}</span>
                               </span>
                               <span className="font-bold text-zinc-100 shrink-0">
                                 {dm.currentLabel}
@@ -2702,7 +2702,7 @@ export default function NutritionTab({ ctx }) {
                         </div>
 
                         <div className="flex-1 min-w-0">
-                          <span className="text-sm font-semibold text-zinc-100 truncate block leading-5">{log.name}</span>
+                          <span className="text-sm font-semibold text-zinc-100 apx-wrap block leading-5">{log.name}</span>
                           <div className="flex items-center gap-1.5 flex-wrap leading-5">
                             <span className="text-xs font-extrabold text-sky-300 tabular-nums">{formatVolumeLabel(log.amountMl)}</span>
                             <span className="text-[10px] text-zinc-600">•</span>
@@ -2796,7 +2796,7 @@ function WaterGoalEditor({ state, setState, triggerToast, calorieGoalSafe }) {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h4 className="text-xs font-extrabold text-zinc-100">Médias diárias</h4>
-          <p className="text-[11px] text-zinc-400 tabular-nums truncate">
+          <p className="text-[11px] text-zinc-400 tabular-nums apx-wrap">
             Água {formatVolumeLabel(state.waterGoal)} • Açúcar {curSugar || autoSugar} g • Cafeína {curCaffeine || autoCaffeine} mg
           </p>
         </div>

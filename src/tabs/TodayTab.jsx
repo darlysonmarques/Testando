@@ -58,10 +58,10 @@ export default function TodayTab({ ctx }) {
                       <Sparkles className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-sm font-extrabold text-zinc-100 truncate">
+                      <h3 className="text-sm font-extrabold text-zinc-100 apx-wrap">
                         Feliz aniversário!
                       </h3>
-                      <p className="text-xs text-zinc-300 truncate">
+                      <p className="text-xs text-zinc-300 apx-wrap">
                         {todayBday.turningAge !== null && todayBday.turningAge > 0
                           ? `Hoje você completa ${todayBday.turningAge} anos`
                           : 'Aproveite o seu dia especial'}
@@ -275,13 +275,13 @@ export default function TodayTab({ ctx }) {
                       </div>
                       <div className="flex items-end justify-between gap-1 min-w-0">
                         <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight truncate">
+                          <div className="text-xs font-extrabold text-zinc-100 tabular-nums leading-tight apx-wrap">
                             {tile.pctText}
                           </div>
-                          <div className="text-[11px] font-semibold text-zinc-200 leading-tight truncate">
+                          <div className="text-[11px] font-semibold text-zinc-200 leading-tight apx-wrap">
                             {tile.label}
                           </div>
-                          <div className="text-[10px] text-zinc-400 tabular-nums leading-tight truncate">
+                          <div className="text-[10px] text-zinc-400 tabular-nums leading-tight apx-wrap">
                             {tile.subText}
                           </div>
                         </div>
@@ -371,7 +371,7 @@ export default function TodayTab({ ctx }) {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <h3 className="font-semibold text-sm text-zinc-100 truncate">
+                        <h3 className="font-semibold text-sm text-zinc-100 apx-wrap">
                           Jejum {fastHrs}:{eatHrs}
                         </h3>
                         <span
@@ -391,7 +391,7 @@ export default function TodayTab({ ctx }) {
                             : 'Janela alimentar'}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-400 tabular-nums truncate mt-0.5">
+                      <p className="text-xs text-zinc-400 tabular-nums apx-wrap mt-0.5">
                         {finishedFast
                           ? `Janela de ${fastHrs}h concluída`
                           : isFastingActive
@@ -575,7 +575,7 @@ export default function TodayTab({ ctx }) {
                             {`${latestLog.bedTime} → ${latestLog.wakeTime} • Meta ${targetHours}h`}
                           </p>
                         ) : (
-                          <p className="text-xs text-zinc-400 truncate">
+                          <p className="text-xs text-zinc-400 apx-wrap">
                             {`Meta de ${targetHours}h de sono`}
                           </p>
                         )}
@@ -806,10 +806,10 @@ export default function TodayTab({ ctx }) {
                               <div className="flex items-center gap-2 min-w-0">
                                 <Volume2 className={'w-4 h-4 shrink-0 ' + (state.ambientSound?.enabled ? 'text-emerald-400' : 'text-violet-300')} />
                                 <div className="min-w-0">
-                                  <span className="text-xs font-bold text-zinc-100 block truncate">
+                                  <span className="text-xs font-bold text-zinc-100 block apx-wrap">
                                     Som para dormir
                                   </span>
-                                  <span className="text-[10px] text-zinc-400 block truncate">
+                                  <span className="text-[10px] text-zinc-400 block apx-wrap">
                                     {activeAmbientObj.name}
                                   </span>
                                 </div>
@@ -942,7 +942,7 @@ export default function TodayTab({ ctx }) {
                                         }}
                                         className="w-full px-2.5 py-2 rounded-lg bg-zinc-950/90 hover:bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-left transition"
                                       >
-                                        <span className="text-[11px] font-bold text-zinc-200 truncate">
+                                        <span className="text-[11px] font-bold text-zinc-200 apx-wrap">
                                           {al.label || 'Alarme'}
                                         </span>
                                         <span className="text-[11px] font-extrabold text-violet-300 tabular-nums shrink-0">
@@ -1416,7 +1416,7 @@ export default function TodayTab({ ctx }) {
                 className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
               >
                 <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
-                <span className="text-sm font-semibold text-zinc-100 truncate">
+                <span className="text-sm font-semibold text-zinc-100 apx-wrap">
                   {state.workoutCompletedToday
                     ? 'Treino concluído'
                     : activeRoutine
@@ -1457,7 +1457,7 @@ export default function TodayTab({ ctx }) {
                             key={ex.id || 'peek_ex_' + exIdx}
                             className="flex items-center justify-between gap-3 bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2"
                           >
-                            <span className="text-xs font-semibold text-zinc-100 truncate min-w-0">{ex.name}</span>
+                            <span className="text-xs font-semibold text-zinc-100 apx-wrap min-w-0">{ex.name}</span>
                             <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
                               {exSets.length > 0 ? exSets.length + (firstReps ? ' × ' + firstReps : ' séries') : '—'}
                             </span>
@@ -1494,7 +1494,7 @@ export default function TodayTab({ ctx }) {
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-semibold text-sm text-zinc-100">Som ambiente</h2>
-                    <p className="text-xs text-zinc-400 truncate">
+                    <p className="text-xs text-zinc-400 apx-wrap">
                       {activeAmbientObj.name}
                     </p>
                   </div>
@@ -1559,7 +1559,7 @@ export default function TodayTab({ ctx }) {
                             )}
                           </div>
                           <span className="text-xs font-bold block text-zinc-100">{snd.name}</span>
-                          <span className="text-[10px] text-zinc-400 line-clamp-2 block leading-snug">
+                          <span className="text-[10px] text-zinc-400 block leading-snug">
                             {snd.desc}
                           </span>
                         </button>
@@ -1621,7 +1621,7 @@ export default function TodayTab({ ctx }) {
                       <span className="text-xs font-semibold text-zinc-200 block whitespace-nowrap">
                         Desligar automaticamente às
                       </span>
-                      <span className="text-[10px] text-zinc-500 block truncate">
+                      <span className="text-[10px] text-zinc-500 block apx-wrap">
                         {state.ambientSound?.stopTime
                           ? `Programado para ${state.ambientSound.stopTime}`
                           : 'Opcional • Escolha um horário'}
@@ -1752,7 +1752,7 @@ export default function TodayTab({ ctx }) {
                     <button
                       type="button"
                       onClick={() => setTasksSectionMode('tasks')}
-                      className={'py-2 px-2 rounded-xl text-xs font-bold truncate transition ' + (
+                      className={'py-2 px-2 rounded-xl text-xs font-bold apx-wrap transition ' + (
                         tasksSectionMode === 'tasks'
                           ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -1763,7 +1763,7 @@ export default function TodayTab({ ctx }) {
                     <button
                       type="button"
                       onClick={() => setTasksSectionMode('notes')}
-                      className={'py-2 px-2 rounded-xl text-xs font-bold truncate transition ' + (
+                      className={'py-2 px-2 rounded-xl text-xs font-bold apx-wrap transition ' + (
                         tasksSectionMode === 'notes'
                           ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -1774,7 +1774,7 @@ export default function TodayTab({ ctx }) {
                     <button
                       type="button"
                       onClick={() => setTasksSectionMode('audio')}
-                      className={'py-2 px-2 rounded-xl text-xs font-bold truncate transition ' + (
+                      className={'py-2 px-2 rounded-xl text-xs font-bold apx-wrap transition ' + (
                         tasksSectionMode === 'audio'
                           ? 'bg-zinc-800 text-emerald-300 border border-emerald-500/30'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -1824,7 +1824,7 @@ export default function TodayTab({ ctx }) {
                                 key={area.id}
                                 type="button"
                                 onClick={() => setRecArea(area.id)}
-                                className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold apx-wrap transition ' + (
                                   recArea === area.id
                                     ? area.badge + ' ring-1 ring-white/15'
                                     : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
@@ -2187,7 +2187,7 @@ export default function TodayTab({ ctx }) {
                                 key={area.id}
                                 type="button"
                                 onClick={() => setNoteArea(area.id)}
-                                className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold apx-wrap transition ' + (
                                   noteArea === area.id
                                     ? area.badge + ' ring-1 ring-white/15'
                                     : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
@@ -2269,7 +2269,7 @@ export default function TodayTab({ ctx }) {
                                 >
                                   <div className="flex items-start justify-between gap-2 min-w-0">
                                     <div className="min-w-0 flex-1">
-                                      <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug line-clamp-1">
+                                      <h4 className="text-xs font-bold text-zinc-100 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug">
                                         {n.title || 'Sem título'}
                                       </h4>
                                       {n.content && (
@@ -2466,7 +2466,7 @@ export default function TodayTab({ ctx }) {
                           )}
                         </div>
                         {entry.title && (
-                          <h4 className="text-xs font-extrabold text-zinc-100 mt-1 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug line-clamp-1">
+                          <h4 className="text-xs font-extrabold text-zinc-100 mt-1 min-w-0 max-w-full [overflow-wrap:anywhere] break-words leading-snug">
                             {entry.title}
                           </h4>
                         )}
@@ -2574,7 +2574,7 @@ export default function TodayTab({ ctx }) {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="font-semibold text-sm text-zinc-100 truncate">
+                          <h3 className="font-semibold text-sm text-zinc-100 apx-wrap">
                             Diário pessoal
                           </h3>
                           {sortedDiary.length > 0 && (
@@ -2618,7 +2618,7 @@ export default function TodayTab({ ctx }) {
                             type="button"
                             onClick={() => setDiarySubTab(tabItem.id)}
                             className={
-                              'py-1.5 px-2 rounded-full border text-[11px] font-extrabold transition whitespace-nowrap truncate ' +
+                              'py-1.5 px-2 rounded-full border text-[11px] font-extrabold transition apx-wrap ' +
                               (diarySubTab === tabItem.id
                                 ? 'bg-amber-400 border-amber-400 text-zinc-950'
                                 : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100')
@@ -2713,7 +2713,7 @@ export default function TodayTab({ ctx }) {
                                       className="p-2.5 rounded-xl bg-zinc-900 border border-emerald-500/35 flex items-center justify-between gap-2"
                                     >
                                       <div className="min-w-0 flex-1">
-                                        <span className="text-xs font-bold text-zinc-100 block truncate">
+                                        <span className="text-xs font-bold text-zinc-100 block apx-wrap">
                                           {audItem.title || 'Áudio anexado'}
                                         </span>
                                         <span className="text-[10px] text-emerald-300 tabular-nums">
@@ -2749,7 +2749,7 @@ export default function TodayTab({ ctx }) {
                             <div className="grid grid-cols-2 gap-2">
                               <label className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer transition">
                                 <Camera className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                                <span className="truncate">{diaryPhotoDraft ? 'Trocar foto' : 'Adicionar foto'}</span>
+                                <span className="apx-wrap">{diaryPhotoDraft ? 'Trocar foto' : 'Adicionar foto'}</span>
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -2769,7 +2769,7 @@ export default function TodayTab({ ctx }) {
                                   className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition"
                                 >
                                   <Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                                  <span className="truncate">Gravar áudio</span>
+                                  <span className="apx-wrap">Gravar áudio</span>
                                 </button>
                               ) : (
                                 <button
@@ -2778,7 +2778,7 @@ export default function TodayTab({ ctx }) {
                                   className="w-full px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/45 text-[11px] font-extrabold text-rose-300 flex items-center justify-center gap-1.5 tabular-nums transition"
                                 >
                                   <Square className="w-3 h-3 fill-current shrink-0" />
-                                  <span className="truncate">Parar ({formatDurationMMSS(diaryRecordingSec)})</span>
+                                  <span className="apx-wrap">Parar ({formatDurationMMSS(diaryRecordingSec)})</span>
                                 </button>
                               )}
 
@@ -2801,7 +2801,7 @@ export default function TodayTab({ ctx }) {
                                 }
                               >
                                 <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                <span className="truncate">Escolher áudio</span>
+                                <span className="apx-wrap">Escolher áudio</span>
                               </button>
 
                               <button
@@ -2815,7 +2815,7 @@ export default function TodayTab({ ctx }) {
                                 }
                               >
                                 <Flag className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">Importante</span>
+                                <span className="apx-wrap">Importante</span>
                               </button>
                             </div>
 
@@ -2873,7 +2873,7 @@ export default function TodayTab({ ctx }) {
                                             : 'bg-zinc-950/90 hover:bg-zinc-950 border-zinc-800 text-zinc-200')
                                         }
                                       >
-                                        <span className="text-[11px] font-bold truncate min-w-0 flex-1 text-left">
+                                        <span className="text-[11px] font-bold apx-wrap min-w-0 flex-1 text-left">
                                           {recItem.title || 'Gravação de voz'}
                                         </span>
                                         <span className="text-[10px] text-zinc-400 tabular-nums shrink-0">
@@ -3021,7 +3021,7 @@ export default function TodayTab({ ctx }) {
                                 Destaques do período
                               </span>
                               {retroMilestones.slice(0, 4).map((m) => (
-                                <p key={'rm_' + m.id} className="text-xs text-zinc-200 truncate">
+                                <p key={'rm_' + m.id} className="text-xs text-zinc-200 apx-wrap">
                                   • {formatDatePt(m.dateKey)} — {m.title || m.text}
                                 </p>
                               ))}
@@ -3150,7 +3150,7 @@ export default function TodayTab({ ctx }) {
                             key={area.id}
                             type="button"
                             onClick={() => setTodoCategory(area.id)}
-                            className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                            className={'py-2 px-1.5 rounded-xl border text-[11px] font-bold apx-wrap transition ' + (
                               todoCategory === area.id
                                 ? area.badge + ' ring-1 ring-white/15'
                                 : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
@@ -3261,7 +3261,7 @@ export default function TodayTab({ ctx }) {
                     <div className="flex items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl px-3 py-2">
                       <div className="min-w-0">
                         <span className="text-xs font-bold text-zinc-200 block">Alarme com detalhes da tarefa</span>
-                        <span className="text-[10px] text-zinc-400 block truncate">
+                        <span className="text-[10px] text-zinc-400 block apx-wrap">
                           {todoDueTime
                             ? `Toca às ${todoDueTime} com o nome e o que será feito`
                             : 'Preencha a hora ao lado para ativar o alarme'}
@@ -3994,7 +3994,7 @@ export default function TodayTab({ ctx }) {
                           </span>
                           <ChevronRight className="w-3 h-3 text-zinc-600 mr-0.5 shrink-0" />
                         </span>
-                        <strong className="text-emerald-300 font-bold block mt-0.5 truncate">
+                        <strong className="text-emerald-300 font-bold block mt-0.5 apx-wrap">
                           {formatBRL(totalIncomeMonth)}
                         </strong>
                       </button>
@@ -4011,13 +4011,13 @@ export default function TodayTab({ ctx }) {
                           </span>
                           <ChevronRight className="w-3 h-3 text-zinc-600 mr-0.5 shrink-0" />
                         </span>
-                        <strong className="text-rose-300 font-bold block mt-0.5 truncate">
+                        <strong className="text-rose-300 font-bold block mt-0.5 apx-wrap">
                           {formatBRL(totalExpenseMonth)}
                         </strong>
                       </button>
                       <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5">
                         <span className="text-[10px] text-zinc-400 block">Resultado</span>
-                        <strong className={'font-bold block mt-0.5 truncate ' + (netMonth >= 0 ? 'text-zinc-100' : 'text-rose-300')}>
+                        <strong className={'font-bold block mt-0.5 apx-wrap ' + (netMonth >= 0 ? 'text-zinc-100' : 'text-rose-300')}>
                           {formatBRL(netMonth)}
                         </strong>
                       </div>
@@ -4083,7 +4083,7 @@ export default function TodayTab({ ctx }) {
                                     size="sm"
                                   />
                                   <div className="min-w-0 flex-1">
-                                    <span className="text-xs font-bold text-zinc-100 block truncate">
+                                    <span className="text-xs font-bold text-zinc-100 block apx-wrap">
                                       {sub.name}
                                     </span>
                                     <span className="text-[10px] text-zinc-400 block tabular-nums">
@@ -4102,10 +4102,10 @@ export default function TodayTab({ ctx }) {
                               return (
                                 <div key={'modal_entry_' + item.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
                                   <div className="min-w-0 flex-1">
-                                    <span className="text-xs font-bold text-zinc-100 block truncate">
+                                    <span className="text-xs font-bold text-zinc-100 block apx-wrap">
                                       {item.title || (isExpenseView ? 'Despesa' : 'Entrada')}
                                     </span>
-                                    <span className="text-[10px] text-zinc-400 block truncate">
+                                    <span className="text-[10px] text-zinc-400 block apx-wrap">
                                       {isExpenseView && tObj ? `${tObj.label} • ` : ''}
                                       {item.dueDate ? `Venc. ${item.dueDate}` : item.date || 'Sem data'}
                                       {isExpenseView ? (item.paid ? ' • Pago' : ' • Pendente') : ''}
@@ -4140,9 +4140,9 @@ export default function TodayTab({ ctx }) {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <Repeat className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                              <h3 className="font-semibold text-sm text-zinc-100 truncate">Assinaturas</h3>
+                              <h3 className="font-semibold text-sm text-zinc-100 apx-wrap">Assinaturas</h3>
                             </div>
-                            <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 truncate">
+                            <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 apx-wrap">
                               {subscriptionsList.length === 0
                                 ? 'Nenhuma assinatura cadastrada'
                                 : `${activeSubscriptions.length} ${activeSubscriptions.length === 1 ? 'ativa' : 'ativas'} • ${formatBRL(totalSubscriptionsMonth)}/mês • Acum. ${subsOverview.year}: ${formatBRL(subsOverview.annualPaidTotal)}`}
@@ -4168,18 +4168,18 @@ export default function TodayTab({ ctx }) {
 <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
                             <div className="grid grid-cols-2 gap-2">
                               <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 min-w-0">
-                                <span className="text-[10px] text-zinc-400 block truncate">
+                                <span className="text-[10px] text-zinc-400 block apx-wrap">
                                   Acumulado anual ({subsOverview.year})
                                 </span>
-                                <strong className="text-xs font-bold text-emerald-300 tabular-nums block truncate">
+                                <strong className="text-xs font-bold text-emerald-300 tabular-nums block apx-wrap">
                                   {formatBRL(subsOverview.annualPaidTotal)}
                                 </strong>
                               </div>
                               <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 min-w-0">
-                                <span className="text-[10px] text-zinc-400 block truncate">
+                                <span className="text-[10px] text-zinc-400 block apx-wrap">
                                   Projeção anual (ativas)
                                 </span>
-                                <strong className="text-xs font-bold text-sky-300 tabular-nums block truncate">
+                                <strong className="text-xs font-bold text-sky-300 tabular-nums block apx-wrap">
                                   {formatBRL(subsOverview.annualProjectedTotal)}
                                 </strong>
                               </div>
@@ -4196,7 +4196,7 @@ export default function TodayTab({ ctx }) {
                                       key={rem.id}
                                       className="flex items-center justify-between gap-2 text-[11px] text-zinc-200 tabular-nums"
                                     >
-                                      <span className="truncate font-semibold">{rem.name}</span>
+                                      <span className="apx-wrap font-semibold">{rem.name}</span>
                                       <span className="text-sky-300 shrink-0">
                                         {rem.cycle.reminderLabel} ({rem.cycle.nextDueDate})
                                       </span>
@@ -4290,7 +4290,7 @@ export default function TodayTab({ ctx }) {
                                             color={preset.color}
                                             size="sm"
                                           />
-                                          <span className="text-[11px] font-semibold truncate">{preset.name}</span>
+                                          <span className="text-[11px] font-semibold apx-wrap">{preset.name}</span>
                                         </button>
                                       );
                                     })}
@@ -4424,10 +4424,10 @@ export default function TodayTab({ ctx }) {
                                                 size="sm"
                                               />
                                               <div className="min-w-0 flex-1">
-                                                <strong className="text-xs font-bold text-zinc-100 block truncate">
+                                                <strong className="text-xs font-bold text-zinc-100 block apx-wrap">
                                                   {sub.name}
                                                 </strong>
-                                                <span className="text-[10px] text-zinc-400 tabular-nums block truncate">
+                                                <span className="text-[10px] text-zinc-400 tabular-nums block apx-wrap">
                                                   {formatBRL(sub.amount)}/mês • Próx: {sub.cycle.nextDueDate} ({sub.cycle.reminderLabel})
                                                 </span>
                                               </div>
@@ -4462,7 +4462,7 @@ export default function TodayTab({ ctx }) {
                                           </div>
 
                                           <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/60 text-[10px] tabular-nums">
-                                            <span className="text-zinc-500 truncate">
+                                            <span className="text-zinc-500 apx-wrap">
                                               Ciclo: {sub.cycle.nextPeriodKey}
                                               {sub.cycle.linkedEntryId ? ' • Vinculada às finanças' : ''}
                                             </span>
@@ -4700,7 +4700,7 @@ export default function TodayTab({ ctx }) {
                                           key={'del_cat_' + c.id}
                                           className={'inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border text-[11px] font-semibold ' + c.badge}
                                         >
-                                          <span className="truncate max-w-[120px]">{c.label}</span>
+                                          <span className="apx-wrap max-w-[120px]">{c.label}</span>
                                           <button
                                             type="button"
                                             onClick={() => handleDeleteCustomFinanceCategory(c.id)}
@@ -4724,7 +4724,7 @@ export default function TodayTab({ ctx }) {
                                 key={t.id}
                                 type="button"
                                 onClick={() => setFinanceExpenseType(t.id)}
-                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold truncate transition ' + (
+                                className={'py-2 px-2 rounded-xl border text-[11px] font-bold apx-wrap transition ' + (
                                   financeExpenseType === t.id
                                     ? t.badge + ' ring-1 ring-white/15'
                                     : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
@@ -4960,7 +4960,7 @@ export default function TodayTab({ ctx }) {
                       <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-300 truncate">
+                            <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-300 apx-wrap">
                               Previsão: próximos 3 meses
                             </h3>
                             <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
@@ -4995,7 +4995,7 @@ export default function TodayTab({ ctx }) {
                                     </span>
                                   )}
                                 </div>
-                                <strong className="block text-xs font-extrabold text-zinc-100 truncate">
+                                <strong className="block text-xs font-extrabold text-zinc-100 apx-wrap">
                                   {formatBRL(fm.totalProjected)}
                                 </strong>
                                 <div className="h-1.5 rounded-full bg-zinc-900 overflow-hidden">
@@ -5004,7 +5004,7 @@ export default function TodayTab({ ctx }) {
                                     style={{ width: barPct + '%' }}
                                   />
                                 </div>
-                                <span className="block text-[10px] text-zinc-500 truncate">
+                                <span className="block text-[10px] text-zinc-500 apx-wrap">
                                   {fm.totalProjected <= 0
                                     ? 'Sem gastos'
                                     : fm.scheduledOneOff > 0
@@ -5069,7 +5069,7 @@ export default function TodayTab({ ctx }) {
                             <span className={'inline-block px-2 py-0.5 rounded-md border text-[10px] font-bold ' + p.badge}>
                               {p.label}
                             </span>
-                            <strong className="block text-zinc-100 font-bold mt-1.5 truncate">
+                            <strong className="block text-zinc-100 font-bold mt-1.5 apx-wrap">
                               {formatBRL(p.sum)}
                             </strong>
                           </div>
@@ -5271,7 +5271,7 @@ export default function TodayTab({ ctx }) {
                                             key={t.id}
                                             type="button"
                                             onClick={() => setEditFinanceExpenseType(t.id)}
-                                            className={'py-1.5 px-2 rounded-xl border text-[10px] font-bold truncate transition ' + (
+                                            className={'py-1.5 px-2 rounded-xl border text-[10px] font-bold apx-wrap transition ' + (
                                               editFinanceExpenseType === t.id
                                                 ? t.badge + ' ring-1 ring-white/15'
                                                 : 'bg-zinc-950 border-zinc-800 text-zinc-400'
