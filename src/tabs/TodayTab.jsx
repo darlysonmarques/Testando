@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
-import { AlarmClock, ArrowDownRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, HelpCircle, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
+import { AlarmClock, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, HelpCircle, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
 import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SUBSCRIPTION_PRESETS } from '../data/constants.js';
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '../components/icons.jsx';
@@ -4582,8 +4582,11 @@ export default function TodayTab({ ctx }) {
                   <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-sm font-bold text-zinc-100">Novo lançamento</h3>
-                        <span className="text-[11px] text-zinc-400 block">
+                        <div className="flex items-center gap-1.5">
+                          <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <h3 className="text-sm font-bold text-zinc-100">Novo lançamento</h3>
+                        </div>
+                        <span className="text-[11px] text-zinc-400 block mt-0.5">
                           Despesas e entradas
                         </span>
                       </div>
