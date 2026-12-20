@@ -1106,7 +1106,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const renderExitConfirmBanner = () => {
     if (!exitConfirmOpen) return null;
     return (
-      <div className="mx-4 mt-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2.5 shrink-0">
+      <div data-chk="aviso" className="mx-4 mt-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2.5 shrink-0">
         <p className="text-xs font-semibold text-amber-200 leading-snug">
           Há uma partida em andamento. Seu progresso será salvo automaticamente. Deseja mesmo sair?
         </p>
@@ -1114,7 +1114,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           <button
             type="button"
             onClick={() => setExitConfirmOpen(false)}
-            className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 hover:text-white transition"
+            data-chk="btn" className="py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 hover:text-white transition"
           >
             Cancelar
           </button>
@@ -1520,7 +1520,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 <button
                   type="button"
                   onClick={() => setTttConfigOpen((prev) => !prev)}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
+                  data-chk="btn" className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
                 >
                   <SlidersHorizontal className="w-3 h-3" />
                   <span>{tttConfigOpen ? 'Ocultar' : 'Ajustar'}</span>
@@ -1727,7 +1727,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         key={idx}
                         type="button"
                         onClick={() => handleTttCellClick(idx)}
-                        data-ttt={isWinCell ? 'vitoria' : 'celula'}
+                        data-ttt={isWinCell ? 'vitoria' : isLast ? 'ultima' : 'celula'}
                         className={(tttSize === 3 ? 'rounded-2xl border ' : 'rounded-md border ') +
                           'flex items-center justify-center transition-colors duration-100 min-w-0 min-h-0 p-0 ' + (
                           isWinCell
@@ -2094,7 +2094,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <button
                 type="button"
                 onClick={() => setCheckersConfigOpen((prev) => !prev)}
-                className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
+                data-chk="btn" className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
               >
                 <SlidersHorizontal className="w-3 h-3" />
                 <span>{checkersConfigOpen ? 'Ocultar' : 'Ajustar'}</span>
@@ -2322,6 +2322,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         key={key}
                         type="button"
                         onClick={() => handleSquareClick(r, c)}
+                        data-casa={isDark && !isBeingCaptured && !isSel && !isTarget && (isLastFrom || isLastTo) ? 'ultima' : undefined}
                         className={'relative flex items-center justify-center select-none transition-colors duration-100 ' + (
                           !isDark
                             ? 'bg-zinc-500'
