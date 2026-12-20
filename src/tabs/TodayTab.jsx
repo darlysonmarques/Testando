@@ -22,6 +22,7 @@ import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import DebtsCard from '../components/DebtsCard.jsx';
+import FinanceReportsCard from '../components/FinanceReportsCard.jsx';
 import { getDebtsForecastForMonth } from '../utils/debtHelpers.js';
 import { OURO } from '../theme/corAtalho.js';
 import { loadTheme } from '../theme/theme.js';
@@ -5030,6 +5031,7 @@ export default function TodayTab({ ctx }) {
                         subscriptionsTotal: subscriptionsMonthlyTotal,
                         scheduledOneOff,
                         debtsTotal,
+                        incomeProjected: recurringIncomeTotal,
                         projectedBalance: runningBalance,
                         totalProjected
                       };
@@ -5051,7 +5053,7 @@ export default function TodayTab({ ctx }) {
                               Previsão: próximos 3 meses
                             </h3>
                             <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês), assinaturas ({formatBRL(subscriptionsMonthlyTotal)}/mês), parcelas de dívidas e vencimentos futuros agendados. O saldo projetado parte do saldo atual e soma as receitas fixas
+                              Soma despesas fixas ({formatBRL(recurringTotal)}/mês), assinaturas ({formatBRL(subscriptionsMonthlyTotal)}/mês), parcelas de dívidas e vencimentos futuros agendados. O saldo projetado parte do saldo atual, soma as receitas fixas (marcadas como "Repetir todo mês") e desconta os gastos de cada mês.
                             </p>
                           </div>
                           <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-extrabold tabular-nums shrink-0">
@@ -5102,6 +5104,11 @@ export default function TodayTab({ ctx }) {
                                         ? 'Assinaturas'
                                         : 'Fixas'}
                                 </span>
+                                {fm.incomeProjected > 0 && (
+                                  <span className="block text-[10px] font-semibold text-emerald-300 apx-wrap">
+                                    Receitas +{formatBRL(fm.incomeProjected)}
+                                  </span>
+                                )}
                                 <span className={'block text-[10px] font-semibold apx-wrap ' + (fm.projectedBalance < 0 ? 'text-rose-300' : 'text-zinc-400')}>
                                   Saldo {formatBRL(fm.projectedBalance)}
                                 </span>
@@ -5126,6 +5133,14 @@ export default function TodayTab({ ctx }) {
                       </section>
                     );
                   })()}
+
+                  {/* Relatórios comparativos (mês atual x anterior, categorias, últimos 6 meses) */}
+                  <FinanceReportsCard
+                    entries={allEntries}
+                    monthKey={financeMonthFilter}
+                    finObj={state.finances}
+                    formatBRL={formatBRL}
+                  />
 
                   {/* Resumo por Categoria e Prioridade */}
                   <section className="grid grid-cols-1 gap-3">
