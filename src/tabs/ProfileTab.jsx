@@ -407,7 +407,7 @@ export default function ProfileTab({ ctx }) {
                     </div>
                     <div>
                       <span className="text-xs font-bold text-zinc-100 block">
-                        Tema
+                        Estilo
                       </span>
                       <span className="text-[10px] text-zinc-400 block">
                         {themeMode === 'auto'
@@ -461,7 +461,7 @@ export default function ProfileTab({ ctx }) {
                     </button>
                   </div>
 
-                  <BottomSheet open={Boolean(showScheduleEditor)} onClose={() => setShowScheduleEditor(false)} title="Editar horários" subtitle="Modos automáticos do tema noturno" zIndexClass="z-[70]" maxWidthClass="max-w-sm">
+                  <BottomSheet open={Boolean(showScheduleEditor)} onClose={() => setShowScheduleEditor(false)} title="Editar horários" subtitle="Modos automáticos do estilo" zIndexClass="z-[70]" maxWidthClass="max-w-sm">
                     <form onSubmit={handleSaveSchedule} className="space-y-3">
                       <div className="space-y-2.5">
                         <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-2">
