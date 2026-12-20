@@ -1,22 +1,49 @@
 import { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { readFileAsDataUrl } from '../storage.js';
+import { getTodayKey } from '../utils/dates.js';
+import { buildAvatarFileName, parseImageDataUrl } from '../utils/avatarFile.js';
 
 /**
- * Foto de perfil: enviar (com compressão), visualizar e salvar a foto no aparelho.
+ * Foto de perfil: enviar (com compressão), visualizar e salvar a foto no aparelho (arquivo + folha de compartilhar no Android).
  */
 export function useProfilePhoto({ setState, state, triggerToast }) {
   const [showAvatarViewer, setShowAvatarViewer] = useState(false);
 
-  const handleSaveAvatarPhoto = () => {
+  const handleSaveAvatarPhoto = async () => {
     // Salva o arquivo original (máxima qualidade) quando existir; senão a versão de exibição.
     const src = state.profile?.avatarOriginalUrl || state.profile?.avatarUrl;
     if (!src) return;
+    const img = parseImageDataUrl(src);
+    const ext = img ? img.ext : 'png';
+    const fileName = buildAvatarFileName(ext, getTodayKey());
+
+    // App Android: o WebView ignora links de download (o toast dizia "salva" sem gravar nada).
+    // Grava um arquivo de verdade e abre a folha de compartilhar do sistema (Salvar em Arquivos,
+    // Drive, Galeria, WhatsApp...), o mesmo caminho do backup.
+    if (Capacitor.isNativePlatform() && img) {
+      try {
+        const written = await Filesystem.writeFile({
+          path: fileName,
+          data: img.base64,
+          directory: Directory.Cache
+        });
+        await Share.share({ title: 'Foto de perfil', url: written.uri, dialogTitle: 'Salvar foto' });
+      } catch (e) {
+        const msg = String((e && e.message) || e || '');
+        if (/cancel/i.test(msg)) return; // fechou a folha sem escolher
+        triggerToast('Não foi possível salvar a foto');
+      }
+      return;
+    }
+
+    // Navegador (PWA/desktop): download comum.
     try {
-      const mimeMatch = String(src).match(/^data:(image\/[a-zA-Z0-9.+-]+);/);
-      const ext = mimeMatch && mimeMatch[1] ? mimeMatch[1].split('/')[1].replace('jpeg', 'jpg') : 'png';
       const link = document.createElement('a');
       link.href = src;
-      link.download = `Axion-Perfil.${ext}`;
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
