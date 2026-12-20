@@ -314,13 +314,13 @@
   --c-yellow-950: initial;
 }
 
-/* Moldura dourada do app: só em telas largas. No celular o app ocupa a tela toda e a moldura
+/* Moldura dourada do app: só em telas largas (mesmo ponto do sm: do Tailwind). No celular o app ocupa a tela toda e a moldura
    virava uma linha colada nas bordas. */
 [data-theme="dourado"] [data-orn="app"] {
   border-color: transparent;
   box-shadow: none;
 }
-@media (min-width: 30rem) {
+@media (min-width: 40rem) {
   [data-theme="dourado"] [data-orn="app"] {
     border-color: rgb(189 135 29 / 0.6);
     box-shadow: 0 0 40px rgb(224 168 46 / 0.18);
