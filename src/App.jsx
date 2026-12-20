@@ -1781,7 +1781,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   );
 
   return (
-    <div data-orn="app" className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative border-x border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave')}>
+    <div data-orn="app" className={'min-h-screen text-zinc-100 pb-28 max-w-md md:max-w-2xl lg:max-w-4xl mx-auto relative sm:border-x sm:border-zinc-900 select-none transition-colors ' + (nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave')}>
       <OnboardingScreen ctx={{ onboardingAge, handleCompleteOnboarding, handleSkipOnboarding, nightMode, onboardingBirthDate, onboardingBirthDateText, onboardingCardioFreq, onboardingGender, onboardingHeight, onboardingMetabolism, onboardingStep, onboardingWeight, onboardingWorkoutFreq, setOnboardingAge, setOnboardingBirthDate, setOnboardingBirthDateText, setOnboardingCardioFreq, setOnboardingGender, setOnboardingHeight, setOnboardingMetabolism, setOnboardingStep, setOnboardingWeight, setOnboardingWorkoutFreq, setShowMetabolismHelp, showMetabolismHelp, state }} />
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] max-w-[92vw] bg-zinc-900/95 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-medium backdrop-blur-md">
