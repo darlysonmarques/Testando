@@ -1135,9 +1135,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   // ==========================================================
   if (!activeGame) {
     return (
-      <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+      <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+        <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+          <div data-chk="topo" className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                 <GamepadIcon className="w-4 h-4" />
@@ -1154,7 +1154,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               type="button"
               onClick={handleRequestClose}
               title="Fechar jogos"
-              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
+              data-chk="btn" className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1164,17 +1164,17 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             <button
               type="button"
               onClick={() => onSelectGame('checkers')}
-              className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
+              data-chk="card" className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div data-cores="originais" className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
                     <span className="rounded-sm bg-zinc-500 block" />
                     <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
-                      <span className="w-3 h-3 rounded-full bg-amber-400" />
+                      <span data-peca="2" className="w-3 h-3 rounded-full bg-amber-400" />
                     </span>
                     <span className="rounded-sm bg-zinc-950 flex items-center justify-center">
-                      <span className="w-3 h-3 rounded-full bg-emerald-400" />
+                      <span data-peca="1" className="w-3 h-3 rounded-full bg-emerald-400" />
                     </span>
                     <span className="rounded-sm bg-zinc-500 block" />
                   </div>
@@ -1210,20 +1210,20 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             <button
               type="button"
               onClick={() => onSelectGame('tictactoe')}
-              className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
+              data-chk="card" className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div data-cores="originais" className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-3 grid-rows-3 gap-0.5 shrink-0">
-                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none" data-marca="x">X</span>
                     <span className="rounded-[2px] bg-zinc-700 block" />
-                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none" data-marca="o">O</span>
                     <span className="rounded-[2px] bg-zinc-700 block" />
-                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none" data-marca="x">X</span>
                     <span className="rounded-[2px] bg-zinc-700 block" />
-                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none">O</span>
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-amber-400 leading-none" data-marca="o">O</span>
                     <span className="rounded-[2px] bg-zinc-700 block" />
-                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none">X</span>
+                    <span className="rounded-[2px] bg-zinc-700 flex items-center justify-center text-[9px] font-black text-emerald-400 leading-none" data-marca="x">X</span>
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">
@@ -1280,9 +1280,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         : `${tttSize}×${tttSize} • 2 Jogadores • Saída: J1 (X)`;
 
     return (
-      <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-        <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+      <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+        <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+          <div data-chk="topo" className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
@@ -1297,7 +1297,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   onSelectGame(null);
                 }}
                 title={tttSubTab === 'history' ? 'Voltar para a partida' : 'Voltar ao menu de jogos'}
-                className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
+                data-chk="btn" className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -1512,7 +1512,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               );
             })() : (
               <>
-            <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
+            <div data-chk="card" className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-zinc-300 apx-wrap">
                   {tttConfigSummary}
@@ -1670,22 +1670,22 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
             {/* Placar da sessão */}
             <div data-cores="originais" className="grid grid-cols-3 gap-2">
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
-                <span className="text-[10px] text-emerald-400 font-semibold block">
+              <div data-chk="card" className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
+                <span data-marca="x" className="text-[10px] text-emerald-400 font-semibold block">
                   {tttMode === 'ai' ? 'Você (X)' : 'Jogador 1 (X)'}
                 </span>
                 <span className="text-base font-extrabold text-zinc-100 tabular-nums">
                   {tttScore.x}
                 </span>
               </div>
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
+              <div data-chk="card" className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
                 <span className="text-[10px] text-zinc-400 font-semibold block">Empates</span>
                 <span className="text-base font-extrabold text-zinc-200 tabular-nums">
                   {tttScore.draws}
                 </span>
               </div>
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
-                <span className="text-[10px] text-amber-400 font-semibold block">
+              <div data-chk="card" className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-2 text-center">
+                <span data-marca="o" className="text-[10px] text-amber-400 font-semibold block">
                   {tttMode === 'ai' ? `IA (${tttDifficulty === 'unbeatable' ? (tttSize === 3 ? 'Máx' : 'Forte') : 'Norm'})` : 'Jogador 2 (O)'}
                 </span>
                 <span className="text-base font-extrabold text-zinc-100 tabular-nums">
@@ -1695,7 +1695,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
 
             {/* Status da rodada */}
-            <div data-cores="originais" className={'rounded-2xl px-3.5 py-2 border text-center ' + (
+            <div data-cores="originais" data-chk="status" className={'rounded-2xl px-3.5 py-2 border text-center ' + (
               tttResult.winner === 'X'
                 ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
                 : tttResult.winner === 'O'
@@ -1710,7 +1710,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               const isBig = tttSize > 3;
               const markCls = isBig ? 'w-[72%] h-[72%]' : 'w-11 h-11';
               const grid = (
-                <div data-cores="originais"
+                <div data-cores="originais" data-ttt="grade"
                   className={'grid aspect-square w-full ' + (
                     tttSize === 3 ? 'gap-2.5' : 'gap-[3px]'
                   )}
@@ -1727,6 +1727,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         key={idx}
                         type="button"
                         onClick={() => handleTttCellClick(idx)}
+                        data-ttt={isWinCell ? 'vitoria' : 'celula'}
                         className={(tttSize === 3 ? 'rounded-2xl border ' : 'rounded-md border ') +
                           'flex items-center justify-center transition-colors duration-100 min-w-0 min-h-0 p-0 ' + (
                           isWinCell
@@ -1739,13 +1740,13 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         )}
                       >
                         {cell === 'X' && (
-                          <svg viewBox="0 0 40 40" className={markCls + ' text-emerald-400 apx-mark-pop'} aria-hidden="true">
+                          <svg data-marca="x" viewBox="0 0 40 40" className={markCls + ' text-emerald-400 apx-mark-pop'} aria-hidden="true">
                             <line x1="9" y1="9" x2="31" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
                             <line x1="31" y1="9" x2="9" y2="31" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
                           </svg>
                         )}
                         {cell === 'O' && (
-                          <svg viewBox="0 0 40 40" className={markCls + ' text-amber-400 apx-mark-pop'} aria-hidden="true">
+                          <svg data-marca="o" viewBox="0 0 40 40" className={markCls + ' text-amber-400 apx-mark-pop'} aria-hidden="true">
                             <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" strokeWidth="4.5" />
                           </svg>
                         )}
@@ -1757,14 +1758,14 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
               if (tttSize === 3) {
                 return (
-                  <div className="w-full max-w-[310px] mx-auto bg-zinc-800 border border-zinc-600 rounded-3xl p-3">
+                  <div data-chk="moldura-ttt" className="w-full max-w-[310px] mx-auto bg-zinc-800 border border-zinc-600 rounded-3xl p-3">
                     {grid}
                   </div>
                 );
               }
 
               return (
-                <div className="w-full max-w-[340px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-2">
+                <div data-chk="moldura-ttt" className="w-full max-w-[340px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-2">
                   {grid}
                 </div>
               );
@@ -1782,7 +1783,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <button
                 type="button"
                 onClick={() => resetTttRound(tttMode, tttDifficulty, tttStarter, true)}
-                className="py-2.5 px-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300 hover:text-zinc-100 transition"
+                data-chk="btn" className="py-2.5 px-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300 hover:text-zinc-100 transition"
               >
                 Zerar placar
               </button>
