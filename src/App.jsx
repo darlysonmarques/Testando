@@ -26,6 +26,7 @@ import { NativeAlarm } from './native.js';
 import ProfileTab from './tabs/ProfileTab.jsx';
 import { useFinance } from './hooks/useFinance.js';
 import { useBillReminders, BILL_REMINDER_CHANNEL_ID } from './hooks/useBillReminders.js';
+import { useBudgetAlerts } from './hooks/useBudgetAlerts.js';
 import { useFreeMealReminders } from './hooks/useFreeMealReminders.js';
 import { FREE_MEAL_CHANNEL_ID, sanitizeFreeMeal } from './utils/freeMeal.js';
 import { useTodos } from './hooks/useTodos.js';
@@ -1278,6 +1279,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   usePersistence({ autoSchedule, nightMode, setState, state, themeMode, triggerToast });
   useBillReminders({ state });
+  useBudgetAlerts({ state, setState, triggerToast, recordAppNotification });
   useFreeMealReminders({ state });
 
   const { level, xpInCurrentLevel, levelProgress } = useXpLevel({ state });
