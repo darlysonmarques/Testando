@@ -314,9 +314,17 @@
   --c-yellow-950: initial;
 }
 
+/* Moldura dourada do app: só em telas largas. No celular o app ocupa a tela toda e a moldura
+   virava uma linha colada nas bordas. */
 [data-theme="dourado"] [data-orn="app"] {
-  border-color: rgb(189 135 29 / 0.6);
-  box-shadow: 0 0 40px rgb(224 168 46 / 0.18);
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (min-width: 30rem) {
+  [data-theme="dourado"] [data-orn="app"] {
+    border-color: rgb(189 135 29 / 0.6);
+    box-shadow: 0 0 40px rgb(224 168 46 / 0.18);
+  }
 }
 [data-theme="dourado"] :is(section, header).border,
 [data-theme="dourado"] section.rounded-3xl {
