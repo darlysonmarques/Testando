@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const CLOSE_DISTANCE_PX = 90;
 const CLOSE_VELOCITY_PX_MS = 0.6;
@@ -120,8 +121,10 @@ export default function BottomSheet({
   const showHeader = Boolean(title || subtitle || headerRight);
   const backdropOpacity = closing ? 0 : Math.max(0.35, 1 - dragY / 500);
 
-  return (
+  // Portal no body: o sheet não fica preso no contexto de empilhamento de nenhum card/aba (ex.: atrás da barra inferior).
+  return createPortal(
     <div
+      data-portal
       onClick={() => onClose?.()}
       style={{ backgroundColor: `rgba(0,0,0,${0.8 * backdropOpacity})`, transition: dragging ? 'none' : 'background-color 180ms ease' }}
       className={`fixed inset-0 ${zIndexClass} backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4`}
@@ -168,6 +171,7 @@ export default function BottomSheet({
           {footer && <div className="pt-2 border-t border-zinc-800/80">{footer}</div>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
