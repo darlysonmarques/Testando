@@ -136,6 +136,7 @@ export default function QuickMealsSection({ ctx }) {
         <button
           type="button"
           onClick={() => setOnlyFavoriteMeals(!onlyFavoriteMeals)}
+          data-chk={onlyFavoriteMeals ? undefined : 'btn'}
           className={
             'text-xs font-semibold px-3 py-1.5 rounded-full border flex items-center gap-1.5 shrink-0 ' +
             (onlyFavoriteMeals
