@@ -24,6 +24,7 @@ import BottomSheet from '../components/BottomSheet.jsx';
 import DebtsCard from '../components/DebtsCard.jsx';
 import FinanceReportsCard from '../components/FinanceReportsCard.jsx';
 import BudgetsCard from '../components/BudgetsCard.jsx';
+import GoalsCard from '../components/GoalsCard.jsx';
 import { getDebtsForecastForMonth } from '../utils/debtHelpers.js';
 import { OURO } from '../theme/corAtalho.js';
 import { loadTheme } from '../theme/theme.js';
@@ -4983,6 +4984,9 @@ export default function TodayTab({ ctx }) {
                     formatBRL={formatBRL}
                     triggerToast={triggerToast}
                   />
+
+                  {/* Metas financeiras */}
+                  <GoalsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
 
                   {/* Previsão Financeira (Próximos 3 meses) */}
                   {(() => {
