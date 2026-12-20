@@ -50,7 +50,7 @@ export const applyTaskQuickEdit = (prev, todoId, { time, date, alarmEnabled }, t
   const prevAlarms = Array.isArray(prev.alarms) ? prev.alarms : [];
   let nextAlarms;
   if (wantsAlarm) {
-    const built = buildLinkedAlarmForTodo({ todoObj: updated, existingAlarms: [], weekType: prev.currentRotationWeek });
+    const built = buildLinkedAlarmForTodo({ todoObj: updated, existingAlarms: [], weekType: prev.currentRotationWeek, todayKey });
     const withoutOld = prevAlarms.filter((a) => a.linkedTodoId !== todoId);
     nextAlarms = [
       ...withoutOld,

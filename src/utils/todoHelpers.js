@@ -55,8 +55,9 @@ export const formatTodoWhatToDo = (title, subtasks = [], areaId = '') => {
   return cleanTitle || 'Tarefa';
 };
 
-export const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A' }) => {
-  const targetDate = todoObj.dueDate || getTodayKey();
+// `todayKey` só vale para tarefa sem data (o alarme toca "hoje"). Por padrão usa o relógio.
+export const buildLinkedAlarmForTodo = ({ todoObj, existingAlarms = [], weekType = 'A', todayKey = getTodayKey() }) => {
+  const targetDate = todoObj.dueDate || todayKey;
   const [y, m, d] = targetDate.split('-').map(Number);
   const dt = new Date(y, (m || 1) - 1, d || 1);
   const dayIdx = dt.getDay();
