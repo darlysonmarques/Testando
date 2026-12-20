@@ -109,6 +109,8 @@ const NOTIFY_ALLOW_RE = /\b(adicionad[oa]s?|criad[oa]s?|salv[oa]s?|agendad[oa]s?
 export const shouldRecordNotification = (title, message = '') => {
   const text = String(title || '').trim();
   if (!text) return false;
+  // Avisos de orçamento (perto do limite / estourado) sempre entram na Central.
+  if (/^or[çc]amento\b/i.test(text)) return true;
   if (NOTIFY_BLOCK_RE.test(text)) return false;
   return NOTIFY_ALLOW_RE.test(text + ' ' + String(message || ''));
 };
