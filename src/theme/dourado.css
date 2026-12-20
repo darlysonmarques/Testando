@@ -450,3 +450,53 @@
 
 /* Indicadores de jogador (bolinhas) com o mesmo padrão das peças, sem aumentar o tamanho. */
 [data-theme="dourado"] span[data-peca] { box-shadow: 0 0 0 1px rgb(226 166 70 / 0.7); }
+
+/* ===== Jogos (etapa 2): menu, Jogo da Velha e botões do topo ===== */
+/* Menu de jogos usa o mesmo fundo com ondas das Damas. */
+[data-theme="dourado"] [data-chk="tela"] [data-chk="fundo"] { background-color: #060504; }
+
+/* Todos os botões do cabeçalho (voltar, ajuda, histórico, som, fechar) em dourado. */
+[data-theme="dourado"] [data-chk="topo"] button {
+  background: rgb(8 7 5 / 0.85) none;
+  border-color: rgb(185 132 47 / 0.6);
+  color: #F0C470;
+}
+
+/* Cartões do menu: borda dourada e brilho leve. */
+[data-theme="dourado"] button[data-chk="card"] {
+  border-color: rgb(185 132 47 / 0.65);
+}
+[data-theme="dourado"] button[data-chk="card"]:active { box-shadow: 0 0 18px rgb(226 166 70 / 0.35); }
+[data-theme="dourado"] button[data-chk="card"] > div:first-child > div:first-child > div[data-cores] {
+  background: #070605;
+  border-color: #B9842F;
+}
+
+/* Jogo da Velha: X dourado, O marfim; células escuras com borda dourada. */
+[data-theme="dourado"] [data-marca="x"] { color: #F2C04E; }
+[data-theme="dourado"] [data-marca="o"] { color: #F3E7C9; }
+[data-theme="dourado"] [data-chk="moldura-ttt"] {
+  background: linear-gradient(160deg, #1a1307 0%, #0a0805 100%);
+  border-color: #B9842F;
+  box-shadow: 0 0 22px rgb(226 166 70 / 0.28), inset 0 1px 0 rgb(251 227 166 / 0.18);
+}
+[data-theme="dourado"] [data-ttt="celula"] {
+  background: #0d0a06;
+  border-color: rgb(185 132 47 / 0.55);
+}
+[data-theme="dourado"] [data-ttt="celula"]:hover { border-color: #F0C470; }
+[data-theme="dourado"] [data-ttt="vitoria"] {
+  background: radial-gradient(circle at 50% 40%, rgb(242 192 78 / 0.40), rgb(138 90 20 / 0.25));
+  border-color: #F6D58C;
+  box-shadow: 0 0 14px rgb(242 192 78 / 0.55);
+}
+[data-theme="dourado"] [data-ttt="vitoria"] svg { filter: drop-shadow(0 0 4px rgb(246 213 140 / 0.8)); }
+[data-theme="dourado"] svg[data-marca] { filter: drop-shadow(0 0 3px rgb(226 166 70 / 0.35)); }
+
+/* Faixa de status do Jogo da Velha (vitória de X ou O) em dourado. */
+[data-theme="dourado"] [data-chk="status"] {
+  background: rgb(8 7 5 / 0.82);
+  border-color: rgb(185 132 47 / 0.65);
+  color: #F0C470;
+  box-shadow: inset 0 1px 0 rgb(251 227 166 / 0.14), 0 0 14px rgb(226 166 70 / 0.10);
+}
