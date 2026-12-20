@@ -176,7 +176,8 @@ select.apx-select {
 }
 
 /* Miniatura na lista de apps recentes: borra o conteúdo enquanto o app está em segundo plano */
-html.axion-bg-blur #root {
+html.axion-bg-blur #root,
+html.axion-bg-blur body > [data-portal] {
   filter: blur(18px) saturate(0.85);
 }
 html.axion-bg-blur body::after {
