@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { GamepadIcon } from '../components/icons.jsx';
 import EstiloPicker from '../theme/EstiloPicker.jsx';
-import { Activity, Calendar, Camera, Check, ChevronDown, Droplets, HelpCircle, Minus, Moon, Plus, Ruler, Scale, Settings, ShieldCheck, Utensils } from 'lucide-react';
+import { Activity, Calendar, Camera, Check, ChevronDown, Crop, Droplets, Eye, HelpCircle, ImagePlus, Minus, Moon, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
@@ -15,6 +16,8 @@ import BottomSheet from '../components/BottomSheet.jsx';
 import { getWeeklyReminderTimes } from '../utils/notificationHelpers.js';
 
 export default function ProfileTab({ ctx }) {
+  const [showAvatarActions, setShowAvatarActions] = useState(false);
+  const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const {
     applyThemeChoice,
     autoResolvedMode,
@@ -150,8 +153,11 @@ export default function ProfileTab({ ctx }) {
 
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Alterar foto de perfil"
+                    onClick={() => {
+                      if (state.profile.avatarUrl) setShowAvatarActions(true);
+                      else fileInputRef.current?.click();
+                    }}
+                    title={state.profile.avatarUrl ? 'Opções da foto de perfil' : 'Adicionar foto de perfil'}
                     className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-500 text-zinc-950 flex items-center justify-center shadow-lg border-2 border-zinc-950"
                   >
                     <Camera className="w-4 h-4" />
@@ -200,6 +206,91 @@ export default function ProfileTab({ ctx }) {
                 </div>
               </BottomSheet>
 
+              <BottomSheet
+                open={showAvatarActions}
+                onClose={() => { setShowAvatarActions(false); setConfirmRemoveAvatar(false); }}
+                title="Foto de perfil"
+                maxWidthClass="max-w-sm"
+              >
+                <div className="space-y-2">
+                  {confirmRemoveAvatar ? (
+                    <div className="space-y-3">
+                      <p className="text-xs text-zinc-300 leading-snug">
+                        Remover a foto de perfil? Ela some do app (a original guardada também).
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveAvatar(false)}
+                          className="py-2.5 px-3 rounded-2xl bg-zinc-950 border border-zinc-800 text-zinc-200 text-xs font-semibold"
+                        >
+                          Manter
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setState((prev) => ({
+                              ...prev,
+                              profile: { ...prev.profile, avatarUrl: '', avatarOriginalUrl: '' }
+                            }));
+                            setConfirmRemoveAvatar(false);
+                            setShowAvatarActions(false);
+                          }}
+                          className="py-2.5 px-3 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-extrabold"
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {[
+                        {
+                          id: 'change',
+                          icon: ImagePlus,
+                          label: 'Alterar foto',
+                          show: true,
+                          // O clique no input precisa acontecer dentro do toque do usuário.
+                          run: () => { fileInputRef.current?.click(); setShowAvatarActions(false); }
+                        },
+                        {
+                          id: 'readjust',
+                          icon: Crop,
+                          label: 'Reajustar enquadramento',
+                          show: Boolean(state.profile.avatarOriginalUrl),
+                          run: () => { setShowAvatarActions(false); handleAvatarReadjust(); }
+                        },
+                        {
+                          id: 'view',
+                          icon: Eye,
+                          label: 'Ver e salvar foto',
+                          show: true,
+                          run: () => { setShowAvatarActions(false); setShowAvatarViewer(true); }
+                        }
+                      ].filter((o) => o.show).map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={o.run}
+                          className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-100 text-sm font-semibold text-left transition"
+                        >
+                          <o.icon className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span>{o.label}</span>
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveAvatar(true)}
+                        className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-rose-300 text-sm font-semibold text-left transition"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" />
+                        <span>Remover foto</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </BottomSheet>
+
               <AvatarCropSheet
                 open={Boolean(avatarCrop)}
                 source={avatarCrop ? avatarCrop.src : ''}
@@ -245,29 +336,6 @@ export default function ProfileTab({ ctx }) {
                   />
                 ))}
               </div>
-              {state.profile.avatarOriginalUrl && (
-                <button
-                  type="button"
-                  onClick={handleAvatarReadjust}
-                  className="mt-2 mr-3 text-[11px] text-zinc-400 hover:text-emerald-300 transition"
-                >
-                  Reajustar enquadramento
-                </button>
-              )}
-              {state.profile.avatarUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      profile: { ...prev.profile, avatarUrl: '', avatarOriginalUrl: '' }
-                    }))
-                  }
-                  className="mt-2 text-[11px] text-zinc-400 hover:text-rose-300 transition"
-                >
-                  Remover foto de perfil
-                </button>
-              )}
             </section>
 
 
