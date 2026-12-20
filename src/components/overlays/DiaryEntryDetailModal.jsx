@@ -381,7 +381,7 @@ export default function DiaryEntryDetailModal({
   const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
 
   return createPortal(
-    <div className={'fixed inset-0 z-50 flex flex-col transition-colors ' + bg}>
+    <div data-portal className={'fixed inset-0 z-50 flex flex-col transition-colors ' + bg}>
       <div
         className={
           'w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors ' + bg
