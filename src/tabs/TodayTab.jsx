@@ -23,6 +23,7 @@ import StudiesTab from '../components/studies/StudiesTab.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import DebtsCard from '../components/DebtsCard.jsx';
 import FinanceReportsCard from '../components/FinanceReportsCard.jsx';
+import BudgetsCard from '../components/BudgetsCard.jsx';
 import { getDebtsForecastForMonth } from '../utils/debtHelpers.js';
 import { OURO } from '../theme/corAtalho.js';
 import { loadTheme } from '../theme/theme.js';
@@ -4973,6 +4974,15 @@ export default function TodayTab({ ctx }) {
 
                   {/* Dívidas */}
                   <DebtsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
+
+                  {/* Orçamento por categoria */}
+                  <BudgetsCard
+                    state={state}
+                    setState={setState}
+                    monthKey={financeMonthFilter}
+                    formatBRL={formatBRL}
+                    triggerToast={triggerToast}
+                  />
 
                   {/* Previsão Financeira (Próximos 3 meses) */}
                   {(() => {
