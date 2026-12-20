@@ -4,6 +4,7 @@ import { Check, ChevronLeft, ChevronRight, HelpCircle, History, RotateCcw, Slide
 import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
+import { useTheme } from '../theme/useTheme.js';
 
 export class GamesErrorBoundary extends React.Component {
   constructor(props) {
@@ -46,6 +47,12 @@ const CHK_SELECT_STYLE = {
     dot: 'bg-emerald-400',
     text: 'text-emerald-300'
   },
+  gold: {
+    selected: 'bg-amber-400/45 ring-2 ring-inset ring-amber-200',
+    target: 'bg-amber-500/30 ring-1 ring-inset ring-amber-300/80',
+    dot: 'bg-amber-300',
+    text: 'text-amber-300'
+  },
   amber: {
     selected: 'bg-amber-500/60 ring-2 ring-inset ring-amber-300',
     target: 'bg-amber-600/45 ring-1 ring-inset ring-amber-400/80',
@@ -66,6 +73,10 @@ const tttDiffLabel = (difficulty) => {
 };
 
 export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = true }) {
+  // Tema dourado: as Damas trocam Verde/Âmbar por Dourado/Preto (nomes e visual).
+  const gold = useTheme() === 'dourado';
+  const chkP1 = gold ? 'Dourado' : 'Verde';
+  const chkP2 = gold ? 'Preto' : 'Âmbar';
   const [mode, setMode] = React.useState('ai');
   const [difficulty, setDifficulty] = React.useState('medium');
   const [checkersStartMode, setCheckersStartMode] = React.useState(() => {
@@ -523,16 +534,16 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               ? 'Vitória'
               : 'Derrota'
             : gameResult.winner === 1
-              ? 'Vitória J1 (Verde)'
-              : 'Vitória J2 (Âmbar)';
+              ? `Vitória J1 (${chkP1})`
+              : `Vitória J2 (${chkP2})`;
       const starterLabel =
         mode === 'ai'
           ? checkersActualStarter === 1
             ? 'Você'
             : 'I.A.'
           : checkersActualStarter === 1
-            ? 'J1 (Verde)'
-            : 'J2 (Âmbar)';
+            ? `J1 (${chkP1})`
+            : `J2 (${chkP2})`;
       appendGameMatchRecord({
         id: 'gm-chk-' + Date.now() + '-' + randSuffix(6),
         game: 'checkers',
@@ -1044,19 +1055,19 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       if (mode === 'ai') {
         return gameResult.winner === 1 ? 'Você venceu a partida!' : 'A IA venceu desta vez';
       }
-      return gameResult.winner === 1 ? 'Jogador 1 (Verde) venceu!' : 'Jogador 2 (Âmbar) venceu!';
+      return gameResult.winner === 1 ? `Jogador 1 (${chkP1}) venceu!` : `Jogador 2 (${chkP2}) venceu!`;
     }
     if (aiThinking) return 'IA pensando...';
     if (chainState) return 'Continue a captura múltipla';
     if (mustCapture) {
       return turn === 1 ? 'Sua vez • Captura obrigatória' : 'Vez do jogador 2 • Captura obrigatória';
     }
-    if (mode === 'ai') return turn === 1 ? 'Sua vez (Verde)' : 'Vez da IA (Âmbar)';
-    return turn === 1 ? 'Vez do jogador 1 (Verde)' : 'Vez do jogador 2 (Âmbar)';
+    if (mode === 'ai') return turn === 1 ? `Sua vez (${chkP1})` : `Vez da IA (${chkP2})`;
+    return turn === 1 ? `Vez do jogador 1 (${chkP1})` : `Vez do jogador 2 (${chkP2})`;
   })();
 
   const renderPieceDisc = (owner, king, extraClass = '') => (
-    <div data-cores="originais"
+    <div data-cores="originais" data-peca={owner === 1 ? '1' : '2'}
       className={
         'w-[76%] h-[76%] rounded-full flex items-center justify-center ' +
         (owner === 1
@@ -1794,10 +1805,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       : checkersStartMode === 'p1'
         ? mode === 'ai'
           ? 'Você'
-          : 'J1 Verde'
+          : `J1 ${chkP1}`
         : mode === 'ai'
           ? 'I.A.'
-          : 'J2 Âmbar';
+          : `J2 ${chkP2}`;
   const chkVariantInfo = CHK_VARIANT_INFO[checkersVariant];
   const chkBoardN = board.length;
   const chkVariantPrefix = checkersVariant === 'international' ? 'Int. 10×10 • ' : '';
@@ -1807,12 +1818,12 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       : `${chkVariantPrefix}2 Jogadores • Saída: ${chkStartLabel}`;
   // Cor da seleção acompanha o dono da peça selecionada (J1 verde / J2 âmbar)
   const selOwner = selected && board[selected.r] ? checkersOwner(board[selected.r][selected.c]) : turn;
-  const selStyle = CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
+  const selStyle = gold ? CHK_SELECT_STYLE.gold : CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
 
   return (
-    <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-      <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
+    <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+      <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+        <div data-chk="topo" className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -1828,7 +1839,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 onSelectGame(null);
               }}
               title={checkersSubTab === 'history' ? 'Voltar para a partida' : 'Voltar ao menu de jogos'}
-              className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
+              data-chk="btn" className="p-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-emerald-400 transition shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -1910,7 +1921,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 ? [
                     { label: 'Partidas', value: filteredChk.length, cls: 'text-zinc-100' },
                     {
-                      label: 'J1 (Verde)',
+                      label: `J1 (${chkP1})`,
                       value: filteredChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J1')).length,
                       cls: 'text-emerald-300'
                     },
@@ -1920,7 +1931,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                       cls: 'text-zinc-200'
                     },
                     {
-                      label: 'J2 (Âmbar)',
+                      label: `J2 (${chkP2})`,
                       value: filteredChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J2')).length,
                       cls: 'text-amber-300'
                     }
@@ -2074,7 +2085,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             </div>
           )}
 
-          <div className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
+          <div data-chk="card" className="bg-zinc-900/50 border border-zinc-800/70 rounded-2xl px-3 py-2 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-zinc-300 apx-wrap">
                 {chkConfigSummary}
@@ -2192,8 +2203,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   <div className="grid grid-cols-3 gap-1 flex-1">
                     {[
                       { id: 'random', label: 'Aleatório' },
-                      { id: 'p1', label: mode === 'ai' ? 'Você' : 'J1 Verde' },
-                      { id: 'p2', label: mode === 'ai' ? 'I.A.' : 'J2 Âmbar' }
+                      { id: 'p1', label: mode === 'ai' ? 'Você' : `J1 ${chkP1}` },
+                      { id: 'p2', label: mode === 'ai' ? 'I.A.' : `J2 ${chkP2}` }
                     ].map((opt) => (
                       <button
                         key={'chk_start_' + opt.id}
@@ -2214,9 +2225,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             )}
           </div>
 
-          <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
+          <div data-chk="card" className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span data-cores="originais" className="w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30 shrink-0" />
+              <span data-cores="originais" data-peca="1" className="w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30 shrink-0" />
               <div className="min-w-0">
                 <span className="text-[10px] text-zinc-400 block leading-none">
                   {mode === 'ai' ? 'Você' : 'Jogador 1'}
@@ -2232,7 +2243,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 gameResult.status === 'win'
                   ? 'text-emerald-300'
                   : mustCapture || chainState
-                    ? (turn === 1 ? CHK_SELECT_STYLE.emerald.text : CHK_SELECT_STYLE.amber.text)
+                    ? (gold ? CHK_SELECT_STYLE.gold.text : turn === 1 ? CHK_SELECT_STYLE.emerald.text : CHK_SELECT_STYLE.amber.text)
                     : 'text-zinc-200'
               )}>
                 {statusText}
@@ -2248,7 +2259,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   {counts.p2} {counts.p2 === 1 ? 'peça' : 'peças'}
                 </span>
               </div>
-              <span data-cores="originais" className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-400/30 shrink-0" />
+              <span data-cores="originais" data-peca="2" className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-400/30 shrink-0" />
             </div>
           </div>
 
@@ -2274,7 +2285,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           )}
 
           {/* Tabuleiro 8x8 com animação leve via translate3d */}
-          <div className="w-full max-w-[360px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-1.5">
+          <div data-chk="moldura" className="w-full max-w-[360px] mx-auto bg-zinc-800 border border-zinc-600 rounded-2xl p-1.5">
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-zinc-600">
               <div data-cores="originais"
                 className="grid w-full h-full"
@@ -2385,7 +2396,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               type="button"
               onClick={handleUndo}
               disabled={history.length === 0 || aiThinking || isAnimating}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 disabled:opacity-40 flex items-center justify-center gap-1.5 transition"
+              data-chk="btn" className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 disabled:opacity-40 flex items-center justify-center gap-1.5 transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Desfazer</span>
@@ -2393,7 +2404,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             <button
               type="button"
               onClick={() => resetGame(mode, difficulty)}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center justify-center gap-1.5 transition"
+              data-chk="btn" data-destaque className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center justify-center gap-1.5 transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Nova partida</span>
