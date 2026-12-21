@@ -108,3 +108,11 @@ console.log('cor-atalho: ok');
   assert.ok(css.includes('button[class*="bg-gradient-to-b from-"]'), 'botão com degradê próprio sem o vermelho profundo');
   console.log('theme-crimson-fitas-botoes: ok');
 }
+
+// Dragão do perfil: arquivo presente e sem bloquear toques.
+{
+  const css = fs.readFileSync('src/theme/crimson.css', 'utf8');
+  assert.ok(fs.existsSync('src/theme/dragao.webp') && css.includes('url("./dragao.webp")'));
+  assert.ok(/retrato"\]::before \{[^}]*pointer-events: none/.test(css));
+  console.log('theme-crimson-dragao: ok');
+}
