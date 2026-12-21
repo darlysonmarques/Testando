@@ -2760,6 +2760,8 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             AxionPagerWidgetProvider.saveWater(ctx, call.getInt("waterMl", 0), call.getInt("waterGoal", 2000), call.getString("dateKey", ""));
             AxionPagerWidgetProvider.saveDay(ctx, call.getInt("kcal", 0), call.getInt("kcalGoal", 2200), call.getInt("kcalBonus", 0),
                 call.getString("tasks", "[]"), call.getInt("tasksDone", 0), call.getString("dateKey", ""));
+            AxionPagerWidgetProvider.saveExtra(ctx, call.getString("alarms", "[]"), call.getString("routine", ""),
+                call.getString("routineInfo", ""), call.getString("doneName", ""), call.getString("doneDate", ""));
             AxionPagerWidgetProvider.refresh(ctx);
         } catch (Exception ignored) {}
         call.resolve();

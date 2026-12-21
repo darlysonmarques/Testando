@@ -411,7 +411,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
     private static final String PREFS = "axion_pager_widget";
     private static final String ACTION_PAGE = "com.axion.app.WIDGET_PAGE";
     // Cada nome e tambem o destino aberto no app ao tocar no cartao.
-    private static final String[] PAGES = { "steps", "water", "calories", "tasks" };
+    private static final String[] PAGES = { "steps", "water", "calories", "tasks", "alarms", "workout" };
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager manager, int[] ids) {
@@ -443,6 +443,12 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong("kcal", kcal).putLong("kcal_base", base).putLong("kcal_bonus", bonus)
             .putString("tasks", tasks).putInt("done", done).putString("day_date", dateKey).apply();
+    }
+
+    public static void saveExtra(Context ctx, String alarms, String routine, String info, String doneName, String doneDate) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("alarms", alarms).putString("routine", routine).putString("routine_info", info)
+            .putString("done_name", doneName).putString("done_date", doneDate).apply();
     }
 
     public static void refresh(Context ctx) {
@@ -556,12 +562,63 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         return bmp;
     }
 
+    private static Bitmap alarmCard(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String tema = theme(ctx);
+        int accent = StepsWidgetProvider.tom(tema, 0xFF38BDF8, 0xFFF2C14E, 0xFFF5101F);
+        Bitmap bmp = base(tema, accent);
+        Canvas cv = new Canvas(bmp);
+        StepsWidgetProvider.text(cv, "Próximo alarme", 80, 90, 52, accent, true, 500);
+        try {
+            org.json.JSONArray list = new org.json.JSONArray(p.getString("alarms", "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                org.json.JSONObject a = list.getJSONObject(i);
+                long at = a.getLong("at");
+                if (at <= System.currentTimeMillis()) continue;
+                java.util.Locale br = new java.util.Locale("pt", "BR");
+                java.text.SimpleDateFormat key = new java.text.SimpleDateFormat("yyyyMMdd", br);
+                java.util.Calendar tomorrow = java.util.Calendar.getInstance();
+                tomorrow.add(java.util.Calendar.DATE, 1);
+                String day = key.format(at).equals(key.format(new java.util.Date())) ? "Hoje"
+                    : key.format(at).equals(key.format(tomorrow.getTime())) ? "Amanhã"
+                    : new java.text.SimpleDateFormat("EEE, dd/MM", br).format(at);
+                StepsWidgetProvider.text(cv, new java.text.SimpleDateFormat("HH:mm", br).format(at), 80, 235, 150, 0xFFFFFFFF, true, 430);
+                StepsWidgetProvider.text(cv, day, 560, 230, 60, 0xFFA5A9B4, false, 360);
+                wrapped(cv, a.optString("l"), 80, 260, 840, 90);
+                // Atualiza o widget logo depois que este alarme passar.
+                Intent r = new Intent(ctx, AxionPagerWidgetProvider.class).setAction("com.axion.app.WIDGET_REFRESH");
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+                ((android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE))
+                    .set(android.app.AlarmManager.RTC, at + 60000L, PendingIntent.getBroadcast(ctx, 9800, r, flags));
+                return bmp;
+            }
+        } catch (Exception ignored) {}
+        wrapped(cv, "Nenhum alarme programado", 80, 160, 840, 160);
+        return bmp;
+    }
+
+    private static Bitmap workoutCard(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String tema = theme(ctx);
+        int accent = StepsWidgetProvider.tom(tema, 0xFFA78BFA, 0xFFF2C14E, 0xFFF5101F);
+        Bitmap bmp = base(tema, accent);
+        Canvas cv = new Canvas(bmp);
+        boolean done = StepCounterForegroundService.getTodayDateKey().equals(p.getString("done_date", ""));
+        String name = p.getString(done ? "done_name" : "routine", "");
+        StepsWidgetProvider.text(cv, "Treino de hoje", 80, 90, 52, accent, true, 500);
+        wrapped(cv, name.length() > 0 ? name : "Nenhuma rotina selecionada", 80, 125, 840, 150);
+        String status = done ? "✓ Concluído" : name.length() > 0 ? "Pendente · " + p.getString("routine_info", "") : "Toque para criar";
+        StepsWidgetProvider.text(cv, status, 80, 340, 50, done ? 0xFF34E39B : 0xFFA5A9B4, done, 840);
+        return bmp;
+    }
+
     private static void render(Context ctx, AppWidgetManager manager, int id) {
         try {
             int page = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("page_" + id, 0) % PAGES.length;
             String name = PAGES[page];
             Bitmap bmp = "water".equals(name) ? waterCard(ctx) : "calories".equals(name) ? caloriesCard(ctx)
-                : "tasks".equals(name) ? tasksCard(ctx) : StepsWidgetProvider.todayCard(ctx);
+                : "tasks".equals(name) ? tasksCard(ctx) : "alarms".equals(name) ? alarmCard(ctx)
+                : "workout".equals(name) ? workoutCard(ctx) : StepsWidgetProvider.todayCard(ctx);
             Canvas cv = new Canvas(bmp);
             android.graphics.Paint arrow = StepsWidgetProvider.paint(0xCCFFFFFF, 6);
             cv.drawLine(44, 180, 28, 200, arrow);
@@ -596,7 +653,7 @@ fs.writeFileSync(path.join(resDir, "xml", "pager_widget_info.xml"),
   fs.readFileSync(path.join(resDir, "xml", "steps_widget_info.xml"), "utf8")
     .replace(/@layout\/widget_steps/g, "@layout/widget_pager").replace("axion_steps_widget_desc", "axion_pager_widget_desc"), "utf8");
 fs.writeFileSync(path.join(resDir, "values", "axion_pager_strings.xml"),
-  '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="axion_pager_widget_desc">Passos, água, calorias e tarefas</string></resources>\n', "utf8");
+  '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="axion_pager_widget_desc">Passos, água, calorias, tarefas, alarme e treino</string></resources>\n', "utf8");
 
 if (fs.existsSync(manifestPath)) {
   let xml = fs.readFileSync(manifestPath, "utf8");
