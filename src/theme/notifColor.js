@@ -1,15 +1,14 @@
-// Cor do ícone das notificações agendadas pelo app: no tema dourado vira dourado.
+// Cor do ícone das notificações agendadas pelo app: nos temas dourado e crimson usa a cor do tema.
 // No tema padrão nada é enviado e vale o verde de capacitor.config.json.
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { loadTheme } from './theme.js';
-
-export const ICON_COLOR_DOURADO = '#E2A646';
+import { acentoDoTema, loadTheme } from './theme.js';
 
 export function comCorDoTema(payload, tema = loadTheme()) {
-  if (tema !== 'dourado' || !payload || !Array.isArray(payload.notifications)) return payload;
+  const cor = acentoDoTema(tema);
+  if (!cor || !payload || !Array.isArray(payload.notifications)) return payload;
   return {
     ...payload,
-    notifications: payload.notifications.map((n) => (n && n.iconColor ? n : { ...n, iconColor: ICON_COLOR_DOURADO }))
+    notifications: payload.notifications.map((n) => (n && n.iconColor ? n : { ...n, iconColor: cor }))
   };
 }
 

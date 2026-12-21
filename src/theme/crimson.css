@@ -1,0 +1,412 @@
+/* Tema Crimson: preto avermelhado, fitas e brilhos carmim. Nada aqui vale para os outros temas. */
+[data-theme="crimson"] {
+  --c-emerald-50: 255 241 243;
+  --c-emerald-100: 255 222 227;
+  --c-emerald-200: 255 184 194;
+  --c-emerald-300: 255 116 137;
+  --c-emerald-400: 255 45 79;
+  --c-emerald-500: 236 27 64;
+  --c-emerald-600: 186 14 46;
+  --c-emerald-700: 142 10 36;
+  --c-emerald-800: 104 9 29;
+  --c-emerald-900: 70 8 21;
+  --c-emerald-950: 40 4 12;
+  --c-teal-50: 255 241 243;
+  --c-teal-100: 255 222 227;
+  --c-teal-200: 255 184 194;
+  --c-teal-300: 255 116 137;
+  --c-teal-400: 255 45 79;
+  --c-teal-500: 236 27 64;
+  --c-teal-600: 186 14 46;
+  --c-teal-700: 142 10 36;
+  --c-teal-800: 104 9 29;
+  --c-teal-900: 70 8 21;
+  --c-teal-950: 40 4 12;
+  --c-green-50: 255 241 243;
+  --c-green-100: 255 222 227;
+  --c-green-200: 255 184 194;
+  --c-green-300: 255 116 137;
+  --c-green-400: 255 45 79;
+  --c-green-500: 236 27 64;
+  --c-green-600: 186 14 46;
+  --c-green-700: 142 10 36;
+  --c-green-800: 104 9 29;
+  --c-green-900: 70 8 21;
+  --c-green-950: 40 4 12;
+  --c-sky-50: 255 241 243;
+  --c-sky-100: 255 222 227;
+  --c-sky-200: 255 184 194;
+  --c-sky-300: 255 116 137;
+  --c-sky-400: 255 45 79;
+  --c-sky-500: 236 27 64;
+  --c-sky-600: 186 14 46;
+  --c-sky-700: 142 10 36;
+  --c-sky-800: 104 9 29;
+  --c-sky-900: 70 8 21;
+  --c-sky-950: 40 4 12;
+  --c-cyan-50: 255 241 243;
+  --c-cyan-100: 255 222 227;
+  --c-cyan-200: 255 184 194;
+  --c-cyan-300: 255 116 137;
+  --c-cyan-400: 255 45 79;
+  --c-cyan-500: 236 27 64;
+  --c-cyan-600: 186 14 46;
+  --c-cyan-700: 142 10 36;
+  --c-cyan-800: 104 9 29;
+  --c-cyan-900: 70 8 21;
+  --c-cyan-950: 40 4 12;
+  --c-blue-50: 255 241 243;
+  --c-blue-100: 255 222 227;
+  --c-blue-200: 255 184 194;
+  --c-blue-300: 255 116 137;
+  --c-blue-400: 255 45 79;
+  --c-blue-500: 236 27 64;
+  --c-blue-600: 186 14 46;
+  --c-blue-700: 142 10 36;
+  --c-blue-800: 104 9 29;
+  --c-blue-900: 70 8 21;
+  --c-blue-950: 40 4 12;
+  --c-indigo-50: 255 241 243;
+  --c-indigo-100: 255 222 227;
+  --c-indigo-200: 255 184 194;
+  --c-indigo-300: 255 116 137;
+  --c-indigo-400: 255 45 79;
+  --c-indigo-500: 236 27 64;
+  --c-indigo-600: 186 14 46;
+  --c-indigo-700: 142 10 36;
+  --c-indigo-800: 104 9 29;
+  --c-indigo-900: 70 8 21;
+  --c-indigo-950: 40 4 12;
+  --c-violet-50: 255 241 243;
+  --c-violet-100: 255 222 227;
+  --c-violet-200: 255 184 194;
+  --c-violet-300: 255 116 137;
+  --c-violet-400: 255 45 79;
+  --c-violet-500: 236 27 64;
+  --c-violet-600: 186 14 46;
+  --c-violet-700: 142 10 36;
+  --c-violet-800: 104 9 29;
+  --c-violet-900: 70 8 21;
+  --c-violet-950: 40 4 12;
+  --c-purple-50: 255 241 243;
+  --c-purple-100: 255 222 227;
+  --c-purple-200: 255 184 194;
+  --c-purple-300: 255 116 137;
+  --c-purple-400: 255 45 79;
+  --c-purple-500: 236 27 64;
+  --c-purple-600: 186 14 46;
+  --c-purple-700: 142 10 36;
+  --c-purple-800: 104 9 29;
+  --c-purple-900: 70 8 21;
+  --c-purple-950: 40 4 12;
+  --c-fuchsia-50: 255 241 243;
+  --c-fuchsia-100: 255 222 227;
+  --c-fuchsia-200: 255 184 194;
+  --c-fuchsia-300: 255 116 137;
+  --c-fuchsia-400: 255 45 79;
+  --c-fuchsia-500: 236 27 64;
+  --c-fuchsia-600: 186 14 46;
+  --c-fuchsia-700: 142 10 36;
+  --c-fuchsia-800: 104 9 29;
+  --c-fuchsia-900: 70 8 21;
+  --c-fuchsia-950: 40 4 12;
+  --c-pink-50: 255 241 243;
+  --c-pink-100: 255 222 227;
+  --c-pink-200: 255 184 194;
+  --c-pink-300: 255 116 137;
+  --c-pink-400: 255 45 79;
+  --c-pink-500: 236 27 64;
+  --c-pink-600: 186 14 46;
+  --c-pink-700: 142 10 36;
+  --c-pink-800: 104 9 29;
+  --c-pink-900: 70 8 21;
+  --c-pink-950: 40 4 12;
+  --c-orange-50: 255 241 243;
+  --c-orange-100: 255 222 227;
+  --c-orange-200: 255 184 194;
+  --c-orange-300: 255 116 137;
+  --c-orange-400: 255 45 79;
+  --c-orange-500: 236 27 64;
+  --c-orange-600: 186 14 46;
+  --c-orange-700: 142 10 36;
+  --c-orange-800: 104 9 29;
+  --c-orange-900: 70 8 21;
+  --c-orange-950: 40 4 12;
+  --c-amber-50: 255 241 243;
+  --c-amber-100: 255 222 227;
+  --c-amber-200: 255 184 194;
+  --c-amber-300: 255 116 137;
+  --c-amber-400: 255 45 79;
+  --c-amber-500: 236 27 64;
+  --c-amber-600: 186 14 46;
+  --c-amber-700: 142 10 36;
+  --c-amber-800: 104 9 29;
+  --c-amber-900: 70 8 21;
+  --c-amber-950: 40 4 12;
+  --c-yellow-50: 255 241 243;
+  --c-yellow-100: 255 222 227;
+  --c-yellow-200: 255 184 194;
+  --c-yellow-300: 255 116 137;
+  --c-yellow-400: 255 45 79;
+  --c-yellow-500: 236 27 64;
+  --c-yellow-600: 186 14 46;
+  --c-yellow-700: 142 10 36;
+  --c-yellow-800: 104 9 29;
+  --c-yellow-900: 70 8 21;
+  --c-yellow-950: 40 4 12;
+}
+
+/* Áreas em que a cor identifica algo (peças, tabuleiros, seletor de cor) mantêm as originais. */
+[data-theme="crimson"] [data-cores="originais"] {
+  --c-emerald-50: initial;
+  --c-emerald-100: initial;
+  --c-emerald-200: initial;
+  --c-emerald-300: initial;
+  --c-emerald-400: initial;
+  --c-emerald-500: initial;
+  --c-emerald-600: initial;
+  --c-emerald-700: initial;
+  --c-emerald-800: initial;
+  --c-emerald-900: initial;
+  --c-emerald-950: initial;
+  --c-teal-50: initial;
+  --c-teal-100: initial;
+  --c-teal-200: initial;
+  --c-teal-300: initial;
+  --c-teal-400: initial;
+  --c-teal-500: initial;
+  --c-teal-600: initial;
+  --c-teal-700: initial;
+  --c-teal-800: initial;
+  --c-teal-900: initial;
+  --c-teal-950: initial;
+  --c-green-50: initial;
+  --c-green-100: initial;
+  --c-green-200: initial;
+  --c-green-300: initial;
+  --c-green-400: initial;
+  --c-green-500: initial;
+  --c-green-600: initial;
+  --c-green-700: initial;
+  --c-green-800: initial;
+  --c-green-900: initial;
+  --c-green-950: initial;
+  --c-sky-50: initial;
+  --c-sky-100: initial;
+  --c-sky-200: initial;
+  --c-sky-300: initial;
+  --c-sky-400: initial;
+  --c-sky-500: initial;
+  --c-sky-600: initial;
+  --c-sky-700: initial;
+  --c-sky-800: initial;
+  --c-sky-900: initial;
+  --c-sky-950: initial;
+  --c-cyan-50: initial;
+  --c-cyan-100: initial;
+  --c-cyan-200: initial;
+  --c-cyan-300: initial;
+  --c-cyan-400: initial;
+  --c-cyan-500: initial;
+  --c-cyan-600: initial;
+  --c-cyan-700: initial;
+  --c-cyan-800: initial;
+  --c-cyan-900: initial;
+  --c-cyan-950: initial;
+  --c-blue-50: initial;
+  --c-blue-100: initial;
+  --c-blue-200: initial;
+  --c-blue-300: initial;
+  --c-blue-400: initial;
+  --c-blue-500: initial;
+  --c-blue-600: initial;
+  --c-blue-700: initial;
+  --c-blue-800: initial;
+  --c-blue-900: initial;
+  --c-blue-950: initial;
+  --c-indigo-50: initial;
+  --c-indigo-100: initial;
+  --c-indigo-200: initial;
+  --c-indigo-300: initial;
+  --c-indigo-400: initial;
+  --c-indigo-500: initial;
+  --c-indigo-600: initial;
+  --c-indigo-700: initial;
+  --c-indigo-800: initial;
+  --c-indigo-900: initial;
+  --c-indigo-950: initial;
+  --c-violet-50: initial;
+  --c-violet-100: initial;
+  --c-violet-200: initial;
+  --c-violet-300: initial;
+  --c-violet-400: initial;
+  --c-violet-500: initial;
+  --c-violet-600: initial;
+  --c-violet-700: initial;
+  --c-violet-800: initial;
+  --c-violet-900: initial;
+  --c-violet-950: initial;
+  --c-purple-50: initial;
+  --c-purple-100: initial;
+  --c-purple-200: initial;
+  --c-purple-300: initial;
+  --c-purple-400: initial;
+  --c-purple-500: initial;
+  --c-purple-600: initial;
+  --c-purple-700: initial;
+  --c-purple-800: initial;
+  --c-purple-900: initial;
+  --c-purple-950: initial;
+  --c-fuchsia-50: initial;
+  --c-fuchsia-100: initial;
+  --c-fuchsia-200: initial;
+  --c-fuchsia-300: initial;
+  --c-fuchsia-400: initial;
+  --c-fuchsia-500: initial;
+  --c-fuchsia-600: initial;
+  --c-fuchsia-700: initial;
+  --c-fuchsia-800: initial;
+  --c-fuchsia-900: initial;
+  --c-fuchsia-950: initial;
+  --c-pink-50: initial;
+  --c-pink-100: initial;
+  --c-pink-200: initial;
+  --c-pink-300: initial;
+  --c-pink-400: initial;
+  --c-pink-500: initial;
+  --c-pink-600: initial;
+  --c-pink-700: initial;
+  --c-pink-800: initial;
+  --c-pink-900: initial;
+  --c-pink-950: initial;
+  --c-orange-50: initial;
+  --c-orange-100: initial;
+  --c-orange-200: initial;
+  --c-orange-300: initial;
+  --c-orange-400: initial;
+  --c-orange-500: initial;
+  --c-orange-600: initial;
+  --c-orange-700: initial;
+  --c-orange-800: initial;
+  --c-orange-900: initial;
+  --c-orange-950: initial;
+  --c-amber-50: initial;
+  --c-amber-100: initial;
+  --c-amber-200: initial;
+  --c-amber-300: initial;
+  --c-amber-400: initial;
+  --c-amber-500: initial;
+  --c-amber-600: initial;
+  --c-amber-700: initial;
+  --c-amber-800: initial;
+  --c-amber-900: initial;
+  --c-amber-950: initial;
+  --c-yellow-50: initial;
+  --c-yellow-100: initial;
+  --c-yellow-200: initial;
+  --c-yellow-300: initial;
+  --c-yellow-400: initial;
+  --c-yellow-500: initial;
+  --c-yellow-600: initial;
+  --c-yellow-700: initial;
+  --c-yellow-800: initial;
+  --c-yellow-900: initial;
+  --c-yellow-950: initial;
+}
+
+/* Ícones e avisos marcados com data-ouro (acompanham o tema). */
+[data-theme="crimson"] [data-ouro] {
+  --c-rose-50: 255 241 243;
+  --c-rose-100: 255 222 227;
+  --c-rose-200: 255 184 194;
+  --c-rose-300: 255 116 137;
+  --c-rose-400: 255 45 79;
+  --c-rose-500: 236 27 64;
+  --c-rose-600: 186 14 46;
+  --c-rose-700: 142 10 36;
+  --c-rose-800: 104 9 29;
+  --c-rose-900: 70 8 21;
+  --c-rose-950: 40 4 12;
+}
+
+/* Fundo da página: fitas paradas atrás do conteúdo. */
+[data-theme="crimson"] body { background-color: #070203; }
+[data-theme="crimson"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23ff2d4f'/%3E%3Cstop offset='.5' stop-color='%236b0618' stop-opacity='.2'/%3E%3Cstop offset='1' stop-color='%23e0163a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)'%3E%3Cpath opacity='.28' d='M0 190C110 120 270 80 400 0V40C270 120 120 150 0 250Z'/%3E%3Cpath opacity='.16' d='M400 330C310 420 130 450 0 560V520C130 410 300 390 400 270Z'/%3E%3Cpath opacity='.22' d='M400 610C300 650 210 740 80 800H190C270 750 330 700 400 690Z'/%3E%3C/g%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='1.2' opacity='.45'%3E%3Cpath d='M0 230C120 140 260 110 400 20M400 300C300 410 120 430 0 540M400 640C310 670 230 750 130 800'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+[data-theme="crimson"] [data-orn="app"] { background: transparent; border-color: transparent; box-shadow: none; }
+@media (min-width: 40rem) {
+  [data-theme="crimson"] [data-orn="app"] { border-color: rgb(255 45 79 / 0.5); box-shadow: 0 0 40px rgb(255 45 79 / 0.18); }
+}
+
+/* Cards, painéis e janelas. */
+[data-theme="crimson"] :is(section, header).border,
+[data-theme="crimson"] section.rounded-3xl {
+  border-color: rgb(255 45 79 / 0.55);
+  box-shadow: inset 1px 1px 0 rgb(255 140 155 / 0.22), inset -1px -1px 8px rgb(255 45 79 / 0.14), 0 0 14px rgb(255 45 79 / 0.14);
+}
+[data-theme="crimson"] section[class*="bg-zinc-9"] { background-color: rgb(20 6 9 / 0.86); }
+[data-theme="crimson"] [class*="border-zinc-"]:where([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]) {
+  border-color: rgb(255 45 79 / 0.48);
+}
+[data-theme="crimson"] button[class*="border-zinc-"]:where([class*="rounded-2xl"]) { box-shadow: inset 1px 1px 0 rgb(255 140 155 / 0.18), 0 0 12px rgb(255 45 79 / 0.12); }
+[data-theme="crimson"] button[class*="border-zinc-"][class*="text-emerald-"] { border-color: rgb(255 45 79 / 0.6); }
+
+/* Cabeçalho e barra inferior. */
+[data-theme="crimson"] header[class*="border-b"] {
+  border-bottom-color: rgb(255 45 79 / 0.55);
+  background-image: linear-gradient(115deg, transparent 58%, rgb(224 22 58 / 0.28) 72%, transparent 80%, rgb(224 22 58 / 0.18) 92%, transparent);
+}
+[data-theme="crimson"] header[class*="border-b"] button[class*="border-zinc-"] { border-color: rgb(255 45 79 / 0.55); }
+[data-theme="crimson"] nav[data-nav] { border-top-color: rgb(255 45 79 / 0.55); }
+[data-theme="crimson"] [data-nav] [data-ativo="true"] {
+  border-color: rgb(255 62 94);
+  box-shadow: 0 0 16px rgb(255 45 79 / 0.55), inset 0 0 14px rgb(255 45 79 / 0.3);
+}
+
+/* Preenchimentos sólidos: carmim com luz em cima e texto branco. */
+[data-theme="crimson"] :is(.bg-emerald-500, .bg-emerald-600).text-white { color: #fff; }
+[data-theme="crimson"] :is(.bg-emerald-400, .bg-emerald-500, .bg-emerald-600, .bg-sky-500, .bg-amber-500, .bg-amber-400):not([data-cores="originais"], [data-cores="originais"] *) {
+  background-image: linear-gradient(180deg, #E3173C 0%, #B80E2E 48%, #7A0620 100%);
+  color: #fff;
+}
+
+/* Card do perfil */
+[data-theme="crimson"] [data-orn="perfil"] {
+  /* Sem "isolation": ela prende as janelas abertas dentro do card atrás da barra inferior. */
+  overflow: hidden;
+  border-color: #E0163A;
+  background: #0b0204 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1400 900' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23ff2d4f'/%3E%3Cstop offset='.5' stop-color='%236b0618' stop-opacity='.2'/%3E%3Cstop offset='1' stop-color='%23e0163a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)'%3E%3Cpath opacity='.6' d='M0 620C130 420 270 230 540 0H430C280 110 110 300 0 500Z'/%3E%3Cpath opacity='.28' d='M0 800C260 520 560 520 860 300C1050 160 1220 110 1400 90V220C1180 260 1040 330 860 480C600 690 320 640 140 900H0Z'/%3E%3Cpath opacity='.5' d='M1400 440C1180 480 1060 650 760 900H920C1090 740 1220 620 1400 580Z'/%3E%3C/g%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='3'%3E%3Cpath d='M0 660C150 430 330 230 610 0M0 850C290 560 620 560 900 340C1080 200 1240 140 1400 130M1400 400C1170 450 1040 620 720 900'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  box-shadow: inset 0 1px 0 rgb(255 140 155 / 0.35), 0 0 20px rgb(255 45 79 / 0.28);
+}
+[data-theme="crimson"] [data-orn="perfil"] > button { background: rgb(14 3 6 / 0.85); border-color: rgb(255 45 79 / 0.6); color: #fff; }
+[data-theme="crimson"] [data-orn="retrato"] {
+  width: 7rem; height: 7rem; padding: 5px;
+  background-image: linear-gradient(145deg, #FF8A9B 0%, #E0163A 28%, #4A0311 58%, #FF4461 82%, #8E0A24 100%);
+  box-shadow: 0 0 0 7px #0b0204, 0 0 0 8px rgb(255 45 79 / 0.55), 0 0 28px rgb(255 45 79 / 0.45);
+}
+[data-theme="crimson"] [data-orn="retrato"] > div { padding: 4px; }
+[data-theme="crimson"] [data-orn="retrato"] > div > * { border-radius: 9999px; }
+[data-theme="crimson"] [data-orn="retrato"] ~ button { background: #14040a none !important; border: 2px solid #E0163A; color: #FF4461 !important; box-shadow: 0 0 0 3px #0b0204; }
+[data-theme="crimson"] [data-orn="cores"] { gap: 0.9rem; }
+[data-theme="crimson"] [data-orn="cores"] > button { width: 1.9rem; height: 1.9rem; opacity: 1; border-color: rgb(255 45 79 / 0.4); }
+[data-theme="crimson"] [data-orn="cores"] > button[aria-pressed="true"] { border-color: #FF8A9B; box-shadow: 0 0 0 2px #0b0204, 0 0 0 3px #E0163A, 0 0 12px rgb(255 45 79 / 0.65); }
+
+/* Botões "Abrir". */
+[data-theme="crimson"] button[data-abrir], [data-theme="crimson"] span[data-abrir] {
+  background: rgb(255 45 79 / 0.08) none;
+  border: 1px solid rgb(255 45 79 / 0.6);
+  color: #fff;
+}
+/* Botões de escolha marcados. */
+[data-theme="crimson"] button[data-sel][aria-pressed="true"] {
+  background: rgb(255 45 79 / 0.2) none;
+  border-color: rgb(255 45 79 / 0.8);
+  color: #FF9AAA;
+  box-shadow: 0 0 0 1px rgb(255 45 79 / 0.3);
+}
+/* Avatar do cabeçalho. */
+[data-theme="crimson"] [data-orn="anel"] {
+  background-image: linear-gradient(145deg, #FF8A9B 0%, #E0163A 30%, #4A0311 58%, #FF4461 82%, #8E0A24 100%);
+}

@@ -2,7 +2,11 @@
 export const THEME_KEY = 'axion_theme';
 export const THEME_EVENT = 'axion-theme';
 export const DEFAULT_THEME = 'padrao';
-export const THEMES = [DEFAULT_THEME, 'dourado'];
+export const THEMES = [DEFAULT_THEME, 'dourado', 'crimson'];
+
+// Cor de destaque de cada tema temático. O padrão não tem: mantém as cores originais.
+export const ACENTOS = { dourado: '#E2A646', crimson: '#FF2D4F' };
+export const acentoDoTema = (id) => ACENTOS[id] || null;
 
 export const resolveTheme = (id) => (THEMES.includes(id) ? id : DEFAULT_THEME);
 
