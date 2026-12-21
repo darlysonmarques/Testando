@@ -72,7 +72,7 @@ import {
   CUSTOM_CATEGORY_PALETTE, FINANCE_PRIORITIES, getFinanceAlarmTriggerDateKey,
   getFinanceCategoriesList
 } from './utils/financeHelpers.js';
-import { TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, isTodoOverdue } from './utils/todoHelpers.js';
+import { TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, isTodoOverdue, isTodoForToday } from './utils/todoHelpers.js';
 
 import { CARDIO_MODALITIES, estimateCardioCalories } from './utils/cardioHelpers.js';
 import { computeActiveBurnBonus } from './utils/activeBurn.js';
@@ -1476,9 +1476,19 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   useEffect(() => {
     if (!isNativeAndroid()) return;
-    NativeAlarm.syncPagerWidget({ waterMl: Math.round(totalWaterMl), waterGoal: Math.round(Number(state.waterGoal) || 2000), dateKey: getTodayKey() })
-      .catch(() => {});
-  }, [totalWaterMl, state.waterGoal]);
+    const today = getTodayKey();
+    const list = (Array.isArray(state.todos) ? state.todos : []).filter((t) => isTodoForToday(t, today));
+    NativeAlarm.syncPagerWidget({
+      waterMl: Math.round(totalWaterMl),
+      waterGoal: Math.round(Number(state.waterGoal) || 2000),
+      kcal: Math.round(totalCaloriesToday),
+      kcalGoal: Math.round(baseCalorieGoalSafe),
+      kcalBonus: Math.round(activeBurnBonusKcal),
+      tasks: JSON.stringify(list.filter((t) => !t.completed).map((t) => ({ t: t.title || 'Tarefa', d: t.dueDate || '', h: t.dueTime || '' }))),
+      tasksDone: list.filter((t) => t.completed).length,
+      dateKey: today
+    }).catch(() => {});
+  }, [totalWaterMl, state.waterGoal, totalCaloriesToday, baseCalorieGoalSafe, activeBurnBonusKcal, state.todos]);
 
   const backStateRef = React.useRef({
     globalSearchOpen: false,
