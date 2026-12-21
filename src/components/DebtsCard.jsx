@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Landmark, Trash2, CheckCircle2 } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
-import FinanceTile from './FinanceTile.jsx';
+import { ABRIR_BTN_CLASS } from './abrirButton.js';
 import { getTodayKey } from '../utils/dates.js';
 import { randSuffix } from '../ids.js';
 import {
@@ -217,13 +217,29 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   };
 
   return (
-    <FinanceTile
-      icon={Landmark}
-      title="Dívidas"
-      summary={debts.length === 0 ? 'Nenhuma dívida cadastrada' : `${active} em aberto • Faltam ${formatBRL(remaining)}`}
-      alert={overdueCount > 0 ? `${overdueCount === 1 ? '1 parcela atrasada' : `${overdueCount} parcelas atrasadas`} (${formatBRL(overdueAmount)})` : ''}
-      onClick={() => setOpen(true)}
-    >
+    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <Landmark className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <h3 className="font-semibold text-sm text-zinc-100 apx-wrap">Dívidas</h3>
+          </div>
+          <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 apx-wrap">
+            {debts.length === 0
+              ? 'Nenhuma dívida cadastrada'
+              : `${active} em aberto • Faltam ${formatBRL(remaining)}`}
+          </span>
+          {overdueCount > 0 && (
+            <span className="text-[11px] font-bold text-rose-300 tabular-nums block mt-0.5 apx-wrap">
+              {overdueCount === 1 ? '1 parcela atrasada' : `${overdueCount} parcelas atrasadas`} ({formatBRL(overdueAmount)})
+            </span>
+          )}
+        </div>
+        <button data-abrir type="button" onClick={() => setOpen(true)} className={ABRIR_BTN_CLASS}>
+          Abrir
+        </button>
+      </div>
+
       <BottomSheet open={open} onClose={() => { setOpen(false); setShowForm(false); }} title="Dívidas">
         <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
           <div className="grid grid-cols-2 gap-2">
@@ -595,6 +611,6 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
           </div>
         </div>
       </BottomSheet>
-    </FinanceTile>
+    </section>
   );
 }
