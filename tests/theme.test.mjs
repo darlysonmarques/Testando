@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PALETAS, canais, coresComVariaveis } from '../src/theme/paletas.js';
-import { DEFAULT_THEME, loadTheme, resolveTheme } from '../src/theme/theme.js';
+import { DEFAULT_THEME, acentoDoTema, loadTheme, resolveTheme } from '../src/theme/theme.js';
 
 assert.equal(canais('#09090B'), '9 9 11');
 assert.equal(canais('#fff'), '255 255 255');
@@ -32,7 +32,7 @@ assert.equal(resolveTheme('dourado'), 'dourado');
 console.log('contraste: ok');
 
 const atalho = fs.readFileSync('src/theme/corAtalho.js', 'utf8');
-const corDoAtalho = new Function(`const OURO = '#E2A646'; return ${atalho.match(/function corDoAtalho[\s\S]*?\n}/)[0]}`)();
+const corDoAtalho = new Function('acentoDoTema', `return ${atalho.match(/function corDoAtalho[\s\S]*?\n}/)[0]}`)(acentoDoTema);
 const padroes = [{ id: 'a', color: '#FACC15' }];
 assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'dourado'), '#E2A646');
 assert.equal(corDoAtalho({ id: 'a', color: '#22C55E' }, padroes, '#FB923C', 'dourado'), '#22C55E');
@@ -53,7 +53,7 @@ console.log('cor-atalho: ok');
 // Notificações agendadas: ícone dourado só no tema dourado.
 {
   const fonte = fs.readFileSync('src/theme/notifColor.js', 'utf8');
-  const comCor = new Function(`${fonte.match(/const ICON_COLOR_DOURADO[^\n]*\n/)[0]} ${fonte.match(/function comCorDoTema[\s\S]*?\n}/)[0]}; return comCorDoTema;`)();
+  const comCor = new Function('acentoDoTema', `${fonte.match(/function comCorDoTema[\s\S]*?\n}/)[0].replace('tema = loadTheme()', 'tema')}; return comCorDoTema;`)(acentoDoTema);
   const base = { notifications: [{ id: 1 }, { id: 2, iconColor: '#FF0000' }] };
   assert.deepEqual(comCor(base, 'padrao'), base);
   assert.deepEqual(comCor(base, 'dourado').notifications.map((n) => n.iconColor), ['#E2A646', '#FF0000']);
@@ -63,4 +63,26 @@ console.log('cor-atalho: ok');
     assert.ok(!fs.readFileSync('src/' + f, 'utf8').includes('LocalNotifications.schedule('), f + ' agenda sem a cor do tema');
   }
   console.log('theme-notificacoes: ok');
+}
+
+// Crimson: registrado, legível e cobrindo tudo que o dourado cobre no app (jogos entram na etapa 2).
+{
+  assert.equal(resolveTheme('crimson'), 'crimson');
+  assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'crimson'), '#FF2D4F');
+  assert.equal(corDoAtalho({ id: 'a', color: '#22C55E' }, padroes, '#FB923C', 'crimson'), '#22C55E');
+  const ler = (n) => fs.readFileSync(`src/theme/${n}.css`, 'utf8').replace(/url\("[^"]*"\)/g, 'url()').replace(/\/\*[\s\S]*?\*\//g, '');
+  const ouro = ler('dourado').split('[data-theme="dourado"] [data-chk')[0];
+  const crimson = ler('crimson');
+  assert.ok(!/--c-(zinc|slate|fundo|anel)-/.test(crimson), 'o crimson não troca as variáveis de cinza');
+  const variaveis = (s) => new Set(s.match(/--c-[a-z]+-\d+/g));
+  assert.deepEqual([...variaveis(ouro)].filter((v) => !variaveis(crimson).has(v)), []);
+  const marcas = (s) => new Set(s.match(/\[data-(orn|nav|ativo|abrir|sel|ouro|cores)\b[^\]]*\]/g));
+  assert.deepEqual([...marcas(ouro)].filter((m) => !marcas(crimson).has(m)), []);
+  const tom = (n) => crimson.match(new RegExp(`--c-${n}: (\\d+) (\\d+) (\\d+);`)).slice(1).map(Number);
+  const razao = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  assert.ok(razao(NEUTROS['zinc-950'], tom('emerald-500')) >= 4.5);
+  assert.ok(razao(tom('emerald-300'), NEUTROS['zinc-900']) >= 4.5);
+  assert.ok(razao(tom('emerald-400'), NEUTROS['zinc-900']) >= 4.5);
+  for (const parada of [[227, 23, 60], [184, 14, 46], [122, 6, 32]]) assert.ok(razao([255, 255, 255], parada) >= 4.5);
+  console.log('theme-crimson: ok');
 }
