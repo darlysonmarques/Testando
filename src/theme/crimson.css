@@ -574,3 +574,25 @@
   background-image: linear-gradient(180deg, #E3000F 0%, #B4000C 48%, #6E0008 100%);
   color: #fff;
 }
+
+/* ===== Dragão no aro do perfil (imagem enviada pelo dono do app). ===== */
+/* Medidas: vão do aro na imagem com centro em (643, 629) e raio 342 de 1254; no app, raio de 52px. */
+[data-theme="crimson"] [data-orn="perfil"] { overflow: visible; padding-top: 2rem; }
+[data-theme="crimson"] [data-orn="avatar"] { margin-bottom: 1.75rem; }
+[data-theme="crimson"] [data-orn="retrato"] { box-shadow: 0 0 0 4px #0b0204, 0 0 28px rgb(245 16 31 / 0.45); }
+[data-theme="crimson"] [data-orn="retrato"]::before {
+  content: ""; position: absolute; z-index: 1; pointer-events: none;
+  width: 190.7px; height: 190.7px; left: calc(50% - 97.8px); top: calc(50% - 95.7px);
+  background: url("./dragao.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.7));
+}
+/* A câmera fica por cima do dragão. */
+[data-theme="crimson"] [data-orn="retrato"] ~ button { z-index: 2; }
+
+/* ===== Topo liso: as faixas do cabeçalho não encostam na barra de status. ===== */
+[data-theme="crimson"] header[class*="border-b"] {
+  background-color: #070203;
+  background-image:
+    linear-gradient(180deg, #070203 0%, #070203 18%, transparent 80%),
+    linear-gradient(115deg, transparent 58%, rgb(214 0 15 / 0.28) 72%, transparent 80%, rgb(214 0 15 / 0.18) 92%, transparent);
+}
