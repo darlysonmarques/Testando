@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PiggyBank } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
-import { ABRIR_BTN_CLASS } from './abrirButton.js';
+import FinanceTile from './FinanceTile.jsx';
 import { getFinanceCategoriesList } from '../utils/financeHelpers.js';
 import { getExpenseByCategory } from '../utils/financeReports.js';
 import { getBudgetRows, normalizeBudgets } from '../utils/budgetHelpers.js';
@@ -109,39 +109,21 @@ export default function BudgetsCard({ state, setState, monthKey, formatBRL, trig
   };
 
   return (
-    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <PiggyBank className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <h3 className="font-semibold text-sm text-zinc-100 apx-wrap">Orçamento por categoria</h3>
-          </div>
-          <span className="text-[11px] text-zinc-400 tabular-nums block mt-0.5 apx-wrap">
-            {rows.length === 0
-              ? 'Defina um limite mensal para cada categoria'
-              : `${rows.length} ${rows.length === 1 ? 'categoria com limite' : 'categorias com limite'}`}
-          </span>
-          {alertCount > 0 && (
-            <span className={'text-[11px] font-bold tabular-nums block mt-0.5 apx-wrap ' + (overCount > 0 ? 'text-rose-300' : 'text-amber-300')}>
-              {overCount > 0
-                ? `${overCount} ${overCount === 1 ? 'estourou o limite' : 'estouraram o limite'}`
-                : `${alertCount} perto do limite`}
-            </span>
-          )}
-        </div>
-        <button data-abrir type="button" onClick={() => setOpen(true)} className={ABRIR_BTN_CLASS}>
-          {rows.length === 0 ? 'Definir' : 'Editar'}
-        </button>
-      </div>
-
-      {rows.length > 0 && (
-        <div className="space-y-2">
-          {rows.map((row) => (
-            <BudgetRow key={row.id} row={row} formatBRL={formatBRL} />
-          ))}
-        </div>
-      )}
-
+    <>
+    <FinanceTile
+      icon={PiggyBank}
+      title="Orçamento por categoria"
+      summary={rows.length === 0
+        ? 'Defina um limite mensal para cada categoria'
+        : `${rows.length} ${rows.length === 1 ? 'categoria com limite' : 'categorias com limite'}`}
+      alert={alertCount > 0
+        ? (overCount > 0
+          ? `${overCount} ${overCount === 1 ? 'estourou o limite' : 'estouraram o limite'}`
+          : `${alertCount} perto do limite`)
+        : ''}
+      alertTone={overCount > 0 ? 'rose' : 'amber'}
+      onClick={() => setOpen(true)}
+    >
       <BottomSheet
         open={open}
         onClose={() => { setOpen(false); setDrafts({}); }}
@@ -184,6 +166,14 @@ export default function BudgetsCard({ state, setState, monthKey, formatBRL, trig
           </div>
         </div>
       </BottomSheet>
-    </section>
+    </FinanceTile>
+    {rows.length > 0 && (
+      <section className="col-span-2 bg-zinc-900/75 border border-zinc-800 rounded-3xl p-3 space-y-2 min-w-0">
+        {rows.map((row) => (
+          <BudgetRow key={row.id} row={row} formatBRL={formatBRL} />
+        ))}
+      </section>
+    )}
+    </>
   );
 }
