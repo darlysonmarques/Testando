@@ -673,7 +673,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
                 String day = key.format(at).equals(key.format(new java.util.Date())) ? "Hoje"
                     : key.format(at).equals(key.format(tomorrow.getTime())) ? "Amanhã"
                     : new java.text.SimpleDateFormat("EEE, dd/MM", br).format(at);
-                StepsWidgetProvider.android.text.StaticLayout nome = fit(a.optString("l"), 650, 90, 50, 0xFFFFFFFF);
+                android.text.StaticLayout nome = fit(a.optString("l"), 650, 90, 50, 0xFFFFFFFF);
                 float top = 195 - (200 + nome.getHeight()) / 2f;
                 header(cv, accent, "M6 17V11A6 6 0 0 1 18 11V17L20 19H4L6 17M10 21.5H14", "Próximo alarme", top);
                 text(cv, new java.text.SimpleDateFormat("HH:mm", br).format(at), 116, top + 185, 154, 0xFFFFFFFF, true, 430);
