@@ -344,13 +344,12 @@
 [data-theme="crimson"] :is(section, header).border,
 [data-theme="crimson"] section.rounded-3xl {
   border-color: rgb(245 16 31 / 0.55);
-  box-shadow: inset 1px 1px 0 rgb(255 130 120 / 0.22), inset -1px -1px 8px rgb(245 16 31 / 0.14), 0 0 14px rgb(245 16 31 / 0.14);
+  box-shadow: 0 0 14px rgb(245 16 31 / 0.14);
 }
-[data-theme="crimson"] section[class*="bg-zinc-9"] { background-color: rgb(18 3 4 / 0.76); }
 [data-theme="crimson"] [class*="border-zinc-"]:where([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]) {
   border-color: rgb(245 16 31 / 0.48);
 }
-[data-theme="crimson"] button[class*="border-zinc-"]:where([class*="rounded-2xl"]) { box-shadow: inset 1px 1px 0 rgb(255 130 120 / 0.18), 0 0 12px rgb(245 16 31 / 0.12); }
+[data-theme="crimson"] button[class*="border-zinc-"]:where([class*="rounded-2xl"]) { box-shadow: 0 0 14px rgb(245 16 31 / 0.14); }
 [data-theme="crimson"] button[class*="border-zinc-"][class*="text-emerald-"] { border-color: rgb(245 16 31 / 0.6); }
 
 /* Cabeçalho e barra inferior. */
@@ -526,14 +525,6 @@
 [data-theme="crimson"] [data-chk="btn"] { background-color: #0E0306; border-color: rgb(220 20 28 / 0.8); }
 [data-theme="crimson"] [data-chk="btn"]:disabled { opacity: 1; color: rgb(255 154 146 / 0.7); border-color: rgb(190 10 18 / 0.5); }
 
-/* ===== Fio de lâmina: luz forte no canto de cima à esquerda, apagando para o outro lado. ===== */
-[data-theme="crimson"] :is(section, header).border,
-[data-theme="crimson"] section.rounded-3xl,
-[data-theme="crimson"] [class*="border-zinc-"]:where([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]):not([data-chk]),
-[data-theme="crimson"] [data-orn="perfil"] {
-  border-color: rgb(255 74 69 / 0.95) rgb(245 16 31 / 0.22) rgb(245 16 31 / 0.6) rgb(245 16 31 / 0.7);
-}
-
 /* ===== Vermelho do avatar e da bolinha quando a cor escolhida é a rosa/vermelha. ===== */
 [data-theme="crimson"] :is([data-orn="anel"], [data-orn="retrato"]) [data-cores="originais"][class*="from-rose-"],
 [data-theme="crimson"] [data-orn="retrato"] [data-cores="originais"] [class*="from-rose-"],
@@ -596,3 +587,14 @@
     linear-gradient(180deg, #070203 0%, #070203 18%, transparent 80%),
     linear-gradient(115deg, transparent 58%, rgb(214 0 15 / 0.28) 72%, transparent 80%, rgb(214 0 15 / 0.18) 92%, transparent);
 }
+
+/* ===== Contorno igual nos quatro lados. ===== */
+[data-theme="crimson"] :is(section, header).border,
+[data-theme="crimson"] section.rounded-3xl,
+[data-theme="crimson"] [class*="border-zinc-"]:where([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]):not([data-chk]),
+[data-theme="crimson"] [data-orn="perfil"] { border-color: rgb(245 16 31 / 0.6); }
+
+/* ===== Cards, botões e abas opacos: as fitas aparecem só entre eles. ===== */
+[data-theme="crimson"] :is(section, [class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]):not([data-chk], [data-orn]) { background-color: #120507; }
+[data-theme="crimson"] :is(section, [class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]):is([class^="bg-zinc-950"], [class*=" bg-zinc-950"]):not([data-chk]) { background-color: #0b0204; }
+[data-theme="crimson"] :is(section, [class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2rem]"], [class*="rounded-[1.75rem]"]):is([class^="bg-emerald-"][class*="/"], [class*=" bg-emerald-"][class*="/"], [class^="bg-teal-"][class*="/"], [class*=" bg-teal-"][class*="/"], [class^="bg-green-"][class*="/"], [class*=" bg-green-"][class*="/"], [class^="bg-sky-"][class*="/"], [class*=" bg-sky-"][class*="/"], [class^="bg-cyan-"][class*="/"], [class*=" bg-cyan-"][class*="/"], [class^="bg-blue-"][class*="/"], [class*=" bg-blue-"][class*="/"], [class^="bg-indigo-"][class*="/"], [class*=" bg-indigo-"][class*="/"], [class^="bg-violet-"][class*="/"], [class*=" bg-violet-"][class*="/"], [class^="bg-purple-"][class*="/"], [class*=" bg-purple-"][class*="/"], [class^="bg-fuchsia-"][class*="/"], [class*=" bg-fuchsia-"][class*="/"], [class^="bg-pink-"][class*="/"], [class*=" bg-pink-"][class*="/"], [class^="bg-orange-"][class*="/"], [class*=" bg-orange-"][class*="/"], [class^="bg-amber-"][class*="/"], [class*=" bg-amber-"][class*="/"], [class^="bg-yellow-"][class*="/"], [class*=" bg-yellow-"][class*="/"], [class^="bg-rose-"][class*="/"], [class*=" bg-rose-"][class*="/"]):not([data-chk], [data-orn], [data-cores="originais"] *) { background-color: #23070a; }
