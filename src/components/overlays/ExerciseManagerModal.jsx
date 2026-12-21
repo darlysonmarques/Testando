@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pencil, ChevronDown, Trash2, Dumbbell, HelpCircle, Plus, X, PersonStanding } from 'lucide-react';
+import HelpButton from '../HelpButton.jsx';
+import { Pencil, ChevronDown, Trash2, Dumbbell, Plus, X, PersonStanding } from 'lucide-react';
 import BottomSheet from '../BottomSheet.jsx';
 import { MAX_DEFAULT_SETS, getSavedExerciseSetTypes } from '../../utils/workout.js';
 
@@ -78,18 +79,7 @@ function SeriesEditor({ types, onChange, rir, onRirChange }) {
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
         <span className="text-[11px] font-semibold text-zinc-300">Séries padrão</span>
-        <button
-          type="button"
-          onClick={() => setHelp((v) => !v)}
-          title="O que significa AQ, SV e F"
-          aria-label="Explicação de AQ, SV, F e RIR"
-          className={
-            'p-1 rounded-lg border transition ' +
-            (help ? 'bg-sky-500/20 border-sky-500/40 text-sky-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400')
-          }
-        >
-          <HelpCircle className="w-3.5 h-3.5" />
-        </button>
+        <HelpButton onClick={() => setHelp((v) => !v)} label="Explicação de AQ, SV, F e RIR" active={help} />
         <span className="ml-auto text-[10px] text-zinc-500 tabular-nums">{types.length}/{MAX_DEFAULT_SETS}</span>
       </div>
 

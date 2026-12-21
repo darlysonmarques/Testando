@@ -1,6 +1,7 @@
 import { computeCalculatedPhaseTargets } from '../../utils/nutrition.js';
 import { CARDIO_FREQUENCY_OPTIONS, METABOLISM_RATE_OPTIONS, WORKOUT_FREQUENCY_OPTIONS } from '../../data/constants.js';
-import { Calendar, HelpCircle } from 'lucide-react';
+import { Calendar } from 'lucide-react';
+import HelpButton from '../HelpButton.jsx';
 import { applyBirthDateSlashMask, calculateAgeFromBirthDate, clampHeightCm, clampWeightKg, formatIsoBirthDateToBr, getTodayKey, parseBrBirthDateToIso } from '../../utils/dates.js';
 import { sanitizeDecimalMax, sanitizeIntMax } from '../../utils/sanitizers.js';
 
@@ -236,17 +237,9 @@ export default function OnboardingScreen({ ctx }) {
               ) : (
                 <div className="space-y-3">
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-zinc-200 block">Metabolismo</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowMetabolismHelp((prev) => !prev)}
-                        title="Entender perfis de metabolismo"
-                        aria-label="Entender perfis de metabolismo"
-                        className="p-1 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-zinc-900 transition shrink-0"
-                      >
-                        <HelpCircle className="w-3.5 h-3.5" />
-                      </button>
+                      <HelpButton onClick={() => setShowMetabolismHelp((prev) => !prev)} label="Entender perfis de metabolismo" active={!!showMetabolismHelp} />
                     </div>
                     {showMetabolismHelp && (
                       <div className="mb-1 p-2.5 rounded-xl bg-zinc-950/90 border border-zinc-800 text-[10px] text-zinc-300 space-y-1.5 leading-snug">

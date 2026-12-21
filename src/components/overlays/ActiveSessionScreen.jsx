@@ -1,4 +1,5 @@
-import { Pencil, HelpCircle, Check, X, ChevronDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
+import HelpButton from '../HelpButton.jsx';
+import { Pencil, Check, X, ChevronDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
 import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
 import { clampRange } from '../../utils/dates.js';
 import { getWorkoutRoutineCategoryMeta } from '../../utils/workout.js';
@@ -130,6 +131,7 @@ export default function ActiveSessionScreen({ ctx }) {
                       >
                         {getWorkoutRoutineCategoryMeta(activeSession.routineCategory).label}
                       </span>
+                      <HelpButton onClick={() => setShowSessionSetLegend((prev) => !prev)} label="Explicação de AQ, SV e F" active={!!showSessionSetLegend} />
                     </div>
                     {activeSession.routineFocus && (
                       <p className="text-xs text-zinc-400 mt-0.5 apx-wrap">
@@ -139,21 +141,6 @@ export default function ActiveSessionScreen({ ctx }) {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setShowSessionSetLegend((prev) => !prev)}
-                      title="O que significa AQ, SV e F"
-                      aria-label="Explicação de AQ, SV e F"
-                      className={
-                        'p-1.5 rounded-xl border transition ' +
-                        (showSessionSetLegend
-                          ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                      }
-                    >
-                      <HelpCircle className="w-4 h-4" />
-                    </button>
-
                     <button
                       type="button"
                       onClick={cancelActiveWorkoutSession}
