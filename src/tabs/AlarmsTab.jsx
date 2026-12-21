@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AlarmClock, Bookmark, Calendar, ChevronDown, Clock, HelpCircle, Pause, Pencil, Play, Repeat, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import HelpButton from '../components/HelpButton.jsx';
+import { AlarmClock, Bookmark, Calendar, ChevronDown, Clock, Pause, Pencil, Play, Repeat, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { AlarmCalendarPicker } from '../components/AlarmCalendarPicker.jsx';
 import { DAYS_SHORT } from '../data/constants.js';
 import { formatShortDatePt } from '../utils/dates.js';
@@ -424,20 +425,7 @@ export default function AlarmsTab({ ctx }) {
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
                   <h2 className="font-semibold text-sm text-zinc-100">Ciclo semanal</h2>
-                  <button
-                    type="button"
-                    onClick={() => setShowRotativeAlarmHelp((prev) => !prev)}
-                    aria-label="Como funciona o alarme rotativo"
-                    title="Como funciona o alarme rotativo"
-                    className={
-                      'p-1 rounded-full transition ' +
-                      (showRotativeAlarmHelp
-                        ? 'text-emerald-300 bg-emerald-500/15'
-                        : 'text-zinc-400 hover:text-emerald-300')
-                    }
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                  </button>
+                  <HelpButton onClick={() => setShowRotativeAlarmHelp((prev) => !prev)} label="Como funciona o alarme rotativo" active={!!showRotativeAlarmHelp} />
                 </div>
                 <span className="text-[11px] text-zinc-400 shrink-0">Alterna a cada semana</span>
               </div>

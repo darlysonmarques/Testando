@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { GamepadIcon } from '../components/icons.jsx';
 import EstiloPicker from '../theme/EstiloPicker.jsx';
-import { Activity, Calendar, Camera, Check, ChevronDown, Crop, Droplets, Eye, HelpCircle, ImagePlus, Minus, Moon, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
+import { Activity, Calendar, Camera, Check, ChevronDown, Crop, Droplets, Eye, ImagePlus, Minus, Moon, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
+import HelpButton from '../components/HelpButton.jsx';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
 import { applyBirthDateSlashMask, clampCalorieGoal, clampWaterGoal, clampWeightKg, formatIsoBirthDateToBr, formatKcalLabel, formatVolumeLabel, getDefaultBirthDateForAge, getTodayKey, parseBrBirthDateToIso } from '../utils/dates.js';
@@ -1046,25 +1047,17 @@ export default function ProfileTab({ ctx }) {
 
                 return (
                   <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
                       <div>
                         <span className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
                           <Utensils className="w-3.5 h-3.5 text-orange-400" />
                           <span>Metas diárias de macronutrientes</span>
+                          <HelpButton onClick={() => setShowMacrosHelp((prev) => !prev)} label="Como a média de macronutrientes é calculada" active={!!showMacrosHelp} />
                         </span>
                         <span className="text-[10px] text-zinc-500 block">
                           Média por peso ({state.profile.weight} kg), IMC ({String(bmi).replace('.', ',')}) e fase
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowMacrosHelp((prev) => !prev)}
-                        title="Como a média de macronutrientes é calculada"
-                        aria-label="Como a média de macronutrientes é calculada"
-                        className="p-1 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-zinc-900 transition shrink-0"
-                      >
-                        <HelpCircle className="w-3.5 h-3.5" />
-                      </button>
                     </div>
 
                     {showMacrosHelp && (

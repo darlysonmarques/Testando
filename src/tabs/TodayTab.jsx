@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
-import { AlarmClock, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, HelpCircle, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
+import HelpButton from '../components/HelpButton.jsx';
+import { AlarmClock, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
 import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SUBSCRIPTION_PRESETS } from '../data/constants.js';
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '../components/icons.jsx';
@@ -686,20 +687,7 @@ export default function TodayTab({ ctx }) {
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-xs font-bold text-zinc-100">Sua semana</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setShowSleepLegend((prev) => !prev)}
-                                  title="Entenda as cores e a nota do sono"
-                                  aria-label="Entenda as cores e a nota do sono"
-                                  className={
-                                    'w-5 h-5 rounded-full border flex items-center justify-center transition ' +
-                                    (showSleepLegend
-                                      ? 'bg-violet-500/20 border-violet-500/45 text-violet-300'
-                                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
-                                  }
-                                >
-                                  <HelpCircle className="w-3.5 h-3.5" />
-                                </button>
+                                <HelpButton onClick={() => setShowSleepLegend((prev) => !prev)} label="Entenda as cores e a nota do sono" active={!!showSleepLegend} />
                               </div>
                               <span className="text-[10px] text-zinc-400 tabular-nums">Seg a Dom</span>
                             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
-import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, HelpCircle, Minus, Pause, Pencil, Play, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
+import HelpButton from '../components/HelpButton.jsx';
+import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, Minus, Pause, Pencil, Play, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import QuickMealsSection from '../components/QuickMealsSection.jsx';
 import QuickDrinksSection, { QuickWaterLog } from '../components/QuickDrinksSection.jsx';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
@@ -752,21 +753,7 @@ export default function NutritionTab({ ctx }) {
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-semibold text-zinc-200 apx-wrap">TDEE adaptativo</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowTdeeHelp((prev) => !prev)}
-                        title="O que é o TDEE adaptativo"
-                        aria-label="O que é o TDEE adaptativo"
-                        aria-expanded={showTdeeHelp}
-                        className={
-                          'p-1 rounded-full transition shrink-0 ' +
-                          (showTdeeHelp
-                            ? 'text-orange-300 bg-orange-500/15'
-                            : 'text-zinc-400 hover:text-orange-300')
-                        }
-                      >
-                        <HelpCircle className="w-3.5 h-3.5" />
-                      </button>
+                      <HelpButton onClick={() => setShowTdeeHelp((prev) => !prev)} label="O que é o TDEE adaptativo" active={!!showTdeeHelp} />
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-zinc-950/90 border border-zinc-800 text-zinc-300 font-semibold shrink-0">
                       {tdeeInfo.label}
