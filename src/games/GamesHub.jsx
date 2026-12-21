@@ -54,10 +54,10 @@ const CHK_SELECT_STYLE = {
     text: 'text-amber-300'
   },
   crimson: {
-    selected: 'bg-rose-500/55 ring-2 ring-inset ring-rose-200',
-    target: 'bg-rose-500/30 ring-1 ring-inset ring-rose-300/80',
-    dot: 'bg-rose-300',
-    text: 'text-rose-300'
+    selected: 'bg-red-600/60 ring-2 ring-inset ring-red-200',
+    target: 'bg-red-600/35 ring-1 ring-inset ring-red-400/80',
+    dot: 'bg-red-400',
+    text: 'text-red-400'
   },
   amber: {
     selected: 'bg-amber-500/60 ring-2 ring-inset ring-amber-300',
