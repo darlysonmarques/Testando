@@ -6,8 +6,7 @@ import { DrinkIcon } from './icons.jsx';
 import { randSuffix } from '../ids.js';
 import { clampRange } from '../utils/dates.js';
 import { estimateDrinkMetrics } from '../utils/nutrition.js';
-import { OURO } from '../theme/corAtalho.js';
-import { loadTheme } from '../theme/theme.js';
+import { acentoDoTema, loadTheme } from '../theme/theme.js';
 
 const MAX_NAME_CHARS = 24;
 
@@ -31,7 +30,7 @@ export default function DrinkPresetEditor({ preset, onSave, onDelete, onClose })
   const [name, setName] = useState(preset?.name || '');
   const [mlDraft, setMlDraft] = useState(String(preset?.amountMl || 250));
   const [icon, setIcon] = useState(preset?.icon || 'water');
-  const [color, setColor] = useState(() => preset?.color || (loadTheme() === 'dourado' ? OURO : '#38BDF8'));
+  const [color, setColor] = useState(() => preset?.color || (acentoDoTema(loadTheme()) || '#38BDF8'));
 
   const parsedMl = Math.round(Number(mlDraft) || 0);
   const ml = clampRange(parsedMl, MIN_DRINK_ML, MAX_DRINK_ML, 0);
