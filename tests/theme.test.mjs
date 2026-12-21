@@ -86,3 +86,17 @@ console.log('cor-atalho: ok');
   for (const parada of [[227, 23, 60], [184, 14, 46], [122, 6, 32]]) assert.ok(razao([255, 255, 255], parada) >= 4.5);
   console.log('theme-crimson: ok');
 }
+
+// Crimson nos jogos e no Android: mesmas marcações do dourado, sem sobra de cor dourada.
+{
+  const css = fs.readFileSync('src/theme/crimson.css', 'utf8');
+  const ouro = fs.readFileSync('src/theme/dourado.css', 'utf8');
+  const marcas = (s) => new Set(s.match(/\[data-(chk|peca|ttt|marca|casa)(="[^"]*")?\]/g));
+  assert.deepEqual([...marcas(ouro)].filter((m) => !marcas(css).has(m)), []);
+  assert.ok(!/E2A646|226 166 70/i.test(css), 'sobrou dourado no crimson');
+  const android = fs.readFileSync('setup-android.cjs', 'utf8');
+  assert.ok(android.includes('crimson = "crimson".equals('));
+  assert.ok(android.includes('"crimson".equals(theme) ? theme : "padrao"'));
+  assert.ok(fs.readFileSync('setup-widgets.cjs', 'utf8').includes('"crimson".equals(tema) ? carmim'));
+  console.log('theme-crimson-jogos-android: ok');
+}
