@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { celebrar } from '../theme/conquista.js';
 import { Target, Trash2, CheckCircle2, Check } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 import { ABRIR_BTN_CLASS } from './abrirButton.js';
@@ -124,6 +125,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
     }));
     setAmountDrafts((d) => ({ ...d, [goal.id]: '' }));
     const reached = !before.done && before.saved + amount >= goal.targetAmount;
+    if (reached) celebrar('objetivo-' + goal.id);
     triggerToast(reached ? 'Meta alcançada!' : fromBalance ? 'Aporte feito e descontado do saldo' : 'Aporte registrado', { notify: false });
   };
 
