@@ -73,6 +73,7 @@ import {
   getFinanceCategoriesList
 } from './utils/financeHelpers.js';
 import { TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, isTodoOverdue, isTodoForToday } from './utils/todoHelpers.js';
+import { buildWidgetAlarms } from './utils/widgetAlarms.js';
 
 import { CARDIO_MODALITIES, estimateCardioCalories } from './utils/cardioHelpers.js';
 import { computeActiveBurnBonus } from './utils/activeBurn.js';
@@ -1478,7 +1479,16 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     if (!isNativeAndroid()) return;
     const today = getTodayKey();
     const list = (Array.isArray(state.todos) ? state.todos : []).filter((t) => isTodoForToday(t, today));
+    const routine = (state.routines || []).find((r) => r.id === state.selectedRoutineId);
+    const exercises = routine?.exercises?.length || 0;
+    const lastLog = (state.workoutLogs || [])[0];
+    const lastTime = Number(String(lastLog?.id || '').replace('wlog-', ''));
     NativeAlarm.syncPagerWidget({
+      alarms: JSON.stringify(buildWidgetAlarms(state.alarms, state.currentRotationWeek)),
+      routine: routine?.name || '',
+      routineInfo: exercises === 1 ? '1 exercício' : exercises + ' exercícios',
+      doneName: lastLog?.routineName || '',
+      doneDate: lastTime ? getTodayKey(new Date(lastTime)) : '',
       waterMl: Math.round(totalWaterMl),
       waterGoal: Math.round(Number(state.waterGoal) || 2000),
       kcal: Math.round(totalCaloriesToday),
@@ -1488,7 +1498,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       tasksDone: list.filter((t) => t.completed).length,
       dateKey: today
     }).catch(() => {});
-  }, [totalWaterMl, state.waterGoal, totalCaloriesToday, baseCalorieGoalSafe, activeBurnBonusKcal, state.todos]);
+  }, [totalWaterMl, state.waterGoal, totalCaloriesToday, baseCalorieGoalSafe, activeBurnBonusKcal, state.todos, state.alarms, state.currentRotationWeek, state.routines, state.selectedRoutineId, state.workoutLogs]);
 
   const backStateRef = React.useRef({
     globalSearchOpen: false,
