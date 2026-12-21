@@ -209,11 +209,12 @@ public class AlarmActivity extends Activity {
     private String alarmTime = "";
     private boolean alarmRotative = false;
     private boolean isMuted = false;
-    // Tema escolhido no app: "dourado" troca as cores de destaque desta tela.
+    // Tema escolhido no app: "dourado" ou "crimson" trocam as cores de destaque desta tela.
     private boolean gold = false;
+    private boolean crimson = false;
 
-    private int tom(String padrao, String dourado) {
-        return Color.parseColor(gold ? dourado : padrao);
+    private int tom(String padrao, String dourado, String carmim) {
+        return Color.parseColor(crimson ? carmim : gold ? dourado : padrao);
     }
 
     private void applyLockscreenFlags() {
@@ -246,6 +247,7 @@ public class AlarmActivity extends Activity {
         applyLockscreenFlags();
 
         gold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+        crimson = "crimson".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
 
         Intent src = getIntent();
         if (src != null) {
@@ -260,26 +262,26 @@ public class AlarmActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(Color.parseColor("#09090B"));
+        root.setBackgroundColor(tom("#09090B", "#09090B", "#080203"));
         int pad = dp(28);
         root.setPadding(pad, pad, pad, pad);
 
         boolean isTaskAlarm = alarmId != null && alarmId.startsWith("al_todo_");
         boolean isFinanceAlarm = alarmId != null && alarmId.startsWith("al_fin_");
-        int finAccentColor = tom("#38BDF8", "#E2A646");
+        int finAccentColor = tom("#38BDF8", "#E2A646", "#FF2D4F");
         if (isFinanceAlarm) {
             String catBadge = "FINANÇAS • ESSENCIAL";
-            int catBgColor = tom("#082F49", "#231607");
+            int catBgColor = tom("#082F49", "#231607", "#2A060D");
             String catSymbol = "🛡";
             if ("rotina".equals(alarmPriority)) {
                 catBadge = "FINANÇAS • LAZER";
-                finAccentColor = tom("#E879F9", "#E2A646");
-                catBgColor = tom("#4A044E", "#231607");
+                finAccentColor = tom("#E879F9", "#E2A646", "#FF2D4F");
+                catBgColor = tom("#4A044E", "#231607", "#2A060D");
                 catSymbol = "✨";
             } else if ("objetivo".equals(alarmPriority)) {
                 catBadge = "FINANÇAS • PROJETOS";
-                finAccentColor = tom("#34D399", "#E2A646");
-                catBgColor = tom("#022C22", "#231607");
+                finAccentColor = tom("#34D399", "#E2A646", "#FF2D4F");
+                catBgColor = tom("#022C22", "#231607", "#2A060D");
                 catSymbol = "⚡";
             }
 
@@ -317,7 +319,7 @@ public class AlarmActivity extends Activity {
 
                 TextView badge = new TextView(this);
                 badge.setText(weekTag);
-                badge.setTextColor(tom("#34D399", "#E2A646"));
+                badge.setTextColor(tom("#34D399", "#E2A646", "#FF2D4F"));
                 badge.setTextSize(13f);
                 badge.setTypeface(Typeface.DEFAULT_BOLD);
                 badge.setGravity(Gravity.CENTER);
@@ -326,8 +328,8 @@ public class AlarmActivity extends Activity {
             }
         } else {
             String prioTitle = "PRIORIDADE MÉDIA";
-            int mainColor = tom("#F59E0B", "#C98A2B");
-            int rimColor = tom("#FBBF24", "#E2A646");
+            int mainColor = tom("#F59E0B", "#C98A2B", "#E0163A");
+            int rimColor = tom("#FBBF24", "#E2A646", "#FF2D4F");
 
             if ("high".equals(alarmPriority)) {
                 prioTitle = "PRIORIDADE ALTA";
@@ -335,8 +337,8 @@ public class AlarmActivity extends Activity {
                 rimColor = Color.parseColor("#F87171");
             } else if ("low".equals(alarmPriority)) {
                 prioTitle = "PRIORIDADE BAIXA";
-                mainColor = tom("#16A34A", "#A86E1E");
-                rimColor = tom("#4ADE80", "#E2A646");
+                mainColor = tom("#16A34A", "#A86E1E", "#B80E2E");
+                rimColor = tom("#4ADE80", "#E2A646", "#FF2D4F");
             }
 
             final int fMain = mainColor;
@@ -604,8 +606,8 @@ public class AlarmActivity extends Activity {
 
                             GradientDrawable updatedMarkBg = new GradientDrawable();
                             if (nowChecked) {
-                                updatedMarkBg.setColor(tom("#10B981", "#C98A2B"));
-                                updatedMarkBg.setStroke(dp(2), tom("#34D399", "#E2A646"));
+                                updatedMarkBg.setColor(tom("#10B981", "#C98A2B", "#E0163A"));
+                                updatedMarkBg.setStroke(dp(2), tom("#34D399", "#E2A646", "#FF2D4F"));
                                 boxMark.setText("✓");
                                 boxMark.setTextColor(Color.parseColor("#09090B"));
                                 labelTv.setTextColor(Color.parseColor("#71717A"));
@@ -677,11 +679,14 @@ public class AlarmActivity extends Activity {
 
         Button dismissBtn = new Button(this);
         dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA." : "CONFIRMAR DESPERTAR"));
-        dismissBtn.setTextColor(gold ? Color.parseColor("#0B0905") : Color.parseColor("#09090B"));
+        dismissBtn.setTextColor(crimson ? Color.WHITE : gold ? Color.parseColor("#0B0905") : Color.parseColor("#09090B"));
         dismissBtn.setTextSize(16f);
         dismissBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable dismissBg = new GradientDrawable();
-        if (gold) {
+        if (crimson) {
+            dismissBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            dismissBg.setColors(new int[] { Color.parseColor("#E3173C"), Color.parseColor("#B80E2E"), Color.parseColor("#7A0620") });
+        } else if (gold) {
             dismissBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
             dismissBg.setColors(new int[] { Color.parseColor("#FBE3A6"), Color.parseColor("#E2A646"), Color.parseColor("#A86E1E") });
         } else {
@@ -729,7 +734,7 @@ public class AlarmActivity extends Activity {
         snoozeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable snoozeBg = new GradientDrawable();
         snoozeBg.setColor(Color.parseColor(isFinanceAlarm ? "#1C1917" : "#18181B"));
-        snoozeBg.setStroke(dp(isFinanceAlarm ? 2 : 1), (isFinanceAlarm ? tom("#F59E0B", "#C98A2B") : Color.parseColor("#27272A")));
+        snoozeBg.setStroke(dp(isFinanceAlarm ? 2 : 1), (isFinanceAlarm ? tom("#F59E0B", "#C98A2B", "#E0163A") : tom("#27272A", "#27272A", "#5A1220")));
         snoozeBg.setCornerRadius(dp(18));
         snoozeBtn.setBackground(snoozeBg);
         LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(
@@ -914,8 +919,10 @@ public class AlarmForegroundService extends Service {
         // Tema dourado: ícone da notificação em dourado (padrão: cor do sistema).
         boolean notifGold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
 
+        boolean notifCrimson = "crimson".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setColor(notifGold ? 0xFFE2A646 : NotificationCompat.COLOR_DEFAULT)
+                .setColor(notifGold ? 0xFFE2A646 : notifCrimson ? 0xFFFF2D4F : NotificationCompat.COLOR_DEFAULT)
                 .setContentTitle(time.isEmpty() ? "Alarme" : time)
                 .setContentText(title.isEmpty() ? "Toque para abrir a tela do alarme" : title)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -2721,7 +2728,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
             String theme = call.getString("theme", "padrao");
             getContext().getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                 .edit()
-                .putString("theme", "dourado".equals(theme) ? "dourado" : "padrao")
+                .putString("theme", "dourado".equals(theme) || "crimson".equals(theme) ? theme : "padrao")
                 .apply();
         } catch (Exception ignored) {}
         call.resolve();
