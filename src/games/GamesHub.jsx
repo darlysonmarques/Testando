@@ -53,6 +53,12 @@ const CHK_SELECT_STYLE = {
     dot: 'bg-amber-300',
     text: 'text-amber-300'
   },
+  crimson: {
+    selected: 'bg-rose-500/55 ring-2 ring-inset ring-rose-200',
+    target: 'bg-rose-500/30 ring-1 ring-inset ring-rose-300/80',
+    dot: 'bg-rose-300',
+    text: 'text-rose-300'
+  },
   amber: {
     selected: 'bg-amber-500/60 ring-2 ring-inset ring-amber-300',
     target: 'bg-amber-600/45 ring-1 ring-inset ring-amber-400/80',
@@ -73,10 +79,11 @@ const tttDiffLabel = (difficulty) => {
 };
 
 export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = true }) {
-  // Tema dourado: as Damas trocam Verde/Âmbar por Dourado/Preto (nomes e visual).
-  const gold = useTheme() === 'dourado';
-  const chkP1 = gold ? 'Dourado' : 'Verde';
-  const chkP2 = gold ? 'Preto' : 'Âmbar';
+  // Temas: as Damas trocam Verde/Âmbar por Dourado/Preto ou Crimson/Preto (nomes e visual).
+  const tema = useTheme();
+  const chkTema = tema === 'dourado' ? 'gold' : tema === 'crimson' ? 'crimson' : null;
+  const chkP1 = tema === 'dourado' ? 'Dourado' : tema === 'crimson' ? 'Crimson' : 'Verde';
+  const chkP2 = chkTema ? 'Preto' : 'Âmbar';
   const [mode, setMode] = React.useState('ai');
   const [difficulty, setDifficulty] = React.useState('medium');
   const [checkersStartMode, setCheckersStartMode] = React.useState(() => {
@@ -1819,7 +1826,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       : `${chkVariantPrefix}2 Jogadores • Saída: ${chkStartLabel}`;
   // Cor da seleção acompanha o dono da peça selecionada (J1 verde / J2 âmbar)
   const selOwner = selected && board[selected.r] ? checkersOwner(board[selected.r][selected.c]) : turn;
-  const selStyle = gold ? CHK_SELECT_STYLE.gold : CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
+  const selStyle = chkTema ? CHK_SELECT_STYLE[chkTema] : CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
 
   return (
     <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
@@ -2244,7 +2251,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 gameResult.status === 'win'
                   ? 'text-emerald-300'
                   : mustCapture || chainState
-                    ? (gold ? CHK_SELECT_STYLE.gold.text : turn === 1 ? CHK_SELECT_STYLE.emerald.text : CHK_SELECT_STYLE.amber.text)
+                    ? (chkTema ? CHK_SELECT_STYLE[chkTema].text : turn === 1 ? CHK_SELECT_STYLE.emerald.text : CHK_SELECT_STYLE.amber.text)
                     : 'text-zinc-200'
               )}>
                 {statusText}
