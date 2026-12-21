@@ -494,40 +494,40 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
 
     // Cartao escuro com feixes de luz e borda neon.
     private static Bitmap base(int c) {
-        Bitmap bmp = Bitmap.createBitmap(1000, 220, Bitmap.Config.ARGB_8888);
+        Bitmap bmp = Bitmap.createBitmap(1000, 400, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
-        RectF card = new RectF(12, 8, 988, 212);
-        cv.drawRoundRect(card, 64, 64, fill(0xFF04060A));
+        RectF card = new RectF(12, 10, 988, 390);
+        cv.drawRoundRect(card, 90, 90, fill(0xFF04060A));
         cv.save();
         android.graphics.Path clip = new android.graphics.Path();
-        clip.addRoundRect(card, 64, 64, android.graphics.Path.Direction.CW);
+        clip.addRoundRect(card, 90, 90, android.graphics.Path.Direction.CW);
         cv.clipPath(clip);
         for (int i = 0; i < 2; i++) {
             float dx = i * 110;
             android.graphics.Path beam = new android.graphics.Path();
-            beam.moveTo(590 + dx, 220);
-            beam.cubicTo(720 + dx, 170, 760 + dx, 60, 930 + dx, 0);
+            beam.moveTo(590 + dx, 400);
+            beam.cubicTo(720 + dx, 310, 760 + dx, 110, 930 + dx, 0);
             beam.lineTo(990 + dx, 0);
-            beam.cubicTo(850 + dx, 80, 800 + dx, 180, 660 + dx, 220);
+            beam.cubicTo(850 + dx, 145, 800 + dx, 325, 660 + dx, 400);
             android.graphics.Paint p = fill(c);
-            p.setShader(new android.graphics.LinearGradient(590, 220, 1000, 0, alpha(c, 0), alpha(c, 110 - i * 40), android.graphics.Shader.TileMode.CLAMP));
+            p.setShader(new android.graphics.LinearGradient(590, 400, 1000, 0, alpha(c, 0), alpha(c, 110 - i * 40), android.graphics.Shader.TileMode.CLAMP));
             cv.drawPath(beam, p);
         }
         cv.restore();
-        for (int i = 4; i > 0; i--) cv.drawRoundRect(card, 64, 64, line(alpha(c, 22), i * 5));
-        cv.drawRoundRect(card, 64, 64, line(c, 4));
+        for (int i = 4; i > 0; i--) cv.drawRoundRect(card, 90, 90, line(alpha(c, 22), i * 5));
+        cv.drawRoundRect(card, 90, 90, line(c, 4));
         return bmp;
     }
 
-    private static void header(Canvas cv, int c, String path, String title) {
-        icon(cv, path, 116, 30, 38, line(c, 2f));
-        text(cv, title, 182, 60, 31, c, true, 500);
+    private static void header(Canvas cv, int c, String path, String title, float y) {
+        icon(cv, path, 116, y, 50, line(c, 2f));
+        text(cv, title, 184, y + 40, 44, c, true, 500);
     }
 
     private static void ring(Canvas cv, int c, float progress) {
-        RectF r = new RectF(132, 35, 278, 181);
-        cv.drawArc(r, 0, 360, false, line(alpha(c, 90), 16));
-        if (progress > 0) cv.drawArc(r, -90, 360 * Math.min(1f, progress), false, line(c, 16));
+        RectF r = new RectF(105, 95, 305, 295);
+        cv.drawArc(r, 0, 360, false, line(alpha(c, 90), 24));
+        if (progress > 0) cv.drawArc(r, -90, 360 * Math.min(1f, progress), false, line(c, 24));
     }
 
     private static Bitmap goalCard(int c, long value, long goal, String unit, String label, String path) {
@@ -535,15 +535,15 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         Canvas cv = new Canvas(bmp);
         ring(cv, c, (float) value / goal);
         android.graphics.Paint pct = fill(0xFFFFFFFF);
-        pct.setTextSize(40);
+        pct.setTextSize(56);
         pct.setTextAlign(android.graphics.Paint.Align.CENTER);
-        cv.drawText(Math.min(999L, Math.round(value * 100.0 / goal)) + "%", 205, 122, pct);
-        text(cv, value + " " + unit, 338, 82, 62, 0xFFFFFFFF, true, 420);
-        text(cv, "de " + goal + " " + unit + " de " + label, 338, 124, 31, 0xFFA5A9B4, false, 440);
+        cv.drawText(Math.min(999L, Math.round(value * 100.0 / goal)) + "%", 205, 215, pct);
+        text(cv, value + " " + unit, 355, 162, 96, 0xFFFFFFFF, true, 440);
+        text(cv, "de " + goal + " " + unit + " de " + label, 355, 228, 42, 0xFFA5A9B4, false, 460);
         String status = value < goal ? "Faltam " + (goal - value) + " " + unit
             : "calorias".equals(label) && value > goal ? "Passou " + (value - goal) + " " + unit : "Meta atingida";
-        text(cv, status, 338, 165, 31, c, false, 440);
-        icon(cv, path, 800, 52, 118, fill(c));
+        text(cv, status, 355, 290, 42, c, false, 460);
+        icon(cv, path, 805, 122, 146, fill(c));
         return bmp;
     }
 
@@ -557,22 +557,22 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = base(c);
         Canvas cv = new Canvas(bmp);
         ring(cv, c, (float) steps / Math.max(500L, cfg.getLong("goal", 8000L)));
-        icon(cv, StepsWidgetProvider.WALK_PATH, 162, 62, 90, fill(c));
+        icon(cv, StepsWidgetProvider.WALK_PATH, 143, 133, 124, fill(c));
         java.util.Locale br = new java.util.Locale("pt", "BR");
         java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance(br);
-        text(cv, nf.format(steps), 338, 78, 64, 0xFFFFFFFF, true, 420);
-        text(cv, "passos", 338, 116, 34, 0xFFA5A9B4, false, 420);
+        text(cv, nf.format(steps), 355, 150, 100, 0xFFFFFFFF, true, 440);
+        text(cv, "passos", 355, 205, 46, 0xFFA5A9B4, false, 420);
         String[] values = { String.format(br, "%.1f km", steps * 0.00075), nf.format(Math.round(steps * 0.04)) + " kcal" };
         String[] icons = { StepsWidgetProvider.SHOE_PATH, StepsWidgetProvider.FLAME_PATH };
         for (int i = 0; i < 2; i++) {
-            float x = 338 + i * 214;
-            RectF pill = new RectF(x, 132, x + 190, 186);
-            cv.drawRoundRect(pill, 27, 27, fill(0xCC0E1A20));
-            cv.drawRoundRect(pill, 27, 27, line(alpha(c, 90), 2));
-            icon(cv, icons[i], x + 18, 142, 34, line(0xFFFFFFFF, 1.6f));
-            text(cv, values[i], x + 70, 170, 29, 0xFFFFFFFF, false, 105);
+            float x = 355 + i * 232;
+            RectF pill = new RectF(x, 235, x + 216, 315);
+            cv.drawRoundRect(pill, 40, 40, fill(0xCC0E1A20));
+            cv.drawRoundRect(pill, 40, 40, line(alpha(c, 90), 2));
+            icon(cv, icons[i], x + 16, 253, 44, line(0xFFFFFFFF, 1.6f));
+            text(cv, values[i], x + 70, 289, 40, 0xFFFFFFFF, false, 132);
         }
-        icon(cv, "M7 3C10 3 10.5 8 9.5 13H5C3.5 8 4 3 7 3ZM5.2 14.5H9.4C10 19 5.5 19.5 5.2 14.5ZM17 6C20 6 20.5 11 19 16H14.5C13.5 11 14 6 17 6ZM14.6 17.5H18.8C18.5 22.5 14 22 14.6 17.5Z", 795, 45, 130, fill(alpha(c, 170)));
+        icon(cv, "M7 3C10 3 10.5 8 9.5 13H5C3.5 8 4 3 7 3ZM5.2 14.5H9.4C10 19 5.5 19.5 5.2 14.5ZM17 6C20 6 20.5 11 19 16H14.5C13.5 11 14 6 17 6ZM14.6 17.5H18.8C18.5 22.5 14 22 14.6 17.5Z", 800, 108, 174, fill(alpha(c, 170)));
         return bmp;
     }
 
@@ -592,7 +592,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
     }
 
     // Texto inteiro, sem reticencias: quebra linha e reduz a fonte ate caber.
-    private static void wrapped(Canvas cv, String value, float x, float y, int width, int height, float size, int color) {
+    private static android.text.StaticLayout fit(String value, int width, int height, float size, int color) {
         android.text.TextPaint p = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setColor(color);
         android.text.StaticLayout layout;
@@ -601,6 +601,10 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
             layout = new android.text.StaticLayout(value, p, width, android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
             size -= 1;
         } while (layout.getHeight() > height && size > 8);
+        return layout;
+    }
+
+    private static void put(Canvas cv, android.text.StaticLayout layout, float x, float y) {
         cv.save();
         cv.translate(x, y);
         layout.draw(cv);
@@ -613,10 +617,12 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = base(accent);
         Canvas cv = new Canvas(bmp);
         String today = StepCounterForegroundService.getTodayDateKey();
-        header(cv, accent, "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M7 12L11 16L17 9", "Tarefas de hoje");
-        icon(cv, "M5 4H19V22H5ZM9 2H15V6H9ZM8 10L9.5 11.5L11.5 9M8 14L9.5 15.5L11.5 13M8 18L9.5 19.5L11.5 17M13.5 11H16M13.5 15H16M13.5 19H16", 790, 40, 140, line(accent, 1.4f));
+        icon(cv, "M5 4H19V22H5ZM9 2H15V6H9ZM8 10L9.5 11.5L11.5 9M8 14L9.5 15.5L11.5 13M8 18L9.5 19.5L11.5 17M13.5 11H16M13.5 15H16M13.5 19H16", 785, 108, 174, line(accent, 1.4f));
         if (!today.equals(p.getString("day_date", ""))) {
-            wrapped(cv, "Abra o Axion para atualizar as tarefas", 116, 80, 620, 100, 40, 0xFFFFFFFF);
+            android.text.StaticLayout aviso = fit("Abra o Axion para atualizar as tarefas", 640, 200, 58, 0xFFFFFFFF);
+            float t0 = 195 - (68 + aviso.getHeight()) / 2f;
+            header(cv, accent, "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M7 12L11 16L17 9", "Tarefas de hoje", t0);
+            put(cv, aviso, 116, t0 + 68);
             return bmp;
         }
         String now = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
@@ -640,8 +646,11 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
         int done = p.getInt("done", 0);
         String resumo = pending + (pending == 1 ? " pendente" : " pendentes") + (late > 0 ? " · " + late + (late == 1 ? " atrasada" : " atrasadas") : "");
-        text(cv, resumo, 126, 122, 56, late > 0 ? 0xFFFF7A7A : 0xFFFFFFFF, true, 620);
-        wrapped(cv, next != null ? next : done > 0 ? "Tudo concluído" : "Nada para hoje", 126, 134, 630, 54, 33, 0xFFA5A9B4);
+        android.text.StaticLayout sub = fit(next != null ? next : done > 0 ? "Tudo concluído" : "Nada para hoje", 650, 120, 48, 0xFFA5A9B4);
+        float top = 195 - (164 + sub.getHeight()) / 2f;
+        header(cv, accent, "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M7 12L11 16L17 9", "Tarefas de hoje", top);
+        text(cv, resumo, 122, top + 140, 80, late > 0 ? 0xFFFF7A7A : 0xFFFFFFFF, true, 650);
+        put(cv, sub, 122, top + 164);
         return bmp;
     }
 
@@ -650,8 +659,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         int accent = accent(ctx, 0xFF00AEFF);
         Bitmap bmp = base(accent);
         Canvas cv = new Canvas(bmp);
-        header(cv, accent, "M6 17V11A6 6 0 0 1 18 11V17L20 19H4L6 17M10 21.5H14", "Próximo alarme");
-        icon(cv, "M12 5A8 8 0 1 0 12 21A8 8 0 1 0 12 5M12 9V13H15.5M2.5 7A4 4 0 0 1 7 2.5M17 2.5A4 4 0 0 1 21.5 7M6.5 19.5L4.5 22M17.5 19.5L19.5 22", 785, 36, 148, line(accent, 1.7f));
+        icon(cv, "M12 5A8 8 0 1 0 12 21A8 8 0 1 0 12 5M12 9V13H15.5M2.5 7A4 4 0 0 1 7 2.5M17 2.5A4 4 0 0 1 21.5 7M6.5 19.5L4.5 22M17.5 19.5L19.5 22", 780, 105, 180, line(accent, 1.7f));
         try {
             org.json.JSONArray list = new org.json.JSONArray(p.getString("alarms", "[]"));
             for (int i = 0; i < list.length(); i++) {
@@ -665,10 +673,13 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
                 String day = key.format(at).equals(key.format(new java.util.Date())) ? "Hoje"
                     : key.format(at).equals(key.format(tomorrow.getTime())) ? "Amanhã"
                     : new java.text.SimpleDateFormat("EEE, dd/MM", br).format(at);
-                StepsWidgetProvider.text(cv, new java.text.SimpleDateFormat("HH:mm", br).format(at), 122, 153, 112, 0xFFFFFFFF, true, 350);
-                cv.drawLine(498, 92, 498, 150, line(0x66FFFFFF, 2));
-                text(cv, day, 532, 132, 31, 0xFFA5A9B4, false, 230);
-                wrapped(cv, a.optString("l"), 116, 158, 640, 36, 33, 0xFFFFFFFF);
+                StepsWidgetProvider.android.text.StaticLayout nome = fit(a.optString("l"), 650, 90, 50, 0xFFFFFFFF);
+                float top = 195 - (200 + nome.getHeight()) / 2f;
+                header(cv, accent, "M6 17V11A6 6 0 0 1 18 11V17L20 19H4L6 17M10 21.5H14", "Próximo alarme", top);
+                text(cv, new java.text.SimpleDateFormat("HH:mm", br).format(at), 116, top + 185, 154, 0xFFFFFFFF, true, 430);
+                cv.drawLine(565, top + 80, 565, top + 180, line(0x66FFFFFF, 2));
+                text(cv, day, 590, top + 147, 44, 0xFFA5A9B4, false, 180);
+                put(cv, nome, 116, top + 200);
                 // Atualiza o widget logo depois que este alarme passar.
                 Intent r = new Intent(ctx, AxionPagerWidgetProvider.class).setAction("com.axion.app.WIDGET_REFRESH");
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
@@ -677,7 +688,10 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
                 return bmp;
             }
         } catch (Exception ignored) {}
-        wrapped(cv, "Nenhum alarme programado", 116, 90, 640, 90, 44, 0xFFFFFFFF);
+        android.text.StaticLayout vazio = fit("Nenhum alarme programado", 640, 200, 64, 0xFFFFFFFF);
+        float t1 = 195 - (68 + vazio.getHeight()) / 2f;
+        header(cv, accent, "M6 17V11A6 6 0 0 1 18 11V17L20 19H4L6 17M10 21.5H14", "Próximo alarme", t1);
+        put(cv, vazio, 116, t1 + 68);
         return bmp;
     }
 
@@ -688,14 +702,16 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         Canvas cv = new Canvas(bmp);
         boolean done = StepCounterForegroundService.getTodayDateKey().equals(p.getString("done_date", ""));
         String name = p.getString(done ? "done_name" : "routine", "");
-        header(cv, accent, "M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7M8 14H9M12 14H13M16 14H17M8 17H9M12 17H13", "Treino de hoje");
         cv.save();
-        cv.rotate(-20, 850, 112);
-        icon(cv, "M8 12H16M7 6V18M4 8V16M17 6V18M20 8V16", 778, 40, 144, line(accent, 2.8f));
+        cv.rotate(-20, 860, 195);
+        icon(cv, "M8 12H16M7 6V18M4 8V16M17 6V18M20 8V16", 770, 105, 180, line(accent, 2.8f));
         cv.restore();
-        wrapped(cv, name.length() > 0 ? name : "Nenhuma rotina selecionada", 116, 76, 640, 62, 47, 0xFFFFFFFF);
+        android.text.StaticLayout titulo = fit(name.length() > 0 ? name : "Nenhuma rotina selecionada", 640, 170, 68, 0xFFFFFFFF);
+        float top = 195 - (140 + titulo.getHeight()) / 2f;
+        header(cv, accent, "M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7M8 14H9M12 14H13M16 14H17M8 17H9M12 17H13", "Treino de hoje", top);
+        put(cv, titulo, 116, top + 68);
         String status = done ? "✓ Concluído" : name.length() > 0 ? "Pendente · " + p.getString("routine_info", "") : "Toque para criar";
-        StepsWidgetProvider.text(cv, status, 116, 172, 32, done ? 0xFF34E39B : 0xFFA5A9B4, done, 640);
+        StepsWidgetProvider.text(cv, status, 116, top + 132 + titulo.getHeight(), 46, done ? 0xFF34E39B : 0xFFA5A9B4, done, 640);
         return bmp;
     }
 
@@ -708,12 +724,12 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
                 : "workout".equals(name) ? workoutCard(ctx) : stepsCard(ctx);
             Canvas cv = new Canvas(bmp);
             android.graphics.Paint arrow = line(0xCCFFFFFF, 4);
-            cv.drawLine(48, 100, 38, 112, arrow);
-            cv.drawLine(38, 112, 48, 124, arrow);
-            cv.drawLine(952, 100, 962, 112, arrow);
-            cv.drawLine(962, 112, 952, 124, arrow);
+            cv.drawLine(48, 182, 38, 200, arrow);
+            cv.drawLine(38, 200, 48, 218, arrow);
+            cv.drawLine(952, 182, 962, 200, arrow);
+            cv.drawLine(962, 200, 952, 218, arrow);
             for (int i = 0; i < PAGES.length; i++) {
-                cv.drawCircle(560 + (i - (PAGES.length - 1) / 2f) * 25, 198, 5.5f, fill(i == page ? 0xFFFFFFFF : 0x55FFFFFF));
+                cv.drawCircle(500 + (i - (PAGES.length - 1) / 2f) * 30, 362, 7, fill(i == page ? 0xFFFFFFFF : 0x55FFFFFF));
             }
             RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_pager);
             views.setImageViewBitmap(R.id.p_card, bmp);
@@ -737,7 +753,7 @@ fs.writeFileSync(path.join(resDir, "layout", "widget_pager.xml"),
 ` + zone("p_prev", "start", "Anterior") + zone("p_next", "end", "Próximo") + "</FrameLayout>\n", "utf8");
 fs.writeFileSync(path.join(resDir, "xml", "pager_widget_info.xml"),
   fs.readFileSync(path.join(resDir, "xml", "steps_widget_info.xml"), "utf8")
-    .replace(/@layout\/widget_steps/g, "@layout/widget_pager").replace("axion_steps_widget_desc", "axion_pager_widget_desc").replace('android:minHeight="110dp"', 'android:minHeight="40dp"').replace('targetCellHeight="2"', 'targetCellHeight="1"'), "utf8");
+    .replace(/@layout\/widget_steps/g, "@layout/widget_pager").replace("axion_steps_widget_desc", "axion_pager_widget_desc"), "utf8");
 fs.writeFileSync(path.join(resDir, "values", "axion_pager_strings.xml"),
   '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="axion_pager_widget_desc">Passos, água, calorias, tarefas, alarme e treino</string></resources>\n', "utf8");
 
