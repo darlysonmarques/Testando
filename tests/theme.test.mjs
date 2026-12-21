@@ -101,12 +101,12 @@ console.log('cor-atalho: ok');
   console.log('theme-crimson-jogos-android: ok');
 }
 
-// Fitas e botões com degradê próprio (regressões vistas no aparelho).
+// Fundo liso e botões com degradê próprio (regressões vistas no aparelho).
 {
   const css = fs.readFileSync('src/theme/crimson.css', 'utf8');
-  assert.ok(css.includes('[data-theme="crimson"] body { background-color: transparent; }'), 'body opaco cobre as fitas');
+  assert.ok(!css.includes('body::before'), 'o fundo da página deve ser liso, como no dourado');
   assert.ok(css.includes('button[class*="bg-gradient-to-b from-"]'), 'botão com degradê próprio sem o vermelho profundo');
-  console.log('theme-crimson-fitas-botoes: ok');
+  console.log('theme-crimson-fundo-botoes: ok');
 }
 
 // Dragão do perfil: arquivo presente e sem bloquear toques.
