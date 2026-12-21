@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { HelpCircle } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
+import HelpButton from './HelpButton.jsx';
 
 // Texto de apoio fixo (explicação do método). Não usa nem grava dados do app.
 const QUADRANTS_HELP = [
@@ -18,15 +18,7 @@ export default function EisenhowerHelp({ label = '' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="O que é a Matriz de Eisenhower?"
-        className="inline-flex items-center gap-1 min-w-[32px] min-h-[32px] -m-1.5 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 transition"
-      >
-        <HelpCircle className="w-4 h-4" />
-        {label ? <span className="text-[11px] font-bold">{label}</span> : null}
-      </button>
+      <HelpButton onClick={() => setOpen(true)} label="O que é a Matriz de Eisenhower?" text={label} active={false} />
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Matriz de Eisenhower" zIndexClass="z-[70]">
         <div className="space-y-3 pb-2 normal-case tracking-normal">
           <p className="text-xs text-zinc-300 leading-relaxed">
