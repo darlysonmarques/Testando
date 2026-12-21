@@ -2141,7 +2141,7 @@ export default function TodayTab({ ctx }) {
                     );
                   })() : tasksSectionMode === 'notes' ? (
                     <div className="space-y-4">
-                      <form onSubmit={handleAddNote} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                      <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <h3 className="text-sm font-bold text-zinc-100">Nova nota</h3>
@@ -2157,6 +2157,7 @@ export default function TodayTab({ ctx }) {
                         </div>
 
                         <BottomSheet open={showNewNoteCard} onClose={() => setShowNewNoteCard(false)} title="Nova nota">
+<form onSubmit={handleAddNote}>
 <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                         <input
                           type="text"
@@ -2205,8 +2206,9 @@ export default function TodayTab({ ctx }) {
                           </button>
                         </div>
                           </div>
+</form>
 </BottomSheet>
-                      </form>
+                      </div>
 
                       <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                         <div className="flex items-center justify-between gap-2">
@@ -3109,7 +3111,7 @@ export default function TodayTab({ ctx }) {
                   )}
 
                   {/* Nova tarefa (recolhível) */}
-                  <form onSubmit={handleAddTodo} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                  <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <h3 className="text-sm font-bold text-zinc-100">Nova tarefa</h3>
@@ -3127,6 +3129,7 @@ export default function TodayTab({ ctx }) {
                     </div>
 
                     <BottomSheet open={showNewTaskCard} onClose={() => setShowNewTaskCard(false)} title="Nova tarefa">
+<form onSubmit={handleAddTodo}>
 <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                     <input
                       type="text"
@@ -3357,8 +3360,9 @@ export default function TodayTab({ ctx }) {
                       </button>
                     </div>
                       </div>
+</form>
 </BottomSheet>
-                  </form>
+                  </div>
 
                   {/* Filtros e Lista */}
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
@@ -4566,7 +4570,7 @@ export default function TodayTab({ ctx }) {
                   })()}
 
                   {/* Novo lançamento (recolhível) */}
-                  <form onSubmit={handleAddFinanceEntry} className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                  <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -4587,6 +4591,7 @@ export default function TodayTab({ ctx }) {
                     </div>
 
                     <BottomSheet open={showNewEntryCard} onClose={() => setShowNewEntryCard(false)} title="Novo lançamento">
+<form onSubmit={handleAddFinanceEntry}>
 <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
                         <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                           <button
@@ -4960,8 +4965,9 @@ export default function TodayTab({ ctx }) {
                       </button>
                     </div>
                       </div>
+</form>
 </BottomSheet>
-                  </form>
+                  </div>
 
                   {/* Dívidas */}
                   <DebtsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
