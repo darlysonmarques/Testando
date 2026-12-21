@@ -315,27 +315,30 @@ export default function ProfileTab({ ctx }) {
               <span className="text-xs text-zinc-400 mt-1">
               </span>
 
-              <div className="flex items-center gap-2 mt-4" data-cores="originais" data-orn="cores">
-                {AVATAR_GRADIENTS.map((grad) => (
-                  <button
-                    key={grad}
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        profile: { ...prev.profile, avatarGradient: grad }
-                      }))
-                    }
-                    title="Cor do aro do avatar"
-                    aria-pressed={state.profile.avatarGradient === grad}
-                    className={'w-6 h-6 rounded-full bg-gradient-to-br ' + grad + ' border-2 transition ' + (
-                      state.profile.avatarGradient === grad
-                        ? 'border-white scale-110'
-                        : 'border-transparent opacity-75 hover:opacity-100'
-                    )}
-                  />
-                ))}
-              </div>
+              {/* Sem foto: a cor é o fundo do avatar. Com foto não há o que escolher. */}
+              {!state.profile.avatarUrl && (
+                <div className="flex items-center gap-2 mt-4" data-cores="originais" data-orn="cores">
+                  {AVATAR_GRADIENTS.map((grad) => (
+                    <button
+                      key={grad}
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          profile: { ...prev.profile, avatarGradient: grad }
+                        }))
+                      }
+                      title="Cor do aro do avatar"
+                      aria-pressed={state.profile.avatarGradient === grad}
+                      className={'w-6 h-6 rounded-full bg-gradient-to-br ' + grad + ' border-2 transition ' + (
+                        state.profile.avatarGradient === grad
+                          ? 'border-white scale-110'
+                          : 'border-transparent opacity-75 hover:opacity-100'
+                      )}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
 
 
