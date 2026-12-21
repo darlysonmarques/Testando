@@ -5,7 +5,7 @@ export const DEFAULT_THEME = 'padrao';
 export const THEMES = [DEFAULT_THEME, 'dourado', 'crimson'];
 
 // Cor de destaque de cada tema temático. O padrão não tem: mantém as cores originais.
-export const ACENTOS = { dourado: '#E2A646', crimson: '#FF2D4F' };
+export const ACENTOS = { dourado: '#E2A646', crimson: '#F5101F' };
 export const acentoDoTema = (id) => ACENTOS[id] || null;
 
 export const resolveTheme = (id) => (THEMES.includes(id) ? id : DEFAULT_THEME);
