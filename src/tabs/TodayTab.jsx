@@ -26,8 +26,7 @@ import FinanceReportsCard from '../components/FinanceReportsCard.jsx';
 import BudgetsCard from '../components/BudgetsCard.jsx';
 import GoalsCard from '../components/GoalsCard.jsx';
 import { getDebtsForecastForMonth } from '../utils/debtHelpers.js';
-import { OURO } from '../theme/corAtalho.js';
-import { loadTheme } from '../theme/theme.js';
+import { acentoDoTema, loadTheme } from '../theme/theme.js';
 
 const BEDTIME_WARNING_PRESETS = [10, 15, 20, 30];
 
@@ -181,7 +180,7 @@ export default function TodayTab({ ctx }) {
                 );
               };
 
-              const waterStroke = loadTheme() === 'dourado' ? OURO : lastDrinkColor || '#38BDF8';
+              const waterStroke = acentoDoTema(loadTheme()) || lastDrinkColor || '#38BDF8';
               const caloriesStroke = 'rgb(var(--c-orange-400, 251 146 60))';
               const stepsStroke = 'rgb(var(--c-emerald-400, 52 211 153))';
               const careStroke = 'rgb(var(--c-sky-300, 125 211 252))';
