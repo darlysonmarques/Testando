@@ -68,7 +68,7 @@ console.log('cor-atalho: ok');
 // Crimson: registrado, legível e cobrindo tudo que o dourado cobre no app (jogos entram na etapa 2).
 {
   assert.equal(resolveTheme('crimson'), 'crimson');
-  assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'crimson'), '#FF2D4F');
+  assert.equal(corDoAtalho({ id: 'a', color: '#FACC15' }, padroes, '#FB923C', 'crimson'), '#F5101F');
   assert.equal(corDoAtalho({ id: 'a', color: '#22C55E' }, padroes, '#FB923C', 'crimson'), '#22C55E');
   const ler = (n) => fs.readFileSync(`src/theme/${n}.css`, 'utf8').replace(/url\("[^"]*"\)/g, 'url()').replace(/\/\*[\s\S]*?\*\//g, '');
   const ouro = ler('dourado').split('[data-theme="dourado"] [data-chk')[0];
@@ -83,7 +83,7 @@ console.log('cor-atalho: ok');
   assert.ok(razao(NEUTROS['zinc-950'], tom('emerald-500')) >= 4.5);
   assert.ok(razao(tom('emerald-300'), NEUTROS['zinc-900']) >= 4.5);
   assert.ok(razao(tom('emerald-400'), NEUTROS['zinc-900']) >= 4.5);
-  for (const parada of [[227, 23, 60], [184, 14, 46], [122, 6, 32]]) assert.ok(razao([255, 255, 255], parada) >= 4.5);
+  for (const parada of [[227, 0, 15], [180, 0, 12], [110, 0, 8]]) assert.ok(razao([255, 255, 255], parada) >= 4.5);
   console.log('theme-crimson: ok');
 }
 
