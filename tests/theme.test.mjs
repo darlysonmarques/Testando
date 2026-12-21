@@ -100,3 +100,11 @@ console.log('cor-atalho: ok');
   assert.ok(fs.readFileSync('setup-widgets.cjs', 'utf8').includes('"crimson".equals(tema) ? carmim'));
   console.log('theme-crimson-jogos-android: ok');
 }
+
+// Fitas e botões com degradê próprio (regressões vistas no aparelho).
+{
+  const css = fs.readFileSync('src/theme/crimson.css', 'utf8');
+  assert.ok(css.includes('[data-theme="crimson"] body { background-color: transparent; }'), 'body opaco cobre as fitas');
+  assert.ok(css.includes('button[class*="bg-gradient-to-b from-"]'), 'botão com degradê próprio sem o vermelho profundo');
+  console.log('theme-crimson-fitas-botoes: ok');
+}
