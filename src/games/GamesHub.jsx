@@ -1,6 +1,7 @@
 import React from 'react';
 import { randSuffix } from '../ids.js';
-import { Check, ChevronLeft, ChevronRight, HelpCircle, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
+import HelpButton from '../components/HelpButton.jsx';
+import { Check, ChevronLeft, ChevronRight, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
@@ -1852,9 +1853,18 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <ChevronLeft className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <h3 className="text-sm font-extrabold text-zinc-100 leading-tight apx-wrap">
-                {checkersSubTab === 'history' ? 'Histórico • Damas' : chkVariantInfo.title}
-              </h3>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h3 className="text-sm font-extrabold text-zinc-100 leading-tight apx-wrap">
+                  {checkersSubTab === 'history' ? 'Histórico • Damas' : chkVariantInfo.title}
+                </h3>
+                {checkersSubTab === 'play' && (
+                  <HelpButton
+                    onClick={() => setCheckersRulesOpen((prev) => !prev)}
+                    label={checkersVariant === 'international' ? 'Regras internacionais' : 'Regras brasileiras'}
+                    active={!!checkersRulesOpen}
+                  />
+                )}
+              </div>
               <p className="text-[10px] text-zinc-400 apx-wrap">
                 {checkersSubTab === 'history'
                   ? `${chkHistoryCount} ${chkHistoryCount === 1 ? 'partida registrada' : 'partidas registradas'}`
@@ -1864,21 +1874,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {checkersSubTab === 'play' && (
-              <button
-                type="button"
-                onClick={() => setCheckersRulesOpen((prev) => !prev)}
-                title={checkersVariant === 'international' ? 'Regras internacionais' : 'Regras brasileiras'}
-                aria-label={checkersVariant === 'international' ? 'Regras internacionais' : 'Regras brasileiras'}
-                className={'p-1.5 rounded-xl border transition shrink-0 ' + (
-                  checkersRulesOpen
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                )}
-              >
-                <HelpCircle className="w-4 h-4" />
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
