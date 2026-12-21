@@ -46,6 +46,7 @@ import { useFxAudio } from './hooks/useFxAudio.js';
 import { useAmbientSound } from './hooks/useAmbientSound.js';
 import { useClockTimers } from './hooks/useClockTimers.js';
 import { useXpLevel } from './hooks/useXpLevel.js';
+import { celebrar } from './theme/conquista.js';
 import { useSleepLogs } from './hooks/useSleepLogs.js';
 import { useStudies } from './hooks/useStudies.js';
 import { usePersistence } from './hooks/usePersistence.js';
@@ -1196,7 +1197,8 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   const addXp = (_amount, _reason) => {};
 
-  const awardDailyXp = (_kind, _amount, _reason) => {};
+  // Chamado quando uma meta diária é batida (o XP foi removido; fica o efeito visual).
+  const awardDailyXp = (kind) => celebrar('meta-' + kind);
 
   const { stepsModuleOpen, setStepsModuleOpen, stepsSubTab, setStepsSubTab, stepsGoalDraft, setStepsGoalDraft, stepsManualAddDraft, setStepsManualAddDraft, stepsManualMode, setStepsManualMode, stepsManualKmDraft, setStepsManualKmDraft, stepsPerKmAvgDraft, setStepsPerKmAvgDraft, stepsHistoryMonth, setStepsHistoryMonth, stepsSelectedDayKey, setStepsSelectedDayKey } = useStepsSensor({ awardDailyXp, latestStateRef, setState, state });
 
@@ -1283,6 +1285,11 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   useFreeMealReminders({ state });
 
   const { level, xpInCurrentLevel, levelProgress } = useXpLevel({ state });
+  const nivelAnterior = React.useRef(level);
+  useEffect(() => {
+    if (level > nivelAnterior.current) celebrar('nivel-' + level);
+    nivelAnterior.current = level;
+  }, [level]);
 
   const heightMeters = (state.profile.height || 170) / 100;
   const bmi = heightMeters > 0 ? (state.profile.weight / (heightMeters * heightMeters)).toFixed(1) : '0.0';
