@@ -410,3 +410,118 @@
 [data-theme="crimson"] [data-orn="anel"] {
   background-image: linear-gradient(145deg, #FF8A9B 0%, #E0163A 30%, #4A0311 58%, #FF4461 82%, #8E0A24 100%);
 }
+
+/* ===== Jogos: mesmas regras do dourado, em carmim ===== */
+[data-theme="crimson"] [data-chk="fundo"] {
+  background-color: #080203;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF6B81'/%3E%3Cstop offset='.5' stop-color='%236B0618' stop-opacity='.35'/%3E%3Cstop offset='1' stop-color='%23FF2D4F'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='1.6'%3E%3Cpath opacity='.55' d='M0 640C90 590 190 560 290 520C350 495 380 470 400 440'/%3E%3Cpath opacity='.35' d='M0 700C120 660 220 650 320 600C360 580 385 560 400 540'/%3E%3Cpath opacity='.5' d='M400 700C330 720 270 760 210 800'/%3E%3Cpath opacity='.3' d='M0 120C40 100 70 80 100 40'/%3E%3C/g%3E%3Cg fill='url(%23g)'%3E%3Cpath opacity='.10' d='M0 660C100 600 220 570 330 520C370 500 390 485 400 470V800H0Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+[data-theme="crimson"] [data-chk="topo"] {
+  border-bottom: 1px solid #E0163A;
+  background: linear-gradient(180deg, rgb(80 8 22 / 0.55), rgb(14 3 6 / 0.92));
+  box-shadow: inset 0 1px 0 rgb(255 140 155 / 0.35), 0 4px 18px rgb(255 45 79 / 0.18);
+}
+[data-theme="crimson"] [data-chk="card"] {
+  background: rgb(14 3 6 / 0.82);
+  border-color: rgb(200 28 60 / 0.65);
+  box-shadow: inset 0 1px 0 rgb(255 140 155 / 0.14), 0 0 14px rgb(255 45 79 / 0.10);
+}
+[data-theme="crimson"] [data-chk="btn"] {
+  background: rgb(14 3 6 / 0.85) none;
+  border-color: rgb(200 28 60 / 0.6);
+  color: #FF9AAA;
+}
+[data-theme="crimson"] [data-chk="btn"][data-destaque] {
+  border-color: #FF2D4F;
+  box-shadow: 0 0 14px rgb(255 45 79 / 0.30), inset 0 0 10px rgb(255 45 79 / 0.12);
+}
+[data-theme="crimson"] [data-chk="btn"]:disabled { color: rgb(255 154 170 / 0.55); }
+[data-theme="crimson"] [data-chk="moldura"] {
+  background: linear-gradient(145deg, #FF8A9B 0%, #E0163A 30%, #4A0311 55%, #FF4461 80%, #8E0A24 100%);
+  border-color: #FF6B81;
+  box-shadow: 0 0 22px rgb(255 45 79 / 0.35), inset 0 0 0 1px rgb(12 2 5 / 0.55);
+}
+[data-theme="crimson"] [data-chk="moldura"] > div { border-color: #1A0509; }
+
+[data-theme="crimson"] [data-peca="1"] {
+  background-image: radial-gradient(circle at 35% 30%, #FF9AAA 0%, #FF2D4F 38%, #E0163A 72%, #6B0618 100%);
+  border-color: rgb(255 160 172 / 0.75);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.55), inset 0 1px 1px rgb(255 255 255 / 0.45);
+}
+[data-theme="crimson"] [data-peca="2"] {
+  background-image: radial-gradient(circle at 40% 35%, #241418 0%, #0C0406 60%, #000 100%);
+  border-color: #FF2D4F;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 45 79 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.7);
+}
+[data-theme="crimson"] [data-peca="1"] > span { border-color: rgb(90 4 20 / 0.55); }
+[data-theme="crimson"] [data-peca="2"] > span { border-color: rgb(255 45 79 / 0.8); }
+[data-theme="crimson"] [data-peca="1"] svg { color: #FFF1F3; }
+[data-theme="crimson"] [data-peca="2"] svg { color: #FF9AAA; }
+
+[data-theme="crimson"] span[data-peca] { box-shadow: 0 0 0 1px rgb(255 45 79 / 0.7); }
+
+[data-theme="crimson"] [data-chk="tela"] [data-chk="fundo"] { background-color: #080203; }
+
+[data-theme="crimson"] [data-chk="topo"] button {
+  background: rgb(14 3 6 / 0.85) none;
+  border-color: rgb(200 28 60 / 0.6);
+  color: #FF9AAA;
+}
+
+[data-theme="crimson"] button[data-chk="card"] {
+  border-color: rgb(200 28 60 / 0.65);
+}
+[data-theme="crimson"] button[data-chk="card"]:active { box-shadow: 0 0 18px rgb(255 45 79 / 0.35); }
+[data-theme="crimson"] button[data-chk="card"] > div:first-child > div:first-child > div[data-cores] {
+  background: #0B0204;
+  border-color: #E0163A;
+}
+
+[data-theme="crimson"] [data-marca="x"] { color: #FF2D4F; }
+[data-theme="crimson"] [data-marca="o"] { color: #F4F4F5; }
+[data-theme="crimson"] [data-chk="moldura-ttt"] {
+  background: linear-gradient(160deg, #1A0509 0%, #0E0306 100%);
+  border-color: #E0163A;
+  box-shadow: 0 0 22px rgb(255 45 79 / 0.28), inset 0 1px 0 rgb(255 140 155 / 0.18);
+}
+[data-theme="crimson"] [data-ttt="celula"] {
+  background: #0F0407;
+  border-color: rgb(200 28 60 / 0.55);
+}
+[data-theme="crimson"] [data-ttt="celula"]:hover { border-color: #FF9AAA; }
+[data-theme="crimson"] [data-ttt="vitoria"] {
+  background: radial-gradient(circle at 50% 40%, rgb(255 45 79 / 0.40), rgb(110 6 26 / 0.25));
+  border-color: #FF6B81;
+  box-shadow: 0 0 14px rgb(255 45 79 / 0.55);
+}
+[data-theme="crimson"] [data-ttt="vitoria"] svg { filter: drop-shadow(0 0 4px rgb(255 107 129 / 0.8)); }
+[data-theme="crimson"] svg[data-marca] { filter: drop-shadow(0 0 3px rgb(255 45 79 / 0.35)); }
+
+[data-theme="crimson"] [data-chk="status"] {
+  background: rgb(14 3 6 / 0.82);
+  border-color: rgb(200 28 60 / 0.65);
+  color: #FF9AAA;
+  box-shadow: inset 0 1px 0 rgb(255 140 155 / 0.14), 0 0 14px rgb(255 45 79 / 0.10);
+}
+
+[data-theme="crimson"] [data-casa="ultima"] {
+  background: rgb(255 45 79 / 0.22);
+  box-shadow: inset 0 0 0 1px rgb(255 107 129 / 0.85);
+}
+[data-theme="crimson"] [data-ttt="ultima"] {
+  background: #0F0407;
+  border-color: #FF6B81;
+  box-shadow: inset 0 0 0 1px rgb(255 107 129 / 0.9), 0 0 8px rgb(255 45 79 / 0.4);
+}
+
+[data-theme="crimson"] [data-chk="aviso"] {
+  background: rgb(14 3 6 / 0.85);
+  border-color: rgb(200 28 60 / 0.65);
+  box-shadow: inset 0 1px 0 rgb(255 140 155 / 0.14), 0 0 14px rgb(255 45 79 / 0.10);
+}
+[data-theme="crimson"] [data-chk="aviso"] [data-chk="btn"] { background: rgb(14 3 6 / 0.95) none; border-color: rgb(200 28 60 / 0.7); color: #FF9AAA; }
+
+[data-theme="crimson"] [data-chk="btn"] { background-color: #0E0306; border-color: rgb(230 40 72 / 0.8); }
+[data-theme="crimson"] [data-chk="btn"]:disabled { opacity: 1; color: rgb(255 154 170 / 0.7); border-color: rgb(200 28 60 / 0.5); }
