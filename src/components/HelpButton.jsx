@@ -5,7 +5,8 @@ import { HelpCircle } from 'lucide-react';
  * que ele explica (lado esquerdo); o lado direito da linha fica para valores/ações.
  *
  * - `active`: realça o botão enquanto a explicação está aberta (expansor inline).
- * - `text`: mostra um texto ao lado do ícone (ex.: "Como funciona") em barras de ferramentas.
+ * - `text`: mostra um texto antes do ícone (ex.: "Como funciona ⓘ") em barras de ferramentas.
+ *   O ícone fica sempre depois do texto, igual aos demais "?" do app.
  * Área de toque mínima de 32px, com margem negativa para não alterar o layout.
  */
 export default function HelpButton({ onClick, label, active = false, text = '', className = '' }) {
@@ -23,8 +24,8 @@ export default function HelpButton({ onClick, label, active = false, text = '', 
         className
       }
     >
-      <HelpCircle className="w-4 h-4" />
       {text ? <span className="text-[11px] font-bold">{text}</span> : null}
+      <HelpCircle className="w-4 h-4" />
     </button>
   );
 }
