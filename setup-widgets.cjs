@@ -121,12 +121,13 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", theme).apply();
     }
 
-    private static int tom(String tema, int padrao, int dourado, int carmim) {
+    static int tom(String tema, int padrao, int dourado, int carmim) {
         return "crimson".equals(tema) ? carmim : "dourado".equals(tema) ? dourado : padrao;
     }
 
     public static void refresh(Context ctx) {
         if (ctx == null) return;
+        AxionPagerWidgetProvider.refresh(ctx);
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
             int[] ids = manager.getAppWidgetIds(new ComponentName(ctx, StepsWidgetProvider.class));
@@ -137,8 +138,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
-    private static void render(Context ctx, AppWidgetManager manager, int appWidgetId) {
-        try {
+    static Bitmap todayCard(Context ctx) {
             SharedPreferences nat = ctx.getSharedPreferences(StepCounterForegroundService.PREFS_NAME, Context.MODE_PRIVATE);
             SharedPreferences cfg = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String today = StepCounterForegroundService.getTodayDateKey();
@@ -167,9 +167,14 @@ public class StepsWidgetProvider extends AppWidgetProvider {
                 pct = (up ? "+" : "") + v + "%";
             }
 
+            return buildCard(progress, nf.format(steps),
+                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up, cfg.getString("theme", "padrao"));
+    }
+
+    private static void render(Context ctx, AppWidgetManager manager, int appWidgetId) {
+        try {
             RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_steps);
-            views.setImageViewBitmap(R.id.w_card, buildCard(progress, nf.format(steps),
-                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up, cfg.getString("theme", "padrao")));
+            views.setImageViewBitmap(R.id.w_card, todayCard(ctx));
 
             Intent launch = new Intent(ctx, MainActivity.class);
             launch.putExtra("axion_open", "steps");
@@ -187,7 +192,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
-    private static Paint paint(int color, float stroke) {
+    static Paint paint(int color, float stroke) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(color);
         if (stroke > 0) {
@@ -199,7 +204,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         return p;
     }
 
-    private static void icon(Canvas cv, String data, float x, float y, float size, Paint p) {
+    static void icon(Canvas cv, String data, float x, float y, float size, Paint p) {
         cv.save();
         cv.translate(x, y);
         cv.scale(size / 24f, size / 24f);
@@ -207,13 +212,13 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         cv.restore();
     }
 
-    private static void box(Canvas cv, float l, float t, float r, float b, float rad, int fill, int line) {
+    static void box(Canvas cv, float l, float t, float r, float b, float rad, int fill, int line) {
         RectF rect = new RectF(l, t, r, b);
         cv.drawRoundRect(rect, rad, rad, paint(fill, 0));
         cv.drawRoundRect(rect, rad, rad, paint(line, 2));
     }
 
-    private static void text(Canvas cv, String value, float x, float y, float size, int color, boolean bold, float maxWidth) {
+    static void text(Canvas cv, String value, float x, float y, float size, int color, boolean bold, float maxWidth) {
         Paint p = paint(color, 0);
         p.setTextSize(size);
         if (bold) p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -381,6 +386,141 @@ if (fs.existsSync(manifestPath)) {
       "    </receiver>"
     ].join("\n");
     xml = xml.replace("</application>", receiver + "\n    </application>");
+    fs.writeFileSync(manifestPath, xml, "utf8");
+  }
+}
+
+
+// Widget alternavel: uma pagina por recurso, trocada pelas setas.
+fs.writeFileSync(path.join(javaDir, "AxionPagerWidgetProvider.java"), `package com.axion.app;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.RectF;
+import android.os.Build;
+import android.widget.RemoteViews;
+
+public class AxionPagerWidgetProvider extends AppWidgetProvider {
+    private static final String PREFS = "axion_pager_widget";
+    private static final String ACTION_PAGE = "com.axion.app.WIDGET_PAGE";
+    // Cada nome e tambem o destino aberto no app ao tocar no cartao.
+    private static final String[] PAGES = { "steps", "water" };
+
+    @Override
+    public void onUpdate(Context ctx, AppWidgetManager manager, int[] ids) {
+        for (int id : ids) render(ctx, manager, id);
+    }
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        super.onReceive(ctx, intent);
+        String a = intent == null ? null : intent.getAction();
+        if (a == null) return;
+        if (ACTION_PAGE.equals(a)) {
+            int id = intent.getIntExtra("id", 0);
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            int page = (p.getInt("page_" + id, 0) + intent.getIntExtra("dir", 1) + PAGES.length) % PAGES.length;
+            p.edit().putInt("page_" + id, page).apply();
+            render(ctx, AppWidgetManager.getInstance(ctx), id);
+        } else if (!a.startsWith("android.appwidget")) {
+            refresh(ctx);
+        }
+    }
+
+    public static void saveWater(Context ctx, long ml, long goal, String dateKey) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("water_ml", ml).putLong("water_goal", goal).putString("water_date", dateKey).apply();
+    }
+
+    public static void refresh(Context ctx) {
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
+            for (int id : manager.getAppWidgetIds(new ComponentName(ctx, AxionPagerWidgetProvider.class))) render(ctx, manager, id);
+        } catch (Exception ignored) {}
+    }
+
+    private static PendingIntent turn(Context ctx, int id, int dir) {
+        Intent i = new Intent(ctx, AxionPagerWidgetProvider.class).setAction(ACTION_PAGE).putExtra("id", id).putExtra("dir", dir);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        return PendingIntent.getBroadcast(ctx, id * 2 + (dir > 0 ? 1 : 0), i, flags);
+    }
+
+    private static Bitmap waterCard(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String tema = ctx.getSharedPreferences(StepsWidgetProvider.PREFS, Context.MODE_PRIVATE).getString("theme", "padrao");
+        boolean today = StepCounterForegroundService.getTodayDateKey().equals(p.getString("water_date", ""));
+        long ml = today ? p.getLong("water_ml", 0L) : 0L;
+        long goal = Math.max(1L, p.getLong("water_goal", 2000L));
+        int accent = StepsWidgetProvider.tom(tema, 0xFF38BDF8, 0xFFF2C14E, 0xFFF5101F);
+
+        Bitmap bmp = Bitmap.createBitmap(1000, 400, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        RectF card = new RectF(10, 10, 990, 390);
+        cv.drawRoundRect(card, 90, 90, StepsWidgetProvider.paint(StepsWidgetProvider.tom(tema, 0xFF090B0C, 0xFF0B0905, 0xFF0B0204), 0));
+        cv.drawRoundRect(card, 90, 90, StepsWidgetProvider.paint(accent, 5));
+        RectF ring = new RectF(80, 82, 316, 318);
+        cv.drawArc(ring, 0, 360, false, StepsWidgetProvider.paint(0xFF22282B, 26));
+        if (ml > 0) cv.drawArc(ring, -90, 360f * Math.min(1f, (float) ml / goal), false, StepsWidgetProvider.paint(accent, 26));
+        StepsWidgetProvider.text(cv, Math.min(999L, Math.round(ml * 100.0 / goal)) + "%", 140, 222, 62, 0xFFFFFFFF, true, 120);
+        StepsWidgetProvider.text(cv, ml + " ml", 370, 190, 130, 0xFFFFFFFF, true, 560);
+        StepsWidgetProvider.text(cv, "de " + goal + " ml de \u00e1gua", 374, 260, 56, 0xFFA5A9B4, false, 560);
+        StepsWidgetProvider.text(cv, ml >= goal ? "Meta atingida" : "Faltam " + (goal - ml) + " ml", 374, 332, 48, accent, false, 560);
+        return bmp;
+    }
+
+    private static void render(Context ctx, AppWidgetManager manager, int id) {
+        try {
+            int page = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("page_" + id, 0) % PAGES.length;
+            Bitmap bmp = "water".equals(PAGES[page]) ? waterCard(ctx) : StepsWidgetProvider.todayCard(ctx);
+            Canvas cv = new Canvas(bmp);
+            android.graphics.Paint arrow = StepsWidgetProvider.paint(0xCCFFFFFF, 6);
+            cv.drawLine(44, 180, 28, 200, arrow);
+            cv.drawLine(28, 200, 44, 220, arrow);
+            cv.drawLine(956, 180, 972, 200, arrow);
+            cv.drawLine(972, 200, 956, 220, arrow);
+            for (int i = 0; i < PAGES.length; i++) {
+                cv.drawCircle(500 + (i - (PAGES.length - 1) / 2f) * 28, 372, 7,
+                    StepsWidgetProvider.paint(i == page ? 0xFFFFFFFF : 0x55FFFFFF, 0));
+            }
+            RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_pager);
+            views.setImageViewBitmap(R.id.p_card, bmp);
+            views.setOnClickPendingIntent(R.id.p_prev, turn(ctx, id, -1));
+            views.setOnClickPendingIntent(R.id.p_next, turn(ctx, id, 1));
+            Intent open = new Intent(ctx, MainActivity.class).putExtra("axion_open", PAGES[page]);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            views.setOnClickPendingIntent(R.id.p_card, PendingIntent.getActivity(ctx, 9700 + page, open, flags));
+            manager.updateAppWidget(id, views);
+        } catch (Exception ignored) {}
+    }
+}
+`, "utf8");
+
+const zone = (id, g, d) => `    <ImageView android:id="@+id/${id}" android:layout_width="40dp" android:layout_height="match_parent" android:layout_gravity="${g}" android:contentDescription="${d}" />\n`;
+fs.writeFileSync(path.join(resDir, "layout", "widget_pager.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/p_card" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:contentDescription="Resumo do Axion" />
+` + zone("p_prev", "start", "Anterior") + zone("p_next", "end", "Próximo") + "</FrameLayout>\n", "utf8");
+fs.writeFileSync(path.join(resDir, "xml", "pager_widget_info.xml"),
+  fs.readFileSync(path.join(resDir, "xml", "steps_widget_info.xml"), "utf8")
+    .replace(/@layout\/widget_steps/g, "@layout/widget_pager").replace("axion_steps_widget_desc", "axion_pager_widget_desc"), "utf8");
+fs.writeFileSync(path.join(resDir, "values", "axion_pager_strings.xml"),
+  '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="axion_pager_widget_desc">Passos e água, alternando pelas setas</string></resources>\n', "utf8");
+
+if (fs.existsSync(manifestPath)) {
+  let xml = fs.readFileSync(manifestPath, "utf8");
+  if (!xml.includes("AxionPagerWidgetProvider")) {
+    const acts = ["android.appwidget.action.APPWIDGET_UPDATE", "android.intent.action.DATE_CHANGED", "android.intent.action.TIME_SET", "android.intent.action.TIMEZONE_CHANGED"]
+      .map((a) => `<action android:name="${a}" />`).join("");
+    xml = xml.replace("</application>", `    <receiver android:name=".AxionPagerWidgetProvider" android:exported="true" android:label="Axion Resumo"><intent-filter>${acts}</intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pager_widget_info" /></receiver>\n    </application>`);
     fs.writeFileSync(manifestPath, xml, "utf8");
   }
 }

@@ -2754,6 +2754,16 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     }
 
     @PluginMethod
+    public void syncPagerWidget(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            AxionPagerWidgetProvider.saveWater(ctx, call.getInt("waterMl", 0), call.getInt("waterGoal", 2000), call.getString("dateKey", ""));
+            AxionPagerWidgetProvider.refresh(ctx);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
+    @PluginMethod
     public void shareWorkoutImage(PluginCall call) {
         try {
             Context ctx = getContext();
