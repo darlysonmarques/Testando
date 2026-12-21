@@ -221,6 +221,7 @@ export const DRINK_COLOR_PALETTE = [
   { hex: '#A3E635', name: 'Lima / Citrus' },
   { hex: '#FACC15', name: 'Abacaxi / Guaraná Claro' },
   { hex: '#E2A646', name: 'Dourado' },
+  { hex: '#FF2D4F', name: 'Crimson' },
   { hex: '#FB923C', name: 'Laranja / Tangerina' },
   { hex: '#EF4444', name: 'Morango / Frutas Vermelhas' },
   { hex: '#7F1D1D', name: 'Cola / Vinho' },
@@ -318,6 +319,7 @@ export const COMMON_FOODS_100G = [
 export const MEAL_COLOR_PALETTE = [
   { hex: '#FB923C', name: 'Laranja Energia' },
   { hex: '#E2A646', name: 'Dourado' },
+  { hex: '#FF2D4F', name: 'Crimson' },
   { hex: '#FACC15', name: 'Amarelo Carbo' },
   { hex: '#22C55E', name: 'Verde Salada' },
   { hex: '#10B981', name: 'Esmeralda Fit' },
