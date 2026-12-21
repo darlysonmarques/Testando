@@ -119,7 +119,7 @@ export default function ActiveSessionScreen({ ctx }) {
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <h2 className="text-xl font-extrabold text-zinc-100 apx-wrap">
                         {activeSession.routineName}
                       </h2>

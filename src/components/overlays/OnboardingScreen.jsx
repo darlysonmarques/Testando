@@ -237,7 +237,7 @@ export default function OnboardingScreen({ ctx }) {
               ) : (
                 <div className="space-y-3">
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-zinc-200 block">Metabolismo</span>
                       <HelpButton onClick={() => setShowMetabolismHelp((prev) => !prev)} label="Entender perfis de metabolismo" active={!!showMetabolismHelp} />
                     </div>

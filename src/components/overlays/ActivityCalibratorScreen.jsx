@@ -45,7 +45,7 @@ export default function ActivityCalibratorScreen({ ctx }) {
         <div className="flex-1 overflow-y-auto px-4 pb-10">
         <div className="space-y-3">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex items-center gap-1.5 mb-1.5">
               <span className="text-[10px] font-semibold text-zinc-400">
                 Como você considera seu metabolismo?
               </span>
