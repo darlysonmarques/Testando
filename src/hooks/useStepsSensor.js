@@ -55,6 +55,8 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
         if (res && res.target === 'steps') {
           setStepsSubTab('overview');
           setStepsModuleOpen(true);
+        } else if (res && res.target) {
+          window.dispatchEvent(new CustomEvent('axion-open-target', { detail: res.target }));
         }
       } catch (e) { logSoft('widget-open', e); }
     };
