@@ -564,3 +564,13 @@
   [data-theme="crimson"] [data-nav] [data-ativo="true"]::after, [data-theme="crimson"] [data-orn="retrato"]::after { animation: none; }
   .apx-conquista { display: none; }
 }
+
+/* ===== Fitas visíveis: o fundo passa para o html; o body opaco as cobria. ===== */
+[data-theme="crimson"] { background-color: #070203; }
+[data-theme="crimson"] body { background-color: transparent; }
+
+/* ===== Botões que já têm degradê próprio (Nutrição): mesmo vermelho profundo dos demais. ===== */
+[data-theme="crimson"] button[class*="bg-gradient-to-b from-"]:is([class*="from-amber-"], [class*="from-orange-"], [class*="from-sky-"], [class*="from-emerald-"]):not([data-cores="originais"] *) {
+  background-image: linear-gradient(180deg, #E3000F 0%, #B4000C 48%, #6E0008 100%);
+  color: #fff;
+}
