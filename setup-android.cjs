@@ -3727,8 +3727,53 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         clearPrivacyBlur();
     }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        // Troca o ícone só ao sair do app, para não interromper o uso.
+        if (!isChangingConfigurations()) IconeDoTema.aplicar(getApplicationContext());
+    }
 }
 `;
+
+  const iconeDoTemaCode = `package com.axion.app;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
+
+// Cada tema tem um atalho próprio (activity-alias); só um fica ligado por vez.
+public class IconeDoTema {
+    private static final String[] ALIASES = { "IconePadrao", "IconeDourado", "IconeCrimson" };
+
+    public static void aplicar(Context ctx) {
+        try {
+            String tema = ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao");
+            String alvo = "crimson".equals(tema) ? "IconeCrimson" : "dourado".equals(tema) ? "IconeDourado" : "IconePadrao";
+            PackageManager pm = ctx.getPackageManager();
+            // Liga o novo antes de desligar os outros: o app nunca fica sem ícone.
+            definir(ctx, pm, alvo, true);
+            for (String nome : ALIASES) {
+                if (!nome.equals(alvo)) definir(ctx, pm, nome, false);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void definir(Context ctx, PackageManager pm, String nome, boolean ligado) {
+        ComponentName c = new ComponentName(ctx.getPackageName(), "com.axion.app." + nome);
+        int atual = pm.getComponentEnabledSetting(c);
+        boolean estaLigado = atual == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            ? "IconePadrao".equals(nome)
+            : atual == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        if (estaLigado == ligado) return;
+        pm.setComponentEnabledSetting(c,
+            ligado ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP);
+    }
+}
+`;
+  fs.writeFileSync(path.join(javaDir, "IconeDoTema.java"), iconeDoTemaCode, "utf8");
 
   fs.writeFileSync(path.join(javaDir, "AlarmReceiver.java"), receiverCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "HydrationFloatingReceiver.java"), hydrationReceiverCode, "utf8");
@@ -4006,6 +4051,11 @@ public class VoiceRecorderService extends Service {
 `;
   fs.writeFileSync(path.join(anyDpi, "ic_launcher.xml"), adaptiveXml, "utf8");
   fs.writeFileSync(path.join(anyDpi, "ic_launcher_round.xml"), adaptiveXml, "utf8");
+  for (const tema of ["dourado", "crimson"]) {
+    const xmlTema = adaptiveXml.replace("@mipmap/ic_launcher_foreground", `@mipmap/ic_${tema}_foreground`);
+    fs.writeFileSync(path.join(anyDpi, `ic_${tema}.xml`), xmlTema, "utf8");
+    fs.writeFileSync(path.join(anyDpi, `ic_${tema}_round.xml`), xmlTema, "utf8");
+  }
 
   const valuesDir = path.join(resRoot, "values");
   fs.mkdirSync(valuesDir, { recursive: true });
@@ -4027,6 +4077,42 @@ public class VoiceRecorderService extends Service {
     try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
   }
   console.log("Icone Axion aplicado.");
+})();
+
+// ---- Um atalho por tema: o LAUNCHER sai da MainActivity e passa para os aliases ----
+(function installThemeIconAliases() {
+  const manifest = "android/app/src/main/AndroidManifest.xml";
+  if (!fs.existsSync(manifest)) return;
+  let xml = fs.readFileSync(manifest, "utf8");
+  if (xml.includes(".IconePadrao")) return;
+
+  const filtro = /\s*<intent-filter>(?:(?!<\/intent-filter>)[\s\S])*?android\.intent\.category\.LAUNCHER(?:(?!<\/intent-filter>)[\s\S])*?<\/intent-filter>/;
+  if (!filtro.test(xml)) throw new Error("Ícone por tema: intent-filter LAUNCHER não encontrado no AndroidManifest.");
+  xml = xml.replace(filtro, "");
+
+  const alias = (nome, icone, ligado) => `        <activity-alias
+            android:name=".${nome}"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/${icone}"
+            android:roundIcon="@mipmap/${icone}_round"
+            android:label="@string/title_activity_main"
+            android:enabled="${ligado}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+`;
+  xml = xml.replace(
+    "</application>",
+    alias("IconePadrao", "ic_launcher", true) +
+      alias("IconeDourado", "ic_dourado", false) +
+      alias("IconeCrimson", "ic_crimson", false) +
+      "    </application>"
+  );
+  fs.writeFileSync(manifest, xml, "utf8");
+  console.log("Icones por tema configurados.");
 })();
 
 // ---- Widgets de tela inicial ----
