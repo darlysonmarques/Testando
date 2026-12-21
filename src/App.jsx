@@ -1465,6 +1465,21 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
   const { notificationsCenterOpen, setNotificationsCenterOpen, notificationsFilter, setNotificationsFilter, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab });
 
+  // Toque no widget alternável: usa os mesmos destinos da central de notificações.
+  const openTargetRef = useRef(null);
+  openTargetRef.current = handleOpenNotificationItem;
+  useEffect(() => {
+    const onOpen = (e) => openTargetRef.current({ targetRoute: e.detail });
+    window.addEventListener('axion-open-target', onOpen);
+    return () => window.removeEventListener('axion-open-target', onOpen);
+  }, []);
+
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    NativeAlarm.syncPagerWidget({ waterMl: Math.round(totalWaterMl), waterGoal: Math.round(Number(state.waterGoal) || 2000), dateKey: getTodayKey() })
+      .catch(() => {});
+  }, [totalWaterMl, state.waterGoal]);
+
   const backStateRef = React.useRef({
     globalSearchOpen: false,
     foodSearchOpen: false,
