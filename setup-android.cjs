@@ -268,6 +268,19 @@ public class AlarmActivity extends Activity {
 
         boolean isTaskAlarm = alarmId != null && alarmId.startsWith("al_todo_");
         boolean isFinanceAlarm = alarmId != null && alarmId.startsWith("al_fin_");
+        // Alarmes criados pelos lembretes das abas Treino e Cárdio ("al_wk_<rotina>" ou "al_wk_cardio").
+        final boolean isWorkoutAlarm = alarmId != null && alarmId.startsWith("al_wk_");
+        final boolean isCardioAlarm = "al_wk_cardio".equals(alarmId);
+        if (isWorkoutAlarm) {
+            TextView workoutTag = new TextView(this);
+            workoutTag.setText(isCardioAlarm ? "CÁRDIO" : "TREINO");
+            workoutTag.setTextColor(tom("#34D399", "#E2A646", "#F5101F"));
+            workoutTag.setTextSize(20f);
+            workoutTag.setTypeface(Typeface.DEFAULT_BOLD);
+            workoutTag.setGravity(Gravity.CENTER);
+            workoutTag.setLetterSpacing(0.18f);
+            root.addView(workoutTag);
+        }
         int finAccentColor = tom("#38BDF8", "#E2A646", "#F5101F");
         if (isFinanceAlarm) {
             String catBadge = "FINANÇAS • ESSENCIAL";
@@ -678,7 +691,7 @@ public class AlarmActivity extends Activity {
         root.addView(muteBtn, muteLp);
 
         Button dismissBtn = new Button(this);
-        dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA." : "CONFIRMAR DESPERTAR"));
+        dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA." : (isWorkoutAlarm ? (isCardioAlarm ? "INICIAR CÁRDIO" : "INICIAR TREINO") : "CONFIRMAR DESPERTAR")));
         dismissBtn.setTextColor(crimson ? Color.WHITE : gold ? Color.parseColor("#0B0905") : Color.parseColor("#09090B"));
         dismissBtn.setTextSize(16f);
         dismissBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -721,7 +734,11 @@ public class AlarmActivity extends Activity {
                         .apply();
                 }
                 stopAlarmService();
-                finish();
+                if (isWorkoutAlarm) {
+                    unlockAndStartWorkout();
+                } else {
+                    finish();
+                }
             }
         });
         root.addView(dismissBtn, btnLp);
@@ -753,6 +770,35 @@ public class AlarmActivity extends Activity {
         root.addView(snoozeBtn, snoozeLp);
 
         setContentView(root);
+    }
+
+    // Com a tela bloqueada, o Android pede senha/digital antes; o app só abre depois do desbloqueio.
+    private void unlockAndStartWorkout() {
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && km != null && km.isKeyguardLocked()) {
+            km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+                @Override
+                public void onDismissSucceeded() {
+                    openWorkoutInApp();
+                }
+
+                @Override
+                public void onDismissError() {
+                    openWorkoutInApp();
+                }
+                // Se o desbloqueio for cancelado, a tela do alarme continua para tocar no botão de novo.
+            });
+        } else {
+            openWorkoutInApp();
+        }
+    }
+
+    private void openWorkoutInApp() {
+        Intent open = new Intent(this, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        open.putExtra("axion_open", "workout:" + alarmId.substring("al_wk_".length()));
+        startActivity(open);
+        finish();
     }
 
     private void updateMuteButtonText(Button btn) {
@@ -3574,15 +3620,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeAlarmPlugin.class);
         super.onCreate(savedInstanceState);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
-        }
-        getWindow().addFlags(
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        );
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         StepCounterForegroundService.ensureStarted(this);
         saveOpenTarget(getIntent());
 
