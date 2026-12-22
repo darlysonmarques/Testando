@@ -480,6 +480,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     setState((prev) => ({
       ...prev,
       workoutCompletedToday: true,
+      workoutDoneDate: getTodayKey(),
       workoutCount: nextWorkoutNumber,
       exerciseHistory: nextHistory,
       workoutLogs: [logEntry, ...(prev.workoutLogs || []).slice(0, 49)],
