@@ -116,13 +116,14 @@ import PermissionsScreen from './components/overlays/PermissionsScreen.jsx';
 import ActivityCalibratorScreen from './components/overlays/ActivityCalibratorScreen.jsx';
 import AppHeader from './components/overlays/AppHeader.jsx';
 import BottomNav from './components/overlays/BottomNav.jsx';
+import { cleanupInflatedSteps } from './utils/steps.js';
 
 export default function App() {
   const [state, setState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = cleanupInflatedSteps(JSON.parse(saved));
         const todayKey = getTodayKey();
         const isNewStepDay = parsed.lastStepDate && parsed.lastStepDate !== todayKey;
         const isNewWaterDay = parsed.waterDate && parsed.waterDate !== todayKey;
