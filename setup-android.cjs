@@ -182,6 +182,265 @@ public class HydrationFloatingReceiver extends BroadcastReceiver {
 }
 `;
 
+  const alarmVisualsCode = `package com.axion.app;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
+import android.text.style.ReplacementSpan;
+import android.view.View;
+
+/** Desenhos da tela do alarme: ondas de fundo, ícones dos botões e brilho do botão principal. */
+final class AlarmVisuals {
+    static int alpha(int color, int a) {
+        return (color & 0x00FFFFFF) | (a << 24);
+    }
+
+    static final class Waves extends View {
+        private final int accent;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Waves(Context context, int accent) {
+            super(context);
+            this.accent = accent;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            draw(canvas, getWidth(), getHeight(), accent, paint);
+        }
+
+        // Coordenadas medidas na imagem de referência (841 x 1870).
+        static void draw(Canvas canvas, float w, float h, int accent, Paint paint) {
+            float x = w / 841f;
+            float y = h / 1870f;
+            canvas.drawColor(0xFF000000);
+
+            // Fitas translúcidas por trás dos fios.
+            ribbon(canvas, paint, accent, 34, 0, 500 * y, 130 * x, 200 * y,
+                new float[] { 0, 498 * y, 120 * x, 462 * y, 205 * x, 385 * y, 270 * x, 270 * y },
+                new float[] { 200 * x, 200 * y, 110 * x, 330 * y, 0, 355 * y });
+            ribbon(canvas, paint, accent, 24, 0, 320 * y, 250 * x, 0,
+                new float[] { 0, 312 * y, 115 * x, 255 * y, 150 * x, 95 * y, 278 * x, 0 },
+                new float[] { 540 * x, 0, 260 * x, 90 * y, 0, 330 * y });
+            ribbon(canvas, paint, accent, 40, 841 * x, 1513 * y, 600 * x, 1760 * y,
+                new float[] { 841 * x, 1513 * y, 650 * x, 1550 * y, 520 * x, 1740 * y, 345 * x, 1778 * y },
+                new float[] { 540 * x, 1800 * y, 700 * x, 1640 * y, 841 * x, 1637 * y });
+            ribbon(canvas, paint, accent, 44, 700 * x, 1680 * y, 780 * x, 1870 * y,
+                new float[] { 841 * x, 1637 * y, 690 * x, 1660 * y, 605 * x, 1750 * y, 480 * x, 1870 * y },
+                new float[] { 700 * x, 1870 * y, 780 * x, 1780 * y, 841 * x, 1750 * y });
+
+            Path a = new Path();
+            a.moveTo(0, 312 * y);
+            a.cubicTo(115 * x, 255 * y, 150 * x, 95 * y, 278 * x, 0);
+            glow(canvas, paint, a, accent, 0, 312 * y, 278 * x, 0, 70, 170, x);
+
+            Path b = new Path();
+            b.moveTo(0, 330 * y);
+            b.cubicTo(190 * x, 285 * y, 260 * x, 90 * y, 540 * x, 0);
+            glow(canvas, paint, b, accent, 0, 330 * y, 540 * x, 0, 60, 130, x);
+
+            Path c = new Path();
+            c.moveTo(0, 498 * y);
+            c.cubicTo(120 * x, 462 * y, 205 * x, 385 * y, 270 * x, 270 * y);
+            glow(canvas, paint, c, accent, 0, 498 * y, 270 * x, 270 * y, 255, 0, x);
+
+            Path d = new Path();
+            d.moveTo(841 * x, 1513 * y);
+            d.cubicTo(650 * x, 1550 * y, 520 * x, 1740 * y, 345 * x, 1778 * y);
+            glow(canvas, paint, d, accent, 841 * x, 1513 * y, 345 * x, 1778 * y, 255, 20, x);
+
+            Path e = new Path();
+            e.moveTo(841 * x, 1637 * y);
+            e.cubicTo(690 * x, 1660 * y, 605 * x, 1750 * y, 480 * x, 1870 * y);
+            glow(canvas, paint, e, accent, 841 * x, 1637 * y, 480 * x, 1870 * y, 90, 180, x);
+
+            Path f = new Path();
+            f.moveTo(130 * x, 1870 * y);
+            f.cubicTo(215 * x, 1815 * y, 270 * x, 1790 * y, 345 * x, 1778 * y);
+            glow(canvas, paint, f, accent, 130 * x, 1870 * y, 345 * x, 1778 * y, 110, 20, x);
+        }
+
+        // Área entre uma curva (8 valores) e a volta por outra (6 valores), esmaecendo.
+        private static void ribbon(Canvas canvas, Paint paint, int color, int strength,
+                float x0, float y0, float x1, float y1, float[] go, float[] back) {
+            Path area = new Path();
+            area.moveTo(go[0], go[1]);
+            area.cubicTo(go[2], go[3], go[4], go[5], go[6], go[7]);
+            area.cubicTo(back[0], back[1], back[2], back[3], back[4], back[5]);
+            area.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new LinearGradient(x0, y0, x1, y1, alpha(color, strength), alpha(color, 0), Shader.TileMode.CLAMP));
+            paint.setAlpha(255);
+            canvas.drawPath(area, paint);
+            paint.setShader(null);
+        }
+
+        private static void glow(Canvas canvas, Paint paint, Path path, int color,
+                float x0, float y0, float x1, float y1, int from, int to, float unit) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setShader(new LinearGradient(x0, y0, x1, y1, alpha(color, from), alpha(color, to), Shader.TileMode.CLAMP));
+            // Halo: várias passadas largas e fracas; por último o fio nítido.
+            float[] widths = { 70f, 50f, 34f, 22f, 12f, 6f };
+            int[] strengths = { 7, 9, 12, 17, 26, 45 };
+            for (int i = 0; i < widths.length; i++) {
+                paint.setStrokeWidth(widths[i] * unit);
+                paint.setAlpha(strengths[i]);
+                canvas.drawPath(path, paint);
+            }
+            paint.setStrokeWidth(2.6f * unit);
+            paint.setAlpha(255);
+            canvas.drawPath(path, paint);
+            paint.setShader(null);
+        }
+    }
+
+    /** Pílula com brilho ao redor; o brilho ocupa a folga "inset" dentro do próprio botão. */
+    static final class GlowPill extends Drawable {
+        private final int top, bottom, edge, halo;
+        private final float inset;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        GlowPill(int top, int bottom, int edge, int halo, float inset) {
+            this.top = top;
+            this.bottom = bottom;
+            this.edge = edge;
+            this.halo = halo;
+            this.inset = inset;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            float l = getBounds().left + inset, t = getBounds().top + inset;
+            float r = getBounds().right - inset, b = getBounds().bottom - inset;
+            paint.setStyle(Paint.Style.FILL);
+            for (int i = 8; i >= 1; i--) {
+                float g = inset * i / 8f;
+                float radius = (b - t) / 2f + g;
+                paint.setColor(alpha(halo, 9));
+                canvas.drawRoundRect(new RectF(l - g, t - g, r + g, b + g), radius, radius, paint);
+            }
+            RectF body = new RectF(l, t, r, b);
+            float radius = (b - t) / 2f;
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(0, t, 0, b, top, bottom, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(body, radius, radius, paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(inset / 6f);
+            paint.setColor(edge);
+            canvas.drawRoundRect(body, radius, radius, paint);
+        }
+
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    enum Icon { PLAY, PAUSE, POWER, TIMER, DUMBBELL, HEART, CHECK }
+
+    /** Ícone desenhado junto do texto, para os dois ficarem centralizados no botão. */
+    static final class IconSpan extends ReplacementSpan {
+        private final Icon icon;
+        private final int color;
+        private final float size, gap;
+
+        IconSpan(Icon icon, int color, float size, float gap) {
+            this.icon = icon;
+            this.color = color;
+            this.size = size;
+            this.gap = gap;
+        }
+
+        @Override
+        public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
+            return Math.round(size + gap);
+        }
+
+        @Override
+        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
+                int top, int y, int bottom, Paint paint) {
+            float middle = y + (paint.ascent() + paint.descent()) / 2f;
+            drawIcon(canvas, icon, color, x, middle - size / 2f, size);
+        }
+
+        static void drawIcon(Canvas canvas, Icon icon, int color, float left, float top, float s) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(color);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setStrokeWidth(s * 0.11f);
+            p.setStyle(Paint.Style.STROKE);
+            float u = s / 24f;
+            Path path = new Path();
+            switch (icon) {
+                case PLAY:
+                    p.setStyle(Paint.Style.FILL_AND_STROKE);
+                    path.moveTo(left + 6 * u, top + 4 * u);
+                    path.lineTo(left + 20 * u, top + 12 * u);
+                    path.lineTo(left + 6 * u, top + 20 * u);
+                    path.close();
+                    canvas.drawPath(path, p);
+                    break;
+                case PAUSE:
+                    p.setStrokeWidth(s * 0.17f);
+                    canvas.drawLine(left + 8 * u, top + 5 * u, left + 8 * u, top + 19 * u, p);
+                    canvas.drawLine(left + 16 * u, top + 5 * u, left + 16 * u, top + 19 * u, p);
+                    break;
+                case POWER:
+                    canvas.drawArc(new RectF(left + 2 * u, top + 3 * u, left + 22 * u, top + 23 * u), -55, 290, false, p);
+                    canvas.drawLine(left + 12 * u, top + u, left + 12 * u, top + 12 * u, p);
+                    break;
+                case TIMER:
+                    canvas.drawCircle(left + 12 * u, top + 14 * u, 9 * u, p);
+                    canvas.drawLine(left + 9 * u, top + 2 * u, left + 15 * u, top + 2 * u, p);
+                    canvas.drawLine(left + 12 * u, top + 2 * u, left + 12 * u, top + 5 * u, p);
+                    canvas.drawLine(left + 12 * u, top + 10 * u, left + 12 * u, top + 14 * u, p);
+                    canvas.drawLine(left + 19 * u, top + 6 * u, left + 20.5f * u, top + 7.5f * u, p);
+                    break;
+                case DUMBBELL:
+                    canvas.drawLine(left + 6 * u, top + 12 * u, left + 18 * u, top + 12 * u, p);
+                    canvas.drawLine(left + 6 * u, top + 6 * u, left + 6 * u, top + 18 * u, p);
+                    canvas.drawLine(left + 18 * u, top + 6 * u, left + 18 * u, top + 18 * u, p);
+                    canvas.drawLine(left + 2 * u, top + 9 * u, left + 2 * u, top + 15 * u, p);
+                    canvas.drawLine(left + 22 * u, top + 9 * u, left + 22 * u, top + 15 * u, p);
+                    break;
+                case HEART:
+                    path.moveTo(left + 12 * u, top + 21 * u);
+                    path.cubicTo(left - 4 * u, top + 11 * u, left + 5 * u, top - u, left + 12 * u, top + 7 * u);
+                    path.cubicTo(left + 19 * u, top - u, left + 28 * u, top + 11 * u, left + 12 * u, top + 21 * u);
+                    canvas.drawPath(path, p);
+                    Path pulse = new Path();
+                    pulse.moveTo(left + 6 * u, top + 12 * u);
+                    pulse.lineTo(left + 10 * u, top + 12 * u);
+                    pulse.lineTo(left + 12 * u, top + 9 * u);
+                    pulse.lineTo(left + 14 * u, top + 15 * u);
+                    pulse.lineTo(left + 16 * u, top + 12 * u);
+                    pulse.lineTo(left + 18 * u, top + 12 * u);
+                    p.setStrokeWidth(s * 0.08f);
+                    canvas.drawPath(pulse, p);
+                    break;
+                case CHECK:
+                    p.setStrokeWidth(s * 0.14f);
+                    path.moveTo(left + 3 * u, top + 13 * u);
+                    path.lineTo(left + 9 * u, top + 19 * u);
+                    path.lineTo(left + 21 * u, top + 6 * u);
+                    canvas.drawPath(path, p);
+                    break;
+            }
+        }
+    }
+}
+`;
+
   const alarmActivityCode = `package com.axion.app;
 
 import android.app.Activity;
@@ -198,8 +457,12 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class AlarmActivity extends Activity {
@@ -262,8 +525,9 @@ public class AlarmActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(tom("#09090B", "#09090B", "#080203"));
-        int pad = dp(28);
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
+        int pad = dp(24);
         root.setPadding(pad, pad, pad, pad);
 
         boolean isTaskAlarm = alarmId != null && alarmId.startsWith("al_todo_");
@@ -274,9 +538,10 @@ public class AlarmActivity extends Activity {
         if (isWorkoutAlarm) {
             TextView workoutTag = new TextView(this);
             workoutTag.setText(isCardioAlarm ? "CÁRDIO" : "TREINO");
-            workoutTag.setTextColor(tom("#34D399", "#E2A646", "#F5101F"));
+            workoutTag.setTextColor(tom("#0BDD8E", "#E2A646", "#F5101F"));
             workoutTag.setTextSize(20f);
             workoutTag.setTypeface(Typeface.DEFAULT_BOLD);
+            workoutTag.setLetterSpacing(0.08f);
             workoutTag.setGravity(Gravity.CENTER);
             root.addView(workoutTag);
         }
@@ -293,6 +558,7 @@ public class AlarmActivity extends Activity {
             finTag.setTextColor(finAccentColor);
             finTag.setTextSize(20f);
             finTag.setTypeface(Typeface.DEFAULT_BOLD);
+            finTag.setLetterSpacing(0.08f);
             finTag.setGravity(Gravity.CENTER);
             root.addView(finTag);
         } else if (!isTaskAlarm) {
@@ -302,9 +568,10 @@ public class AlarmActivity extends Activity {
 
                 TextView badge = new TextView(this);
                 badge.setText(weekTag);
-                badge.setTextColor(tom("#34D399", "#E2A646", "#F5101F"));
+                badge.setTextColor(tom("#0BDD8E", "#E2A646", "#F5101F"));
                 badge.setTextSize(20f);
                 badge.setTypeface(Typeface.DEFAULT_BOLD);
+                badge.setLetterSpacing(0.08f);
                 badge.setGravity(Gravity.CENTER);
                 root.addView(badge);
             }
@@ -410,7 +677,7 @@ public class AlarmActivity extends Activity {
         TextView timeView = new TextView(this);
         timeView.setText(alarmTime.isEmpty() ? "ALARME" : alarmTime);
         timeView.setTextColor(Color.parseColor("#F4F4F5"));
-        timeView.setTextSize(64f);
+        timeView.setTextSize(80f);
         timeView.setTypeface(Typeface.DEFAULT_BOLD);
         timeView.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams timeLp = new LinearLayout.LayoutParams(
@@ -508,8 +775,8 @@ public class AlarmActivity extends Activity {
             } else {
                 TextView labelView = new TextView(this);
                 labelView.setText(mainText);
-                labelView.setTextColor(Color.parseColor("#E4E4E7"));
-                labelView.setTextSize(18f);
+                labelView.setTextColor(Color.parseColor("#C5CAD6"));
+                labelView.setTextSize(20f);
                 labelView.setTypeface(Typeface.DEFAULT_BOLD);
                 labelView.setGravity(Gravity.CENTER);
                 LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
@@ -517,7 +784,7 @@ public class AlarmActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 );
                 labelLp.topMargin = dp(8);
-                labelLp.bottomMargin = subsPart.isEmpty() ? dp(28) : dp(12);
+                labelLp.bottomMargin = subsPart.isEmpty() ? dp(44) : dp(12);
                 root.addView(labelView, labelLp);
             }
 
@@ -642,20 +909,13 @@ public class AlarmActivity extends Activity {
         }
 
         final Button muteBtn = new Button(this);
+        styleSecondary(muteBtn);
         updateMuteButtonText(muteBtn);
-        muteBtn.setTextColor(Color.parseColor("#E4E4E7"));
-        muteBtn.setTextSize(13f);
-        muteBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        GradientDrawable muteBg = new GradientDrawable();
-        muteBg.setColor(Color.parseColor("#18181B"));
-        muteBg.setStroke(dp(1), Color.parseColor("#27272A"));
-        muteBg.setCornerRadius(dp(16));
-        muteBtn.setBackground(muteBg);
         LinearLayout.LayoutParams muteLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(48)
+            dp(60)
         );
-        muteLp.bottomMargin = dp(18);
+        muteLp.bottomMargin = dp(8);
         muteBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -667,26 +927,27 @@ public class AlarmActivity extends Activity {
         root.addView(muteBtn, muteLp);
 
         Button dismissBtn = new Button(this);
-        dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA" : (isWorkoutAlarm ? (isCardioAlarm ? "INICIAR CÁRDIO" : "INICIAR TREINO") : "DESLIGAR")));
-        dismissBtn.setTextColor(crimson ? Color.WHITE : gold ? Color.parseColor("#0B0905") : Color.parseColor("#09090B"));
-        dismissBtn.setTextSize(16f);
-        dismissBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        GradientDrawable dismissBg = new GradientDrawable();
-        if (crimson) {
-            dismissBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-            dismissBg.setColors(new int[] { Color.parseColor("#E3000F"), Color.parseColor("#B4000C"), Color.parseColor("#6E0008") });
-        } else if (gold) {
-            dismissBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-            dismissBg.setColors(new int[] { Color.parseColor("#FBE3A6"), Color.parseColor("#E2A646"), Color.parseColor("#A86E1E") });
-        } else {
-            dismissBg.setColor(Color.parseColor("#10B981"));
-        }
-        dismissBg.setCornerRadius(dp(18));
-        dismissBtn.setBackground(dismissBg);
+        int onAccent = crimson ? Color.WHITE : Color.parseColor(gold ? "#0B0905" : "#03110B");
+        stylePlain(dismissBtn);
+        dismissBtn.setBackground(new AlarmVisuals.GlowPill(
+            tom("#06E394", "#FBE3A6", "#E3000F"),
+            tom("#04A96F", "#B87A24", "#7E0009"),
+            tom("#3DFFB8", "#FFF0C4", "#FF3A46"),
+            tom("#10E89A", "#E2A646", "#F5101F"),
+            dp(8)));
+        dismissBtn.setPadding(0, 0, 0, 0);
+        AlarmVisuals.Icon mainIcon = isFinanceAlarm || isTaskAlarm ? AlarmVisuals.Icon.CHECK
+            : !isWorkoutAlarm ? AlarmVisuals.Icon.POWER
+            : isCardioAlarm ? AlarmVisuals.Icon.HEART : AlarmVisuals.Icon.DUMBBELL;
+        String mainLabel = isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA" : (isWorkoutAlarm ? (isCardioAlarm ? "INICIAR CÁRDIO" : "INICIAR TREINO") : "DESLIGAR"));
+        setIconLabel(dismissBtn, mainIcon, mainLabel, onAccent, 20f, 28);
+        // A folga de 8dp em volta é o espaço do brilho.
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(58)
+            dp(82)
         );
+        btnLp.leftMargin = -dp(8);
+        btnLp.rightMargin = -dp(8);
         dismissBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -721,20 +982,16 @@ public class AlarmActivity extends Activity {
 
         final int snoozeMinutes = isFinanceAlarm ? 30 : 5;
         Button snoozeBtn = new Button(this);
-        snoozeBtn.setText(isFinanceAlarm ? "ADIAR 30 MINUTOS" : (isWorkoutAlarm ? "DESLIGAR" : "ADIAR 5 MINUTOS"));
-        snoozeBtn.setTextColor(Color.parseColor("#F4F4F5"));
-        snoozeBtn.setTextSize(14f);
-        snoozeBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        GradientDrawable snoozeBg = new GradientDrawable();
-        snoozeBg.setColor(Color.parseColor("#18181B"));
-        snoozeBg.setStroke(dp(1), tom("#27272A", "#27272A", "#5C0C0C"));
-        snoozeBg.setCornerRadius(dp(18));
-        snoozeBtn.setBackground(snoozeBg);
+        styleSecondary(snoozeBtn);
+        setIconLabel(snoozeBtn,
+            isWorkoutAlarm ? AlarmVisuals.Icon.POWER : AlarmVisuals.Icon.TIMER,
+            isFinanceAlarm ? "ADIAR 30 MINUTOS" : (isWorkoutAlarm ? "DESLIGAR" : "ADIAR 5 MINUTOS"),
+            Color.parseColor("#E4E4E9"), 16.5f, 23);
         LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(52)
+            dp(60)
         );
-        snoozeLp.topMargin = dp(14);
+        snoozeLp.topMargin = dp(8);
         snoozeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -746,7 +1003,15 @@ public class AlarmActivity extends Activity {
         });
         root.addView(snoozeBtn, snoozeLp);
 
-        setContentView(root);
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(new AlarmVisuals.Waves(this, tom("#10E89A", "#E2A646", "#F5101F")));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        screen.addView(scroll);
+        setContentView(screen);
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
     }
 
     // Com a tela bloqueada, o Android pede senha/digital antes; o app só abre depois do desbloqueio.
@@ -787,12 +1052,34 @@ public class AlarmActivity extends Activity {
         return due;
     }
 
+    private void stylePlain(Button btn) {
+        btn.setAllCaps(false);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setStateListAnimator(null);
+    }
+
+    private void styleSecondary(Button btn) {
+        stylePlain(btn);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#E60A0E0F"));
+        bg.setStroke(dp(1), tom("#2F3B3F", "#4A3A1E", "#4E1216"));
+        bg.setCornerRadius(dp(999));
+        btn.setBackground(bg);
+    }
+
+    private void setIconLabel(Button btn, AlarmVisuals.Icon icon, String label, int color, float textSp, int iconDp) {
+        SpannableString text = new SpannableString("* " + label);
+        text.setSpan(new AlarmVisuals.IconSpan(icon, color, dp(iconDp), dp(14)), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        btn.setTextColor(color);
+        btn.setTextSize(textSp);
+        btn.setText(text);
+    }
+
     private void updateMuteButtonText(Button btn) {
-        if (isMuted) {
-            btn.setText("ATIVAR SOM");
-        } else {
-            btn.setText("SILENCIAR");
-        }
+        setIconLabel(btn,
+            isMuted ? AlarmVisuals.Icon.PLAY : AlarmVisuals.Icon.PAUSE,
+            isMuted ? "ATIVAR SOM" : "SILENCIAR",
+            Color.parseColor("#E4E4E9"), 16.5f, 22);
     }
 
     private void stopAlarmService() {
@@ -3816,6 +4103,7 @@ public class IconeDoTema {
   fs.writeFileSync(path.join(javaDir, "AlarmReceiver.java"), receiverCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "HydrationFloatingReceiver.java"), hydrationReceiverCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AlarmActivity.java"), alarmActivityCode, "utf8");
+  fs.writeFileSync(path.join(javaDir, "AlarmVisuals.java"), alarmVisualsCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AlarmForegroundService.java"), serviceCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "AmbientSoundService.java"), ambientServiceCode, "utf8");
   const voiceRecorderServiceCode = `package com.axion.app;
