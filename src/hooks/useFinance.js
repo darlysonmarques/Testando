@@ -9,6 +9,8 @@ import { CUSTOM_CATEGORY_PALETTE, getFinanceAlarmTriggerDateKey, getFinanceCateg
 /**
  * Finanças e assinaturas: filtros, formulários, lançamentos, categorias e pagamentos.
  */
+import { syncDebtPayment } from '../utils/debtHelpers.js';
+
 export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setShowNewEntryCard, setState, state, triggerToast }) {
   // 'overview' | 'tasks' | 'finance' | 'studies'
   const [financePrivacy, setFinancePrivacy] = useState(false);
@@ -362,6 +364,31 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
     triggerToast('Categoria criada');
   };
 
+  const handleUpdateCustomFinanceCategory = (catId, name, colorId) => {
+    const label = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 22);
+    if (!label) {
+      triggerToast('Digite o nome da categoria');
+      return false;
+    }
+    const lower = label.toLowerCase();
+    if (getFinanceCategoriesList(state.finances).some((c) => c.id !== catId && c.label.toLowerCase() === lower)) {
+      triggerToast('Já existe uma categoria com esse nome');
+      return false;
+    }
+    const pal = CUSTOM_CATEGORY_PALETTE.find((p) => p.id === colorId) || CUSTOM_CATEGORY_PALETTE[0];
+    setState((prev) => ({
+      ...prev,
+      finances: {
+        ...prev.finances,
+        customCategories: (prev.finances?.customCategories || []).map((c) =>
+          c.id === catId ? { ...c, label, colorId: pal.id, dot: pal.dot } : c
+        )
+      }
+    }));
+    triggerToast('Categoria atualizada');
+    return true;
+  };
+
   const handleDeleteCustomFinanceCategory = (catId) => {
     const cleanId = String(catId || '');
     if (!cleanId) return;
@@ -567,7 +594,8 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
         finances: {
           ...currentFin,
           totalBalance: nextTotal,
-          entries: list.filter((item) => item.id !== entryId)
+          entries: list.filter((item) => item.id !== entryId),
+          ...(target?.debtPaymentId ? { debts: syncDebtPayment(currentFin.debts, target) } : {})
         }
       };
     });
@@ -590,7 +618,21 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
               : Number((base - amt).toFixed(2));
             const nextList = [...curList];
             nextList.splice(Math.min(removedIdx, nextList.length), 0, removedEntry);
-            return { ...prev, finances: { ...curFin, totalBalance: nextTotal, entries: nextList } };
+            // Devolve também o pagamento à dívida, se ela ainda existir.
+            const debts = removedEntry.debtPaymentId
+              ? (curFin.debts || []).map((d) =>
+                  d.id !== removedEntry.debtId || (d.payments || []).some((p) => p.id === removedEntry.debtPaymentId)
+                    ? d
+                    : {
+                        ...d,
+                        payments: [
+                          ...(d.payments || []),
+                          { id: removedEntry.debtPaymentId, amount: amt, date: removedEntry.date, entryId: removedEntry.id }
+                        ]
+                      }
+                )
+              : curFin.debts;
+            return { ...prev, finances: { ...curFin, totalBalance: nextTotal, entries: nextList, ...(debts ? { debts } : {}) } };
           });
         }
       }
@@ -701,7 +743,10 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
         finances: {
           ...currentFin,
           totalBalance: nextTotal,
-          entries: nextList
+          entries: nextList,
+          ...(target.debtPaymentId
+            ? { debts: syncDebtPayment(currentFin.debts, target, { amount: roundedAmount, date: nextDateKey }) }
+            : {})
         }
       };
     });
@@ -719,5 +764,5 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
     }
   };
 
-  return { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry };
+  return { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleUpdateCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry };
 }
