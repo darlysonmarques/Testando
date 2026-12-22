@@ -724,16 +724,27 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = base(accent);
         Canvas cv = content(bmp);
         boolean done = StepCounterForegroundService.getTodayDateKey().equals(p.getString("done_date", ""));
-        String name = p.getString(done ? "done_name" : "routine", "");
+        String name = done ? p.getString("done_name", "") : "";
+        String info = "";
+        boolean rest = false;
+        if (!done) {
+            try {
+                org.json.JSONObject d = new org.json.JSONArray(p.getString("routine", "[]"))
+                    .getJSONObject(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) - 1);
+                name = d.optString("n");
+                info = d.optString("i");
+                rest = d.optBoolean("r");
+            } catch (Exception ignored) {}
+        }
         cv.save();
         cv.rotate(-20, 860, 195);
         icon(cv, "M8 12H16M7 6V18M4 8V16M17 6V18M20 8V16", 770, 105, 180, line(accent, 2.8f));
         cv.restore();
-        android.text.StaticLayout titulo = fit(name.length() > 0 ? name : "Nenhuma rotina selecionada", 640, 170, 68, 0xFFFFFFFF);
+        android.text.StaticLayout titulo = fit(rest ? "Dia de descanso" : name.length() > 0 ? name : "Nenhuma rotina selecionada", 640, 170, 68, 0xFFFFFFFF);
         float top = 195 - (140 + titulo.getHeight()) / 2f;
         header(cv, accent, "M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7M8 14H9M12 14H13M16 14H17M8 17H9M12 17H13", "Treino de hoje", top);
         put(cv, titulo, 116, top + 68);
-        String status = done ? "✓ Concluído" : name.length() > 0 ? "Pendente · " + p.getString("routine_info", "") : "Toque para criar";
+        String status = done ? "✓ Concluído" : rest ? "Sem treino programado hoje" : name.length() > 0 ? "Pendente · " + info : "Toque para criar";
         StepsWidgetProvider.text(cv, status, 116, top + 132 + titulo.getHeight(), 46, done ? 0xFF34E39B : 0xFFA5A9B4, done, 640);
         return bmp;
     }
