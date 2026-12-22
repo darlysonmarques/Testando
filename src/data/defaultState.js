@@ -80,6 +80,8 @@ export const DEFAULT_STATE = {
   lastSensorStepTotal: null,
   sensorActive: false,
   stepsHistory: {},
+  stepsManual: {},
+  stepsCleanupV1: true,
   workoutCompletedToday: false,
   workoutCount: 0,
   exerciseHistory: {},
