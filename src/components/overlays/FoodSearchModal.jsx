@@ -1,4 +1,5 @@
-import { Trash2, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, Trash2, Search } from 'lucide-react';
 import BottomSheet from '../BottomSheet.jsx';
 import { COMMON_FOODS_100G } from '../../data/constants.js';
 import { normalizeSearchText } from '../../utils/formatters.js';
@@ -18,6 +19,7 @@ export default function FoodSearchModal({ ctx }) {
     state
   } = ctx;
 
+  const [editing, setEditing] = useState(null);
   const userFoods = Array.isArray(state.customFoods100g) ? state.customFoods100g : [];
   const allFoods = [...userFoods, ...COMMON_FOODS_100G];
   const qNorm = normalizeSearchText(foodSearchQuery);
@@ -26,6 +28,7 @@ export default function FoodSearchModal({ ctx }) {
     : allFoods;
 
   return (
+    <>
     <BottomSheet
       open={Boolean(foodSearchOpen)}
       onClose={() => setFoodSearchOpen(false)}
@@ -92,6 +95,20 @@ export default function FoodSearchModal({ ctx }) {
                     type="button"
                     onClick={(ev) => {
                       ev.stopPropagation();
+                      setEditing({ id: fd.id, name: fd.name, kcal: String(fd.kcalPer100g), grams: String(fd.defaultGrams || 100) });
+                    }}
+                    title="Editar alimento criado"
+                    aria-label="Editar alimento criado"
+                    className="p-1.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-orange-300 transition"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                )}
+                {String(fd.id).startsWith('cfood-') && (
+                  <button
+                    type="button"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
                       handleDeleteCustomFood100g(fd.id);
                     }}
                     title="Apagar alimento criado"
@@ -110,5 +127,35 @@ export default function FoodSearchModal({ ctx }) {
         )}
       </div>
     </BottomSheet>
+
+      <BottomSheet open={Boolean(editing)} onClose={() => setEditing(null)} title="Editar alimento" zIndexClass="z-[70]">
+        {editing && (
+          <div className="space-y-2.5">
+            {[['name', 'Nome', 35], ['kcal', 'kcal por 100g', 4], ['grams', 'Porção padrão (g)', 4]].map(([key, label, max]) => (
+              <label key={key} className="block text-[11px] text-zinc-400 space-y-1">
+                <span>{label}</span>
+                <input
+                  type="text"
+                  inputMode={key === 'name' ? 'text' : 'numeric'}
+                  maxLength={max}
+                  value={editing[key]}
+                  onChange={(e) => setEditing({ ...editing, [key]: e.target.value })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                if (handleDeleteCustomFood100g.update(editing.id, editing)) setEditing(null);
+              }}
+              className="w-full py-2.5 rounded-xl bg-orange-500 text-zinc-950 font-extrabold text-xs"
+            >
+              Salvar alterações
+            </button>
+          </div>
+        )}
+      </BottomSheet>
+    </>
   );
 }
