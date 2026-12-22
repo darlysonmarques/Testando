@@ -75,6 +75,7 @@ import {
 import { TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, isTodoOverdue, isTodoForToday } from './utils/todoHelpers.js';
 import { buildWidgetAlarms } from './utils/widgetAlarms.js';
 import { buildWidgetWeek } from './utils/trainingDays.js';
+import { useWorkoutReminders } from './hooks/useWorkoutReminders.js';
 
 import { CARDIO_MODALITIES, estimateCardioCalories } from './utils/cardioHelpers.js';
 import { computeActiveBurnBonus } from './utils/activeBurn.js';
@@ -1182,6 +1183,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleSendWorkoutToDiary
   } = useDiary({ activeAudioRecId, audioPlayerRef, ensureAudioPlayerBound, isRecordingVoice, playingRecId, setActiveAudioRecId, setActiveTab, setAudioCurrentSec, setAudioDurationSec, setPendingScrollTarget, setPlayingRecId, setState, setTasksSectionMode, setTodaySubTab, setWorkoutCelebration, state, triggerToast });
 
+  useWorkoutReminders({ state, setState });
   const { hydrationPopup, setHydrationPopup, openHydrationPopup, snoozeHydrationReminder } = useHydrationReminders({ setState, state, triggerToast });
 
   const { ambientNotifWasShownRef, handleSetAmbientStopTime, handleToggleAmbientWithTimer } = useAmbientSound({ setState, state, triggerToast });
@@ -1269,6 +1271,8 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         setActiveTab('today');
         setSelfCareSubTab('routines');
         setSelfCareModuleOpen(true);
+      } else if (notif?.extra?.type === 'workout') {
+        setActiveTab('workout');
       } else if (notif?.extra?.type === 'weight_reminder_7d') {
         setActiveTab('profile');
         setShowBiometricsSection(true);
