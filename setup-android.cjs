@@ -194,10 +194,9 @@ import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
-import android.text.style.ReplacementSpan;
 import android.view.View;
 
-/** Desenhos da tela do alarme: ondas de fundo, ícones dos botões e brilho do botão principal. */
+/** Desenhos da tela do alarme: ondas de fundo e brilho do botão principal. */
 final class AlarmVisuals {
     static int alpha(int color, int a) {
         return (color & 0x00FFFFFF) | (a << 24);
@@ -344,100 +343,6 @@ final class AlarmVisuals {
         @Override public void setColorFilter(ColorFilter filter) {}
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
-
-    enum Icon { PLAY, PAUSE, POWER, TIMER, DUMBBELL, HEART, CHECK }
-
-    /** Ícone desenhado junto do texto, para os dois ficarem centralizados no botão. */
-    static final class IconSpan extends ReplacementSpan {
-        private final Icon icon;
-        private final int color;
-        private final float size, gap;
-
-        IconSpan(Icon icon, int color, float size, float gap) {
-            this.icon = icon;
-            this.color = color;
-            this.size = size;
-            this.gap = gap;
-        }
-
-        @Override
-        public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
-            return Math.round(size + gap);
-        }
-
-        @Override
-        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
-                int top, int y, int bottom, Paint paint) {
-            float middle = y + (paint.ascent() + paint.descent()) / 2f;
-            drawIcon(canvas, icon, color, x, middle - size / 2f, size);
-        }
-
-        static void drawIcon(Canvas canvas, Icon icon, int color, float left, float top, float s) {
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setColor(color);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStrokeWidth(s * 0.11f);
-            p.setStyle(Paint.Style.STROKE);
-            float u = s / 24f;
-            Path path = new Path();
-            switch (icon) {
-                case PLAY:
-                    p.setStyle(Paint.Style.FILL_AND_STROKE);
-                    path.moveTo(left + 6 * u, top + 4 * u);
-                    path.lineTo(left + 20 * u, top + 12 * u);
-                    path.lineTo(left + 6 * u, top + 20 * u);
-                    path.close();
-                    canvas.drawPath(path, p);
-                    break;
-                case PAUSE:
-                    p.setStrokeWidth(s * 0.17f);
-                    canvas.drawLine(left + 8 * u, top + 5 * u, left + 8 * u, top + 19 * u, p);
-                    canvas.drawLine(left + 16 * u, top + 5 * u, left + 16 * u, top + 19 * u, p);
-                    break;
-                case POWER:
-                    canvas.drawArc(new RectF(left + 2 * u, top + 3 * u, left + 22 * u, top + 23 * u), -55, 290, false, p);
-                    canvas.drawLine(left + 12 * u, top + u, left + 12 * u, top + 12 * u, p);
-                    break;
-                case TIMER:
-                    canvas.drawCircle(left + 12 * u, top + 14 * u, 9 * u, p);
-                    canvas.drawLine(left + 9 * u, top + 2 * u, left + 15 * u, top + 2 * u, p);
-                    canvas.drawLine(left + 12 * u, top + 2 * u, left + 12 * u, top + 5 * u, p);
-                    canvas.drawLine(left + 12 * u, top + 10 * u, left + 12 * u, top + 14 * u, p);
-                    canvas.drawLine(left + 19 * u, top + 6 * u, left + 20.5f * u, top + 7.5f * u, p);
-                    break;
-                case DUMBBELL:
-                    canvas.drawLine(left + 6 * u, top + 12 * u, left + 18 * u, top + 12 * u, p);
-                    canvas.drawLine(left + 6 * u, top + 6 * u, left + 6 * u, top + 18 * u, p);
-                    canvas.drawLine(left + 18 * u, top + 6 * u, left + 18 * u, top + 18 * u, p);
-                    canvas.drawLine(left + 2 * u, top + 9 * u, left + 2 * u, top + 15 * u, p);
-                    canvas.drawLine(left + 22 * u, top + 9 * u, left + 22 * u, top + 15 * u, p);
-                    break;
-                case HEART:
-                    path.moveTo(left + 12 * u, top + 21 * u);
-                    path.cubicTo(left - 4 * u, top + 11 * u, left + 5 * u, top - u, left + 12 * u, top + 7 * u);
-                    path.cubicTo(left + 19 * u, top - u, left + 28 * u, top + 11 * u, left + 12 * u, top + 21 * u);
-                    canvas.drawPath(path, p);
-                    Path pulse = new Path();
-                    pulse.moveTo(left + 6 * u, top + 12 * u);
-                    pulse.lineTo(left + 10 * u, top + 12 * u);
-                    pulse.lineTo(left + 12 * u, top + 9 * u);
-                    pulse.lineTo(left + 14 * u, top + 15 * u);
-                    pulse.lineTo(left + 16 * u, top + 12 * u);
-                    pulse.lineTo(left + 18 * u, top + 12 * u);
-                    p.setStrokeWidth(s * 0.08f);
-                    canvas.drawPath(pulse, p);
-                    break;
-                case CHECK:
-                    p.setStrokeWidth(s * 0.14f);
-                    path.moveTo(left + 3 * u, top + 13 * u);
-                    path.lineTo(left + 9 * u, top + 19 * u);
-                    path.lineTo(left + 21 * u, top + 6 * u);
-                    canvas.drawPath(path, p);
-                    break;
-            }
-        }
-    }
 }
 `;
 
@@ -457,8 +362,6 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.text.SpannableString;
-import android.text.Spanned;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -936,11 +839,8 @@ public class AlarmActivity extends Activity {
             tom("#10E89A", "#E2A646", "#F5101F"),
             dp(8)));
         dismissBtn.setPadding(0, 0, 0, 0);
-        AlarmVisuals.Icon mainIcon = isFinanceAlarm || isTaskAlarm ? AlarmVisuals.Icon.CHECK
-            : !isWorkoutAlarm ? AlarmVisuals.Icon.POWER
-            : isCardioAlarm ? AlarmVisuals.Icon.HEART : AlarmVisuals.Icon.DUMBBELL;
         String mainLabel = isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA" : (isWorkoutAlarm ? (isCardioAlarm ? "INICIAR CÁRDIO" : "INICIAR TREINO") : "DESLIGAR"));
-        setIconLabel(dismissBtn, mainIcon, mainLabel, onAccent, 20f, 28);
+        setLabel(dismissBtn, mainLabel, onAccent, 20f);
         // A folga de 8dp em volta é o espaço do brilho.
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -983,10 +883,9 @@ public class AlarmActivity extends Activity {
         final int snoozeMinutes = isFinanceAlarm ? 30 : 5;
         Button snoozeBtn = new Button(this);
         styleSecondary(snoozeBtn);
-        setIconLabel(snoozeBtn,
-            isWorkoutAlarm ? AlarmVisuals.Icon.POWER : AlarmVisuals.Icon.TIMER,
+        setLabel(snoozeBtn,
             isFinanceAlarm ? "ADIAR 30 MINUTOS" : (isWorkoutAlarm ? "DESLIGAR" : "ADIAR 5 MINUTOS"),
-            Color.parseColor("#E4E4E9"), 16.5f, 23);
+            Color.parseColor("#E4E4E9"), 16.5f);
         LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(60)
@@ -1067,19 +966,14 @@ public class AlarmActivity extends Activity {
         btn.setBackground(bg);
     }
 
-    private void setIconLabel(Button btn, AlarmVisuals.Icon icon, String label, int color, float textSp, int iconDp) {
-        SpannableString text = new SpannableString("* " + label);
-        text.setSpan(new AlarmVisuals.IconSpan(icon, color, dp(iconDp), dp(14)), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    private void setLabel(Button btn, String label, int color, float textSp) {
         btn.setTextColor(color);
         btn.setTextSize(textSp);
-        btn.setText(text);
+        btn.setText(label);
     }
 
     private void updateMuteButtonText(Button btn) {
-        setIconLabel(btn,
-            isMuted ? AlarmVisuals.Icon.PLAY : AlarmVisuals.Icon.PAUSE,
-            isMuted ? "ATIVAR SOM" : "SILENCIAR",
-            Color.parseColor("#E4E4E9"), 16.5f, 22);
+        setLabel(btn, isMuted ? "ATIVAR SOM" : "SILENCIAR", Color.parseColor("#E4E4E9"), 16.5f);
     }
 
     private void stopAlarmService() {
