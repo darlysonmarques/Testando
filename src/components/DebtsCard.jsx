@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Landmark, Trash2, CheckCircle2 } from 'lucide-react';
+import { Landmark, Trash2, CheckCircle2, Check } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 import { ABRIR_BTN_CLASS } from './abrirButton.js';
 import { getTodayKey } from '../utils/dates.js';
@@ -71,6 +71,17 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   const categories = getFinanceCategoriesList(state.finances);
   const validCategory = (id) => (categories.some((c) => c.id === id) ? id : 'essencial');
   const closeForm = () => { resetForm(); setShowForm(false); };
+  // Prévia da parcela automática enquanto o campo está vazio.
+  const previewOriginal = parseMoneyText(originalDraft);
+  const previewCount = Math.floor(Number(installmentsDraft));
+  const previewRate = Math.min(MAX_DEBT_RATE, parseFloat(String(rateDraft).replace(',', '.')) || 0);
+  const autoInstallment = previewOriginal && previewCount >= 1 && previewCount <= MAX_DEBT_INSTALLMENTS
+    ? calcInstallmentWithRate(previewOriginal, previewCount, previewRate)
+    : null;
+  const editingDebt = debts.find((d) => d.id === editingId);
+  // Só pergunta sobre os pagamentos antigos quando há o que mudar.
+  const canMovePast = Boolean(editingDebt?.payments.length) && validCategory(editingDebt.categoryId) !== categoryDraft;
+
   const asMoneyText = (n) => String(n.toFixed(2)).replace('.', ',');
 
   const handleStartEdit = (debt) => {
@@ -127,7 +138,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
               return {
                 ...e,
                 title: title.startsWith(oldPrefix) ? newPrefix + title.slice(oldPrefix.length) : title,
-                expenseType: movePast ? categoryDraft : e.expenseType
+                expenseType: movePast && canMovePast ? categoryDraft : e.expenseType
               };
             })
           }
@@ -404,7 +415,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                     inputMode="decimal"
                     value={installmentValueDraft}
                     onChange={(e) => setInstallmentValueDraft(onlyMoneyChars(e.target.value))}
-                    placeholder="Opcional"
+                    placeholder={autoInstallment ? `Automático: ${asMoneyText(autoInstallment)}` : 'Automático'}
                     className={INPUT_CLASS}
                   />
                 </div>
@@ -434,20 +445,38 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
               </div>
               <div className="min-w-0">
                 <label className="text-[10px] text-zinc-400 block mb-1 apx-wrap">Categoria</label>
-                <select
-                  aria-label="Categoria"
-                  value={validCategory(categoryDraft)}
-                  onChange={(e) => setCategoryDraft(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                </select>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {categories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={validCategory(categoryDraft) === c.id}
+                      onClick={() => setCategoryDraft(c.id)}
+                      className={'py-2 px-2 rounded-xl border text-[11px] font-bold apx-wrap transition ' + (
+                        validCategory(categoryDraft) === c.id
+                          ? c.badge + ' ring-1 ring-white/15'
+                          : 'bg-zinc-950/70 border-zinc-800 text-zinc-400'
+                      )}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              {editingId && (
-                <label className="flex items-center gap-2 text-[11px] text-zinc-300">
-                  <input type="checkbox" checked={movePast} onChange={(e) => setMovePast(e.target.checked)} />
+              {canMovePast && (
+                <button
+                  type="button"
+                  onClick={() => setMovePast((v) => !v)}
+                  className="flex items-center gap-2 text-[11px] text-zinc-300 text-left"
+                  aria-pressed={movePast}
+                >
+                  <span className={'w-4 h-4 shrink-0 rounded-md border flex items-center justify-center transition ' + (
+                    movePast ? 'bg-emerald-400 border-emerald-300 text-zinc-950' : 'bg-zinc-900 border-zinc-700 text-transparent'
+                  )}>
+                    <Check className="w-3 h-3" />
+                  </span>
                   <span>Mudar também a categoria dos pagamentos já feitos</span>
-                </label>
+                </button>
               )}
               <p className="text-[10px] text-zinc-500 leading-snug apx-wrap">
                 Com a parcela vazia: sem juros, divido o valor original pelas parcelas; com juros, calculo a parcela fixa. Se o contrato já traz a parcela, informe-a.
