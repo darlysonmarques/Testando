@@ -63,6 +63,7 @@ export const normalizeDebts = (finObj) => {
       createdAt,
       dueDay,
       firstDueMonth,
+      categoryId: d.categoryId ? String(d.categoryId) : 'essencial',
       payments: (Array.isArray(d.payments) ? d.payments : []).map(normalizePayment).filter(Boolean)
     });
   }
@@ -90,6 +91,19 @@ export const getDebtSummary = (debt) => {
 };
 
 
+
+/** Remove o pagamento ligado a uma despesa, ou atualiza valor/data dele. */
+export const syncDebtPayment = (debts, entry, patch = null) =>
+  (Array.isArray(debts) ? debts : []).map((d) => {
+    if (d.id !== entry.debtId) return d;
+    const payments = Array.isArray(d.payments) ? d.payments : [];
+    return {
+      ...d,
+      payments: patch
+        ? payments.map((p) => (p.id === entry.debtPaymentId ? { ...p, ...patch } : p))
+        : payments.filter((p) => p.id !== entry.debtPaymentId)
+    };
+  });
 
 // ---------- Cronograma, previsão e simulação (etapa 2) ----------
 
