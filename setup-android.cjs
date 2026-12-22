@@ -131,7 +131,8 @@ public class HydrationFloatingReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String title = intent != null && intent.getStringExtra("title") != null
             ? intent.getStringExtra("title")
-            : "Axion • Hora de se hidratar";
+            : "Hora de se hidratar";
+        if (title.startsWith("Axion • ")) title = title.substring(8);
         String body = intent != null && intent.getStringExtra("body") != null
             ? intent.getStringExtra("body")
             : "Notificação flutuante ativa: beba água e registre no app.";
@@ -1453,7 +1454,7 @@ public class AmbientSoundService extends Service {
 
             MediaMetadataCompat metadata = new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, soundName)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Axion • " + stateLabel)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, stateLabel)
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Som Ambiente")
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art)
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, art)
@@ -1559,8 +1560,7 @@ public class AmbientSoundService extends Service {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setLargeIcon(largeArt)
             .setContentTitle(soundName)
-            .setContentText("Axion • " + stateLabel)
-            .setSubText("Axion")
+            .setContentText(stateLabel)
             .setContentIntent(contentPi)
             .setOnlyAlertOnce(true)
             .setOngoing(isPlaying)
@@ -2158,6 +2158,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.provider.Settings;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import java.text.SimpleDateFormat;
@@ -2180,61 +2181,98 @@ public class StepCounterForegroundService extends Service implements SensorEvent
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
     }
 
-    public static synchronized void recordHardwareCounter(Context ctx, float rawCounter) {
-        if (ctx == null || rawCounter < 0f) return;
-        latestCounterValue = rawCounter;
-        long counterTotal = Math.round((double) rawCounter);
+    // Limpeza única dos registros inflados (21 e 22/12/2026).
+    public static synchronized SharedPreferences prefs(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String today = getTodayDateKey();
-        String savedDate = sp.getString("date_key", "");
-        long savedSteps = sp.getLong("today_steps", 0L);
+        if (!sp.getBoolean("cleanup_v1", false)) {
+            SharedPreferences.Editor ed = sp.edit();
+            ed.remove("hist_2026-12-21").remove("hist_2026-12-22");
+            String d = sp.getString("date_key", "");
+            if ("2026-12-21".equals(d) || "2026-12-22".equals(d)) ed.putLong("today_steps", 0L);
+            ed.putBoolean("cleanup_v1", true).apply();
+        }
+        return sp;
+    }
+
+    // Passos a somar numa leitura. elapsedMs < 0 = intervalo desconhecido (só recalibra).
+    static long stepDelta(long total, long last, boolean rebooted, long elapsedMs) {
+        if (elapsedMs < 0L) return 0L;
+        long delta = rebooted ? total : total - last;
+        long max = elapsedMs / 1000L * 4L + 100L; // ninguém anda mais que 4 passos por segundo
+        return (delta < 0L || delta > max) ? 0L : delta;
+    }
+
+    public static synchronized void recordHardwareCounter(Context ctx, float rawCounter, long eventNanos) {
+        if (ctx == null || rawCounter < 0f) return;
+        long total = Math.round((double) rawCounter);
+        SharedPreferences sp = prefs(ctx);
+        int boot = Settings.Global.getInt(ctx.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
+        int lastBoot = sp.getInt("boot_count", -1);
+        boolean rebooted = lastBoot >= 0 && boot != lastBoot;
+        long lastNanos = sp.getLong("last_event_ns", 0L);
         long lastHw = sp.getLong("last_hw_counter", -1L);
 
-        if (!today.equals(savedDate)) {
-            if (!savedDate.isEmpty() && savedSteps > 0L) {
-                sp.edit().putLong("hist_" + savedDate, savedSteps).apply();
-            }
-            savedDate = today;
-            savedSteps = 0L;
-        }
+        // Leitura repetida ou atrasada: descarta sem mexer na referência.
+        if (!rebooted && lastNanos > 0L && eventNanos <= lastNanos) return;
+        latestCounterValue = rawCounter;
 
-        long delta = 0L;
-        if (lastHw >= 0L) {
-            if (counterTotal >= lastHw) {
-                delta = counterTotal - lastHw;
-            } else {
-                // Device rebooted: hardware counter restarted from 0
-                delta = counterTotal;
-            }
-        }
+        long now = System.currentTimeMillis();
+        long lastWall = sp.getLong("last_wall_ms", 0L);
+        long elapsed = -1L;
+        if (lastHw >= 0L && rebooted) elapsed = android.os.SystemClock.elapsedRealtime();
+        else if (lastHw >= 0L && lastNanos > 0L) elapsed = (eventNanos - lastNanos) / 1000000L;
+        long delta = stepDelta(total, lastHw, rebooted, elapsed);
 
-        long nextSteps = savedSteps + delta;
+        String today = getTodayDateKey();
+        String savedDate = sp.getString("date_key", "");
+        long todaySteps = sp.getLong("today_steps", 0L);
+        boolean paused = sp.getBoolean("paused", false);
         SharedPreferences.Editor ed = sp.edit();
-        ed.putString("date_key", today);
-        ed.putLong("today_steps", nextSteps);
-        ed.putLong("last_hw_counter", counterTotal);
-        if (nextSteps > 0L) {
-            ed.putLong("hist_" + today, nextSteps);
+
+        if (!today.equals(savedDate)) {
+            // Virada do dia: divide o intervalo não lido entre o dia anterior e hoje.
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            c.set(java.util.Calendar.MINUTE, 0);
+            c.set(java.util.Calendar.SECOND, 0);
+            c.set(java.util.Calendar.MILLISECOND, 0);
+            long span = now - lastWall;
+            long todayShare = delta;
+            if (lastWall > 0L && span > 0L) {
+                double f = Math.min(1.0, Math.max(0.0, (double) (now - c.getTimeInMillis()) / span));
+                todayShare = Math.round(delta * f);
+            }
+            if (!savedDate.isEmpty()) {
+                long prevTotal = todaySteps + (paused ? 0L : delta - todayShare);
+                if (prevTotal > 0L) ed.putLong("hist_" + savedDate, prevTotal);
+            }
+            delta = todayShare;
+            todaySteps = 0L;
         }
+
+        if (paused) ed.putLong("ignored_steps", sp.getLong("ignored_steps", 0L) + delta);
+        else todaySteps += delta;
+
+        ed.putString("date_key", today);
+        ed.putLong("today_steps", todaySteps);
+        ed.putLong("last_hw_counter", total);
+        ed.putLong("last_event_ns", eventNanos);
+        ed.putLong("last_wall_ms", now);
+        ed.putInt("boot_count", boot);
+        if (todaySteps > 0L) ed.putLong("hist_" + today, todaySteps);
         ed.apply();
         try {
             StepsWidgetProvider.refreshThrottled(ctx, 3000L);
         } catch (Exception ignored) {}
     }
 
-    public static synchronized void seedFromAppIfNeeded(Context ctx, String appDateKey, long appTodaySteps) {
-        if (ctx == null) return;
-        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String today = getTodayDateKey();
-        String savedDate = sp.getString("date_key", "");
-        long savedSteps = today.equals(savedDate) ? sp.getLong("today_steps", 0L) : 0L;
-        if (today.equals(appDateKey) && appTodaySteps > savedSteps) {
-            SharedPreferences.Editor ed = sp.edit();
-            ed.putString("date_key", today);
-            ed.putLong("today_steps", appTodaySteps);
-            ed.putLong("hist_" + today, appTodaySteps);
-            ed.apply();
-        }
+    // Pausa durante o cárdio.
+    public static synchronized void setPaused(Context ctx, boolean paused) {
+        SharedPreferences sp = prefs(ctx);
+        if (paused == sp.getBoolean("paused", false)) return;
+        SharedPreferences.Editor ed = sp.edit().putBoolean("paused", paused);
+        if (paused) ed.putLong("ignored_steps", 0L);
+        ed.apply();
     }
 
     public static void ensureStarted(Context ctx) {
@@ -2284,7 +2322,7 @@ public class StepCounterForegroundService extends Service implements SensorEvent
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_directions)
-            .setContentTitle("Axion • Passos")
+            .setContentTitle("Passos")
             .setContentText("Contagem de passos em segundo plano ativa")
             .setContentIntent(pi)
             .setOngoing(true)
@@ -2356,7 +2394,7 @@ public class StepCounterForegroundService extends Service implements SensorEvent
         if (event == null || event.sensor == null) return;
         if (event.sensor.getType() == Sensor.TYPE_STEP_COUNTER) {
             if (event.values != null && event.values.length > 0) {
-                recordHardwareCounter(this, event.values[0]);
+                recordHardwareCounter(this, event.values[0], event.timestamp);
             }
         }
     }
@@ -2467,13 +2505,8 @@ import org.json.JSONObject;
         )
     }
 )
-public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
+public class NativeAlarmPlugin extends Plugin {
     private SensorManager sensorManager;
-    private Sensor stepCounterSensor;
-    private Sensor stepDetectorSensor;
-    private float latestStepCounter = -1f;
-    private boolean stepListenerRegistered = false;
-    private boolean stepDetectorRegistered = false;
 
     @PluginMethod
     public void syncAlarms(PluginCall call) {
@@ -2507,6 +2540,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     String alarmId = obj.optString("alarmId", "native");
                     String priority = obj.optString("priority", "medium");
                     String title = obj.optString("title", "");
+                    if (title != null && title.startsWith("Axion • ")) title = title.substring(8);
                     String time = obj.optString("time", "");
                     boolean rotative = obj.optBoolean("rotative", false);
                     long triggerAt = obj.optLong("triggerAtMillis", 0);
@@ -2572,7 +2606,8 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
                     JSONObject obj = triggers.getJSONObject(i);
                     int reqCode = obj.optInt("id", 8000 + i);
                     long triggerAt = obj.optLong("triggerAtMillis", 0);
-                    String title = obj.optString("title", "Axion • Hora de se hidratar");
+                    String title = obj.optString("title", "Hora de se hidratar");
+                    if (title != null && title.startsWith("Axion • ")) title = title.substring(8);
                     String body = obj.optString("body", "Notificação flutuante ativa: beba água e registre no app.");
                     if (triggerAt <= System.currentTimeMillis()) continue;
 
@@ -2610,7 +2645,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         Context ctx = getContext();
         Intent intent = new Intent(ctx, HydrationFloatingReceiver.class);
         intent.putExtra("notif_id", 8099);
-        intent.putExtra("title", call.getString("title", "Axion • Hora de se hidratar"));
+        intent.putExtra("title", call.getString("title", "Hora de se hidratar"));
         intent.putExtra("body", call.getString("body", "Notificação flutuante ativa: beba água e registre no app."));
         ctx.sendBroadcast(intent);
         call.resolve();
@@ -2781,8 +2816,8 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
 
     private JSObject buildNativeStepSnapshot(Context ctx) {
         JSObject ret = new JSObject();
-        float bestCounter = Math.max(latestStepCounter, StepCounterForegroundService.latestCounterValue);
-        SharedPreferences sp = ctx.getSharedPreferences(StepCounterForegroundService.PREFS_NAME, Context.MODE_PRIVATE);
+        float bestCounter = StepCounterForegroundService.latestCounterValue;
+        SharedPreferences sp = StepCounterForegroundService.prefs(ctx);
         long effectiveCounter = bestCounter >= 0f ? Math.round((double) bestCounter) : -1L;
         String today = StepCounterForegroundService.getTodayDateKey();
         String savedDate = sp.getString("date_key", "");
@@ -2803,6 +2838,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         ret.put("nativeTodaySteps", nativeTodaySteps);
         ret.put("nativeDateKey", today);
         ret.put("nativeHistory", histObj);
+        ret.put("ignoredSteps", sp.getLong("ignored_steps", 0L));
         ret.put("bgServiceRunning", StepCounterForegroundService.isRunning);
         return ret;
     }
@@ -2812,11 +2848,7 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         try {
             Context ctx = getContext();
             Activity act = getActivity();
-            String appDateKey = call.getString("dateKey", "");
-            long appSteps = call.getLong("currentSteps", 0L).longValue();
-            if (appDateKey != null && !appDateKey.isEmpty() && appSteps > 0L) {
-                StepCounterForegroundService.seedFromAppIfNeeded(ctx, appDateKey, appSteps);
-            }
+            StepCounterForegroundService.setPaused(ctx, call.getBoolean("paused", false));
 
             // Permissão de atividade física: só é solicitada quando o JS pede explicitamente
             // (requestPermission = true), nunca ao abrir o app.
@@ -2837,50 +2869,16 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
 
             StepCounterForegroundService.ensureStarted(ctx);
 
-            if (sensorManager == null) {
-                sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
-            }
-            if (sensorManager != null) {
-                if (stepCounterSensor == null) {
-                    stepCounterSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-                }
-                if (stepDetectorSensor == null) {
-                    stepDetectorSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
-                }
-                if (stepCounterSensor != null && !stepListenerRegistered) {
-                    stepListenerRegistered = sensorManager.registerListener(
-                        this,
-                        stepCounterSensor,
-                        SensorManager.SENSOR_DELAY_FASTEST,
-                        0
-                    );
-                }
-                if (stepDetectorSensor != null && !stepDetectorRegistered) {
-                    stepDetectorRegistered = sensorManager.registerListener(
-                        this,
-                        stepDetectorSensor,
-                        SensorManager.SENSOR_DELAY_FASTEST,
-                        0
-                    );
-                }
-                if (stepListenerRegistered || stepDetectorRegistered) {
-                    try {
-                        sensorManager.flush(this);
-                    } catch (Exception ignored) {}
-                }
-            }
-            boolean hasCounter = stepCounterSensor != null && (stepListenerRegistered || StepCounterForegroundService.isRunning);
-            boolean hasDetector = stepDetectorSensor != null && stepDetectorRegistered;
+            SensorManager sm = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+            boolean hasCounter = sm != null && sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null;
             JSObject ret = buildNativeStepSnapshot(ctx);
-            ret.put("available", hasCounter || hasDetector);
+            ret.put("available", hasCounter);
             ret.put("hasCounter", hasCounter);
-            ret.put("hasDetector", hasDetector);
             call.resolve(ret);
         } catch (Exception e) {
             JSObject ret = new JSObject();
             ret.put("available", false);
             ret.put("hasCounter", false);
-            ret.put("hasDetector", false);
             ret.put("counterTotal", -1);
             ret.put("nativeTodaySteps", 0);
             call.resolve(ret);
@@ -2890,39 +2888,12 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
     @PluginMethod
     public void getSensorSteps(PluginCall call) {
         Context ctx = getContext();
+        Boolean paused = call.getBoolean("paused");
+        if (paused != null) StepCounterForegroundService.setPaused(ctx, paused);
         StepCounterForegroundService.ensureStarted(ctx);
-        if (sensorManager != null && (stepListenerRegistered || stepDetectorRegistered)) {
-            try {
-                sensorManager.flush(this);
-            } catch (Exception ignored) {}
-        }
         call.resolve(buildNativeStepSnapshot(ctx));
     }
 
-    @Override
-    public void onSensorChanged(SensorEvent event) {
-        if (event == null || event.sensor == null) return;
-        int type = event.sensor.getType();
-        if (type == Sensor.TYPE_STEP_DETECTOR) {
-            JSObject payload = new JSObject();
-            payload.put("delta", 1);
-            if (latestStepCounter >= 0) {
-                payload.put("counterTotal", Math.round(latestStepCounter));
-            }
-            notifyListeners("stepDetected", payload);
-        } else if (type == Sensor.TYPE_STEP_COUNTER) {
-            if (event.values != null && event.values.length > 0) {
-                latestStepCounter = event.values[0];
-                Context ctx = getContext();
-                try {
-                    StepCounterForegroundService.recordHardwareCounter(ctx, latestStepCounter);
-                } catch (Exception ignored) {}
-                JSObject payload = buildNativeStepSnapshot(ctx);
-                payload.put("counterTotal", Math.round((double) latestStepCounter));
-                notifyListeners("stepCounterUpdate", payload);
-            }
-        }
-    }
 
 
     @PluginMethod
@@ -3770,8 +3741,6 @@ public class NativeAlarmPlugin extends Plugin implements SensorEventListener {
         notifyListeners("permissionsChanged", new JSObject());
     }
 
-    @Override
-    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 }
 `;
 
@@ -4087,6 +4056,7 @@ public class VoiceRecorderService extends Service {
         }
 
         String reqTitle = intent.getStringExtra("title");
+        if (reqTitle != null && reqTitle.startsWith("Axion • ")) reqTitle = reqTitle.substring(8);
         String reqArea = intent.getStringExtra("area");
         currentTitle = (reqTitle != null && !reqTitle.trim().isEmpty()) ? reqTitle.trim() : "Gravação de voz";
         currentArea = (reqArea != null && !reqArea.trim().isEmpty()) ? reqArea.trim() : "pessoal";
@@ -4126,7 +4096,7 @@ public class VoiceRecorderService extends Service {
 
     private Notification buildRecordingNotification(String text) {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Axion • Gravando áudio")
+            .setContentTitle("Gravando áudio")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
