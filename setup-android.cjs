@@ -278,7 +278,6 @@ public class AlarmActivity extends Activity {
             workoutTag.setTextSize(20f);
             workoutTag.setTypeface(Typeface.DEFAULT_BOLD);
             workoutTag.setGravity(Gravity.CENTER);
-            workoutTag.setLetterSpacing(0.18f);
             root.addView(workoutTag);
         }
         int finAccentColor = tom("#38BDF8", "#E2A646", "#F5101F");
@@ -333,10 +332,9 @@ public class AlarmActivity extends Activity {
                 TextView badge = new TextView(this);
                 badge.setText(weekTag);
                 badge.setTextColor(tom("#34D399", "#E2A646", "#F5101F"));
-                badge.setTextSize(13f);
+                badge.setTextSize(20f);
                 badge.setTypeface(Typeface.DEFAULT_BOLD);
                 badge.setGravity(Gravity.CENTER);
-                badge.setLetterSpacing(0.12f);
                 root.addView(badge);
             }
         } else {
@@ -691,7 +689,7 @@ public class AlarmActivity extends Activity {
         root.addView(muteBtn, muteLp);
 
         Button dismissBtn = new Button(this);
-        dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA." : (isWorkoutAlarm ? (isCardioAlarm ? "INICIAR CÁRDIO" : "INICIAR TREINO") : "CONFIRMAR DESPERTAR")));
+        dismissBtn.setText(isFinanceAlarm ? "PAGO" : (isTaskAlarm ? "TAREFA CONCLUÍDA" : (isWorkoutAlarm ? (isCardioAlarm ? "INICIAR CÁRDIO" : "INICIAR TREINO") : "DESLIGAR")));
         dismissBtn.setTextColor(crimson ? Color.WHITE : gold ? Color.parseColor("#0B0905") : Color.parseColor("#09090B"));
         dismissBtn.setTextSize(16f);
         dismissBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -745,7 +743,7 @@ public class AlarmActivity extends Activity {
 
         final int snoozeMinutes = isFinanceAlarm ? 30 : 5;
         Button snoozeBtn = new Button(this);
-        snoozeBtn.setText(isFinanceAlarm ? "ADIAR 30 MINUTOS" : "ADIAR 5 MINUTOS");
+        snoozeBtn.setText(isFinanceAlarm ? "ADIAR 30 MINUTOS" : (isWorkoutAlarm ? "DESLIGAR" : "ADIAR 5 MINUTOS"));
         snoozeBtn.setTextColor(Color.parseColor("#F4F4F5"));
         snoozeBtn.setTextSize(isFinanceAlarm ? 15f : 14f);
         snoozeBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -763,7 +761,8 @@ public class AlarmActivity extends Activity {
             @Override
             public void onClick(View v) {
                 stopAlarmService();
-                scheduleSnooze(snoozeMinutes);
+                // Em Treino e Cárdio este botão é "DESLIGAR": encerra sem reagendar.
+                if (!isWorkoutAlarm) scheduleSnooze(snoozeMinutes);
                 finish();
             }
         });
@@ -803,9 +802,9 @@ public class AlarmActivity extends Activity {
 
     private void updateMuteButtonText(Button btn) {
         if (isMuted) {
-            btn.setText("SOM SILENCIADO (TOQUE PARA ATIVAR)");
+            btn.setText("ATIVAR SOM");
         } else {
-            btn.setText("TOQUE ATIVO (TOQUE PARA SILENCIAR)");
+            btn.setText("SILENCIAR");
         }
     }
 
