@@ -183,12 +183,12 @@ export default function AlarmRingingOverlay({ ctx }) {
               {soundMuted ? (
                 <>
                   <VolumeX className="w-4 h-4 text-rose-400" />
-                  <span>Som silenciado (toque para ativar)</span>
+                  <span>Ativar som</span>
                 </>
               ) : (
                 <>
                   <Volume2 className="w-4 h-4 text-emerald-400" />
-                  <span>Toque ativo (toque para silenciar)</span>
+                  <span>Silenciar</span>
                 </>
               )}
             </button>
@@ -225,7 +225,7 @@ export default function AlarmRingingOverlay({ ctx }) {
                 ? 'PAGO'
                 : isTaskMode
                   ? 'Tarefa concluída'
-                  : `Confirmar Despertar (+${ringingAlarm.xpReward || 50} XP)`}
+                  : 'Desligar'}
             </button>
             {isFinanceMode && (
               <button
