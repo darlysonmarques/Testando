@@ -282,48 +282,19 @@ public class AlarmActivity extends Activity {
         }
         int finAccentColor = tom("#38BDF8", "#E2A646", "#F5101F");
         if (isFinanceAlarm) {
-            String catBadge = "FINANÇAS • ESSENCIAL";
-            int catBgColor = tom("#082F49", "#231607", "#2A0404");
-            String catSymbol = "🛡";
             if ("rotina".equals(alarmPriority)) {
-                catBadge = "FINANÇAS • LAZER";
                 finAccentColor = tom("#E879F9", "#E2A646", "#F5101F");
-                catBgColor = tom("#4A044E", "#231607", "#2A0404");
-                catSymbol = "✨";
             } else if ("objetivo".equals(alarmPriority)) {
-                catBadge = "FINANÇAS • PROJETOS";
                 finAccentColor = tom("#34D399", "#E2A646", "#F5101F");
-                catBgColor = tom("#022C22", "#231607", "#2A0404");
-                catSymbol = "⚡";
             }
 
-            TextView iconCircle = new TextView(this);
-            iconCircle.setText(catSymbol);
-            iconCircle.setTextSize(34f);
-            iconCircle.setGravity(Gravity.CENTER);
-            GradientDrawable iconBg = new GradientDrawable();
-            iconBg.setColor(catBgColor);
-            iconBg.setStroke(dp(2), finAccentColor);
-            iconBg.setCornerRadius(dp(26));
-            iconCircle.setBackground(iconBg);
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(84), dp(84));
-            iconLp.bottomMargin = dp(12);
-            root.addView(iconCircle, iconLp);
-
-            TextView finBadge = new TextView(this);
-            finBadge.setText(catBadge);
-            finBadge.setTextColor(finAccentColor);
-            finBadge.setTextSize(11.5f);
-            finBadge.setTypeface(Typeface.DEFAULT_BOLD);
-            finBadge.setGravity(Gravity.CENTER);
-            finBadge.setLetterSpacing(0.08f);
-            GradientDrawable pillBg = new GradientDrawable();
-            pillBg.setColor(Color.parseColor("#111114"));
-            pillBg.setStroke(dp(1), finAccentColor);
-            pillBg.setCornerRadius(dp(999));
-            finBadge.setBackground(pillBg);
-            finBadge.setPadding(dp(16), dp(6), dp(16), dp(6));
-            root.addView(finBadge);
+            TextView finTag = new TextView(this);
+            finTag.setText("FINANÇAS");
+            finTag.setTextColor(finAccentColor);
+            finTag.setTextSize(20f);
+            finTag.setTypeface(Typeface.DEFAULT_BOLD);
+            finTag.setGravity(Gravity.CENTER);
+            root.addView(finTag);
         } else if (!isTaskAlarm) {
             if (alarmRotative) {
                 String weekTag = getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
@@ -462,12 +433,19 @@ public class AlarmActivity extends Activity {
                 LinearLayout finCard = new LinearLayout(this);
                 finCard.setOrientation(LinearLayout.VERTICAL);
                 finCard.setGravity(Gravity.CENTER);
-                GradientDrawable cardBg = new GradientDrawable();
-                cardBg.setColor(Color.parseColor("#111114"));
-                cardBg.setStroke(dp(1), Color.parseColor("#27272A"));
-                cardBg.setCornerRadius(dp(22));
-                finCard.setBackground(cardBg);
-                finCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+
+                TextView catTv = new TextView(this);
+                catTv.setText("rotina".equals(alarmPriority) ? "Lazer" : ("objetivo".equals(alarmPriority) ? "Projetos" : "Essencial"));
+                catTv.setTextColor(finAccentColor);
+                catTv.setTextSize(18f);
+                catTv.setTypeface(Typeface.DEFAULT_BOLD);
+                catTv.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams catLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                catLp.bottomMargin = dp(6);
+                finCard.addView(catTv, catLp);
 
                 String expName = mainText;
                 String expValue = "";
@@ -508,7 +486,7 @@ public class AlarmActivity extends Activity {
 
                 if (!expDue.isEmpty()) {
                     TextView dueTv = new TextView(this);
-                    dueTv.setText(expDue);
+                    dueTv.setText(formatDue(expDue));
                     dueTv.setTextColor(Color.parseColor("#A1A1AA"));
                     dueTv.setTextSize(13f);
                     dueTv.setGravity(Gravity.CENTER);
@@ -745,16 +723,16 @@ public class AlarmActivity extends Activity {
         Button snoozeBtn = new Button(this);
         snoozeBtn.setText(isFinanceAlarm ? "ADIAR 30 MINUTOS" : (isWorkoutAlarm ? "DESLIGAR" : "ADIAR 5 MINUTOS"));
         snoozeBtn.setTextColor(Color.parseColor("#F4F4F5"));
-        snoozeBtn.setTextSize(isFinanceAlarm ? 15f : 14f);
+        snoozeBtn.setTextSize(14f);
         snoozeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable snoozeBg = new GradientDrawable();
-        snoozeBg.setColor(Color.parseColor(isFinanceAlarm ? "#1C1917" : "#18181B"));
-        snoozeBg.setStroke(dp(isFinanceAlarm ? 2 : 1), (isFinanceAlarm ? tom("#F59E0B", "#C98A2B", "#D6000F") : tom("#27272A", "#27272A", "#5C0C0C")));
+        snoozeBg.setColor(Color.parseColor("#18181B"));
+        snoozeBg.setStroke(dp(1), tom("#27272A", "#27272A", "#5C0C0C"));
         snoozeBg.setCornerRadius(dp(18));
         snoozeBtn.setBackground(snoozeBg);
         LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(isFinanceAlarm ? 60 : 52)
+            dp(52)
         );
         snoozeLp.topMargin = dp(14);
         snoozeBtn.setOnClickListener(new View.OnClickListener() {
@@ -798,6 +776,15 @@ public class AlarmActivity extends Activity {
         open.putExtra("axion_open", "workout:" + alarmId.substring("al_wk_".length()));
         startActivity(open);
         finish();
+    }
+
+    // "Venc. 2026-12-22" vira "Vence em 22/12/2026".
+    private String formatDue(String due) {
+        String d = due.replace("Venc.", "").trim();
+        if (d.length() == 10 && d.charAt(4) == '-' && d.charAt(7) == '-') {
+            return "Vence em " + d.substring(8) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4);
+        }
+        return due;
     }
 
     private void updateMuteButtonText(Button btn) {
