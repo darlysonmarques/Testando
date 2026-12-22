@@ -631,6 +631,28 @@ export function useNutrition({ awardDailyXp, setState, state, triggerToast }) {
     triggerToast('Alimento removido');
   };
 
+  // Edita um alimento criado; refeições já registradas não mudam.
+  // Vai anexada à função de apagar, que já chega até a busca de alimentos.
+  handleDeleteCustomFood100g.update = (foodId, draft) => {
+    const name = String(draft.name || '').trim();
+    const kcal = Math.round(parseFloat(String(draft.kcal || '').replace(',', '.')));
+    const grams = Math.round(parseFloat(String(draft.grams || '').replace(',', '.')) || 100);
+    if (!name || !(kcal > 0)) {
+      triggerToast('Informe o nome e as calorias por 100g');
+      return false;
+    }
+    setState((prev) => ({
+      ...prev,
+      customFoods100g: (Array.isArray(prev.customFoods100g) ? prev.customFoods100g : []).map((f) =>
+        f.id === foodId
+          ? { ...f, name, kcalPer100g: kcal, defaultGrams: Math.max(10, Math.min(2000, grams)) }
+          : f
+      )
+    }));
+    triggerToast('Alimento atualizado');
+    return true;
+  };
+
   const handleSelectFoodFromSearch = (food) => {
     if (!food) return;
     setQuickFoodName(food.name);

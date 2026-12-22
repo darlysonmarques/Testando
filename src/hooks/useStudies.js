@@ -281,6 +281,93 @@ export function useStudies({ setState, state, triggerToast }) {
     }));
   };
 
+  // Edições: preservam ids, progresso e histórico.
+  const editSubject = (subjectId, patch) => {
+    const name = String(patch.name || '').trim().slice(0, STUDY_TEXT_LIMITS.subjectName);
+    if (!name) return false;
+    updateSubject(subjectId, { ...patch, name });
+    mutateStudies((cur) => ({
+      ...cur,
+      sessions: cur.sessions.map((s) => (s.subjectId === subjectId ? { ...s, subjectName: name } : s))
+    }));
+    setState((prev) => ({
+      ...prev,
+      todos: (Array.isArray(prev.todos) ? prev.todos : []).map((t) =>
+        t.studySubjectId === subjectId ? { ...t, studySubjectName: name } : t
+      )
+    }));
+    return true;
+  };
+
+  const renameChapterOrTopic = (subjectId, chapterId, topicId, title) => {
+    const clean = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.chapterOrTopic);
+    if (!clean) return false;
+    mutateStudies((cur) => ({
+      ...cur,
+      subjects: cur.subjects.map((s) => s.id !== subjectId ? s : {
+        ...s,
+        chapters: s.chapters.map((c) => {
+          if (c.id !== chapterId) return c;
+          if (!topicId) return { ...c, title: clean };
+          return { ...c, topics: c.topics.map((t) => (t.id === topicId ? { ...t, title: clean } : t)) };
+        })
+      })
+    }));
+    return true;
+  };
+
+  const updateExam = (examId, { title, subjectId = '', dateKey, time = '', note = '' }) => {
+    const clean = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.examTitle);
+    if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return false;
+    mutateStudies((cur) => ({
+      ...cur,
+      exams: cur.exams
+        .map((ex) => ex.id !== examId ? ex : {
+          ...ex,
+          title: clean,
+          subjectId,
+          dateKey,
+          time,
+          note: String(note).trim().slice(0, STUDY_TEXT_LIMITS.examNote)
+        })
+        .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+    }));
+    return true;
+  };
+
+  const updateWeeklyBlock = (blockId, { dayOfWeek, subjectId = '', startTime, durationMinutes, label = '' }) => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(startTime || ''))) return false;
+    mutateStudies((cur) => ({
+      ...cur,
+      weeklyBlocks: cur.weeklyBlocks
+        .map((b) => b.id !== blockId ? b : {
+          ...b,
+          dayOfWeek: Number(dayOfWeek),
+          subjectId,
+          startTime,
+          durationMinutes: Math.min(360, Math.max(10, Math.round(Number(durationMinutes) || 60))),
+          label: String(label).trim().slice(0, STUDY_TEXT_LIMITS.chapterOrTopic)
+        })
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+    }));
+    return true;
+  };
+
+  const renameNoteFolder = (from, to) => {
+    const clean = String(to || '').trim().slice(0, STUDY_TEXT_LIMITS.folderName);
+    if (!clean || from === 'Geral') return false;
+    if (clean !== from && studies.noteFolders.includes(clean)) {
+      if (typeof triggerToast === 'function') triggerToast('Já existe uma pasta com esse nome.');
+      return false;
+    }
+    mutateStudies((cur) => ({
+      ...cur,
+      noteFolders: cur.noteFolders.map((f) => (f === from ? clean : f)),
+      notes: cur.notes.map((n) => (n.folder === from ? { ...n, folder: clean } : n))
+    }));
+    return true;
+  };
+
   const deleteSubject = (subjectId) => {
     mutateStudies((cur) => {
       const remaining = cur.subjects.filter((s) => s.id !== subjectId);
@@ -1103,6 +1190,11 @@ export function useStudies({ setState, state, triggerToast }) {
     studyTodos,
     addSubject,
     updateSubject,
+    editSubject,
+    renameChapterOrTopic,
+    updateExam,
+    updateWeeklyBlock,
+    renameNoteFolder,
     deleteSubject,
     addChapter,
     toggleChapter,
