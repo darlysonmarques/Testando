@@ -114,6 +114,7 @@ export default function StepsModal({ ctx }) {
               ...prev,
               steps: next,
               lastStepDate: tk,
+              stepsManual: { ...prev.stepsManual, [tk]: (Number(prev.stepsManual?.[tk]) || 0) + (next - base) },
               stepsHistory: {
                 ...prevH,
                 [tk]: next
