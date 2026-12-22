@@ -8,6 +8,7 @@ import TrendChart from '../components/TrendChart.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
 import BottomSheet from '../components/BottomSheet.jsx';
+import WeekdayPicker from '../components/WeekdayPicker.jsx';
 
 export default function WorkoutTab({ ctx }) {
   const {
@@ -327,6 +328,11 @@ export default function WorkoutTab({ ctx }) {
 
               return (
                 <div className="space-y-4">
+                  <WeekdayPicker
+                    label="Dias do cárdio"
+                    days={state.cardioDays}
+                    onChange={(days) => setState((prev) => ({ ...prev, cardioDays: days }))}
+                  />
                   {/* Resumo de hoje */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 flex items-center justify-between gap-2">
                     <div>
@@ -1742,6 +1748,17 @@ export default function WorkoutTab({ ctx }) {
                 <p className="text-xs text-zinc-500">
                   Nenhum treino criado ainda. Toque em "Novo treino" para montar o seu.
                 </p>
+              )}
+
+              {activeRoutine && (
+                <WeekdayPicker
+                  label={'Dias do treino: ' + activeRoutine.name}
+                  days={activeRoutine.days}
+                  onChange={(days) => setState((prev) => ({
+                    ...prev,
+                    routines: prev.routines.map((r) => (r.id === activeRoutine.id ? { ...r, days } : r))
+                  }))}
+                />
               )}
 
               <BottomSheet open={Boolean(showNewRoutineModal)} onClose={() => setShowNewRoutineModal(false)} title="Novo treino" subtitle="Monte o treino completo com seus exercícios">
