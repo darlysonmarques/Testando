@@ -50,6 +50,15 @@ import BottomSheet from '../BottomSheet.jsx';
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
 const STUDY_ICON_LABELS = 'STUDY_ICON_LABELS' in StudyLimits ? StudyLimits['STUDY_ICON_LABELS'] || {} : {};
 
+const EDIT_TITLES = {
+  subject: 'Editar matéria',
+  chapter: 'Editar capítulo',
+  topic: 'Editar tópico',
+  exam: 'Editar prova',
+  block: 'Editar bloco semanal',
+  folder: 'Renomear pasta'
+};
+
 const formatClockFromMs = (ms) => {
   const safeSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
   const hrs = Math.floor(safeSec / 3600);
@@ -189,6 +198,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     studyTodos,
     addSubject,
     updateSubject,
+    editSubject,
+    renameChapterOrTopic,
+    updateExam,
+    updateWeeklyBlock,
+    renameNoteFolder,
     deleteSubject,
     addChapter,
     toggleChapter,
@@ -223,6 +237,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   } = studiesApi;
 
   const [section, setSection] = useState('overview');
+  const [editing, setEditing] = useState(null); // { kind, ...campos }
 
   // Matérias & Templates
   const [newSubjName, setNewSubjName] = useState('');
@@ -649,6 +664,29 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
     },
     { id: 'history', label: 'Histórico' }
   ];
+
+  const saveEditing = () => {
+    const e = editing;
+    let ok = false;
+    if (e.kind === 'subject') ok = editSubject(e.id, e);
+    else if (e.kind === 'chapter') ok = renameChapterOrTopic(e.subjectId, e.id, '', e.title);
+    else if (e.kind === 'topic') ok = renameChapterOrTopic(e.subjectId, e.chapterId, e.id, e.title);
+    else if (e.kind === 'exam') ok = updateExam(e.id, e);
+    else if (e.kind === 'block') ok = updateWeeklyBlock(e.id, e);
+    else if (e.kind === 'folder') {
+      ok = renameNoteFolder(e.from, e.name);
+      if (ok) {
+        const name = e.name.trim();
+        setSelectedFolder(name);
+        setNoteFolderDraft(name);
+      }
+    }
+    if (!ok) {
+      setEditing({ ...e, error: e.kind === 'folder' ? 'Use um nome que ainda não exista.' : 'Preencha os campos obrigatórios.' });
+      return;
+    }
+    setEditing(null);
+  };
 
   return (
     <div className="space-y-4 min-w-0">
@@ -1376,6 +1414,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                         </div>
 
                         <button
+                        type="button"
+                        onClick={() => setEditing({ kind: 'subject', id: subj.id, name: subj.name, color: subj.color, icon: subj.icon, priority: subj.priority })}
+                        title="Editar matéria"
+                        aria-label="Editar matéria"
+                        className="p-1 text-zinc-500 hover:text-emerald-300 shrink-0"
+                        >
+                        <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
                           type="button"
                           onClick={() => deleteSubject(subj.id)}
                           title="Excluir matéria"
@@ -1449,6 +1496,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                       </span>
                                     </button>
                                     <button
+                                    type="button"
+                                    onClick={() => setEditing({ kind: 'chapter', subjectId: subj.id, id: cap.id, title: cap.title })}
+                                    title="Editar capítulo"
+                                    aria-label="Editar capítulo"
+                                    className="p-1 text-zinc-500 hover:text-emerald-300 shrink-0"
+                                    >
+                                    <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
                                       type="button"
                                       onClick={() => deleteChapter(subj.id, cap.id)}
                                       title="Remover capítulo"
@@ -1479,6 +1535,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                           >
                                             {tp.title}
                                           </span>
+                                        </button>
+                                        <button
+                                        type="button"
+                                        onClick={() => setEditing({ kind: 'topic', subjectId: subj.id, chapterId: cap.id, id: tp.id, title: tp.title })}
+                                        title="Editar tópico"
+                                        aria-label="Editar tópico"
+                                        className="p-1 text-zinc-500 hover:text-emerald-300 shrink-0"
+                                        >
+                                        <Pencil className="w-3 h-3" />
                                         </button>
                                         <button
                                           type="button"
@@ -1827,6 +1892,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                           </div>
                         </button>
                         <button
+                        type="button"
+                        onClick={() => setEditing({ kind: 'exam', id: ex.id, title: ex.title, subjectId: ex.subjectId || '', dateKey: ex.dateKey, time: ex.time || '', note: ex.note || '' })}
+                        title="Editar prova"
+                        aria-label="Editar prova"
+                        className="p-1 text-zinc-500 hover:text-emerald-300 shrink-0"
+                        >
+                        <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
                           type="button"
                           onClick={() => deleteExam(ex.id)}
                           className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
@@ -1941,6 +2015,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                 </span>
                               </div>
                               <button
+                              type="button"
+                              onClick={() => setEditing({ kind: 'block', id: blk.id, dayOfWeek: blk.dayOfWeek, subjectId: blk.subjectId || '', startTime: blk.startTime, durationMinutes: String(blk.durationMinutes), label: blk.label || '' })}
+                              title="Editar bloco"
+                              aria-label="Editar bloco"
+                              className="p-1 text-zinc-500 hover:text-emerald-300 shrink-0"
+                              >
+                              <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
                                 type="button"
                                 onClick={() => deleteWeeklyBlock(blk.id)}
                                 className="p-1 text-zinc-500 hover:text-rose-400 shrink-0"
@@ -2001,6 +2084,17 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                 </button>
               ))}
             </div>
+
+            {selectedFolder !== 'all' && selectedFolder !== 'Geral' && (
+              <button
+                type="button"
+                onClick={() => setEditing({ kind: 'folder', from: selectedFolder, name: selectedFolder })}
+                className="min-h-[32px] px-3 py-1 rounded-full text-[11px] font-bold border border-zinc-800 bg-zinc-950 text-zinc-300 inline-flex items-center gap-1.5"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Renomear pasta</span>
+              </button>
+            )}
 
             <div className="flex items-center gap-1.5">
               <input
@@ -2795,6 +2889,72 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           </section>
         </div>
       )}
+      <BottomSheet
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={editing ? EDIT_TITLES[editing.kind] : ''}
+        zIndexClass="z-[80]"
+      >
+        {editing && (() => {
+          const set = (key, value) => setEditing((prev) => ({ ...prev, [key]: value }));
+          const field = 'w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3 py-2 text-xs text-zinc-100 focus:outline-none';
+          const text = (key, placeholder, max) => (
+            <input type="text" className={field} aria-label={placeholder} placeholder={placeholder} maxLength={max}
+              value={editing[key]} onChange={(e) => set(key, e.target.value)} />
+          );
+          const select = (key, label, options) => (
+            <select className={field} aria-label={label} value={editing[key]} onChange={(e) => set(key, e.target.value)}>
+              {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          );
+          const subjectSelect = () => select('subjectId', 'Matéria', [['', 'Sem matéria'], ...studies.subjects.map((s) => [s.id, s.name])]);
+          const { kind } = editing;
+          return (
+            <div className="space-y-2.5">
+              {kind === 'subject' && (
+                <>
+                  {text('name', 'Nome da matéria', STUDY_TEXT_LIMITS.subjectName)}
+                  {select('priority', 'Prioridade', Object.entries(STUDY_PRIORITY_META).map(([k, m]) => [k, m.label]))}
+                  {select('icon', 'Ícone', STUDY_SUBJECT_ICONS.map((i) => [i, STUDY_ICON_LABELS[i] || i]))}
+                  <div className="flex flex-wrap gap-2">
+                    {STUDY_SUBJECT_COLORS.map((c) => (
+                      <button key={c} type="button" aria-label={`Cor ${c}`} aria-pressed={editing.color === c}
+                        onClick={() => set('color', c)} style={{ backgroundColor: c }}
+                        className={'w-7 h-7 rounded-full border-2 ' + (editing.color === c ? 'border-zinc-100' : 'border-transparent')} />
+                    ))}
+                  </div>
+                </>
+              )}
+              {(kind === 'chapter' || kind === 'topic') && text('title', 'Nome', STUDY_TEXT_LIMITS.chapterOrTopic)}
+              {kind === 'exam' && (
+                <>
+                  {text('title', 'Nome da prova', STUDY_TEXT_LIMITS.examTitle)}
+                  {subjectSelect()}
+                  <input type="date" className={field} aria-label="Data" value={editing.dateKey} onChange={(e) => set('dateKey', e.target.value)} />
+                  <input type="time" className={field} aria-label="Horário" value={editing.time} onChange={(e) => set('time', e.target.value)} />
+                  {text('note', 'Observação', STUDY_TEXT_LIMITS.examNote)}
+                </>
+              )}
+              {kind === 'block' && (
+                <>
+                  {select('dayOfWeek', 'Dia', STUDY_WEEKDAYS.map((d) => [d.id, d.full]))}
+                  {subjectSelect()}
+                  <input type="time" className={field} aria-label="Início" value={editing.startTime} onChange={(e) => set('startTime', e.target.value)} />
+                  <input type="number" inputMode="numeric" min="10" max="360" className={field} aria-label="Duração em minutos"
+                    placeholder="Duração (min)" value={editing.durationMinutes} onChange={(e) => set('durationMinutes', e.target.value)} />
+                  {text('label', 'Descrição (opcional)', STUDY_TEXT_LIMITS.chapterOrTopic)}
+                </>
+              )}
+              {kind === 'folder' && text('name', 'Nome da pasta', STUDY_TEXT_LIMITS.folderName)}
+              {editing.error && <p role="alert" className="text-[11px] text-rose-400">{editing.error}</p>}
+              <button type="button" onClick={saveEditing}
+                className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs">
+                Salvar alterações
+              </button>
+            </div>
+          );
+        })()}
+      </BottomSheet>
     </div>
   );
 }
