@@ -530,6 +530,14 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         if (progress > 0) cv.drawArc(r, -90, 360 * Math.min(1f, progress), false, line(c, 24));
     }
 
+    // Conteudo a 80% do tamanho, centralizado; borda, setas e bolinhas ficam fora.
+    private static Canvas content(Bitmap bmp) {
+        Canvas cv = new Canvas(bmp);
+        cv.scale(0.8f, 0.8f, 500, 195);
+        cv.translate(-25, 0);
+        return cv;
+    }
+
     private static float draw(Canvas cv, String s, float x, float y, float size, int color, boolean bold) {
         android.graphics.Paint p = fill(color);
         p.setTextSize(size);
@@ -561,7 +569,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         long value = today ? p.getLong("kcal", 0L) : 0L;
         int c = accent(ctx, 0xFFFFA41B);
         Bitmap bmp = base(c);
-        Canvas cv = new Canvas(bmp);
+        Canvas cv = content(bmp);
         ring(cv, c, (float) value / goal);
         android.graphics.Paint pct = fill(0xFFFFFFFF);
         pct.setTextSize(56);
@@ -581,7 +589,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         long goal = Math.max(1L, p.getLong("water_goal", 2000L));
         int c = accent(ctx, 0xFF1FB6FF);
         Bitmap bmp = base(c);
-        Canvas cv = new Canvas(bmp);
+        Canvas cv = content(bmp);
         icon(cv, "M12 2C12 2 5 10 5 15A7 7 0 0 0 19 15C19 10 12 2 12 2ZM9 15A3 3 0 0 0 12 18", 125, 115, 160, line(c, 1.7f));
         valueRow(cv, String.valueOf(ml), "ml", 340, 215, 120, 64, 430);
         text(cv, "de " + goal + " ml", 340, 275, 46, 0xFFA5A9B4, false, 430);
@@ -598,7 +606,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
             today.equals(cfg.getString("js_date", "")) ? cfg.getLong("js_steps", 0L) : 0L);
         int c = accent(ctx, 0xFF14E0C8);
         Bitmap bmp = base(c);
-        Canvas cv = new Canvas(bmp);
+        Canvas cv = content(bmp);
         java.util.Locale br = new java.util.Locale("pt", "BR");
         java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance(br);
         icon(cv, StepsWidgetProvider.WALK_PATH, 120, 105, 170, fill(c));
@@ -632,7 +640,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int accent = accent(ctx, 0xFF12E06A);
         Bitmap bmp = base(accent);
-        Canvas cv = new Canvas(bmp);
+        Canvas cv = content(bmp);
         String check = "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M7 12L11 16L17 9";
         icon(cv, "M5 4H19V22H5ZM9 2H15V6H9ZM8 10L9.5 11.5L11.5 9M8 14L9.5 15.5L11.5 13M8 18L9.5 19.5L11.5 17M13.5 11H16M13.5 15H16M13.5 19H16", 785, 108, 174, line(accent, 1.4f));
         String today = StepCounterForegroundService.getTodayDateKey();
@@ -674,7 +682,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int accent = accent(ctx, 0xFF1F8BFF);
         Bitmap bmp = base(accent);
-        Canvas cv = new Canvas(bmp);
+        Canvas cv = content(bmp);
         String bell = "M6 17V11A6 6 0 0 1 18 11V17L20 19H4L6 17M10 21.5H14";
         icon(cv, "M12 5A8 8 0 1 0 12 21A8 8 0 1 0 12 5M12 9V13H15.5M2.5 7A4 4 0 0 1 7 2.5M17 2.5A4 4 0 0 1 21.5 7M6.5 19.5L4.5 22M17.5 19.5L19.5 22", 780, 105, 180, line(accent, 1.7f));
         try {
@@ -714,7 +722,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int accent = accent(ctx, 0xFF9D2BFF);
         Bitmap bmp = base(accent);
-        Canvas cv = new Canvas(bmp);
+        Canvas cv = content(bmp);
         boolean done = StepCounterForegroundService.getTodayDateKey().equals(p.getString("done_date", ""));
         String name = p.getString(done ? "done_name" : "routine", "");
         cv.save();
@@ -739,10 +747,10 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
                 : "workout".equals(name) ? workoutCard(ctx) : stepsCard(ctx);
             Canvas cv = new Canvas(bmp);
             android.graphics.Paint arrow = line(0xCCFFFFFF, 6);
-            cv.drawLine(50, 178, 36, 200, arrow);
-            cv.drawLine(36, 200, 50, 222, arrow);
-            cv.drawLine(950, 178, 964, 200, arrow);
-            cv.drawLine(964, 200, 950, 222, arrow);
+            cv.drawLine(82, 178, 68, 200, arrow);
+            cv.drawLine(68, 200, 82, 222, arrow);
+            cv.drawLine(918, 178, 932, 200, arrow);
+            cv.drawLine(932, 200, 918, 222, arrow);
             for (int i = 0; i < PAGES.length; i++) {
                 cv.drawCircle(500 + (i - (PAGES.length - 1) / 2f) * 30, 362, 7, fill(i == page ? 0xFFFFFFFF : 0x55FFFFFF));
             }
