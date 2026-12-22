@@ -8,7 +8,7 @@ import TrendChart from '../components/TrendChart.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
 import BottomSheet from '../components/BottomSheet.jsx';
-import WeekdayPicker from '../components/WeekdayPicker.jsx';
+import WeekdayPicker, { ReminderEditor } from '../components/WeekdayPicker.jsx';
 
 export default function WorkoutTab({ ctx }) {
   const {
@@ -332,6 +332,10 @@ export default function WorkoutTab({ ctx }) {
                     label="Dias do cárdio"
                     days={state.cardioDays}
                     onChange={(days) => setState((prev) => ({ ...prev, cardioDays: days }))}
+                  />
+                  <ReminderEditor
+                    reminder={state.cardioReminder}
+                    onChange={(cardioReminder) => setState((prev) => ({ ...prev, cardioReminder }))}
                   />
                   {/* Resumo de hoje */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 flex items-center justify-between gap-2">
@@ -1757,6 +1761,15 @@ export default function WorkoutTab({ ctx }) {
                   onChange={(days) => setState((prev) => ({
                     ...prev,
                     routines: prev.routines.map((r) => (r.id === activeRoutine.id ? { ...r, days } : r))
+                  }))}
+                />
+              )}
+              {activeRoutine && (
+                <ReminderEditor
+                  reminder={activeRoutine.reminder}
+                  onChange={(reminder) => setState((prev) => ({
+                    ...prev,
+                    routines: prev.routines.map((r) => (r.id === activeRoutine.id ? { ...r, reminder } : r))
                   }))}
                 />
               )}
