@@ -76,6 +76,7 @@ import { TODO_AREAS, TODO_PRIORITIES, TODO_REPEAT_OPTIONS, isTodoOverdue, isTodo
 import { buildWidgetAlarms } from './utils/widgetAlarms.js';
 import { buildWidgetWeek } from './utils/trainingDays.js';
 import { useWorkoutReminders } from './hooks/useWorkoutReminders.js';
+import { startFromAlarm, workoutKeyFromTarget } from './utils/workoutAlarmStart.js';
 
 import { CARDIO_MODALITIES, estimateCardioCalories } from './utils/cardioHelpers.js';
 import { computeActiveBurnBonus } from './utils/activeBurn.js';
@@ -1473,9 +1474,23 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   // Toque no widget alternável: usa os mesmos destinos da central de notificações.
   const openTargetRef = useRef(null);
-  openTargetRef.current = handleOpenNotificationItem;
+  openTargetRef.current = (target) => {
+    const key = workoutKeyFromTarget(target);
+    if (key === null) {
+      handleOpenNotificationItem({ targetRoute: target });
+      return;
+    }
+    // Botão "Iniciar treino / cárdio" da tela do alarme.
+    setStepsModuleOpen(false);
+    setSelfCareModuleOpen(false);
+    setCalendarOpen(false);
+    setNotificationsCenterOpen(false);
+    setGlobalSearchOpen(false);
+    setActiveTab('workout');
+    startFromAlarm(key, { state, activeSession, setActiveSession, setState, setWorkoutSubTab, startActiveWorkoutSession, triggerToast });
+  };
   useEffect(() => {
-    const onOpen = (e) => openTargetRef.current({ targetRoute: e.detail });
+    const onOpen = (e) => openTargetRef.current(e.detail);
     window.addEventListener('axion-open-target', onOpen);
     return () => window.removeEventListener('axion-open-target', onOpen);
   }, []);
