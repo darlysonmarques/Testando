@@ -71,7 +71,7 @@ export function useWorkoutReminders({ state, setState }) {
           x.days.forEach((d) => {
             notifications.push({
               id: BASE_ID + ((hash(x.key) * 7 + d) % 1000),
-              title: 'Axion • Hora do ' + (x.key === 'cardio' ? 'cárdio' : 'treino'),
+              title: 'Hora do ' + (x.key === 'cardio' ? 'cárdio' : 'treino'),
               body: x.label + ' está programado para hoje.',
               schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true },
               channelId: WORKOUT_CHANNEL_ID,
