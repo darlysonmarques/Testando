@@ -3,6 +3,7 @@ import { Landmark, Trash2, CheckCircle2 } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 import { ABRIR_BTN_CLASS } from './abrirButton.js';
 import { getTodayKey } from '../utils/dates.js';
+import { getFinanceCategoriesList } from '../utils/financeHelpers.js';
 import { randSuffix } from '../ids.js';
 import {
   MAX_DEBT_INSTALLMENTS,
@@ -34,6 +35,9 @@ const todayDayOfMonth = () => String(new Date().getDate());
 export default function DebtsCard({ state, setState, formatBRL, triggerToast }) {
   const [open, setOpen] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [categoryDraft, setCategoryDraft] = useState('essencial');
+  const [movePast, setMovePast] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
 
   const [nameDraft, setNameDraft] = useState('');
@@ -59,6 +63,28 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
     setInstallmentValueDraft('');
     setRateDraft('');
     setDueDayDraft(todayDayOfMonth());
+    setCategoryDraft('essencial');
+    setMovePast(false);
+    setEditingId(null);
+  };
+
+  const categories = getFinanceCategoriesList(state.finances);
+  const validCategory = (id) => (categories.some((c) => c.id === id) ? id : 'essencial');
+  const closeForm = () => { resetForm(); setShowForm(false); };
+  const asMoneyText = (n) => String(n.toFixed(2)).replace('.', ',');
+
+  const handleStartEdit = (debt) => {
+    const computed = calcInstallmentWithRate(debt.originalAmount, debt.installments, debt.interestRate);
+    setEditingId(debt.id);
+    setNameDraft(debt.name);
+    setOriginalDraft(asMoneyText(debt.originalAmount));
+    setInstallmentsDraft(String(debt.installments));
+    setInstallmentValueDraft(Math.abs(computed - debt.installmentAmount) < 0.005 ? '' : asMoneyText(debt.installmentAmount));
+    setRateDraft(debt.interestRate > 0 ? String(debt.interestRate).replace('.', ',') : '');
+    setDueDayDraft(String(debt.dueDay));
+    setCategoryDraft(validCategory(debt.categoryId));
+    setMovePast(false);
+    setShowForm(true);
   };
 
   const handleAddDebt = () => {
@@ -82,6 +108,35 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
     const installmentAmount = typedInstallment || calcInstallmentWithRate(originalAmount, installments, interestRate);
     const dueDay = Math.floor(Number(dueDayDraft));
     if (!Number.isFinite(dueDay) || dueDay < 1 || dueDay > 31) { triggerToast('Dia do vencimento: de 1 a 31'); return; }
+    if (editingId) {
+      const patch = { name, originalAmount, installments, installmentAmount, interestRate, dueDay, categoryId: categoryDraft };
+      setState((prev) => {
+        const fin = prev.finances || { totalBalance: 0, entries: [] };
+        const old = (fin.debts || []).find((d) => d.id === editingId);
+        if (!old) return prev;
+        const oldPrefix = `${old.name} (parcela `;
+        const newPrefix = `${name} (parcela `;
+        return {
+          ...prev,
+          finances: {
+            ...fin,
+            debts: fin.debts.map((d) => (d.id === editingId ? { ...d, ...patch } : d)),
+            entries: (fin.entries || []).map((e) => {
+              if (e.debtId !== editingId) return e;
+              const title = String(e.title || '');
+              return {
+                ...e,
+                title: title.startsWith(oldPrefix) ? newPrefix + title.slice(oldPrefix.length) : title,
+                expenseType: movePast ? categoryDraft : e.expenseType
+              };
+            })
+          }
+        };
+      });
+      closeForm();
+      triggerToast('Dívida atualizada');
+      return;
+    }
     const now = new Date();
     const daysThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const nowYm = getTodayKey().slice(0, 7);
@@ -97,6 +152,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
       createdAt: getTodayKey(),
       dueDay,
       firstDueMonth,
+      categoryId: categoryDraft,
       payments: []
     };
 
@@ -133,7 +189,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
         kind: 'expense',
         amount,
         title: `${debt.name} (parcela ${nth}/${debt.installments})`,
-        expenseType: 'essencial',
+        expenseType: validCategory(debt.categoryId),
         priority: 'high',
         recurring: false,
         dueDate: '',
@@ -240,7 +296,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
         </button>
       </div>
 
-      <BottomSheet open={open} onClose={() => { setOpen(false); setShowForm(false); }} title="Dívidas">
+      <BottomSheet open={open} onClose={() => { setOpen(false); closeForm(); }} title="Dívidas">
         <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl px-3 py-2 min-w-0">
@@ -290,7 +346,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
             <button
               key="debt-cancel"
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={closeForm}
               className="w-full px-3 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center bg-zinc-950/90 border border-zinc-700 text-zinc-300"
             >
               <span>Cancelar</span>
@@ -376,6 +432,23 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                   className={INPUT_CLASS}
                 />
               </div>
+              <div className="min-w-0">
+                <label className="text-[10px] text-zinc-400 block mb-1 apx-wrap">Categoria</label>
+                <select
+                  aria-label="Categoria"
+                  value={validCategory(categoryDraft)}
+                  onChange={(e) => setCategoryDraft(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              </div>
+              {editingId && (
+                <label className="flex items-center gap-2 text-[11px] text-zinc-300">
+                  <input type="checkbox" checked={movePast} onChange={(e) => setMovePast(e.target.checked)} />
+                  <span>Mudar também a categoria dos pagamentos já feitos</span>
+                </label>
+              )}
               <p className="text-[10px] text-zinc-500 leading-snug apx-wrap">
                 Com a parcela vazia: sem juros, divido o valor original pelas parcelas; com juros, calculo a parcela fixa. Se o contrato já traz a parcela, informe-a.
               </p>
@@ -384,7 +457,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                 onClick={handleAddDebt}
                 className="w-full px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold transition"
               >
-                Salvar dívida
+                {editingId ? 'Salvar alterações' : 'Salvar dívida'}
               </button>
             </div>
           )}
@@ -571,6 +644,14 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                           ))}
                         </div>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(debt)}
+                        className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-semibold"
+                      >
+                        Editar dívida
+                      </button>
 
                       {confirmDeleteId === debt.id ? (
                         <div className="flex items-center gap-2">

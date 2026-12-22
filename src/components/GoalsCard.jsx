@@ -72,6 +72,7 @@ function PlanLine({ s, goal, formatBRL }) {
 export default function GoalsCard({ state, setState, formatBRL, triggerToast }) {
   const [open, setOpen] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [nameDraft, setNameDraft] = useState('');
   const [targetDraft, setTargetDraft] = useState('');
   const [deadlineDraft, setDeadlineDraft] = useState('');
@@ -87,6 +88,17 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
     setNameDraft('');
     setTargetDraft('');
     setDeadlineDraft('');
+    setEditingId(null);
+  };
+
+  const closeForm = () => { resetForm(); setShowForm(false); };
+
+  const handleStartEdit = (g) => {
+    setEditingId(g.id);
+    setNameDraft(g.name);
+    setTargetDraft(String(g.targetAmount.toFixed(2)).replace('.', ','));
+    setDeadlineDraft(g.deadline);
+    setShowForm(true);
   };
 
   const handleAddGoal = () => {
@@ -94,8 +106,23 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
     const targetAmount = parseMoneyText(targetDraft);
     if (!name) { triggerToast('Digite o nome da meta'); return; }
     if (!targetAmount) { triggerToast('Informe o valor da meta'); return; }
-    if (goals.length >= MAX_GOALS) { triggerToast(`Máximo de ${MAX_GOALS} metas`); return; }
-    if (deadlineDraft && deadlineDraft < todayKey) { triggerToast('Escolha um prazo de hoje em diante'); return; }
+    if (!editingId && goals.length >= MAX_GOALS) { triggerToast(`Máximo de ${MAX_GOALS} metas`); return; }
+    const oldDeadline = goals.find((g) => g.id === editingId)?.deadline;
+    if (deadlineDraft && deadlineDraft !== oldDeadline && deadlineDraft < todayKey) { triggerToast('Escolha um prazo de hoje em diante'); return; }
+    if (editingId) {
+      setState((prev) => ({
+        ...prev,
+        finances: {
+          ...prev.finances,
+          goals: (prev.finances?.goals || []).map((g) =>
+            g.id === editingId ? { ...g, name, targetAmount, deadline: deadlineDraft || '' } : g
+          )
+        }
+      }));
+      closeForm();
+      triggerToast('Meta atualizada', { notify: false });
+      return;
+    }
     const goal = {
       id: 'goal_' + Date.now() + '_' + randSuffix(6),
       name,
@@ -192,7 +219,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
 
       <BottomSheet
         open={open}
-        onClose={() => { setOpen(false); setShowForm(false); setConfirmDeleteId(null); }}
+        onClose={() => { setOpen(false); closeForm(); setConfirmDeleteId(null); }}
         title="Metas financeiras"
       >
         <div className="pt-2.5 border-t border-zinc-800/80 space-y-2.5 min-w-0">
@@ -200,7 +227,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
             <button
               key="goal-cancel"
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={closeForm}
               className="w-full px-3 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center bg-zinc-950/90 border border-zinc-700 text-zinc-300"
             >
               <span>Cancelar</span>
@@ -243,7 +270,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
                   <input
                     type="date"
                     value={deadlineDraft}
-                    min={todayKey}
+                    min={editingId ? undefined : todayKey}
                     onChange={(e) => setDeadlineDraft(e.target.value)}
                     style={{ colorScheme: 'dark' }}
                     className={INPUT_CLASS}
@@ -255,7 +282,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
                 onClick={handleAddGoal}
                 className="w-full px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold transition"
               >
-                Salvar meta
+                {editingId ? 'Salvar alterações' : 'Salvar meta'}
               </button>
             </div>
           )}
@@ -354,6 +381,14 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
                       ))}
                     </div>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleStartEdit(g)}
+                    className="w-full px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-semibold"
+                  >
+                    Editar meta
+                  </button>
 
                   <div className="pt-1.5 border-t border-zinc-800/70">
                     {confirmDeleteId === g.id ? (
