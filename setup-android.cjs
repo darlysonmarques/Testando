@@ -175,8 +175,7 @@ public class HydrationFloatingReceiver extends BroadcastReceiver {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
-            .setContentIntent(contentPi)
-            .setFullScreenIntent(contentPi, true);
+            .setContentIntent(contentPi);
 
         nm.notify(notifId, builder.build());
     }
