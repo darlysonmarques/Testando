@@ -1143,7 +1143,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   // TELA 1: MENU DA CENTRAL DE JOGOS OFFLINE
   // ==========================================================
   if (activeGame === 'chess') {
-    return <ChessGame nightMode={nightMode} soundEnabled={soundEnabled} onBack={() => onSelectGame(null)} onClose={handleRequestClose} />;
+    return <ChessGame nightMode={nightMode} soundEnabled={soundEnabled} onToggleSound={() => setSoundEnabled((prev) => !prev)} matches={gameMatchHistory} onRecord={appendGameMatchRecord} onClearHistory={() => clearGameHistoryByType('chess')} clock={formatMatchClock} onBack={() => onSelectGame(null)} onClose={handleRequestClose} />;
   }
 
   if (!activeGame) {
@@ -1223,18 +1223,30 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             <button
               type="button"
               onClick={() => onSelectGame('chess')}
-              data-chk="card" className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 flex items-center justify-between gap-3 transition active:scale-[0.99]"
+              data-chk="card" className="w-full text-left bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 rounded-3xl p-4 space-y-3 transition active:scale-[0.99]"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 flex items-center justify-center text-2xl text-emerald-400 shrink-0">♞&#xFE0E;</div>
-                <div className="min-w-0">
-                  <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">Xadrez</h4>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">I.A em 4 níveis ou 1 vs 1</p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div data-cores="originais" className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
+                    <span className="rounded-sm bg-zinc-500 flex items-center justify-center text-sm leading-none text-amber-400">♜&#xFE0E;</span>
+                    <span className="rounded-sm bg-zinc-950 flex items-center justify-center text-sm leading-none text-amber-400">♚&#xFE0E;</span>
+                    <span className="rounded-sm bg-zinc-950 flex items-center justify-center text-sm leading-none text-emerald-400">♞&#xFE0E;</span>
+                    <span className="rounded-sm bg-zinc-500 flex items-center justify-center text-sm leading-none text-emerald-400">♛&#xFE0E;</span>
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">Xadrez</h4>
+                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">I.A ou 2 jogadores</p>
+                  </div>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1 shrink-0">
+                  <span>Jogar</span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                 </div>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1 shrink-0">
-                <span>Jogar</span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">Regras oficiais</span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">IA em 4 níveis</span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400">Tabuleiro 8×8</span>
               </div>
             </button>
 
