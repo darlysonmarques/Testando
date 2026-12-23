@@ -304,7 +304,7 @@ export default function ExerciseManagerModal({ ctx }) {
                   }}
                   className="w-full px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-zinc-950 font-extrabold text-xs transition active:scale-95"
                 >
-                  + Criar
+                  Criar
                 </button>
               </div>
             </div>

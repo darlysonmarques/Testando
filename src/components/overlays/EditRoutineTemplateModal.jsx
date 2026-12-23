@@ -261,21 +261,21 @@ export default function EditRoutineTemplateModal({ ctx }) {
                       onClick={() => addEditTemplateSet(ex.id, 'AQ')}
                       className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-amber-300"
                     >
-                      + Série AQ
+                      Adicionar AQ
                     </button>
                     <button
                       type="button"
                       onClick={() => addEditTemplateSet(ex.id, 'SV')}
                       className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-emerald-300"
                     >
-                      + Série válida
+                      Adicionar válida
                     </button>
                     <button
                       type="button"
                       onClick={() => addEditTemplateSet(ex.id, 'F')}
                       className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-rose-400"
                     >
-                      + Falha
+                      Adicionar falha
                     </button>
                   </div>
                 </div>
@@ -372,7 +372,7 @@ export default function EditRoutineTemplateModal({ ctx }) {
                 onClick={addCustomExerciseToEditTemplate}
                 className="ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs"
               >
-                + Adicionar
+                Adicionar
               </button>
             </div>
           </div>

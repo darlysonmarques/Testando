@@ -592,14 +592,14 @@ export default function ActiveSessionScreen({ ctx }) {
                       onClick={() => addSetToSessionExercise(ex.id, 'AQ')}
                       className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-amber-400"
                     >
-                      + Série AQ
+                      Adicionar série AQ
                     </button>
                     <button
                       type="button"
                       onClick={() => addSetToSessionExercise(ex.id, 'SV')}
                       className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
                     >
-                      + Adicionar série
+                      Adicionar série
                     </button>
                   </div>
                 </div>
