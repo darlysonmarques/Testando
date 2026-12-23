@@ -39,14 +39,18 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
   const late = [];
   const due = [];
   const attention = [];
+  const upcoming = [];
+  const tomorrow = getTodayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 
   const addBill = (item, dueDate) => {
-    if (!DATE_RE.test(dueDate || '') || dueDate > today) return;
+    if (!DATE_RE.test(dueDate || '') || dueDate > tomorrow) return;
     const isLate = dueDate < today;
-    (isLate ? late : due).push({
+    const isTomorrow = dueDate === tomorrow;
+    const when = isLate ? 'venceu em ' + shortDate(dueDate) : isTomorrow ? 'vence amanhã' : 'vence hoje';
+    (isLate ? late : isTomorrow ? upcoming : due).push({
       ...item,
       dueDate,
-      detail: `${money(item.amount)} • ${isLate ? 'venceu em ' + shortDate(dueDate) : 'vence hoje'}`,
+      detail: `${money(item.amount)} • ${when}`,
       route: 'finance'
     });
   };
@@ -79,9 +83,11 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
   (state.todos || []).forEach((t) => {
     if (!t || t.completed) return;
     const isLate = isTodoOverdue(t);
-    if (!isLate && !isTodoForToday(t, today, now)) return;
-    const when = [t.dueDate && t.dueDate !== today ? shortDate(t.dueDate) : '', t.dueTime || ''].filter(Boolean).join(' • ');
-    (isLate ? late : due).push({
+    const isToday = isTodoForToday(t, today, now);
+    const isTomorrow = !isLate && !isToday && t.dueDate === tomorrow;
+    if (!isLate && !isToday && !isTomorrow) return;
+    const when = [t.dueDate && t.dueDate !== today && !isTomorrow ? shortDate(t.dueDate) : '', t.dueTime || ''].filter(Boolean).join(' • ');
+    (isLate ? late : isTomorrow ? upcoming : due).push({
       key: 'todo_' + t.id,
       type: 'todo',
       refId: t.id,
@@ -121,8 +127,9 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
   const groomLogs = normalizeSelfCareGroomLogs(state.selfCareGroomLogs);
   normalizeSelfCareGroomItems(state.selfCareGroomItems).forEach((item) => {
     const status = getGroomStatus(item, groomLogs, today);
-    if (status.state !== 'overdue' && status.state !== 'today') return;
-    (status.state === 'overdue' ? late : due).push({
+    const isTomorrow = status.state === 'soon' && status.daysUntilDue === 1;
+    if (status.state !== 'overdue' && status.state !== 'today' && !isTomorrow) return;
+    (status.state === 'overdue' ? late : isTomorrow ? upcoming : due).push({
       key: 'groom_' + item.id, type: 'groom', refId: item.id, title: item.title, dueDate: status.dueKey,
       detail: 'Cuidado pessoal • ' + status.label.toLowerCase(), route: 'selfcare'
     });
@@ -152,6 +159,9 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
   const shownLate = visible(late);
   const shownDue = visible(due);
   const shownAttention = visible(attention);
-  const snoozedCount = late.length + due.length + attention.length - shownLate.length - shownDue.length - shownAttention.length;
-  return { late: shownLate, due: shownDue, attention: shownAttention, snoozedCount, count: shownLate.length + shownDue.length };
+  const shownUpcoming = visible(upcoming);
+  const snoozedCount = late.length + due.length + attention.length + upcoming.length
+    - shownLate.length - shownDue.length - shownAttention.length - shownUpcoming.length;
+  // "Amanhã" é só antecipação: não entra no número do sino.
+  return { late: shownLate, due: shownDue, attention: shownAttention, upcoming: shownUpcoming, snoozedCount, count: shownLate.length + shownDue.length };
 };
