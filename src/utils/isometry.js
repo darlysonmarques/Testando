@@ -2,7 +2,6 @@
 export const DEFAULT_HOLD_SEC = 20;
 export const HOLD_CEILING_SEC = 45;
 
-export const isTimed = (ex) => ex?.measure === 'time';
 
 export const holdLabel = (s) =>
   `${Number(s?.weight) > 0 ? `${s.weight} kg × ` : ''}${Number(s?.seconds) || 0} s`;
@@ -10,7 +9,7 @@ export const holdLabel = (s) =>
 export const toHold = (s) => ({ weight: Math.max(0, Number(s.weight) || 0), seconds: Math.max(0, Number(s.seconds) || 0) });
 
 export const pastHolds = (entry) =>
-  (Array.isArray(entry?.sessions) ? entry.sessions : []).flatMap((p) => p.holds || []);
+  (Array.isArray(entry?.isoSessions) ? entry.isoSessions : []).flatMap((p) => p.holds || []);
 
 /** PR: supera alguma marca (mais tempo com carga >=, ou mais carga com tempo >=) sem já ter sido igualado. */
 export const isHoldPR = (hold, history) =>
@@ -19,7 +18,7 @@ export const isHoldPR = (hold, history) =>
   !history.some((p) => p.weight >= hold.weight && p.seconds >= hold.seconds);
 
 export const evaluateHoldProgression = (entry) => {
-  const work = (entry?.sets || []).filter((s) => s.type !== 'AQ' && Number(s.seconds) > 0);
+  const work = (entry?.isoSets || []).filter((s) => Number(s.seconds) > 0);
   const { max } = holdRange(entry);
   const min = work.length ? Math.min(...work.map((s) => Number(s.seconds))) : 0;
   return {
@@ -43,19 +42,43 @@ export const holdRange = (ex) => {
 
 /** Campos de isometria que acompanham o exercício (ficha, histórico e biblioteca). */
 export const holdConfig = (ex) => ({
-  measure: isTimed(ex) ? 'time' : 'reps',
   perSide: Boolean(ex?.perSide),
   ...(ex?.holdMin ? { holdMin: Number(ex.holdMin) || DEFAULT_HOLD_SEC } : {}),
   ...(ex?.holdMax ? { holdMax: Number(ex.holdMax) || HOLD_CEILING_SEC } : {})
 });
 
-export const withHoldConfig = (item, saved) =>
-  isTimed(saved)
-    ? { ...item, ...holdConfig(saved), sets: item.sets.map((s) => ({ ...s, seconds: s.seconds ?? holdRange(saved).min })) }
-    : item;
+export const withHoldConfig = (item, saved) => ({ ...item, ...holdConfig(saved) });
 
 export const syncHoldConfig = (library, exercises) =>
   (library || []).map((u) => {
-    const match = (exercises || []).find((e) => e.measure && String(e.name || '').toLowerCase() === String(u?.name || '').toLowerCase());
+    const match = (exercises || []).find((e) => (e.sets || []).some(isIS) && String(e.name || '').toLowerCase() === String(u?.name || '').toLowerCase());
     return match ? { ...u, ...holdConfig(match) } : u;
   });
+
+export const isIS = (s) => s?.type === 'IS';
+export const NEXT_SET_TYPE = { AQ: 'SV', SV: 'F', F: 'IS', IS: 'AQ' };
+
+/** Troca o tipo da série. Ao entrar em IS guarda peso, reps e RIR; ao sair, devolve. */
+export const changeSetType = (s, next) => {
+  let out = { ...s, type: next };
+  if (next === 'IS') {
+    // F zera o RIR; guarda o valor de antes dele.
+    out.preIso = { weight: s.weight, reps: s.reps, rir: Number(s.rir) === 0 ? s.rirBeforeF ?? s.rir : s.rir };
+    out.weight = s.isoWeight ?? s.weight;
+    out.seconds = s.seconds || DEFAULT_HOLD_SEC;
+  } else if (isIS(s)) {
+    out.isoWeight = s.weight;
+    out = { ...out, ...s.preIso };
+  }
+  if (next === 'F') out.rirBeforeF = s.rir;
+  const rir = Number(out.rir) || 0;
+  out.rir = next === 'F' ? 0 : next === 'AQ' ? rir || 3 : next === 'SV' ? rir || 2 : rir || 1;
+  return out;
+};
+
+/** Campos da série que precisam sobreviver a cópias e salvamentos. */
+export const isoFields = (s) => ({
+  ...(s.seconds ? { seconds: s.seconds } : {}),
+  ...(s.isoWeight !== undefined ? { isoWeight: s.isoWeight } : {}),
+  ...(s.preIso ? { preIso: s.preIso } : {})
+});

@@ -1,5 +1,5 @@
 import { randSuffix } from '../ids.js';
-import { evaluateHoldProgression, isTimed } from './isometry.js';
+import { evaluateHoldProgression, isIS, isoFields, DEFAULT_HOLD_SEC } from './isometry.js';
 import { WORKOUT_ROUTINE_CATEGORIES } from '../data/constants.js';
 
 export const buildDefaultSetsFromConfig = (weight = 20, reps = 10, warmupSets = 1, workingSets = 1, rir = 0) => {
@@ -32,7 +32,7 @@ export const buildDefaultSetsFromConfig = (weight = 20, reps = 10, warmupSets = 
   return sets;
 };
 
-export const SET_TYPES = ['AQ', 'SV', 'F'];
+export const SET_TYPES = ['AQ', 'SV', 'F', 'IS'];
 export const MAX_DEFAULT_SETS = 12;
 
 /** Normaliza uma lista de tipos de série (AQ/SV/F). Vazio vira [] (quem chama decide o padrão). */
@@ -74,7 +74,8 @@ export const buildSetsFromTypes = (weight = 20, reps = 10, types = ['AQ', 'SV'],
     type,
     weight: type === 'AQ' ? Math.max(baseW > 0 ? 5 : 0, Math.round(baseW * 0.6)) : baseW,
     reps: type === 'AQ' ? 12 : baseR,
-    rir: type === 'AQ' ? 3 : type === 'F' ? 0 : targetRir,
+    rir: type === 'AQ' ? 3 : type === 'F' ? 0 : type === 'IS' ? 1 : targetRir,
+    ...(type === 'IS' ? { seconds: DEFAULT_HOLD_SEC, preIso: { weight: baseW, reps: baseR, rir: targetRir } } : {}),
     done: false
   }));
 };
@@ -95,12 +96,12 @@ export const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 1
     Array.isArray(customSets) && customSets.length > 0
       ? customSets.map((s, idx) => ({
           id: 's-' + Date.now() + '-' + randSuffix(6) + '-' + idx,
-          type: s.type === 'AQ' || s.type === 'F' ? s.type : 'SV',
+          type: SET_TYPES.includes(s.type) ? s.type : 'SV',
           weight: Number(s.weight ?? weight) || 0,
           reps: Number(s.reps ?? reps) || 10,
           rir: Number(s.rir ?? (s.type === 'AQ' ? 3 : 0)) || 0,
           done: false,
-          ...(s.seconds ? { seconds: s.seconds } : {})
+          ...isoFields(s)
         }))
       : buildDefaultSetsFromConfig(weight, reps, 1, 1, 0)
 });
@@ -143,7 +144,7 @@ const roundToStep = (val, step = 1) => {
  * usando estimativa de 1RM (Epley) e histórico de sessões/volume.
  */
 export const evaluateExerciseProgression = (entry = {}, workoutLogs = []) => {
-  if (isTimed(entry)) return evaluateHoldProgression(entry);
+  if (!entry?.sessions?.length && entry?.isoSessions?.length) return evaluateHoldProgression(entry);
   const sessions = Array.isArray(entry?.sessions) ? entry.sessions : [];
   const sets = Array.isArray(entry?.sets) ? entry.sets : [];
 
