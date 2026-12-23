@@ -7,9 +7,10 @@ import { MAX_DEFAULT_SETS, getSavedExerciseSetTypes } from '../../utils/workout.
 const SET_STYLES = {
   AQ: 'bg-amber-500/15 border-amber-500/30 text-amber-400',
   SV: 'bg-violet-500/15 border-violet-500/30 text-violet-300',
-  F: 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+  F: 'bg-rose-500/15 border-rose-500/30 text-rose-400',
+  IS: 'bg-sky-500/15 border-sky-500/30 text-sky-300'
 };
-const NEXT_TYPE = { AQ: 'SV', SV: 'F', F: 'AQ' };
+const NEXT_TYPE = { AQ: 'SV', SV: 'F', F: 'IS', IS: 'AQ' };
 
 const CATEGORY_OPTIONS = [
   { id: 'gym', label: 'Academia', Icon: Dumbbell },
@@ -45,7 +46,8 @@ function SetLegend() {
   const rows = [
     ['AQ', 'Aquecimento', 'série preparatória para ativar articulação e musculatura.'],
     ['SV', 'Série válida', 'série principal de trabalho considerada no volume.'],
-    ['F', 'Falha', 'série levada até a falha muscular (RIR 0).']
+    ['F', 'Falha', 'série levada até a falha muscular (RIR 0).'],
+    ['IS', 'Isometria', 'série medida em segundos, com o botão Segurar no treino.']
   ];
   return (
     <div className="bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3 space-y-1.5 text-[11px] text-zinc-300">
@@ -64,7 +66,7 @@ function SetLegend() {
         </span>
       </div>
       <p className="text-[10px] text-zinc-400 pt-1 border-t border-zinc-800/80">
-        Toque na sigla de uma série para alternar entre AQ, SV e F. Use o X para excluir.
+        Toque na sigla de uma série para alternar entre AQ, SV, F e IS. Use o X para excluir.
       </p>
     </div>
   );
@@ -79,7 +81,7 @@ function SeriesEditor({ types, onChange, rir, onRirChange }) {
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
         <span className="text-[11px] font-semibold text-zinc-300">Séries padrão</span>
-        <HelpButton onClick={() => setHelp((v) => !v)} label="Explicação de AQ, SV, F e RIR" active={help} />
+        <HelpButton onClick={() => setHelp((v) => !v)} label="Explicação de AQ, SV, F, IS e RIR" active={help} />
         <span className="ml-auto text-[10px] text-zinc-500 tabular-nums">{types.length}/{MAX_DEFAULT_SETS}</span>
       </div>
 
@@ -110,7 +112,7 @@ function SeriesEditor({ types, onChange, rir, onRirChange }) {
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap">
-        {['AQ', 'SV', 'F'].map((t) => (
+        {['AQ', 'SV', 'F', 'IS'].map((t) => (
           <button
             key={t}
             type="button"
@@ -139,9 +141,9 @@ function SeriesEditor({ types, onChange, rir, onRirChange }) {
 }
 
 const summarizeSets = (types) => {
-  const c = { AQ: 0, SV: 0, F: 0 };
+  const c = { AQ: 0, SV: 0, F: 0, IS: 0 };
   types.forEach((t) => (c[t] += 1));
-  return ['AQ', 'SV', 'F'].filter((t) => c[t] > 0).map((t) => `${c[t]} ${t}`).join(' + ');
+  return ['AQ', 'SV', 'F', 'IS'].filter((t) => c[t] > 0).map((t) => `${c[t]} ${t}`).join(' + ');
 };
 
 /** Modal do catálogo de exercícios salvos. */

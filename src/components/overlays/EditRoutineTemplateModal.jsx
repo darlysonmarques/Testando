@@ -1,5 +1,5 @@
 import HoldSettings from '../HoldSettings.jsx';
-import { DEFAULT_HOLD_SEC, holdRange, isTimed } from '../../utils/isometry.js';
+import { DEFAULT_HOLD_SEC, isIS, NEXT_SET_TYPE } from '../../utils/isometry.js';
 import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import BottomSheet from '../BottomSheet.jsx';
 
@@ -181,18 +181,8 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     />
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateEditTemplateExerciseField(ex.id, 'measure', isTimed(ex) ? 'reps' : 'time');
-                      ex.sets.forEach((s) => updateEditTemplateSetField(ex.id, s.id, 'seconds', s.seconds ?? holdRange(ex).min));
-                    }}
-                    className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-zinc-700 text-zinc-300"
-                  >
-                    Medir por: {isTimed(ex) ? 'tempo' : 'reps'} ⇄
-                  </button>
 
-                  {isTimed(ex) && <HoldSettings ex={ex} onChange={(f, v) => updateEditTemplateExerciseField(ex.id, f, v)} />}
+                  {ex.sets.some(isIS) && <HoldSettings ex={ex} onChange={(f, v) => updateEditTemplateExerciseField(ex.id, f, v)} />}
 
                   <div className="space-y-1.5">
                     {ex.sets.map((s) => (
@@ -203,14 +193,14 @@ export default function EditRoutineTemplateModal({ ctx }) {
                         <button
                           type="button"
                           onClick={() => {
-                            const next = s.type === 'AQ' ? 'SV' : s.type === 'F' ? 'AQ' : 'F';
-                            updateEditTemplateSetField(ex.id, s.id, 'type', next);
-                            updateEditTemplateSetField(ex.id, s.id, 'rir', next === 'F' ? 0 : next === 'AQ' ? 3 : 2);
+                            updateEditTemplateSetField(ex.id, s.id, 'type', NEXT_SET_TYPE[s.type] || 'F');
                           }}
-                          title="Toque para alternar entre AQ, SV e F"
+                          title="Toque para alternar entre AQ, SV, F e IS"
                           className={
                             'px-2 py-0.5 rounded-md font-extrabold text-[10px] ' +
-                            (s.type === 'AQ'
+                            (s.type === 'IS'
+                              ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                              : s.type === 'AQ'
                               ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
                               : s.type === 'F'
                               ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
@@ -230,13 +220,13 @@ export default function EditRoutineTemplateModal({ ctx }) {
                         <span className="text-zinc-500">kg</span>
                         <input
                           type="number"
-                          min="1" max="999" value={isTimed(ex) ? s.seconds ?? DEFAULT_HOLD_SEC : s.reps}
+                          min="1" max="999" value={isIS(s) ? s.seconds ?? DEFAULT_HOLD_SEC : s.reps}
                           onChange={(e) =>
-                            updateEditTemplateSetField(ex.id, s.id, isTimed(ex) ? 'seconds' : 'reps', e.target.value)
+                            updateEditTemplateSetField(ex.id, s.id, isIS(s) ? 'seconds' : 'reps', e.target.value)
                           }
                           className="w-12 bg-zinc-900 border border-zinc-800 rounded-md px-1.5 py-0.5 text-center text-zinc-100 tabular-nums"
                         />
-                        <span className="text-zinc-500">{isTimed(ex) ? 's' : 'reps'}</span>
+                        <span className="text-zinc-500">{isIS(s) ? 's' : 'reps'}</span>
                         <span className="text-zinc-500 ml-0.5">RIR</span>
                         <input
                           type="number"

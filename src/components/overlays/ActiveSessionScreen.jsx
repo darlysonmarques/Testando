@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { clampRange } from '../../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
-import { DEFAULT_HOLD_SEC, holdRange, isTimed } from '../../utils/isometry.js';
+import { DEFAULT_HOLD_SEC, isIS } from '../../utils/isometry.js';
 import HoldSettings from '../HoldSettings.jsx';
 import HoldTimer from '../HoldTimer.jsx';
 import BottomSheet from '../BottomSheet.jsx';
@@ -50,17 +50,6 @@ export default function ActiveSessionScreen({ ctx }) {
     scheduleHoldNotice,
     cancelHoldNotice
   } = ctx;
-
-  // Ao mudar para tempo, preenche os segundos para a meta não ficar vazia.
-  const toggleMeasure = (exId) =>
-    setActiveSession((prev) => prev && ({
-      ...prev,
-      exercises: prev.exercises.map((ex) => ex.id !== exId ? ex : {
-        ...ex,
-        measure: isTimed(ex) ? 'reps' : 'time',
-        sets: ex.sets.map((s) => ({ ...s, holdAt: 0, seconds: s.seconds ?? holdRange(ex).min, previousLabel: '—' }))
-      })
-    }));
 
   const setExerciseField = (exId, field, value) =>
     setActiveSession((prev) => prev && ({
@@ -196,7 +185,7 @@ export default function ActiveSessionScreen({ ctx }) {
                         {getWorkoutRoutineCategoryMeta(activeSession.routineCategory).label}
                       </span>
                       <span className="flex shrink-0 ml-1.5">
-                        <HelpButton onClick={() => setShowSessionSetLegend((prev) => !prev)} label="Explicação de AQ, SV e F" active={!!showSessionSetLegend} />
+                        <HelpButton onClick={() => setShowSessionSetLegend((prev) => !prev)} label="Explicação de AQ, SV, F e IS" active={!!showSessionSetLegend} />
                       </span>
                     </div>
                     {activeSession.routineFocus && (
@@ -244,6 +233,15 @@ export default function ActiveSessionScreen({ ctx }) {
                     </div>
 
                     <div className="space-y-1.5 text-[11px] text-zinc-300">
+                      <div className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-extrabold text-[10px] shrink-0">
+                          IS
+                        </span>
+                        <span>
+                          <strong className="text-zinc-100">Isometria:</strong> série medida em segundos. Toque em ▶ Segurar (5 s de preparo). Ao voltar para outro tipo, peso e reps anteriores retornam. Faixa e "Por lado" aparecem abaixo do nome do exercício.
+                        </span>
+                      </div>
+
                       <div className="flex items-start gap-2">
                         <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 font-extrabold text-[10px] shrink-0">
                           AQ
@@ -298,14 +296,7 @@ export default function ActiveSessionScreen({ ctx }) {
                       {ex.muscle}
                     </span>
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
-                    <button
-                      type="button"
-                      onClick={() => toggleMeasure(ex.id)}
-                      className="mt-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-zinc-700 text-zinc-300"
-                    >
-                      Medir por: {isTimed(ex) ? 'tempo' : 'reps'} ⇄
-                    </button>
-                    {isTimed(ex) && (
+                    {ex.sets.some(isIS) && (
                       <div className="mt-1.5">
                         <HoldSettings ex={ex} onChange={(f, v) => setExerciseField(ex.id, f, v)} />
                       </div>
@@ -317,7 +308,7 @@ export default function ActiveSessionScreen({ ctx }) {
                     <span className="col-span-2">Série</span>
                     <span className="col-span-3">Anterior</span>
                     <span className="col-span-2 text-center">KG</span>
-                    <span className="col-span-2 text-center">{isTimed(ex) ? 'Seg' : 'Reps'}</span>
+                    <span className="col-span-2 text-center">{ex.sets.every(isIS) ? 'Seg' : ex.sets.some(isIS) ? 'Rep/s' : 'Reps'}</span>
                     <span className="col-span-1 text-center">RIR</span>
                     <span className="col-span-2 text-right">Ok</span>
                   </div>
@@ -330,8 +321,8 @@ export default function ActiveSessionScreen({ ctx }) {
                         : String(s.rir ?? 0);
                       const isSessionRestAnchor = activeSession.activeRestSetId === s.id;
                       const isAQ = s.type === 'AQ';
-                      const isFailure = !isAQ && (s.type === 'F' || Number(s.rir) === 0);
-                      const setBadgeLabel = isAQ ? 'AQ' : isFailure ? 'F' : 'SV';
+                      const isFailure = !isAQ && !isIS(s) && (s.type === 'F' || Number(s.rir) === 0);
+                      const setBadgeLabel = isAQ ? 'AQ' : isIS(s) ? 'IS' : isFailure ? 'F' : 'SV';
                       const isSwiped = swipedSessionSetId === s.id;
                       return (
                         <div key={s.id} className="space-y-1.5">
@@ -406,10 +397,12 @@ export default function ActiveSessionScreen({ ctx }) {
                                     }
                                     cycleSessionSetType(ex.id, s.id);
                                   }}
-                                  title="Toque para alternar entre AQ, SV e F"
+                                  title="Toque para alternar entre AQ, SV, F e IS"
                                   className={
                                     'text-[11px] font-extrabold px-2 py-1 rounded-md inline-flex items-center justify-center min-w-[2rem] border transition active:scale-95 ' +
-                                    (isAQ
+                                    (isIS(s)
+                                      ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                      : isAQ
                                       ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
                                       : isFailure
                                       ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
@@ -421,7 +414,7 @@ export default function ActiveSessionScreen({ ctx }) {
                               </div>
 
                               <div className="col-span-3 text-[10px] text-zinc-400 tabular-nums apx-wrap">
-                                {s.previousLabel || '—'}
+                                {(isIS(s) ? s.previousHold : s.previousLabel) || '—'}
                               </div>
 
                               <div className="col-span-2">
@@ -438,9 +431,9 @@ export default function ActiveSessionScreen({ ctx }) {
                               <div className="col-span-2">
                                 <input
                                   type="number"
-                                  min="1" max="999" value={isTimed(ex) ? s.seconds ?? DEFAULT_HOLD_SEC : s.reps}
+                                  min="1" max="999" value={isIS(s) ? s.seconds ?? DEFAULT_HOLD_SEC : s.reps}
                                   onChange={(e) =>
-                                    updateSessionSetField(ex.id, s.id, isTimed(ex) ? 'seconds' : 'reps', e.target.value)
+                                    updateSessionSetField(ex.id, s.id, isIS(s) ? 'seconds' : 'reps', e.target.value)
                                   }
                                   className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
                                 />
@@ -489,7 +482,7 @@ export default function ActiveSessionScreen({ ctx }) {
                             </div>
                           </div>
 
-                          {isTimed(ex) && !s.done && (
+                          {isIS(s) && !s.done && (
                             <HoldTimer
                               holdAt={s.holdAt}
                               target={Number(s.seconds ?? DEFAULT_HOLD_SEC)}
