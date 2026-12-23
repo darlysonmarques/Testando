@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import AddSetSheet from '../AddSetSheet.jsx';
 import HoldSettings from '../HoldSettings.jsx';
 import { DEFAULT_HOLD_SEC, isIS, NEXT_SET_TYPE } from '../../utils/isometry.js';
 import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
@@ -38,8 +40,10 @@ export default function EditRoutineTemplateModal({ ctx }) {
     updateEditTemplateExerciseField,
     updateEditTemplateSetField
   } = ctx;
+  const [addSetExId, setAddSetExId] = useState(null);
 
   return (
+    <>
     <BottomSheet
       open={Boolean(editingRoutineTemplateId)}
       onClose={closeEditRoutineTemplate}
@@ -255,29 +259,13 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     ))}
                   </div>
 
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => addEditTemplateSet(ex.id, 'AQ')}
-                      className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-amber-300"
-                    >
-                      Adicionar AQ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addEditTemplateSet(ex.id, 'SV')}
-                      className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-emerald-300"
-                    >
-                      Adicionar válida
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addEditTemplateSet(ex.id, 'F')}
-                      className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-rose-400"
-                    >
-                      Adicionar falha
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddSetExId(ex.id)}
+                    className="w-full py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-emerald-300"
+                  >
+                    Adicionar série
+                  </button>
                 </div>
               ))}
             </div>
@@ -396,5 +384,11 @@ export default function EditRoutineTemplateModal({ ctx }) {
         </div>
       </div>
     </BottomSheet>
+    <AddSetSheet
+      open={Boolean(addSetExId)}
+      onClose={() => setAddSetExId(null)}
+      onPick={(type) => addEditTemplateSet(addSetExId, type)}
+    />
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import AddSetSheet from '../AddSetSheet.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { clampRange } from '../../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
@@ -57,6 +58,7 @@ export default function ActiveSessionScreen({ ctx }) {
       exercises: prev.exercises.map((ex) => (ex.id === exId ? { ...ex, [field]: value } : ex))
     }));
 
+  const [addSetExId, setAddSetExId] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
   const [showReorder, setShowReorder] = useState(false);
   const [restScope, setRestScope] = useState('set');
@@ -586,21 +588,14 @@ export default function ActiveSessionScreen({ ctx }) {
                     })}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="pt-1">
                     <button
-                      type="button"
-                      onClick={() => addSetToSessionExercise(ex.id, 'AQ')}
-                      className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-amber-400"
-                    >
-                      Adicionar série AQ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addSetToSessionExercise(ex.id, 'SV')}
-                      className="py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
-                    >
-                      Adicionar série
-                    </button>
+                    type="button"
+                    onClick={() => setAddSetExId(ex.id)}
+                    className="w-full py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
+                  >
+                    Adicionar série
+                  </button>
                   </div>
                 </div>
               ))}
@@ -668,6 +663,12 @@ export default function ActiveSessionScreen({ ctx }) {
           </BottomSheet>
         );
       })()}
+
+      <AddSetSheet
+        open={Boolean(addSetExId) && Boolean(activeSession) && !activeSession.minimized}
+        onClose={() => setAddSetExId(null)}
+        onPick={(type) => addSetToSessionExercise(addSetExId, type)}
+      />
 
       <BottomSheet
         open={showReorder && Boolean(activeSession) && !activeSession.minimized}
