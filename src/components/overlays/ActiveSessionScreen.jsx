@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import BottomSheet from '../BottomSheet.jsx';
 import HelpButton from '../HelpButton.jsx';
-import { Pencil, Check, X, ChevronDown, GripVertical, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
+import { Pencil, Check, X, ChevronDown, GripVertical, ArrowUpDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
 import { getWorkoutRoutineCategoryMeta } from '../../utils/workout.js';
 import { formatDurationCompact } from '../../utils/formatters.js';
 
@@ -43,7 +44,9 @@ export default function ActiveSessionScreen({ ctx }) {
   } = ctx;
 
   const [draggingId, setDraggingId] = useState(null);
-  const scrollRef = useRef(null);
+  const [showReorder, setShowReorder] = useState(false);
+  const [restScope, setRestScope] = useState('one');
+  const listRef = useRef(null);
   const stopDragRef = useRef(null);
   useEffect(() => () => stopDragRef.current?.(), []);
 
@@ -55,7 +58,7 @@ export default function ActiveSessionScreen({ ctx }) {
     setDraggingId(exId);
     let y = event.clientY;
     const reorder = () => {
-      const cards = [...(scrollRef.current?.querySelectorAll('[data-ex-id]') || [])];
+      const cards = [...(listRef.current?.querySelectorAll('[data-ex-id]') || [])];
       const from = cards.findIndex((c) => c.dataset.exId === String(exId));
       const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
       const prev = cards[from - 1];
@@ -64,12 +67,7 @@ export default function ActiveSessionScreen({ ctx }) {
       else if (next && y > middle(next)) moveSessionExercise(exId, cards[from + 1].dataset.exId);
     };
     const onMove = (e) => { y = e.clientY; reorder(); };
-    const timer = setInterval(() => {
-      const step = y < 120 ? -14 : y > window.innerHeight - 100 ? 14 : 0;
-      if (step && scrollRef.current) { scrollRef.current.scrollTop += step; reorder(); }
-    }, 30);
     const stop = () => {
-      clearInterval(timer);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
@@ -86,7 +84,6 @@ export default function ActiveSessionScreen({ ctx }) {
     <>
       {activeSession && !activeSession.minimized && (
         <div
-          ref={scrollRef}
           className={
             'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
             (nightMode ? 'bg-fundo-oled text-zinc-100' : 'bg-fundo-suave text-zinc-100')
@@ -185,6 +182,16 @@ export default function ActiveSessionScreen({ ctx }) {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {activeSession.exercises.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReorder(true)}
+                        className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px] font-semibold inline-flex items-center gap-1"
+                      >
+                        <ArrowUpDown className="w-3 h-3" />
+                        <span>Ordem</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={cancelActiveWorkoutSession}
@@ -259,27 +266,13 @@ export default function ActiveSessionScreen({ ctx }) {
               {activeSession.exercises.map((ex) => (
                 <div
                   key={ex.id}
-                  data-ex-id={ex.id}
-                  className={'bg-zinc-900/70 border rounded-3xl p-4 space-y-3 ' + (draggingId === ex.id ? 'border-emerald-500/60' : 'border-zinc-800')}
+                  className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-violet-400">
                       {ex.muscle}
                     </span>
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
-                  </div>
-                  {activeSession.exercises.length > 1 && (
-                    <button
-                      type="button"
-                      onPointerDown={startDrag(ex.id)}
-                      title="Arrastar para reordenar"
-                      aria-label={`Arrastar ${ex.name} para reordenar`}
-                      className="touch-none select-none shrink-0 p-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 cursor-grab"
-                    >
-                      <GripVertical className="w-4 h-4" />
-                    </button>
-                  )}
                   </div>
 
                   {/* Cabeçalho estilo Strong com RIR editável (0 a 6) */}
@@ -517,6 +510,7 @@ export default function ActiveSessionScreen({ ctx }) {
                                   } else {
                                     setInlineRestEditingSetId(s.id);
                                     setInlineRestDraft(String(exRest));
+                                    setRestScope('one');
                                   }
                                 }}
                                 title="Editar descanso"
@@ -528,29 +522,38 @@ export default function ActiveSessionScreen({ ctx }) {
                           </div>
 
                           {inlineRestEditingSetId === s.id && (
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-amber-500/30">
-                              <span className="text-[10px] text-zinc-400">Segundos:</span>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                maxLength={3} value={inlineRestDraft}
-                                onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
-                                className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
-                              />
-                              <span className="ml-auto text-[10px] text-zinc-400">Aplicar em:</span>
+                            <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] text-zinc-400">Segundos de descanso</span>
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={3}
+                                  aria-label="Segundos de descanso"
+                                  value={inlineRestDraft}
+                                  onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                                  className="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
+                                />
+                              </div>
+                              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-900 border border-zinc-800">
+                                {[['one', 'Só este exercício'], ['all', 'Todos']].map(([id, label]) => (
+                                  <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={restScope === id}
+                                    onClick={() => setRestScope(id)}
+                                    className={'py-1.5 rounded-lg text-[11px] font-bold transition ' + (restScope === id ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400')}
+                                  >
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
                               <button
                                 type="button"
-                                onClick={() => saveSessionRest(ex.id, inlineRestDraft, 'one')}
-                                className="px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
+                                onClick={() => saveSessionRest(ex.id, inlineRestDraft, restScope)}
+                                className="w-full py-2 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-[11px]"
                               >
-                                Este
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => saveSessionRest(ex.id, inlineRestDraft, 'all')}
-                                className="px-2.5 py-1 rounded-lg border border-amber-500/40 text-amber-300 font-bold text-[11px]"
-                              >
-                                Todos
+                                Salvar
                               </button>
                             </div>
                           )}
@@ -581,6 +584,39 @@ export default function ActiveSessionScreen({ ctx }) {
           </div>
         </div>
       )}
+      <BottomSheet
+        open={showReorder && Boolean(activeSession) && !activeSession.minimized}
+        onClose={() => setShowReorder(false)}
+        title="Ordem dos exercícios"
+        subtitle="Arraste pela alça. Vale só para este treino."
+        zIndexClass="z-[60]"
+      >
+        <div ref={listRef} className="space-y-1.5">
+          {(activeSession?.exercises || []).map((ex, index) => (
+            <div
+              key={ex.id}
+              data-ex-id={ex.id}
+              className={'flex items-center gap-2 pl-3 rounded-2xl border bg-zinc-900 ' + (draggingId === ex.id ? 'border-emerald-500/60' : 'border-zinc-800')}
+            >
+              <span className="text-[11px] font-bold text-zinc-500 tabular-nums">{index + 1}</span>
+              <div className="min-w-0 flex-1 py-2">
+                <span className="block text-xs font-bold text-zinc-100 apx-wrap">{ex.name}</span>
+                <span className="block text-[10px] text-zinc-400">
+                  {ex.sets.filter((s) => s.done).length}/{ex.sets.length} séries feitas
+                </span>
+              </div>
+              <button
+                type="button"
+                onPointerDown={startDrag(ex.id)}
+                aria-label={`Arrastar ${ex.name} para reordenar`}
+                className="touch-none select-none shrink-0 self-stretch px-4 text-zinc-400 cursor-grab"
+              >
+                <GripVertical className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </BottomSheet>
     </>
   );
 }
