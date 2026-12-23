@@ -2217,7 +2217,7 @@ export default function WorkoutTab({ ctx }) {
                               </span>
                               {topSet && (
                                 <span className="text-[10px] text-zinc-400 block">
-                                  {Number(topSet.weight) || 0} kg × {Number(topSet.reps) || 0}
+                                  {ex.measure === 'time' ? `${Number(topSet.weight) || 0} kg × ${Number(topSet.seconds) || 0} s` : `${Number(topSet.weight) || 0} kg × ${Number(topSet.reps) || 0}`}
                                 </span>
                               )}
                             </div>
