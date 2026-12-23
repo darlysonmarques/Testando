@@ -269,52 +269,7 @@ export const MEAL_ICONS = [
   { id: 'chef', label: 'Receita' }
 ];
 
-export const COMMON_FOODS_100G = [
-  { id: 'cf-arroz-branco', name: 'Arroz branco cozido', kcalPer100g: 128, protein100: 2.5, carbs100: 28.1, fat100: 0.2, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-arroz-integral', name: 'Arroz integral cozido', kcalPer100g: 124, protein100: 2.6, carbs100: 25.8, fat100: 1.0, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-feijao-carioca', name: 'Feijão carioca cozido', kcalPer100g: 76, protein100: 4.8, carbs100: 13.6, fat100: 0.5, defaultGrams: 120, group: 'Leguminosas' },
-  { id: 'cf-feijao-preto', name: 'Feijão preto cozido', kcalPer100g: 77, protein100: 4.5, carbs100: 14.0, fat100: 0.5, defaultGrams: 120, group: 'Leguminosas' },
-  { id: 'cf-macarrao', name: 'Macarrão cozido', kcalPer100g: 131, protein100: 5.0, carbs100: 25.0, fat100: 1.1, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-batata-doce', name: 'Batata-doce cozida', kcalPer100g: 77, protein100: 0.6, carbs100: 18.4, fat100: 0.1, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-batata-inglesa', name: 'Batata inglesa cozida', kcalPer100g: 52, protein100: 1.2, carbs100: 11.9, fat100: 0.1, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-mandioca', name: 'Mandioca / Aipim cozido', kcalPer100g: 125, protein100: 0.6, carbs100: 30.1, fat100: 0.3, defaultGrams: 120, group: 'Carboidratos' },
-  { id: 'cf-cuscuz', name: 'Cuscuz de milho cozido', kcalPer100g: 113, protein100: 2.2, carbs100: 25.3, fat100: 0.7, defaultGrams: 150, group: 'Carboidratos' },
-  { id: 'cf-frango-peito', name: 'Peito de frango grelhado', kcalPer100g: 159, protein100: 32.0, carbs100: 0.0, fat100: 2.5, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-frango-coxa', name: 'Coxa / Sobrecoxa de frango', kcalPer100g: 215, protein100: 26.0, carbs100: 0.0, fat100: 11.5, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-carne-patinho', name: 'Carne bovina (patinho) cozida', kcalPer100g: 219, protein100: 35.9, carbs100: 0.0, fat100: 7.3, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-carne-acem', name: 'Carne bovina (acém) cozida', kcalPer100g: 215, protein100: 26.7, carbs100: 0.0, fat100: 11.0, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-carne-moida', name: 'Carne moída refogada', kcalPer100g: 212, protein100: 26.0, carbs100: 0.0, fat100: 11.2, defaultGrams: 120, group: 'Proteínas' },
-  { id: 'cf-tilapia', name: 'Filé de tilápia / peixe', kcalPer100g: 128, protein100: 26.2, carbs100: 0.0, fat100: 2.7, defaultGrams: 150, group: 'Proteínas' },
-  { id: 'cf-ovo-cozido', name: 'Ovo cozido', kcalPer100g: 155, protein100: 13.0, carbs100: 1.1, fat100: 10.6, defaultGrams: 100, group: 'Proteínas' },
-  { id: 'cf-ovo-mexido', name: 'Ovo mexido', kcalPer100g: 166, protein100: 11.5, carbs100: 1.6, fat100: 12.2, defaultGrams: 100, group: 'Proteínas' },
-  { id: 'cf-whey', name: 'Whey protein (em pó)', kcalPer100g: 400, protein100: 80.0, carbs100: 10.0, fat100: 4.5, defaultGrams: 30, group: 'Proteínas' },
-  { id: 'cf-banana-prata', name: 'Banana prata / nanica', kcalPer100g: 89, protein100: 1.3, carbs100: 22.8, fat100: 0.1, defaultGrams: 100, group: 'Frutas' },
-  { id: 'cf-maca', name: 'Maçã', kcalPer100g: 56, protein100: 0.3, carbs100: 14.8, fat100: 0.1, defaultGrams: 130, group: 'Frutas' },
-  { id: 'cf-mamao', name: 'Mamão papaia / formosa', kcalPer100g: 43, protein100: 0.5, carbs100: 10.8, fat100: 0.1, defaultGrams: 150, group: 'Frutas' },
-  { id: 'cf-abacate', name: 'Abacate', kcalPer100g: 160, protein100: 2.0, carbs100: 8.5, fat100: 14.7, defaultGrams: 100, group: 'Frutas' },
-  { id: 'cf-laranja', name: 'Laranja', kcalPer100g: 47, protein100: 0.9, carbs100: 11.8, fat100: 0.1, defaultGrams: 140, group: 'Frutas' },
-  { id: 'cf-morango', name: 'Morango', kcalPer100g: 32, protein100: 0.7, carbs100: 7.7, fat100: 0.3, defaultGrams: 120, group: 'Frutas' },
-  { id: 'cf-azeite', name: 'Azeite de oliva', kcalPer100g: 884, protein100: 0.0, carbs100: 0.0, fat100: 100.0, defaultGrams: 15, group: 'Gorduras' },
-  { id: 'cf-manteiga', name: 'Manteiga', kcalPer100g: 717, protein100: 0.9, carbs100: 0.1, fat100: 81.1, defaultGrams: 15, group: 'Gorduras' },
-  { id: 'cf-amendoim-pasta', name: 'Pasta de amendoim', kcalPer100g: 588, protein100: 25.0, carbs100: 20.0, fat100: 50.0, defaultGrams: 30, group: 'Gorduras' },
-  { id: 'cf-castanha-caju', name: 'Castanha de caju / Pará', kcalPer100g: 570, protein100: 18.0, carbs100: 29.0, fat100: 44.0, defaultGrams: 30, group: 'Gorduras' },
-  { id: 'cf-pao-frances', name: 'Pão francês', kcalPer100g: 300, protein100: 8.0, carbs100: 58.6, fat100: 3.1, defaultGrams: 50, group: 'Pães e Grãos' },
-  { id: 'cf-pao-forma', name: 'Pão de forma integral / branco', kcalPer100g: 253, protein100: 9.4, carbs100: 49.0, fat100: 3.0, defaultGrams: 50, group: 'Pães e Grãos' },
-  { id: 'cf-aveia-flocos', name: 'Aveia em flocos', kcalPer100g: 394, protein100: 13.9, carbs100: 66.6, fat100: 8.5, defaultGrams: 40, group: 'Pães e Grãos' },
-  { id: 'cf-cacau-po', name: 'Cacau em pó (100%)', kcalPer100g: 228, protein100: 19.6, carbs100: 57.9, fat100: 13.7, defaultGrams: 15, group: 'Pães e Grãos' },
-  { id: 'cf-chia', name: 'Semente de chia', kcalPer100g: 486, protein100: 16.5, carbs100: 42.1, fat100: 30.7, defaultGrams: 20, group: 'Pães e Grãos' },
-  { id: 'cf-linhaca', name: 'Linhaça dourada / marrom', kcalPer100g: 534, protein100: 18.3, carbs100: 28.9, fat100: 42.2, defaultGrams: 20, group: 'Pães e Grãos' },
-  { id: 'cf-farinha-amendoas', name: 'Farinha de amêndoas', kcalPer100g: 571, protein100: 21.0, carbs100: 21.5, fat100: 50.0, defaultGrams: 30, group: 'Pães e Grãos' },
-  { id: 'cf-farinha-amendoim', name: 'Farinha de amendoim', kcalPer100g: 410, protein100: 34.0, carbs100: 30.0, fat100: 16.0, defaultGrams: 30, group: 'Pães e Grãos' },
-  { id: 'cf-tapioca', name: 'Goma de tapioca hidratada', kcalPer100g: 240, protein100: 0.2, carbs100: 60.0, fat100: 0.0, defaultGrams: 60, group: 'Pães e Grãos' },
-  { id: 'cf-leite-integral', name: 'Leite integral', kcalPer100g: 61, protein100: 3.2, carbs100: 4.7, fat100: 3.3, defaultGrams: 200, group: 'Laticínios' },
-  { id: 'cf-leite-desnatado', name: 'Leite desnatado', kcalPer100g: 35, protein100: 3.4, carbs100: 4.9, fat100: 0.2, defaultGrams: 200, group: 'Laticínios' },
-  { id: 'cf-iogurte-natural', name: 'Iogurte natural', kcalPer100g: 61, protein100: 4.1, carbs100: 6.0, fat100: 2.3, defaultGrams: 170, group: 'Laticínios' },
-  { id: 'cf-queijo-mucarela', name: 'Queijo muçarela', kcalPer100g: 330, protein100: 22.6, carbs100: 3.0, fat100: 25.2, defaultGrams: 30, group: 'Laticínios' },
-  { id: 'cf-requeijao', name: 'Requeijão cremoso', kcalPer100g: 257, protein100: 9.6, carbs100: 2.4, fat100: 23.4, defaultGrams: 30, group: 'Laticínios' },
-  { id: 'cf-brocolis', name: 'Brócolis cozido', kcalPer100g: 35, protein100: 2.4, carbs100: 7.2, fat100: 0.4, defaultGrams: 100, group: 'Vegetais' },
-  { id: 'cf-alface-tomate', name: 'Salada (alface e tomate)', kcalPer100g: 18, protein100: 1.0, carbs100: 3.5, fat100: 0.2, defaultGrams: 100, group: 'Vegetais' }
-];
+export { COMMON_FOODS_100G } from './foods.js';
 
 export const MEAL_COLOR_PALETTE = [
   { hex: '#FB923C', name: 'Laranja Energia' },
