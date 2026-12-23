@@ -1386,7 +1386,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                             }}
                             className="px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold shrink-0"
                           >
-                            + Cap.
+                            Adicionar cap.
                           </button>
                         </div>
 
@@ -1488,7 +1488,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                       }}
                                       className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0"
                                     >
-                                      + Tópico
+                                      Adicionar tópico
                                     </button>
                                   </div>
                                 </div>
