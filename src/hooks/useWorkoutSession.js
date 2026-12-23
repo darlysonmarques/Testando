@@ -1,3 +1,4 @@
+import { holdLabel, isHoldPR, isTimed, pastHolds, toHold } from '../utils/isometry.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { triggerHaptic } from '../utils/device.js';
 import { clampRange, getTodayKey } from '../utils/dates.js';
@@ -169,7 +170,10 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           return {
             ...s,
             done: false,
-            previousLabel: prevSet
+            holdAt: 0,
+            previousLabel: isTimed(ex)
+              ? (prevSet?.seconds ? holdLabel(prevSet) : '—')
+              : prevSet && historyEntry.measure !== 'time'
               ? `${prevSet.weight} kg × ${prevSet.reps}${Number(prevSet.rir) === 0 ? ' [F]' : ''}`
               : '—'
           };
@@ -235,7 +239,14 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
             triggeredRestSetId = setId;
             startRestCountdown(setId, s.restSeconds || ex.restSeconds);
 
-            if (s.type !== 'AQ') {
+            if (s.type !== 'AQ' && isTimed(ex)) {
+              const hold = toHold(s);
+              const tag = `${ex.name.toLowerCase()}:${hold.weight}:${hold.seconds}s`;
+              if (isHoldPR(hold, pastHolds(histEntry)) && !sessionPrKeysRef.current.has(tag)) {
+                sessionPrKeysRef.current.add(tag);
+                prToastPayload = `Novo PR! ${ex.name} • ${holdLabel(s)}`;
+              }
+            } else if (s.type !== 'AQ') {
               const w = Math.max(0, Number(s.weight) || 0);
               const r = Math.max(0, Number(s.reps) || 0);
               const e1rm = estimateOneRepMaxEpley(w, r);
@@ -290,6 +301,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 type,
                 weight: lastSet ? Number(lastSet.weight) || 0 : 20,
                 reps: lastSet ? Number(lastSet.reps) || 0 : 10,
+                ...(lastSet?.seconds ? { seconds: lastSet.seconds } : {}),
                 rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
                 done: false,
                 previousLabel: lastSet?.previousLabel || '—'
@@ -425,6 +437,52 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       const validSets = consideredSets.filter((s) => s.type !== 'AQ');
       const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
 
+      if (isTimed(ex)) {
+        const key = String(ex.name || '').toLowerCase();
+        const prev = nextHistory[key] || {};
+        const holds = doneSets.filter((s) => s.type !== 'AQ').map(toHold);
+        const best = [...holds].sort((a, b) => b.weight - a.weight || b.seconds - a.seconds)[0];
+        const prHold = holds.find((h) => isHoldPR(h, pastHolds(prev)));
+        const isPR = Boolean(prHold);
+        if (isPR) {
+          prsCount += 1;
+          prDetails.push({ exerciseName: ex.name, bestSetLabel: holdLabel(prHold) });
+        }
+        if (wasDone) {
+          const point = {
+            id: 'h-' + Date.now() + '-' + randSuffix(5),
+            dateKey: getTodayKey(),
+            label: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+            weightKg: best?.weight || 0,
+            seconds: best?.seconds || 0,
+            holds,
+            volumeKg: 0,
+            est1RM: 0,
+            isPR
+          };
+          nextHistory[key] = {
+            ...prev,
+            exerciseName: ex.name,
+            muscle: ex.muscle || prev.muscle || 'Geral',
+            measure: 'time',
+            sessions: [...(prev.sessions || []), point].slice(-24),
+            sets: doneSets.map((s) => ({ type: s.type, ...toHold(s), rir: clampRirValue(s.rir) }))
+          };
+        } else {
+          skippedExercises.push(ex.name);
+        }
+        exerciseSummaries.push({
+          id: ex.id,
+          name: ex.name,
+          wasDone,
+          setsCount: wasDone ? setsForSummary.length : 0,
+          plannedSetsCount: ex.sets.length,
+          bestSetLabel: best ? holdLabel(best) : wasDone ? 'Concluído' : 'Não feito',
+          isPR
+        });
+        return;
+      }
+
       let bestSet = null;
       let bestScore = -1;
       let exBest1RM = 0;
@@ -480,6 +538,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         nextHistory[key] = {
           exerciseName: ex.name,
           muscle: ex.muscle || prevEntry.muscle || 'Geral',
+          measure: 'reps',
           bestScore: Math.round(Math.max(prevBestScore, bestScore) * 10) / 10,
           best1RM: Math.round(Math.max(Number(prevEntry.best1RM || 0), exBest1RM, bestScore) * 10) / 10,
           bestWeight: Math.max(Number(prevEntry.bestWeight || 0), exBestWeight),
@@ -548,7 +607,8 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 if (!sessEx) return origEx;
                 return {
                   ...origEx,
-                  sets: sessEx.sets.map(({ previousLabel, ...rest }) => ({
+                  measure: sessEx.measure || 'reps',
+                  sets: sessEx.sets.map(({ previousLabel, holdAt, ...rest }) => ({
                     ...rest,
                     weight: Number(rest.weight) || 0,
                     reps: Number(rest.reps) || 0,

@@ -401,6 +401,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
               type,
               weight: last ? last.weight : 20,
               reps: last ? last.reps : 10,
+              ...(last?.seconds ? { seconds: last.seconds } : {}),
               rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
               done: false
             }
@@ -495,8 +496,10 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
         reps: Number(s.reps) || 0,
         rir: s.type === 'F' ? 0 : clampRirValue(s.rir),
         done: Boolean(s.done),
+        ...(s.seconds ? { seconds: s.seconds } : {}),
         ...(s.restSeconds ? { restSeconds: s.restSeconds } : {})
       })),
+      measure: ex.measure === 'time' ? 'time' : 'reps',
       ...(ex.restSeconds ? { restSeconds: ex.restSeconds } : {})
     }));
 
