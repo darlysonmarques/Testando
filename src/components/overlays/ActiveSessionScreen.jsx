@@ -1,7 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import HelpButton from '../HelpButton.jsx';
-import { Pencil, Check, X, ChevronDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
-import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
-import { clampRange } from '../../utils/dates.js';
+import { Pencil, Check, X, ChevronDown, GripVertical, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
 import { getWorkoutRoutineCategoryMeta } from '../../utils/workout.js';
 import { formatDurationCompact } from '../../utils/formatters.js';
 
@@ -14,6 +13,9 @@ export default function ActiveSessionScreen({ ctx }) {
     commitSessionRirDraft,
     completeActiveWorkoutSession,
     cycleSessionSetType,
+    moveSessionExercise,
+    saveSessionRest,
+    state,
     handleRirDraftChange,
     inlineRestDraft,
     inlineRestEditingSetId,
@@ -31,7 +33,6 @@ export default function ActiveSessionScreen({ ctx }) {
     setRestDuration,
     setRestSeconds,
     setShowSessionSetLegend,
-    setState,
     setSwipedSessionSetId,
     showSessionSetLegend,
     skipRestCountdown,
@@ -41,10 +42,51 @@ export default function ActiveSessionScreen({ ctx }) {
     updateSessionSetField
   } = ctx;
 
+  const [draggingId, setDraggingId] = useState(null);
+  const scrollRef = useRef(null);
+  const stopDragRef = useRef(null);
+  useEffect(() => () => stopDragRef.current?.(), []);
+
+  // Arrastar pela alça: troca de lugar ao cruzar o meio do vizinho.
+  // Os eventos ficam na janela porque o cartão muda de posição durante o arraste.
+  const startDrag = (exId) => (event) => {
+    event.preventDefault();
+    stopDragRef.current?.();
+    setDraggingId(exId);
+    let y = event.clientY;
+    const reorder = () => {
+      const cards = [...(scrollRef.current?.querySelectorAll('[data-ex-id]') || [])];
+      const from = cards.findIndex((c) => c.dataset.exId === String(exId));
+      const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+      const prev = cards[from - 1];
+      const next = cards[from + 1];
+      if (prev && y < middle(prev)) moveSessionExercise(exId, cards[from - 1].dataset.exId);
+      else if (next && y > middle(next)) moveSessionExercise(exId, cards[from + 1].dataset.exId);
+    };
+    const onMove = (e) => { y = e.clientY; reorder(); };
+    const timer = setInterval(() => {
+      const step = y < 120 ? -14 : y > window.innerHeight - 100 ? 14 : 0;
+      if (step && scrollRef.current) { scrollRef.current.scrollTop += step; reorder(); }
+    }, 30);
+    const stop = () => {
+      clearInterval(timer);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      stopDragRef.current = null;
+      setDraggingId(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    stopDragRef.current = stop;
+  };
+
   return (
     <>
       {activeSession && !activeSession.minimized && (
         <div
+          ref={scrollRef}
           className={
             'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
             (nightMode ? 'bg-fundo-oled text-zinc-100' : 'bg-fundo-suave text-zinc-100')
@@ -131,7 +173,9 @@ export default function ActiveSessionScreen({ ctx }) {
                       >
                         {getWorkoutRoutineCategoryMeta(activeSession.routineCategory).label}
                       </span>
-                      <HelpButton onClick={() => setShowSessionSetLegend((prev) => !prev)} label="Explicação de AQ, SV e F" active={!!showSessionSetLegend} />
+                      <span className="flex shrink-0 ml-1.5">
+                        <HelpButton onClick={() => setShowSessionSetLegend((prev) => !prev)} label="Explicação de AQ, SV e F" active={!!showSessionSetLegend} />
+                      </span>
                     </div>
                     {activeSession.routineFocus && (
                       <p className="text-xs text-zinc-400 mt-0.5 apx-wrap">
@@ -215,13 +259,27 @@ export default function ActiveSessionScreen({ ctx }) {
               {activeSession.exercises.map((ex) => (
                 <div
                   key={ex.id}
-                  className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
+                  data-ex-id={ex.id}
+                  className={'bg-zinc-900/70 border rounded-3xl p-4 space-y-3 ' + (draggingId === ex.id ? 'border-emerald-500/60' : 'border-zinc-800')}
                 >
-                  <div>
+                  <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-violet-400">
                       {ex.muscle}
                     </span>
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
+                  </div>
+                  {activeSession.exercises.length > 1 && (
+                    <button
+                      type="button"
+                      onPointerDown={startDrag(ex.id)}
+                      title="Arrastar para reordenar"
+                      aria-label={`Arrastar ${ex.name} para reordenar`}
+                      className="touch-none select-none shrink-0 p-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 cursor-grab"
+                    >
+                      <GripVertical className="w-4 h-4" />
+                    </button>
+                  )}
                   </div>
 
                   {/* Cabeçalho estilo Strong com RIR editável (0 a 6) */}
@@ -236,6 +294,7 @@ export default function ActiveSessionScreen({ ctx }) {
 
                   <div className="space-y-2.5">
                     {ex.sets.map((s) => {
+                      const exRest = ex.restSeconds || state.restDefaultSeconds;
                       const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
                         ? rirDrafts[s.id]
                         : String(s.rir ?? 0);
@@ -363,7 +422,8 @@ export default function ActiveSessionScreen({ ctx }) {
                                   inputMode="numeric"
                                   placeholder="0"
                                   maxLength={2}
-                                        value={rirDisplay}
+                                        value={isFailure && !Object.prototype.hasOwnProperty.call(rirDrafts, s.id) ? '0' : rirDisplay}
+                                  disabled={isFailure && !Object.prototype.hasOwnProperty.call(rirDrafts, s.id)}
                                   onChange={(e) => handleRirDraftChange(s.id, e.target.value)}
                                   onBlur={() => commitSessionRirDraft(ex.id, s.id, s.rir)}
                                   onKeyDown={(e) => {
@@ -372,7 +432,7 @@ export default function ActiveSessionScreen({ ctx }) {
                                       e.currentTarget.blur();
                                     }
                                   }}
-                                  className="w-full bg-zinc-900 border border-zinc-700/80 focus:border-sky-400 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
+                                  className="w-full bg-zinc-900 border border-zinc-700/80 focus:border-sky-400 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100 focus:outline-none disabled:opacity-40"
                                 />
                               </div>
 
@@ -402,7 +462,7 @@ export default function ActiveSessionScreen({ ctx }) {
                           {/* Barra de descanso logo abaixo da série com Play/Pause, Reiniciar e Editar */}
                           <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/70 border border-zinc-800/70 text-[11px] tabular-nums">
                             <span className={'font-semibold ' + (isSessionRestAnchor && restActive ? 'text-amber-300' : 'text-sky-400')}>
-                              Descanso: {formatDurationCompact(isSessionRestAnchor ? restSeconds : restDuration)}
+                              Descanso: {formatDurationCompact(isSessionRestAnchor ? restSeconds : exRest)}
                             </span>
 
                             <div className="flex items-center gap-1">
@@ -426,7 +486,7 @@ export default function ActiveSessionScreen({ ctx }) {
                                     setRestActive(true);
                                   } else {
                                     setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: s.id } : null));
-                                    startRestCountdown(s.id, restDuration);
+                                    startRestCountdown(s.id, exRest);
                                   }
                                 }}
                                 title={isSessionRestAnchor && restActive ? 'Pausar descanso' : 'Iniciar descanso'}
@@ -440,7 +500,8 @@ export default function ActiveSessionScreen({ ctx }) {
                                 onClick={() => {
                                   setActiveSession((prev) => (prev ? { ...prev, activeRestSetId: s.id } : null));
                                   setRestActive(false);
-                                  setRestSeconds(restDuration);
+                                  setRestDuration(exRest);
+                                  setRestSeconds(exRest);
                                 }}
                                 title="Reiniciar descanso"
                                 className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800"
@@ -455,7 +516,7 @@ export default function ActiveSessionScreen({ ctx }) {
                                     setInlineRestEditingSetId(null);
                                   } else {
                                     setInlineRestEditingSetId(s.id);
-                                    setInlineRestDraft(String(restDuration));
+                                    setInlineRestDraft(String(exRest));
                                   }
                                 }}
                                 title="Editar descanso"
@@ -476,18 +537,20 @@ export default function ActiveSessionScreen({ ctx }) {
                                 onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
                                 className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
                               />
+                              <span className="ml-auto text-[10px] text-zinc-400">Aplicar em:</span>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  const nextSec = clampRange(Number(inlineRestDraft) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
-                                  setRestDuration(nextSec);
-                                  setRestSeconds(nextSec);
-                                  setState((prev) => ({ ...prev, restDefaultSeconds: nextSec }));
-                                  setInlineRestEditingSetId(null);
-                                }}
-                                className="ml-auto px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
+                                onClick={() => saveSessionRest(ex.id, inlineRestDraft, 'one')}
+                                className="px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[11px]"
                               >
-                                Salvar
+                                Este
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => saveSessionRest(ex.id, inlineRestDraft, 'all')}
+                                className="px-2.5 py-1 rounded-lg border border-amber-500/40 text-amber-300 font-bold text-[11px]"
+                              >
+                                Todos
                               </button>
                             </div>
                           )}

@@ -187,18 +187,18 @@ export default function EditRoutineTemplateModal({ ctx }) {
                       >
                         <button
                           type="button"
-                          onClick={() =>
-                            updateEditTemplateSetField(
-                              ex.id,
-                              s.id,
-                              'type',
-                              s.type === 'AQ' ? 'SV' : 'AQ'
-                            )
-                          }
+                          onClick={() => {
+                            const next = s.type === 'AQ' ? 'SV' : s.type === 'F' ? 'AQ' : 'F';
+                            updateEditTemplateSetField(ex.id, s.id, 'type', next);
+                            updateEditTemplateSetField(ex.id, s.id, 'rir', next === 'F' ? 0 : next === 'AQ' ? 3 : 2);
+                          }}
+                          title="Toque para alternar entre AQ, SV e F"
                           className={
                             'px-2 py-0.5 rounded-md font-extrabold text-[10px] ' +
                             (s.type === 'AQ'
                               ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                              : s.type === 'F'
+                              ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                               : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30')
                           }
                         >
@@ -228,10 +228,14 @@ export default function EditRoutineTemplateModal({ ctx }) {
                           min="0"
                           max="6"
                           value={s.rir}
+                          disabled={s.type === 'F'}
+                          onBlur={() => {
+                            if (s.type === 'SV' && Number(s.rir) === 0) updateEditTemplateSetField(ex.id, s.id, 'type', 'F');
+                          }}
                           onChange={(e) =>
                             updateEditTemplateSetField(ex.id, s.id, 'rir', e.target.value)
                           }
-                          className="w-10 bg-zinc-900 border border-zinc-800 rounded-md px-1 py-0.5 text-center text-zinc-100 tabular-nums"
+                          className="w-10 bg-zinc-900 border border-zinc-800 rounded-md px-1 py-0.5 text-center text-zinc-100 tabular-nums disabled:opacity-40"
                         />
                         {ex.sets.length > 1 && (
                           <button
@@ -260,6 +264,13 @@ export default function EditRoutineTemplateModal({ ctx }) {
                       className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-emerald-300"
                     >
                       + Série válida
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addEditTemplateSet(ex.id, 'F')}
+                      className="flex-1 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-rose-400"
+                    >
+                      + Falha
                     </button>
                   </div>
                 </div>
