@@ -3,6 +3,13 @@ import { computeSubscriptionCycleInfo } from './subscriptions.js';
 import { getDebtSchedule, getInstallmentDueDate, normalizeDebts } from './debtHelpers.js';
 import { isTodoForToday, isTodoOverdue } from './todoHelpers.js';
 import { isTrainingDay } from './trainingDays.js';
+import { getBudgetRows } from './budgetHelpers.js';
+import {
+  evaluateSelfCareItemForDate,
+  getGroomStatus,
+  normalizeSelfCareGroomItems,
+  normalizeSelfCareGroomLogs
+} from './selfcare.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WATER_TOLERANCE_ML = 250;
@@ -12,6 +19,15 @@ const shortDate = (key) => key.split('-').reverse().slice(0, 2).join('/');
 const toMinutes = (hhmm, fallback) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
   return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+};
+
+// Água volta em 1 hora; o restante volta amanhã. Aproveita para descartar adiamentos vencidos.
+export const addSnooze = (snoozes, item, now = new Date()) => {
+  const until = item.type === 'water'
+    ? now.getTime() + 3600000
+    : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  const active = Object.entries(snoozes || {}).filter(([, t]) => t > now.getTime());
+  return { ...Object.fromEntries(active), [item.key]: until };
 };
 
 /**
@@ -96,6 +112,46 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
     }
   }
 
+  const doneRoutines = state.selfCareLogs?.[today] || [];
+  (state.selfCareItems || []).forEach((item) => {
+    if (!item?.id || doneRoutines.includes(item.id) || !evaluateSelfCareItemForDate(item, today).isScheduled) return;
+    due.push({ key: 'routine_' + item.id, type: 'routine', refId: item.id, title: item.title || item.name || 'Rotina', detail: 'Rotina de autocuidado', route: 'selfcare' });
+  });
+
+  const groomLogs = normalizeSelfCareGroomLogs(state.selfCareGroomLogs);
+  normalizeSelfCareGroomItems(state.selfCareGroomItems).forEach((item) => {
+    const status = getGroomStatus(item, groomLogs, today);
+    if (status.state !== 'overdue' && status.state !== 'today') return;
+    (status.state === 'overdue' ? late : due).push({
+      key: 'groom_' + item.id, type: 'groom', refId: item.id, title: item.title, dueDate: status.dueKey,
+      detail: 'Cuidado pessoal • ' + status.label.toLowerCase(), route: 'selfcare'
+    });
+  });
+
+  const weightAt = Number(state.weightReminder7d?.enabled && state.weightReminder7d.nextReminderAt) || 0;
+  if (weightAt) {
+    const weightDay = getTodayKey(new Date(weightAt));
+    if (weightDay <= today) {
+      (weightDay < today ? late : due).push({ key: 'weight', type: 'weight', title: 'Atualizar peso', dueDate: weightDay, detail: 'Lembrete semanal', route: 'profile' });
+    }
+  }
+
+  getBudgetRows(state.finances?.entries, today.slice(0, 7), state.finances).forEach((row) => {
+    if (row.level === 'ok') return;
+    attention.push({
+      key: `budget_${row.id}_${row.level}`, type: 'budget', title: row.label,
+      detail: (row.level === 'over' ? 'Orçamento estourado' : 'Orçamento quase no limite') + ` • ${row.pct}% usado`,
+      route: 'finance'
+    });
+  });
+
   late.sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
-  return { late, due, attention, count: late.length + due.length };
+  // Itens adiados saem das listas e do número do sino até o prazo vencer.
+  const snoozes = state.pendingSnoozes || {};
+  const visible = (list) => list.filter((i) => !(snoozes[i.key] > now.getTime()));
+  const shownLate = visible(late);
+  const shownDue = visible(due);
+  const shownAttention = visible(attention);
+  const snoozedCount = late.length + due.length + attention.length - shownLate.length - shownDue.length - shownAttention.length;
+  return { late: shownLate, due: shownDue, attention: shownAttention, snoozedCount, count: shownLate.length + shownDue.length };
 };
