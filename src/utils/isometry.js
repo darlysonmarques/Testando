@@ -20,6 +20,7 @@ export const isHoldPR = (hold, history) =>
 
 export const evaluateHoldProgression = (entry) => {
   const work = (entry?.sets || []).filter((s) => s.type !== 'AQ' && Number(s.seconds) > 0);
+  const { max } = holdRange(entry);
   const min = work.length ? Math.min(...work.map((s) => Number(s.seconds))) : 0;
   return {
     lastWeightKg: null,
@@ -29,8 +30,32 @@ export const evaluateHoldProgression = (entry) => {
     deloadSuggested: false,
     progressionNote: !min
       ? 'Registre uma série para calcular a progressão.'
-      : min >= HOLD_CEILING_SEC
-      ? `${HOLD_CEILING_SEC} s em todas as séries • Aumente a carga ou a dificuldade`
-      : `Próxima meta: ${Math.min(HOLD_CEILING_SEC, min + 5)} s em todas as séries`
+      : min >= max
+      ? `${max} s em todas as séries • Aumente a carga ou a dificuldade`
+      : `Próxima meta: ${Math.min(max, min + 5)} s em todas as séries`
   };
 };
+
+export const holdRange = (ex) => {
+  const min = Number(ex?.holdMin) || DEFAULT_HOLD_SEC;
+  return { min, max: Math.max(min, Number(ex?.holdMax) || HOLD_CEILING_SEC) };
+};
+
+/** Campos de isometria que acompanham o exercício (ficha, histórico e biblioteca). */
+export const holdConfig = (ex) => ({
+  measure: isTimed(ex) ? 'time' : 'reps',
+  perSide: Boolean(ex?.perSide),
+  ...(ex?.holdMin ? { holdMin: Number(ex.holdMin) || DEFAULT_HOLD_SEC } : {}),
+  ...(ex?.holdMax ? { holdMax: Number(ex.holdMax) || HOLD_CEILING_SEC } : {})
+});
+
+export const withHoldConfig = (item, saved) =>
+  isTimed(saved)
+    ? { ...item, ...holdConfig(saved), sets: item.sets.map((s) => ({ ...s, seconds: s.seconds ?? holdRange(saved).min })) }
+    : item;
+
+export const syncHoldConfig = (library, exercises) =>
+  (library || []).map((u) => {
+    const match = (exercises || []).find((e) => e.measure && String(e.name || '').toLowerCase() === String(u?.name || '').toLowerCase());
+    return match ? { ...u, ...holdConfig(match) } : u;
+  });
