@@ -53,7 +53,8 @@ export default function NotificationsCenterModal({ ctx }) {
   const sections = [
     { id: 'late', label: 'Atrasado', tone: 'text-rose-400', items: pending.late },
     { id: 'due', label: 'Hoje', tone: 'text-emerald-400', items: pending.due },
-    { id: 'attention', label: 'Atenção', tone: 'text-amber-400', items: pending.attention }
+    { id: 'attention', label: 'Atenção', tone: 'text-amber-400', items: pending.attention },
+    { id: 'upcoming', label: 'Amanhã', tone: 'text-zinc-400', items: pending.upcoming }
   ].filter((s) => s.items.length > 0);
 
   return (
