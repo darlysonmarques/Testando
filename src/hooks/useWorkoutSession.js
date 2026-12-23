@@ -1,4 +1,4 @@
-import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType, NEXT_SET_TYPE, DEFAULT_HOLD_SEC } from '../utils/isometry.js';
+import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType, baseForNewSet, NEXT_SET_TYPE, DEFAULT_HOLD_SEC } from '../utils/isometry.js';
 import { holdConfig, syncHoldConfig } from '../utils/isometry.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { agendarNotificacoes } from '../theme/notifColor.js';
@@ -319,7 +319,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         ...prev,
         exercises: prev.exercises.map((ex) => {
           if (ex.id !== exId) return ex;
-          const lastSet = ex.sets[ex.sets.length - 1];
+          const lastSet = baseForNewSet(ex.sets[ex.sets.length - 1], type);
           return {
             ...ex,
             sets: [
@@ -499,7 +499,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           wasDone,
           setsCount: isoDone.length,
           plannedSetsCount: ex.sets.length,
-          bestSetLabel: isoLabel || 'Não feito',
+          bestSetLabel: isoLabel ? `IS ${isoLabel}` : 'Não feito',
           isPR: isoPR
         });
         return;
@@ -580,11 +580,10 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         wasDone,
         setsCount: wasDone ? setsForSummary.length : 0,
         plannedSetsCount: ex.sets.length,
-        bestSetLabel: bestSet
-          ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}`
-          : wasDone
-          ? 'Concluído'
-          : 'Não feito',
+        bestSetLabel: [
+          bestSet ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}` : '',
+          isoLabel ? `IS ${isoLabel}` : ''
+        ].filter(Boolean).join(' + ') || (wasDone ? 'Concluído' : 'Não feito'),
         isPR: isPR || isoPR
       });
     });
