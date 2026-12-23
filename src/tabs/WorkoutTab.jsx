@@ -1226,7 +1226,9 @@ export default function WorkoutTab({ ctx }) {
                   const displayName = activeEntry.exerciseName || activeKey;
 
                   let points = Array.isArray(activeEntry.sessions) ? [...activeEntry.sessions] : [];
-                  const timed = !points.length && activeEntry.isoSessions?.length > 0;
+                  const hasIso = activeEntry.isoSessions?.length > 0;
+                  const hasReps = points.length > 0;
+                  const timed = hasIso && (!hasReps || prChartMetric === 'time');
                   if (timed) points = [...activeEntry.isoSessions];
                   if (!timed && points.length === 0) {
                     const logsArr = Array.isArray(state.workoutLogs) ? [...state.workoutLogs].reverse() : [];
@@ -1274,7 +1276,7 @@ export default function WorkoutTab({ ctx }) {
                   );
 
                   const bestSeconds = Math.max(0, ...points.map((p) => Number(p.seconds || 0)));
-                  const metric = timed && prChartMetric !== 'weight' ? 'time' : prChartMetric;
+                  const metric = timed ? (prChartMetric === 'weight' && !hasReps ? 'weight' : 'time') : prChartMetric === 'time' ? '1rm' : prChartMetric;
 
                   const chartData = points.map((pt, i) => {
                     let val = null;
@@ -1380,10 +1382,10 @@ export default function WorkoutTab({ ctx }) {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-1.5 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-1 text-[11px] font-semibold">
-                            {(timed
+                          <div className="grid grid-flow-col auto-cols-fr gap-1.5 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-1 text-[11px] font-semibold">
+                            {(hasIso && !hasReps
                               ? [{ id: 'time', label: 'Tempo' }, { id: 'weight', label: 'Carga' }]
-                              : [{ id: '1rm', label: '1RM' }, { id: 'weight', label: 'Carga' }, { id: 'volume', label: 'Volume' }]
+                              : [{ id: '1rm', label: '1RM' }, { id: 'weight', label: 'Carga' }, { id: 'volume', label: 'Volume' }, ...(hasIso ? [{ id: 'time', label: 'Tempo' }] : [])]
                             ).map((m) => (
                               <button
                                 key={m.id}
@@ -2198,8 +2200,9 @@ export default function WorkoutTab({ ctx }) {
                     <div className="divide-y divide-zinc-800/70">
                       {activeRoutine.exercises.map((ex, idx) => {
                         const setsArr = Array.isArray(ex.sets) ? ex.sets : [];
-                        const svCount = setsArr.filter((s) => s.type !== 'AQ').length;
-                        const aqCount = setsArr.length - svCount;
+                        const isCount = setsArr.filter((s) => s.type === 'IS').length;
+                        const aqCount = setsArr.filter((s) => s.type === 'AQ').length;
+                        const svCount = setsArr.length - aqCount - isCount;
                         const topSet = setsArr.reduce((best, s) => {
                           const w = Number(s.weight) || 0;
                           return w > (Number(best?.weight) || 0) ? s : best;
@@ -2220,8 +2223,7 @@ export default function WorkoutTab({ ctx }) {
 
                             <div className="text-right shrink-0 tabular-nums">
                               <span className="text-[11px] font-bold text-zinc-200 block">
-                                {svCount > 0 ? `${svCount} SV` : `${setsArr.length} séries`}
-                                {aqCount > 0 ? ` • ${aqCount} AQ` : ''}
+                                {[svCount && `${svCount} SV`, isCount && `${isCount} IS`, aqCount && `${aqCount} AQ`].filter(Boolean).join(' • ') || '0 séries'}
                               </span>
                               {topSet && (
                                 <span className="text-[10px] text-zinc-400 block">
