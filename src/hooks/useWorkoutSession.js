@@ -1,4 +1,4 @@
-import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType, baseForNewSet, NEXT_SET_TYPE, DEFAULT_HOLD_SEC } from '../utils/isometry.js';
+import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType, modelForNewSet, finishNewSet, baseForNewSet, NEXT_SET_TYPE, DEFAULT_HOLD_SEC } from '../utils/isometry.js';
 import { holdConfig, syncHoldConfig } from '../utils/isometry.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { agendarNotificacoes } from '../theme/notifColor.js';
@@ -319,12 +319,12 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         ...prev,
         exercises: prev.exercises.map((ex) => {
           if (ex.id !== exId) return ex;
-          const lastSet = baseForNewSet(ex.sets[ex.sets.length - 1], type);
+          const lastSet = modelForNewSet(ex.sets, type);
           return {
             ...ex,
             sets: [
               ...ex.sets,
-              {
+              finishNewSet({
                 id: 'ss-' + Date.now() + '-' + randSuffix(6),
                 type,
                 weight: lastSet ? Number(lastSet.weight) || 0 : 20,
@@ -334,7 +334,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
                 done: false,
                 previousLabel: lastSet?.previousLabel || '—'
-              }
+              }, lastSet, ex)
             ]
           };
         })

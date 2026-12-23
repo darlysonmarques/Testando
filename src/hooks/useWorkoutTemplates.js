@@ -1,4 +1,4 @@
-import { holdConfig, syncHoldConfig, withHoldConfig, changeSetType, isoFields, baseForNewSet } from '../utils/isometry.js';
+import { holdConfig, syncHoldConfig, withHoldConfig, changeSetType, modelForNewSet, finishNewSet, isoFields, baseForNewSet } from '../utils/isometry.js';
 import { useState } from 'react';
 import { randSuffix } from '../ids.js';
 import { buildDefaultSetsFromConfig, buildSetsFromSavedExercise, createExerciseItem, legacyCountsFromSetTypes, normalizeSetTypes, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
@@ -392,12 +392,12 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
     setEditTemplateExercises((prev) =>
       prev.map((ex) => {
         if (ex.id !== exId) return ex;
-        const last = baseForNewSet(ex.sets[ex.sets.length - 1], type);
+        const last = modelForNewSet(ex.sets, type);
         return {
           ...ex,
           sets: [
             ...ex.sets,
-            {
+            finishNewSet({
               id: 's-' + Date.now() + '-' + randSuffix(6),
               type,
               weight: last ? last.weight : 20,
@@ -405,7 +405,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
               ...(last ? isoFields(last) : {}),
               rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
               done: false
-            }
+            }, last, ex)
           ]
         };
       })
