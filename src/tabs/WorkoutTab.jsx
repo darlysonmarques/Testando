@@ -1226,7 +1226,9 @@ export default function WorkoutTab({ ctx }) {
                   const displayName = activeEntry.exerciseName || activeKey;
 
                   let points = Array.isArray(activeEntry.sessions) ? [...activeEntry.sessions] : [];
-                  if (points.length === 0) {
+                  const timed = activeEntry.measure === 'time';
+                  if (timed) points = points.filter((p) => p.seconds > 0);
+                  if (!timed && points.length === 0) {
                     const logsArr = Array.isArray(state.workoutLogs) ? [...state.workoutLogs].reverse() : [];
                     logsArr.forEach((wLog, idx) => {
                       const exSum = (wLog.exerciseSummaries || []).find(
@@ -1271,11 +1273,16 @@ export default function WorkoutTab({ ctx }) {
                     ...points.map((p) => Number(p.weightKg || 0))
                   );
 
+                  const bestSeconds = Math.max(0, ...points.map((p) => Number(p.seconds || 0)));
+                  const metric = timed && prChartMetric !== 'weight' ? 'time' : prChartMetric;
+
                   const chartData = points.map((pt, i) => {
                     let val = null;
-                    if (prChartMetric === '1rm') {
+                    if (metric === 'time') {
+                      val = Number(pt.seconds) || null;
+                    } else if (metric === '1rm') {
                       val = pt.est1RM !== null && pt.est1RM !== undefined ? Number(pt.est1RM) : null;
-                    } else if (prChartMetric === 'weight') {
+                    } else if (metric === 'weight') {
                       val = pt.weightKg !== null && pt.weightKg !== undefined ? Number(pt.weightKg) : null;
                     } else {
                       val = pt.volumeKg !== null && pt.volumeKg !== undefined ? Number(pt.volumeKg) : null;
@@ -1288,9 +1295,11 @@ export default function WorkoutTab({ ctx }) {
                   });
 
                   const metricMeta =
-                    prChartMetric === '1rm'
+                    metric === 'time'
+                      ? { label: 'Tempo', color: 'rgb(var(--c-emerald-400, 52 211 153))', fmt: (v) => `${Math.round(Number(v))} s` }
+                      : metric === '1rm'
                       ? { label: '1RM estimado', color: 'rgb(var(--c-emerald-400, 52 211 153))', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
-                      : prChartMetric === 'weight'
+                      : metric === 'weight'
                       ? { label: 'Carga máxima', color: 'rgb(var(--c-sky-400, 56 189 248))', fmt: (v) => `${String(Number(v).toFixed(1)).replace('.', ',')} kg` }
                       : { label: 'Volume total', color: 'rgb(var(--c-violet-400, 167 139 250))', fmt: (v) => `${Math.round(Number(v))} kg` };
 
@@ -1302,7 +1311,7 @@ export default function WorkoutTab({ ctx }) {
                           <div className="min-w-0">
                             <h3 className="text-xs font-bold text-zinc-100 apx-wrap">Recordes (PR) e 1RM estimado</h3>
                             <p className="text-[10px] text-zinc-400 apx-wrap">
-                              {displayName} • 1RM {pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : '—'}
+                              {displayName} • {timed ? `Melhor ${bestSeconds} s` : '1RM'} {!timed && (pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : '—')}
                             </p>
                           </div>
                         </div>
@@ -1358,9 +1367,9 @@ export default function WorkoutTab({ ctx }) {
 
                           <div className="grid grid-cols-2 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
                             <div className="min-w-0">
-                              <span className="text-[10px] text-zinc-400 block">1RM estimado (PR)</span>
+                              <span className="text-[10px] text-zinc-400 block">{timed ? 'Maior tempo (PR)' : '1RM estimado (PR)'}</span>
                               <strong className="text-emerald-300 font-bold apx-wrap block">
-                                {pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : 'Sem dados'}
+                                {timed ? `${bestSeconds} s` : pr1RM > 0 ? `${String(pr1RM).replace('.', ',')} kg` : 'Sem dados'}
                               </strong>
                             </div>
                             <div className="min-w-0">
@@ -1372,20 +1381,19 @@ export default function WorkoutTab({ ctx }) {
                           </div>
 
                           <div className="grid grid-cols-3 gap-1.5 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-1 text-[11px] font-semibold">
-                            {[
-                              { id: '1rm', label: '1RM' },
-                              { id: 'weight', label: 'Carga' },
-                              { id: 'volume', label: 'Volume' }
-                            ].map((m) => (
+                            {(timed
+                              ? [{ id: 'time', label: 'Tempo' }, { id: 'weight', label: 'Carga' }]
+                              : [{ id: '1rm', label: '1RM' }, { id: 'weight', label: 'Carga' }, { id: 'volume', label: 'Volume' }]
+                            ).map((m) => (
                               <button
                                 key={m.id}
                                 type="button"
                                 data-sel
-                                aria-pressed={prChartMetric === m.id}
+                                aria-pressed={metric === m.id}
                                 onClick={() => setPrChartMetric(m.id)}
                                 className={
                                   'py-1.5 rounded-xl transition apx-wrap ' +
-                                  (prChartMetric === m.id
+                                  (metric === m.id
                                     ? 'bg-zinc-800 text-zinc-100 font-bold'
                                     : 'text-zinc-400 hover:text-zinc-200')
                                 }
