@@ -145,7 +145,7 @@ export const DEFAULT_STATE = {
     weeklyLimit: 2,
     doneDates: []
   },
-  notificationsInbox: [],
+  pendingSnoozes: {},
   diaryEntries: [],
   dayTotals: {},
   weightLog: [],
