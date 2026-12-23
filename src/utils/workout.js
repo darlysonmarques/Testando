@@ -1,4 +1,5 @@
 import { randSuffix } from '../ids.js';
+import { evaluateHoldProgression, isTimed } from './isometry.js';
 import { WORKOUT_ROUTINE_CATEGORIES } from '../data/constants.js';
 
 export const buildDefaultSetsFromConfig = (weight = 20, reps = 10, warmupSets = 1, workingSets = 1, rir = 0) => {
@@ -98,7 +99,8 @@ export const createExerciseItem = (name, muscle = 'Geral', weight = 20, reps = 1
           weight: Number(s.weight ?? weight) || 0,
           reps: Number(s.reps ?? reps) || 10,
           rir: Number(s.rir ?? (s.type === 'AQ' ? 3 : 0)) || 0,
-          done: false
+          done: false,
+          ...(s.seconds ? { seconds: s.seconds } : {})
         }))
       : buildDefaultSetsFromConfig(weight, reps, 1, 1, 0)
 });
@@ -141,6 +143,7 @@ const roundToStep = (val, step = 1) => {
  * usando estimativa de 1RM (Epley) e histórico de sessões/volume.
  */
 export const evaluateExerciseProgression = (entry = {}, workoutLogs = []) => {
+  if (isTimed(entry)) return evaluateHoldProgression(entry);
   const sessions = Array.isArray(entry?.sessions) ? entry.sessions : [];
   const sets = Array.isArray(entry?.sets) ? entry.sets : [];
 
@@ -253,8 +256,8 @@ export const computeCostPerWorkout = (subscriptions = [], workoutLogs = [], peri
     const amt = Math.max(0, Number(sub?.amount) || 0);
     const cycle = String(sub?.billingCycle || sub?.cycle || 'monthly').toLowerCase();
     if (cycle.includes('week') || cycle.includes('seman')) return sum + amt * 4;
-    if (cycle.includes('year') || cycle.includes('anu')) return sum / 12;
-    if (cycle.includes('quart') || cycle.includes('trim')) return sum / 3;
+    if (cycle.includes('year') || cycle.includes('anu')) return sum + amt / 12;
+    if (cycle.includes('quart') || cycle.includes('trim')) return sum + amt / 3;
     return sum + amt;
   }, 0);
 
