@@ -47,13 +47,23 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
 
   const [showRestEditor, setShowRestEditor] = useState(false);
 
+  // Mensagem do fim do descanso: depende de ainda haver série no mesmo exercício.
+  const restEndMessage = () => {
+    const list = activeSession?.exercises || [];
+    const current = list.find((ex) => ex.sets.some((s) => s.id === activeSession.activeRestSetId));
+    if (!current || current.sets.some((s) => !s.done)) return 'Descanso concluído! Próxima série.';
+    return list.some((ex) => ex.sets.some((s) => !s.done))
+      ? 'Descanso concluído! Próximo exercício.'
+      : 'Descanso concluído! Treino completo.';
+  };
+
   useEffect(() => {
     if (!restActive) return;
     if (restSeconds <= 0) {
       setRestActive(false);
       playWorkoutSoundFx('rest_end');
       triggerHaptic([220, 120, 260]);
-      triggerToast('Descanso concluído! Próxima série.');
+      triggerToast(restEndMessage());
       return;
     }
     const timer = setInterval(() => {
@@ -62,7 +72,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         if (nextVal <= 0) {
           setRestActive(false);
           playWorkoutSoundFx('rest_end');
-          triggerToast('Descanso concluído! Próxima série.');
+          triggerToast(restEndMessage());
           return 0;
         }
         if (restDuration >= 4 && (nextVal === 3 || nextVal === 2)) {
@@ -223,7 +233,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           if (nextDone) {
             playWorkoutSoundFx('set_done');
             triggeredRestSetId = setId;
-            startRestCountdown(setId);
+            startRestCountdown(setId, ex.restSeconds);
 
             if (s.type !== 'AQ') {
               const w = Math.max(0, Number(s.weight) || 0);
@@ -280,7 +290,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 type,
                 weight: lastSet ? Number(lastSet.weight) || 0 : 20,
                 reps: lastSet ? Number(lastSet.reps) || 0 : 10,
-                rir: type === 'AQ' ? 3 : 0,
+                rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
                 done: false,
                 previousLabel: lastSet?.previousLabel || '—'
               }
@@ -320,6 +330,46 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           };
         })
       };
+    });
+  };
+
+  // Descanso só de um exercício, ou de todos (scope === 'all'). Fica salvo na ficha.
+  const saveSessionRest = (exId, seconds, scope) => {
+    const sec = clampRange(Number(seconds) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
+    const apply = (ex) => {
+      if (scope === 'all') {
+        const { restSeconds: _old, ...rest } = ex;
+        return rest;
+      }
+      return ex.id === exId ? { ...ex, restSeconds: sec } : ex;
+    };
+    const anchored = activeSession?.exercises.find((ex) => ex.sets.some((s) => s.id === activeSession.activeRestSetId));
+    setActiveSession((prev) => (prev ? { ...prev, exercises: prev.exercises.map(apply) } : null));
+    setState((prev) => ({
+      ...prev,
+      ...(scope === 'all' ? { restDefaultSeconds: sec } : {}),
+      routines: (prev.routines || []).map((r) =>
+        r.id === activeSession?.routineId ? { ...r, exercises: r.exercises.map(apply) } : r
+      )
+    }));
+    if (scope === 'all' || anchored?.id === exId) {
+      setRestDuration(sec);
+      setRestSeconds(sec);
+    }
+    setInlineRestEditingSetId(null);
+  };
+
+  /** Move um exercício dentro do treino em andamento. */
+  const moveSessionExercise = (fromId, toId) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
+      const list = [...prev.exercises];
+      const from = list.findIndex((ex) => ex.id === fromId);
+      const to = list.findIndex((ex) => ex.id === toId);
+      if (from < 0 || to < 0 || from === to) return prev;
+      const [item] = list.splice(from, 1);
+      list.splice(to, 0, item);
+      return { ...prev, exercises: list };
     });
   };
 
@@ -525,5 +575,5 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     setActiveSession(null);
   };
 
-  return { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession };
+  return { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, saveSessionRest, moveSessionExercise };
 }

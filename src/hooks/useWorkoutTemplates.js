@@ -330,7 +330,11 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
     setEditTemplateExercises(
       (Array.isArray(routine.exercises) ? routine.exercises : []).map((ex) => ({
         ...ex,
-        sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({ ...s }))
+        // SV com RIR 0 já aparece como F no treino; o editor mostra igual.
+        sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
+          ...s,
+          type: s.type !== 'AQ' && Number(s.rir) === 0 ? 'F' : s.type
+        }))
       }))
     );
     setEditTplNewExName('');
@@ -397,7 +401,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
               type,
               weight: last ? last.weight : 20,
               reps: last ? last.reps : 10,
-              rir: type === 'AQ' ? 3 : 0,
+              rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
               done: false
             }
           ]
@@ -486,12 +490,13 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       muscle: (ex.muscle || '').trim() || 'Geral',
       sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
         id: s.id || ('s-' + Date.now() + '-' + randSuffix(6)),
-        type: s.type === 'AQ' ? 'AQ' : 'SV',
+        type: s.type === 'AQ' || s.type === 'F' ? s.type : 'SV',
         weight: Number(s.weight) || 0,
         reps: Number(s.reps) || 0,
-        rir: clampRirValue(s.rir),
+        rir: s.type === 'F' ? 0 : clampRirValue(s.rir),
         done: Boolean(s.done)
-      }))
+      })),
+      ...(ex.restSeconds ? { restSeconds: ex.restSeconds } : {})
     }));
 
     setState((prev) => ({
