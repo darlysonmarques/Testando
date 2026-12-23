@@ -85,7 +85,6 @@ import {
   calcKcalFromGrams, getBmiLabel, recalcAutomaticPhaseTargets, ringRadius
 } from './utils/nutritionCalc.js';
 import { getEntryAudioList, isNativeAndroid, triggerHaptic } from './utils/device.js';
-import { inferNotificationMeta, shouldRecordNotification } from './utils/notificationHelpers.js';
 import { buildPending } from './utils/pending.js';
 import { renderRedConflictCard } from './components/RedConflictCard.jsx';
 import PhaseTargetsAndActivityBlock from './components/PhaseTargetsAndActivityBlock.jsx';
@@ -756,37 +755,6 @@ export default function App() {
   // Recolhe todos os painéis expansíveis apenas quando o app é encerrado.
   useEffect(() => subscribeBackground(collapseAllExpandablePanels), [collapseAllExpandablePanels]);
 
-  const recordAppNotification = (title, message = '', explicitMeta = null) => {
-    const cleanTitle = String(title || '').trim();
-    if (!cleanTitle) return;
-    const meta = explicitMeta || inferNotificationMeta(cleanTitle + ' ' + message);
-    const nowTs = Date.now();
-    setState((prev) => {
-      const existing = Array.isArray(prev.notificationsInbox) ? prev.notificationsInbox : [];
-      const latest = existing[0];
-      if (latest && latest.title === cleanTitle && nowTs - Number(latest.createdAt || 0) < 4000) {
-        return prev;
-      }
-      const nextItem = {
-        id: 'notif_' + nowTs + '_' + randSuffix(6),
-        title: cleanTitle,
-        message: String(message || '').trim(),
-        category: meta.category || 'system',
-        categoryLabel: meta.label || 'Sistema',
-        targetTab: meta.targetTab || 'today',
-        targetRoute: meta.targetRoute || meta.targetTab || 'today',
-        createdAt: nowTs,
-        read: false
-      };
-      return {
-        ...prev,
-        notificationsInbox: [nextItem, ...existing].slice(0, 80)
-      };
-    });
-  };
-
-  // opts.notify: true/false força gravar (ou não) na Central; padrão = filtro automático
-  // (só criações/salvamentos com sucesso; erros e avisos ficam apenas no toast).
   const toastTimerRef = React.useRef(null);
   // opts.action = { label, onClick } mostra um botão no aviso (ex.: "Desfazer") e estende a duração.
   const triggerToast = (msg, opts = null) => {
@@ -798,23 +766,7 @@ export default function App() {
       setToast(null);
       setToastAction(null);
     }, action ? 6500 : 2800);
-    if (!msg || typeof msg !== 'string') return;
-    const forced = opts && typeof opts.notify === 'boolean' ? opts.notify : null;
-    if (forced === false) return;
-    if (forced === true || shouldRecordNotification(msg)) {
-      recordAppNotification(msg);
-    }
   };
-
-  // Limpa itens antigos (erros/avisos gravados por versões anteriores) uma única vez.
-  useEffect(() => {
-    setState((prev) => {
-      const inbox = Array.isArray(prev.notificationsInbox) ? prev.notificationsInbox : [];
-      const kept = inbox.filter((n) => shouldRecordNotification(n && n.title, n && n.message));
-      return kept.length === inbox.length ? prev : { ...prev, notificationsInbox: kept };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const { sharingWorkoutId, workoutSharePreviewLog, setWorkoutSharePreviewLog, workoutShareAnimTick, sharingAnimatedVideo, openWorkoutShareModal, handleShareWorkoutLog, handleShareAnimatedWorkoutVideo } = useWorkoutShare({ triggerToast });
 const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFinanceBalance, financeMonthFilter, setFinanceMonthFilter, financeTypeFilter, setFinanceTypeFilter, financePriorityFilter, setFinancePriorityFilter, financeKind, setFinanceKind, financeAmount, setFinanceAmount, financeTitle, setFinanceTitle, financeExpenseType, setFinanceExpenseType, financePriority, setFinancePriority, financeRecurring, setFinanceRecurring, financeDueDate, setFinanceDueDate, financeAlarmEnabled, setFinanceAlarmEnabled, financeAlarmTime, setFinanceAlarmTime, financeAlarmAdvance, setFinanceAlarmAdvance, financeIncomeDate, setFinanceIncomeDate, financeIncomeTime, setFinanceIncomeTime, financeStatusFilter, setFinanceStatusFilter, editingFinanceId, setEditingFinanceId, editFinanceTitle, setEditFinanceTitle, editFinanceAmount, setEditFinanceAmount, editFinanceExpenseType, setEditFinanceExpenseType, editFinancePriority, setEditFinancePriority, editFinanceDueDate, setEditFinanceDueDate, editFinanceRecurring, setEditFinanceRecurring, editFinanceAlarmEnabled, setEditFinanceAlarmEnabled, editFinanceAlarmTime, setEditFinanceAlarmTime, editFinanceAlarmAdvance, setEditFinanceAlarmAdvance, showSubscriptionsCard, setShowSubscriptionsCard, showNewSubscriptionForm, setShowNewSubscriptionForm, subCategoryTab, setSubCategoryTab, subPresetId, setSubPresetId, subNameDraft, setSubNameDraft, subAmountDraft, setSubAmountDraft, subDayDraft, setSubDayDraft, subColorDraft, setSubColorDraft, handleSelectSubPreset, handleAddSubscription, handleToggleSubscriptionActive, handleDeleteSubscription, editingSubId, setEditingSubId, editSubNameDraft, setEditSubNameDraft, editSubAmountDraft, setEditSubAmountDraft, editSubDayDraft, setEditSubDayDraft, financeQuickListKind, setFinanceQuickListKind, handleStartEditSubscription, handleSaveEditSubscription, handleMarkSubscriptionPaid, shiftFinanceMonth, handleUpdateFinanceTotal, handleCreateCustomFinanceCategory, handleDeleteCustomFinanceCategory, handleUpdateCustomFinanceCategory, handleAddFinanceEntry, handleToggleFinancePaid, handleDeleteFinanceEntry, startEditingFinanceEntry, cancelEditingFinanceEntry, saveEditedFinanceEntry } = useFinance({ findAlarmSlotConflict, setShowNewEntryCard, newCategoryColor, newCategoryName, setDismissedAlarmKey, setNewCategoryName, setNewCategoryOpen, setRedConflictCard, setState, state, triggerToast });
@@ -1305,7 +1257,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   usePersistence({ autoSchedule, nightMode, setState, state, themeMode, triggerToast });
   useBillReminders({ state });
-  useBudgetAlerts({ state, setState, triggerToast, recordAppNotification });
+  useBudgetAlerts({ state, setState, triggerToast });
   useFreeMealReminders({ state });
 
   const { level, xpInCurrentLevel, levelProgress } = useXpLevel({ state });
@@ -1487,7 +1439,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   const { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, saveSessionRest, moveSessionExercise, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, scheduleHoldNotice, cancelHoldNotice } = useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast });
 
   const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
-  const { notificationsCenterOpen, setNotificationsCenterOpen, notificationsFilter, setNotificationsFilter, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab });
+  const { notificationsCenterOpen, setNotificationsCenterOpen, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab });
 
   const pending = buildPending(state, { hasActiveSession: Boolean(activeSession) });
 
@@ -1908,7 +1860,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <DiaryPhotoViewer ctx={{ diaryPhotoViewerSrc, nightMode, setDiaryPhotoViewerSrc }} />
 
-      <NotificationsCenterModal ctx={{ consumeDrink, handleMarkSubscriptionPaid, handleOpenNotificationItem, handleToggleFinancePaid, handleToggleTodo, nightMode, notificationsCenterOpen, pending, setActiveTab, setNotificationsCenterOpen, startActiveWorkoutSession, state }} />
+      <NotificationsCenterModal ctx={{ consumeDrink, handleMarkSubscriptionPaid, handleOpenNotificationItem, handleToggleFinancePaid, handleToggleSelfCareDoneToday, handleToggleSelfCareGroomDoneToday, handleToggleTodo, nightMode, notificationsCenterOpen, pending, setActiveTab, setNotificationsCenterOpen, setShowBiometricsSection, setState, startActiveWorkoutSession, state }} />
 
       <GlobalSearchModal ctx={{ filteredGlobalSearch, globalSearchCategory, globalSearchOpen, globalSearchQuery, handleEditRoutineFromSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, nightMode, setGlobalSearchCategory, setGlobalSearchOpen, setGlobalSearchQuery }} />
 
