@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-const PREP_MS = 5000;
+const PREP_MS = 3000;
 
-/** Cronômetro de isometria: 5 s de preparo, avisa na meta e segue contando até parar. */
+/** Cronômetro de isometria: 3 s de preparo, avisa na meta e segue contando até parar. */
 export default function HoldTimer({ holdAt, target, onStart, onStop, onCancel, beep, side }) {
   const [now, setNow] = useState(Date.now());
   const last = useRef(null);
@@ -27,18 +27,16 @@ export default function HoldTimer({ holdAt, target, onStart, onStop, onCancel, b
   if (!holdAt) {
     return (
       <button type="button" onClick={() => onStart(Date.now() + PREP_MS)} className="w-full py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-bold">
-        ▶ Segurar {target || 0} s{side ? ` • lado ${side}` : ''}
+        ▶ Iniciar {target || 0}s{side ? ` • lado ${side}` : ''}
       </button>
     );
   }
   return (
     <div className="flex gap-2">
-      <button type="button" onClick={() => (prep > 0 ? onCancel() : onStop(Math.max(1, held)))} className="flex-1 py-2 rounded-xl bg-sky-500 text-zinc-950 text-sm font-extrabold tabular-nums">
-        {prep > 0 ? `Prepare-se… ${prep} (cancelar)` : `■ Parar • ${held} / ${target || 0} s`}
+      <button type="button" onClick={() => { if (prep <= 0) onStop(Math.max(1, held)); }} className="flex-1 py-2 rounded-xl bg-sky-500 text-zinc-950 text-sm font-extrabold tabular-nums">
+        {prep > 0 ? `Prepare-se… ${prep}` : `■ Parar • ${held}/${target || 0}s`}
       </button>
-      {prep <= 0 && (
-        <button type="button" onClick={onCancel} className="px-3 rounded-xl border border-zinc-700 text-zinc-400 text-xs">Descartar</button>
-      )}
+      <button type="button" onClick={onCancel} className="px-3 rounded-xl border border-zinc-700 text-zinc-400 text-xs">{prep > 0 ? 'Cancelar' : 'Descartar'}</button>
     </div>
   );
 }
