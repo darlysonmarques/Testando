@@ -82,3 +82,6 @@ export const isoFields = (s) => ({
   ...(s.isoWeight !== undefined ? { isoWeight: s.isoWeight } : {}),
   ...(s.preIso ? { preIso: s.preIso } : {})
 });
+
+/** Base de uma série nova: depois de uma IS, volta a usar o peso e as reps fora da isometria. */
+export const baseForNewSet = (last, type) => (last && isIS(last) && type !== 'IS' ? changeSetType(last, type) : last);
