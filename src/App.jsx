@@ -86,6 +86,7 @@ import {
 } from './utils/nutritionCalc.js';
 import { getEntryAudioList, isNativeAndroid, triggerHaptic } from './utils/device.js';
 import { inferNotificationMeta, shouldRecordNotification } from './utils/notificationHelpers.js';
+import { buildPending } from './utils/pending.js';
 import { renderRedConflictCard } from './components/RedConflictCard.jsx';
 import PhaseTargetsAndActivityBlock from './components/PhaseTargetsAndActivityBlock.jsx';
 import AlarmsTab from './tabs/AlarmsTab.jsx';
@@ -1488,6 +1489,8 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
   const { notificationsCenterOpen, setNotificationsCenterOpen, notificationsFilter, setNotificationsFilter, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab });
 
+  const pending = buildPending(state, { hasActiveSession: Boolean(activeSession) });
+
   // Toque no widget alternável: usa os mesmos destinos da central de notificações.
   const openTargetRef = useRef(null);
   openTargetRef.current = (target) => {
@@ -1905,7 +1908,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <DiaryPhotoViewer ctx={{ diaryPhotoViewerSrc, nightMode, setDiaryPhotoViewerSrc }} />
 
-      <NotificationsCenterModal ctx={{ handleOpenNotificationItem, nightMode, notificationsCenterOpen, notificationsFilter, setNotificationsCenterOpen, setNotificationsFilter, setState, state }} />
+      <NotificationsCenterModal ctx={{ consumeDrink, handleMarkSubscriptionPaid, handleOpenNotificationItem, handleToggleFinancePaid, handleToggleTodo, nightMode, notificationsCenterOpen, pending, setActiveTab, setNotificationsCenterOpen, startActiveWorkoutSession, state }} />
 
       <GlobalSearchModal ctx={{ filteredGlobalSearch, globalSearchCategory, globalSearchOpen, globalSearchQuery, handleEditRoutineFromSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, nightMode, setGlobalSearchCategory, setGlobalSearchOpen, setGlobalSearchQuery }} />
 
@@ -1916,7 +1919,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       <ActivityCalibratorScreen ctx={{ activeCardioFreqObj, nightMode, resetPhaseOverridesToFormula, setShowActivityCalibrator, setShowMetabolismHelp, showActivityCalibrator, showMetabolismHelp, state, updateActivityAndMetabolism }} />
 
       <AppLockScreen ctx={{ appLocked, setAppLocked, setUnlockErrorMsg, unlockErrorMsg }} />
-      <AppHeader ctx={{ level, levelProgress, nightMode, setActiveTab, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth, setGlobalSearchOpen, setNotificationsCenterOpen, state, xpInCurrentLevel }} />
+      <AppHeader ctx={{ pendingCount: pending.count, level, levelProgress, nightMode, setActiveTab, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth, setGlobalSearchOpen, setNotificationsCenterOpen, state, xpInCurrentLevel }} />
 
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && <TodayTab ctx={{ handleOpenNewSelfCareRoutine, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth,
