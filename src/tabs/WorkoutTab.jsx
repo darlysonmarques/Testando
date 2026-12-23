@@ -1214,7 +1214,7 @@ export default function WorkoutTab({ ctx }) {
                     const item = histMap[k];
                     const hasSessions = Array.isArray(item?.sessions) && item.sessions.length > 0;
                     const hasSets = Array.isArray(item?.sets) && item.sets.length > 0;
-                    return hasSessions || hasSets || Number(item?.best1RM || item?.bestScore || 0) > 0;
+                    return hasSessions || hasSets || item?.isoSessions?.length > 0 || Number(item?.best1RM || item?.bestScore || 0) > 0;
                   });
 
                   if (exerciseKeys.length === 0) return null;
@@ -1226,8 +1226,8 @@ export default function WorkoutTab({ ctx }) {
                   const displayName = activeEntry.exerciseName || activeKey;
 
                   let points = Array.isArray(activeEntry.sessions) ? [...activeEntry.sessions] : [];
-                  const timed = activeEntry.measure === 'time';
-                  if (timed) points = points.filter((p) => p.seconds > 0);
+                  const timed = !points.length && activeEntry.isoSessions?.length > 0;
+                  if (timed) points = [...activeEntry.isoSessions];
                   if (!timed && points.length === 0) {
                     const logsArr = Array.isArray(state.workoutLogs) ? [...state.workoutLogs].reverse() : [];
                     logsArr.forEach((wLog, idx) => {
@@ -2225,7 +2225,7 @@ export default function WorkoutTab({ ctx }) {
                               </span>
                               {topSet && (
                                 <span className="text-[10px] text-zinc-400 block">
-                                  {ex.measure === 'time' ? `${Number(topSet.weight) || 0} kg × ${Number(topSet.seconds) || 0} s` : `${Number(topSet.weight) || 0} kg × ${Number(topSet.reps) || 0}`}
+                                  {topSet.type === 'IS' ? `${Number(topSet.weight) || 0} kg × ${Number(topSet.seconds) || 0} s` : `${Number(topSet.weight) || 0} kg × ${Number(topSet.reps) || 0}`}
                                 </span>
                               )}
                             </div>

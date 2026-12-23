@@ -1449,7 +1449,7 @@ export default function TodayTab({ ctx }) {
                     <div className="space-y-1.5">
                       {activeRoutine.exercises.map((ex, exIdx) => {
                         const exSets = Array.isArray(ex.sets) ? ex.sets : [];
-                        const firstReps = ex.measure === 'time' ? (exSets[0]?.seconds ? `${exSets[0].seconds} s` : null) : exSets[0] && Number(exSets[0].reps) > 0 ? Number(exSets[0].reps) : null;
+                        const firstReps = exSets[0]?.type === 'IS' ? (exSets[0]?.seconds ? `${exSets[0].seconds} s` : null) : exSets[0] && Number(exSets[0].reps) > 0 ? Number(exSets[0].reps) : null;
                         return (
                           <div
                             key={ex.id || 'peek_ex_' + exIdx}
