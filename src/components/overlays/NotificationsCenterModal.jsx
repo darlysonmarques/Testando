@@ -1,6 +1,7 @@
 import { Bell, CheckCircle2, X } from 'lucide-react';
+import { addSnooze } from '../../utils/pending.js';
 
-const ACTION_LABEL = { bill: 'Pagar', subscription: 'Pagar', debt: 'Abrir', todo: 'Concluir', workout: 'Iniciar', water: '+250 ml' };
+const ACTION_LABEL = { bill: 'Pagar', subscription: 'Pagar', debt: 'Abrir', todo: 'Concluir', workout: 'Iniciar', water: '+250 ml', routine: 'Concluir', groom: 'Feito', weight: 'Atualizar', budget: 'Ver' };
 
 /** Central de pendências: o que precisa de ação agora. */
 export default function NotificationsCenterModal({ ctx }) {
@@ -9,24 +10,36 @@ export default function NotificationsCenterModal({ ctx }) {
     handleMarkSubscriptionPaid,
     handleOpenNotificationItem,
     handleToggleFinancePaid,
+    handleToggleSelfCareDoneToday,
+    handleToggleSelfCareGroomDoneToday,
     handleToggleTodo,
     nightMode,
     notificationsCenterOpen,
     pending,
     setActiveTab,
     setNotificationsCenterOpen,
+    setShowBiometricsSection,
+    setState,
     startActiveWorkoutSession,
     state
   } = ctx;
 
   if (!notificationsCenterOpen) return null;
 
-  const open = (item) => handleOpenNotificationItem({ targetRoute: item.route });
+  const open = (item) => {
+    if (item.type === 'weight') setShowBiometricsSection(true);
+    handleOpenNotificationItem({ targetRoute: item.route });
+  };
+
+  const snooze = (item) => setState((prev) => ({ ...prev, pendingSnoozes: addSnooze(prev.pendingSnoozes, item) }));
+  const restoreSnoozed = () => setState((prev) => ({ ...prev, pendingSnoozes: {} }));
 
   const resolve = (item) => {
     if (item.type === 'bill') handleToggleFinancePaid(item.refId);
     else if (item.type === 'subscription') handleMarkSubscriptionPaid(item.refId, item.periodKey, item.dueDate);
     else if (item.type === 'todo') handleToggleTodo(item.refId);
+    else if (item.type === 'routine') handleToggleSelfCareDoneToday(item.refId);
+    else if (item.type === 'groom') handleToggleSelfCareGroomDoneToday(item.refId);
     else if (item.type === 'water') consumeDrink({ name: 'Água', amountMl: 250, icon: 'water', color: '#38BDF8' });
     else if (item.type === 'workout') {
       const routine = (state.routines || []).find((r) => r.id === item.refId);
@@ -79,6 +92,9 @@ export default function NotificationsCenterModal({ ctx }) {
                       <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap">{item.title}</p>
                       <p className="text-[11px] text-zinc-400 leading-snug tabular-nums">{item.detail}</p>
                     </button>
+                    <button type="button" onClick={() => snooze(item)} className="px-1.5 py-2 text-[11px] font-bold text-zinc-500 shrink-0">
+                      Adiar
+                    </button>
                     <button
                       type="button"
                       onClick={() => resolve(item)}
@@ -90,6 +106,11 @@ export default function NotificationsCenterModal({ ctx }) {
                 ))}
               </div>
             ))
+          )}
+          {pending.snoozedCount > 0 && (
+            <button type="button" onClick={restoreSnoozed} className="w-full py-2 text-[11px] font-bold text-zinc-500">
+              Mostrar adiadas ({pending.snoozedCount})
+            </button>
           )}
         </div>
       </div>
