@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { clampRange } from '../../utils/dates.js';
+import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
 import BottomSheet from '../BottomSheet.jsx';
 import HelpButton from '../HelpButton.jsx';
 import { Pencil, Check, X, ChevronDown, GripVertical, ArrowUpDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
@@ -45,7 +47,7 @@ export default function ActiveSessionScreen({ ctx }) {
 
   const [draggingId, setDraggingId] = useState(null);
   const [showReorder, setShowReorder] = useState(false);
-  const [restScope, setRestScope] = useState('one');
+  const [restScope, setRestScope] = useState('set');
   const listRef = useRef(null);
   const stopDragRef = useRef(null);
   useEffect(() => () => stopDragRef.current?.(), []);
@@ -287,7 +289,7 @@ export default function ActiveSessionScreen({ ctx }) {
 
                   <div className="space-y-2.5">
                     {ex.sets.map((s) => {
-                      const exRest = ex.restSeconds || state.restDefaultSeconds;
+                      const exRest = s.restSeconds || ex.restSeconds || state.restDefaultSeconds;
                       const rirDisplay = Object.prototype.hasOwnProperty.call(rirDrafts, s.id)
                         ? rirDrafts[s.id]
                         : String(s.rir ?? 0);
@@ -456,6 +458,7 @@ export default function ActiveSessionScreen({ ctx }) {
                           <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/70 border border-zinc-800/70 text-[11px] tabular-nums">
                             <span className={'font-semibold ' + (isSessionRestAnchor && restActive ? 'text-amber-300' : 'text-sky-400')}>
                               Descanso: {formatDurationCompact(isSessionRestAnchor ? restSeconds : exRest)}
+                              {s.restSeconds ? <span className="ml-1.5 text-[10px] text-zinc-400">• só esta série</span> : null}
                             </span>
 
                             <div className="flex items-center gap-1">
@@ -510,7 +513,7 @@ export default function ActiveSessionScreen({ ctx }) {
                                   } else {
                                     setInlineRestEditingSetId(s.id);
                                     setInlineRestDraft(String(exRest));
-                                    setRestScope('one');
+                                    setRestScope('set');
                                   }
                                 }}
                                 title="Editar descanso"
@@ -521,42 +524,6 @@ export default function ActiveSessionScreen({ ctx }) {
                             </div>
                           </div>
 
-                          {inlineRestEditingSetId === s.id && (
-                            <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[11px] text-zinc-400">Segundos de descanso</span>
-                                <input
-                                  type="text"
-                                  inputMode="numeric"
-                                  maxLength={3}
-                                  aria-label="Segundos de descanso"
-                                  value={inlineRestDraft}
-                                  onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
-                                  className="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-center text-zinc-100"
-                                />
-                              </div>
-                              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-900 border border-zinc-800">
-                                {[['one', 'Só este exercício'], ['all', 'Todos']].map(([id, label]) => (
-                                  <button
-                                    key={id}
-                                    type="button"
-                                    aria-pressed={restScope === id}
-                                    onClick={() => setRestScope(id)}
-                                    className={'py-1.5 rounded-lg text-[11px] font-bold transition ' + (restScope === id ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400')}
-                                  >
-                                    {label}
-                                  </button>
-                                ))}
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => saveSessionRest(ex.id, inlineRestDraft, restScope)}
-                                className="w-full py-2 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-[11px]"
-                              >
-                                Salvar
-                              </button>
-                            </div>
-                          )}
                         </div>
                       );
                     })}
@@ -584,6 +551,67 @@ export default function ActiveSessionScreen({ ctx }) {
           </div>
         </div>
       )}
+      {(() => {
+        const exercise = activeSession?.exercises.find((ex) => ex.sets.some((s) => s.id === inlineRestEditingSetId));
+        const setNumber = exercise ? exercise.sets.findIndex((s) => s.id === inlineRestEditingSetId) + 1 : 0;
+        const step = (delta) =>
+          setInlineRestDraft(String(clampRange((Number(inlineRestDraft) || 0) + delta, MIN_REST_SEC, MAX_REST_SEC, 90)));
+        const stepClass = 'px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300';
+        return (
+          <BottomSheet
+            open={Boolean(exercise) && !activeSession.minimized}
+            onClose={() => setInlineRestEditingSetId(null)}
+            title="Descanso"
+            subtitle={exercise ? `${exercise.name} • Série ${setNumber}` : ''}
+            zIndexClass="z-[60]"
+          >
+            {exercise && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-center gap-3">
+                  <button type="button" onClick={() => step(-15)} className={stepClass}>−15s</button>
+                  <label className="flex items-baseline gap-1">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3}
+                      aria-label="Segundos de descanso"
+                      value={inlineRestDraft}
+                      onChange={(e) => setInlineRestDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                      className="w-20 bg-zinc-900 border border-zinc-700 rounded-xl py-2 text-lg font-extrabold text-center tabular-nums text-zinc-100"
+                    />
+                    <span className="text-[11px] text-zinc-400">s</span>
+                  </label>
+                  <button type="button" onClick={() => step(15)} className={stepClass}>+15s</button>
+                </div>
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] text-zinc-400">Aplicar apenas em:</span>
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-900 border border-zinc-800">
+                    {[['set', 'Série'], ['exercise', 'Exercício'], ['workout', 'Treino todo']].map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={restScope === id}
+                        onClick={() => setRestScope(id)}
+                        className={'py-2 rounded-lg text-[11px] font-bold transition ' + (restScope === id ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400')}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => saveSessionRest(exercise.id, inlineRestEditingSetId, inlineRestDraft, restScope)}
+                  className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-xs"
+                >
+                  Salvar
+                </button>
+              </div>
+            )}
+          </BottomSheet>
+        );
+      })()}
+
       <BottomSheet
         open={showReorder && Boolean(activeSession) && !activeSession.minimized}
         onClose={() => setShowReorder(false)}
