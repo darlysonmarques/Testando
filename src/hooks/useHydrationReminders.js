@@ -130,19 +130,8 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
           await agendarNotificacoes({ notifications });
         }
 
-        await NativeAlarm.syncHydrationAlarms({
-          triggers: triggerTimestamps.map((ts, idx) => {
-            const d = new Date(ts);
-            const tLabel =
-              String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-            return {
-              id: 8000 + idx,
-              triggerAtMillis: ts,
-              title: 'Hora de se hidratar',
-              body: `Lembrete das ${tLabel}: beba água e registre no app.`
-            };
-          })
-        });
+        // Só o LocalNotifications avisa. A lista nativa vazia cancela alarmes antigos, que duplicavam o aviso.
+        await NativeAlarm.syncHydrationAlarms({ triggers: [] }).catch(() => {});
       } catch (e) {
         console.error('Erro ao agendar notificações flutuantes de hidratação:', e);
       }
