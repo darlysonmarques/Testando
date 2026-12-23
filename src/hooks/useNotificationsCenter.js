@@ -1,24 +1,14 @@
 import { useState } from 'react';
-import { inferNotificationMeta } from '../utils/notificationHelpers.js';
 
 /**
- * Central de notificações: filtro da lista e abertura do item na tela correspondente.
+ * Central de pendências: abertura do item na tela correspondente.
  */
-export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab }) {
+export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab }) {
   const [notificationsCenterOpen, setNotificationsCenterOpen] = useState(false);
-
-  const [notificationsFilter, setNotificationsFilter] = useState('all');
 
   const handleOpenNotificationItem = (item) => {
     if (!item) return;
-    setState((prev) => ({
-      ...prev,
-      notificationsInbox: (Array.isArray(prev.notificationsInbox) ? prev.notificationsInbox : []).map((n) =>
-        n.id === item.id ? { ...n, read: true } : n
-      )
-    }));
-    const inferred = inferNotificationMeta((item.title || '') + ' ' + (item.message || ''));
-    const route = item.targetRoute || inferred.targetRoute || item.targetTab || 'today';
+    const route = item.targetRoute || 'today';
 
     setSelfCareModuleOpen(false);
     setStepsModuleOpen(false);
@@ -100,15 +90,13 @@ export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPe
         setActiveTab('profile');
         break;
       default:
-        setActiveTab(item.targetTab || 'today');
-        if ((item.targetTab || 'today') === 'today') {
-          setTodaySubTab('overview');
-        }
+        setActiveTab('today');
+        setTodaySubTab('overview');
         break;
     }
     setNotificationsCenterOpen(false);
     setPendingScrollTarget({ target: scrollTarget, ts: Date.now() });
   };
 
-  return { notificationsCenterOpen, setNotificationsCenterOpen, notificationsFilter, setNotificationsFilter, handleOpenNotificationItem };
+  return { notificationsCenterOpen, setNotificationsCenterOpen, handleOpenNotificationItem };
 }
