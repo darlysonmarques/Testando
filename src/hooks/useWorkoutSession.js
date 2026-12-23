@@ -1,4 +1,9 @@
 import { holdLabel, isHoldPR, isTimed, pastHolds, toHold } from '../utils/isometry.js';
+import { holdConfig, syncHoldConfig } from '../utils/isometry.js';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { agendarNotificacoes } from '../theme/notifColor.js';
+import { requestNotificationPermissionOnDemand } from '../utils/permissionDemand.js';
+import { logSoft } from '../log.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { triggerHaptic } from '../utils/device.js';
 import { clampRange, getTodayKey } from '../utils/dates.js';
@@ -10,6 +15,8 @@ import { randSuffix } from '../ids.js';
 /**
  * Treino ativo (estilo Strong): sessão, séries, RIR, PRs, descanso entre séries, cancelar e concluir.
  */
+const HOLD_NOTIF_ID = 5720;
+
 export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast }) {
   // 'all' | 'workout' | 'cardio'
   const [activeSession, setActiveSession] = useState(null);
@@ -171,6 +178,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
             ...s,
             done: false,
             holdAt: 0,
+            secL: 0,
             previousLabel: isTimed(ex)
               ? (prevSet?.seconds ? holdLabel(prevSet) : '—')
               : prevSet && historyEntry.measure !== 'time'
@@ -216,7 +224,26 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
 
   const sessionPrKeysRef = useRef(new Set());
 
+  // Aviso do sistema na meta da isometria, para tocar mesmo com a tela apagada.
+  const holdNoticeSeq = useRef(0);
+  const cancelHoldNotice = () => {
+    holdNoticeSeq.current += 1;
+    LocalNotifications.cancel({ notifications: [{ id: HOLD_NOTIF_ID }] }).catch(() => {});
+  };
+  const scheduleHoldNotice = async (atTs, name) => {
+    cancelHoldNotice();
+    const seq = holdNoticeSeq.current;
+    try {
+      const granted = await requestNotificationPermissionOnDemand('clock_timers');
+      if (!granted || seq !== holdNoticeSeq.current) return;
+      await agendarNotificacoes({
+        notifications: [{ id: HOLD_NOTIF_ID, title: 'Meta atingida', body: name, schedule: { at: new Date(atTs), allowWhileIdle: true } }]
+      });
+    } catch (e) { logSoft('hold-notif', e); }
+  };
+
   const toggleSessionSetDone = (exId, setId) => {
+    if (activeSession?.exercises.find((x) => x.id === exId)?.sets.find((x) => x.id === setId)?.holdAt) cancelHoldNotice();
     setActiveSession((prev) => {
       if (!prev) return null;
       let triggeredRestSetId = prev.activeRestSetId;
@@ -391,6 +418,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
   };
 
   const removeSetFromSessionExercise = (exId, setId) => {
+    cancelHoldNotice();
     setActiveSession((prev) => {
       if (!prev) return null;
       const nextRestAnchor = prev.activeRestSetId === setId ? null : prev.activeRestSetId;
@@ -414,6 +442,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
   };
 
   const cancelActiveWorkoutSession = () => {
+    cancelHoldNotice();
     playWorkoutSoundFx('cancel');
     setShowSessionSetLegend(false);
     setActiveSession(null);
@@ -464,7 +493,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
             ...prev,
             exerciseName: ex.name,
             muscle: ex.muscle || prev.muscle || 'Geral',
-            measure: 'time',
+            ...holdConfig(ex),
             sessions: [...(prev.sessions || []), point].slice(-24),
             sets: doneSets.map((s) => ({ type: s.type, ...toHold(s), rir: clampRirValue(s.rir) }))
           };
@@ -598,6 +627,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       workoutCount: nextWorkoutNumber,
       exerciseHistory: nextHistory,
       workoutLogs: [logEntry, ...(prev.workoutLogs || []).slice(0, 49)],
+      userExercises: syncHoldConfig(prev.userExercises, activeSession.exercises),
       routines: prev.routines.map((rt) =>
         rt.id === activeSession.routineId
           ? {
@@ -607,8 +637,8 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 if (!sessEx) return origEx;
                 return {
                   ...origEx,
-                  measure: sessEx.measure || 'reps',
-                  sets: sessEx.sets.map(({ previousLabel, holdAt, ...rest }) => ({
+                  ...holdConfig(sessEx),
+                  sets: sessEx.sets.map(({ previousLabel, holdAt, secL, ...rest }) => ({
                     ...rest,
                     weight: Number(rest.weight) || 0,
                     reps: Number(rest.reps) || 0,
@@ -623,6 +653,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       xp: prev.xp + earnedXp
     }));
 
+    cancelHoldNotice();
     setRestActive(false);
     playWorkoutSoundFx('complete');
     setWorkoutCelebration({
@@ -640,5 +671,5 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     setActiveSession(null);
   };
 
-  return { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, saveSessionRest, moveSessionExercise };
+  return { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, saveSessionRest, moveSessionExercise, scheduleHoldNotice, cancelHoldNotice };
 }

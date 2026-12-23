@@ -1,3 +1,4 @@
+import { holdConfig, syncHoldConfig, withHoldConfig } from '../utils/isometry.js';
 import { useState } from 'react';
 import { randSuffix } from '../ids.js';
 import { buildDefaultSetsFromConfig, buildSetsFromSavedExercise, createExerciseItem, legacyCountsFromSetTypes, normalizeSetTypes, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
@@ -220,7 +221,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
     const customSets = buildSetsFromSavedExercise(savedEx);
     updateActiveRoutineExercises((exercises) => [
       ...exercises,
-      createExerciseItem(savedEx.name, savedEx.muscle, w, r, customSets)
+      withHoldConfig(createExerciseItem(savedEx.name, savedEx.muscle, w, r, customSets), savedEx)
     ]);
   };
 
@@ -282,13 +283,13 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       .map((item) => {
         const w = Number(item.defaultWeight) || 20;
         const r = Number(item.defaultReps) || 10;
-        return createExerciseItem(
+        return withHoldConfig(createExerciseItem(
           item.name,
           item.muscle,
           w,
           r,
           buildSetsFromSavedExercise(item)
-        );
+        ), item);
       });
 
     const routine = {
@@ -426,13 +427,13 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
     const r = Number(savedEx.defaultReps) || 10;
     setEditTemplateExercises((prev) => [
       ...prev,
-      createExerciseItem(
+      withHoldConfig(createExerciseItem(
         savedEx.name,
         savedEx.muscle,
         w,
         r,
         buildSetsFromSavedExercise(savedEx)
-      )
+      ), savedEx)
     ]);
   };
 
@@ -499,12 +500,13 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
         ...(s.seconds ? { seconds: s.seconds } : {}),
         ...(s.restSeconds ? { restSeconds: s.restSeconds } : {})
       })),
-      measure: ex.measure === 'time' ? 'time' : 'reps',
+      ...holdConfig(ex),
       ...(ex.restSeconds ? { restSeconds: ex.restSeconds } : {})
     }));
 
     setState((prev) => ({
       ...prev,
+      userExercises: syncHoldConfig(prev.userExercises, sanitizedExercises),
       routines: (Array.isArray(prev.routines) ? prev.routines : []).map((r) =>
         r && r.id === editingRoutineTemplateId
           ? {
