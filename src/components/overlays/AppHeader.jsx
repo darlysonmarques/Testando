@@ -12,6 +12,7 @@ export default function AppHeader({ ctx }) {
     setCalendarSelectedDate,
     setCalendarViewMonth,
     setGlobalSearchOpen,
+    pendingCount,
     setNotificationsCenterOpen,
     state,
     xpInCurrentLevel
@@ -70,26 +71,20 @@ export default function AppHeader({ ctx }) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {(() => {
-              const inbox = Array.isArray(state.notificationsInbox) ? state.notificationsInbox : [];
-              const unreadCount = inbox.filter((n) => !n.read).length;
-              return (
-                <button
-                  type="button"
-                  onClick={() => setNotificationsCenterOpen(true)}
-                  aria-label="Central de notificações"
-                  title="Central de notificações"
-                  className="relative w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
-                >
-                  <Bell className="w-4 h-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-400 text-zinc-950 text-[9px] font-extrabold flex items-center justify-center tabular-nums">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })()}
+            <button
+              type="button"
+              onClick={() => setNotificationsCenterOpen(true)}
+              aria-label="Pendências"
+              title="Pendências"
+              className="relative w-8 h-8 rounded-full bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-500/40 text-zinc-200 hover:text-emerald-400 flex items-center justify-center transition active:scale-95"
+            >
+              <Bell className="w-4 h-4" />
+              {pendingCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-400 text-zinc-950 text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                  {pendingCount > 9 ? '9+' : pendingCount}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => {
