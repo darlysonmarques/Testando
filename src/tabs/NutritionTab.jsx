@@ -2387,7 +2387,7 @@ export default function NutritionTab({ ctx }) {
                           onClick={addCustomReminderTime}
                           className="px-3 py-1.5 rounded-xl bg-sky-500 text-zinc-950 font-bold text-xs"
                         >
-                          + Horário
+                          Adicionar horário
                         </button>
                       </div>
 

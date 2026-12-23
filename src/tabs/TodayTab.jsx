@@ -5160,9 +5160,9 @@ export default function TodayTab({ ctx }) {
                                   {fm.totalProjected <= 0
                                     ? 'Sem gastos'
                                     : fm.scheduledOneOff > 0
-                                      ? '+ Avulsos'
+                                      ? 'Com avulsos'
                                       : fm.debtsTotal > 0
-                                        ? '+ Dívidas'
+                                        ? 'Com dívidas'
                                       : fm.subscriptionsTotal > 0 && fm.recurringTotal <= 0
                                         ? 'Assinaturas'
                                         : 'Fixas'}

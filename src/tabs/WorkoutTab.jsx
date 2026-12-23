@@ -1679,7 +1679,7 @@ export default function WorkoutTab({ ctx }) {
                       onClick={() => saveCustomRestDraft(customRestSecDraft)}
                       className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
                     >
-                      + Salvar tempo
+                      Salvar tempo
                     </button>
                   </div>
 
@@ -1895,7 +1895,7 @@ export default function WorkoutTab({ ctx }) {
                         onClick={createSavedExercise}
                         className="ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs"
                       >
-                        + Criar
+                        Criar
                       </button>
                     </div>
                   </div>
