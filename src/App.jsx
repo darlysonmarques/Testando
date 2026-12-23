@@ -1937,7 +1937,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <ActiveSessionMiniBar ctx={{ activeSession, setActiveSession }} />
 
-      <ActiveSessionScreen ctx={{ state, activeSession, addSetToSessionExercise, cancelActiveWorkoutSession, commitSessionRirDraft, completeActiveWorkoutSession, cycleSessionSetType, saveSessionRest, moveSessionExercise, handleRirDraftChange, inlineRestDraft, inlineRestEditingSetId, nightMode, removeSetFromSessionExercise, restActive, restDuration, restSeconds, rirDrafts, sessionSetSwipeRef, setActiveSession, setInlineRestDraft, setInlineRestEditingSetId, setRestActive, setRestDuration, setRestSeconds, setShowSessionSetLegend, setState, setSwipedSessionSetId, showSessionSetLegend, skipRestCountdown, startRestCountdown, swipedSessionSetId, toggleSessionSetDone, updateSessionSetField }} />
+      <ActiveSessionScreen ctx={{ state, activeSession, addSetToSessionExercise, cancelActiveWorkoutSession, commitSessionRirDraft, completeActiveWorkoutSession, cycleSessionSetType, saveSessionRest, moveSessionExercise, handleRirDraftChange, inlineRestDraft, inlineRestEditingSetId, nightMode, removeSetFromSessionExercise, restActive, restDuration, restSeconds, rirDrafts, sessionSetSwipeRef, setActiveSession, setInlineRestDraft, setInlineRestEditingSetId, setRestActive, setRestDuration, setRestSeconds, setShowSessionSetLegend, setState, setSwipedSessionSetId, showSessionSetLegend, skipRestCountdown, startRestCountdown, swipedSessionSetId, toggleSessionSetDone, updateSessionSetField, playWorkoutSoundFx }} />
 
       <WorkoutCelebrationModal ctx={{ handleSendWorkoutToDiary, nightMode, setWorkoutCelebration, workoutCelebration }} />
 
