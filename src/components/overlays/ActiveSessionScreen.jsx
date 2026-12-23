@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { clampRange } from '../../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
-import { DEFAULT_HOLD_SEC, isTimed } from '../../utils/isometry.js';
+import { DEFAULT_HOLD_SEC, holdRange, isTimed } from '../../utils/isometry.js';
+import HoldSettings from '../HoldSettings.jsx';
 import HoldTimer from '../HoldTimer.jsx';
 import BottomSheet from '../BottomSheet.jsx';
 import HelpButton from '../HelpButton.jsx';
@@ -45,7 +46,9 @@ export default function ActiveSessionScreen({ ctx }) {
     swipedSessionSetId,
     toggleSessionSetDone,
     updateSessionSetField,
-    playWorkoutSoundFx
+    playWorkoutSoundFx,
+    scheduleHoldNotice,
+    cancelHoldNotice
   } = ctx;
 
   // Ao mudar para tempo, preenche os segundos para a meta não ficar vazia.
@@ -55,8 +58,14 @@ export default function ActiveSessionScreen({ ctx }) {
       exercises: prev.exercises.map((ex) => ex.id !== exId ? ex : {
         ...ex,
         measure: isTimed(ex) ? 'reps' : 'time',
-        sets: ex.sets.map((s) => ({ ...s, holdAt: 0, seconds: s.seconds ?? DEFAULT_HOLD_SEC, previousLabel: '—' }))
+        sets: ex.sets.map((s) => ({ ...s, holdAt: 0, seconds: s.seconds ?? holdRange(ex).min, previousLabel: '—' }))
       })
+    }));
+
+  const setExerciseField = (exId, field, value) =>
+    setActiveSession((prev) => prev && ({
+      ...prev,
+      exercises: prev.exercises.map((ex) => (ex.id === exId ? { ...ex, [field]: value } : ex))
     }));
 
   const [draggingId, setDraggingId] = useState(null);
@@ -296,6 +305,11 @@ export default function ActiveSessionScreen({ ctx }) {
                     >
                       Medir por: {isTimed(ex) ? 'tempo' : 'reps'} ⇄
                     </button>
+                    {isTimed(ex) && (
+                      <div className="mt-1.5">
+                        <HoldSettings ex={ex} onChange={(f, v) => setExerciseField(ex.id, f, v)} />
+                      </div>
+                    )}
                   </div>
 
                   {/* Cabeçalho estilo Strong com RIR editável (0 a 6) */}
@@ -480,11 +494,25 @@ export default function ActiveSessionScreen({ ctx }) {
                               holdAt={s.holdAt}
                               target={Number(s.seconds ?? DEFAULT_HOLD_SEC)}
                               beep={playWorkoutSoundFx}
-                              onStart={(ts) => updateSessionSetField(ex.id, s.id, 'holdAt', ts)}
-                              onCancel={() => updateSessionSetField(ex.id, s.id, 'holdAt', 0)}
+                              side={ex.perSide ? (s.secL ? 2 : 1) : 0}
+                              onStart={(ts) => {
+                                updateSessionSetField(ex.id, s.id, 'holdAt', ts);
+                                scheduleHoldNotice(ts + Number(s.seconds ?? DEFAULT_HOLD_SEC) * 1000, ex.name);
+                              }}
+                              onCancel={() => {
+                                cancelHoldNotice();
+                                updateSessionSetField(ex.id, s.id, 'holdAt', 0);
+                              }}
                               onStop={(sec) => {
                                 updateSessionSetField(ex.id, s.id, 'holdAt', 0);
-                                updateSessionSetField(ex.id, s.id, 'seconds', sec);
+                                cancelHoldNotice();
+                                if (ex.perSide && !s.secL) {
+                                  updateSessionSetField(ex.id, s.id, 'secL', sec);
+                                  return;
+                                }
+                                // Por lado: vale o lado mais fraco.
+                                updateSessionSetField(ex.id, s.id, 'seconds', ex.perSide ? Math.min(s.secL, sec) : sec);
+                                updateSessionSetField(ex.id, s.id, 'secL', 0);
                                 toggleSessionSetDone(ex.id, s.id);
                               }}
                             />

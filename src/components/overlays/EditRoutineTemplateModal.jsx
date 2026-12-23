@@ -1,4 +1,5 @@
-import { DEFAULT_HOLD_SEC, isTimed } from '../../utils/isometry.js';
+import HoldSettings from '../HoldSettings.jsx';
+import { DEFAULT_HOLD_SEC, holdRange, isTimed } from '../../utils/isometry.js';
 import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import BottomSheet from '../BottomSheet.jsx';
 
@@ -184,12 +185,14 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     type="button"
                     onClick={() => {
                       updateEditTemplateExerciseField(ex.id, 'measure', isTimed(ex) ? 'reps' : 'time');
-                      ex.sets.forEach((s) => updateEditTemplateSetField(ex.id, s.id, 'seconds', s.seconds ?? DEFAULT_HOLD_SEC));
+                      ex.sets.forEach((s) => updateEditTemplateSetField(ex.id, s.id, 'seconds', s.seconds ?? holdRange(ex).min));
                     }}
                     className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-zinc-700 text-zinc-300"
                   >
                     Medir por: {isTimed(ex) ? 'tempo' : 'reps'} ⇄
                   </button>
+
+                  {isTimed(ex) && <HoldSettings ex={ex} onChange={(f, v) => updateEditTemplateExerciseField(ex.id, f, v)} />}
 
                   <div className="space-y-1.5">
                     {ex.sets.map((s) => (
