@@ -494,7 +494,8 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
         weight: Number(s.weight) || 0,
         reps: Number(s.reps) || 0,
         rir: s.type === 'F' ? 0 : clampRirValue(s.rir),
-        done: Boolean(s.done)
+        done: Boolean(s.done),
+        ...(s.restSeconds ? { restSeconds: s.restSeconds } : {})
       })),
       ...(ex.restSeconds ? { restSeconds: ex.restSeconds } : {})
     }));

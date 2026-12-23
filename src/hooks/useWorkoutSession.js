@@ -233,7 +233,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           if (nextDone) {
             playWorkoutSoundFx('set_done');
             triggeredRestSetId = setId;
-            startRestCountdown(setId, ex.restSeconds);
+            startRestCountdown(setId, s.restSeconds || ex.restSeconds);
 
             if (s.type !== 'AQ') {
               const w = Math.max(0, Number(s.weight) || 0);
@@ -333,26 +333,31 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     });
   };
 
-  // Descanso só de um exercício, ou de todos (scope === 'all'). Fica salvo na ficha.
-  const saveSessionRest = (exId, seconds, scope) => {
+  // Descanso: 'set' (só a série), 'exercise' ou 'workout'. O mais específico vale:
+  // série > exercício > padrão. Fica salvo na ficha.
+  const saveSessionRest = (exId, setId, seconds, scope) => {
     const sec = clampRange(Number(seconds) || 90, MIN_REST_SEC, MAX_REST_SEC, 90);
+    const withoutRest = ({ restSeconds: _old, ...item }) => item;
     const apply = (ex) => {
-      if (scope === 'all') {
-        const { restSeconds: _old, ...rest } = ex;
-        return rest;
+      if (scope === 'set') {
+        if (ex.id !== exId) return ex;
+        return { ...ex, sets: ex.sets.map((s) => (s.id === setId ? { ...s, restSeconds: sec } : s)) };
       }
-      return ex.id === exId ? { ...ex, restSeconds: sec } : ex;
+      if (scope === 'exercise' && ex.id !== exId) return ex;
+      return { ...ex, restSeconds: sec, sets: ex.sets.map(withoutRest) };
     };
-    const anchored = activeSession?.exercises.find((ex) => ex.sets.some((s) => s.id === activeSession.activeRestSetId));
+    const anchorId = activeSession?.activeRestSetId;
+    const anchorEx = activeSession?.exercises.find((ex) => ex.sets.some((s) => s.id === anchorId));
     setActiveSession((prev) => (prev ? { ...prev, exercises: prev.exercises.map(apply) } : null));
     setState((prev) => ({
       ...prev,
-      ...(scope === 'all' ? { restDefaultSeconds: sec } : {}),
       routines: (prev.routines || []).map((r) =>
         r.id === activeSession?.routineId ? { ...r, exercises: r.exercises.map(apply) } : r
       )
     }));
-    if (scope === 'all' || anchored?.id === exId) {
+    const affectsTimer =
+      scope === 'workout' || (scope === 'exercise' && anchorEx?.id === exId) || anchorId === setId;
+    if (affectsTimer) {
       setRestDuration(sec);
       setRestSeconds(sec);
     }
