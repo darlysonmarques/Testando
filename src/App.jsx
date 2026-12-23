@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
 import { subscribeBackground } from './utils/backgroundCollapse.js';
+import { pullIncomingBackup } from './incomingBackup.js';
 import { randSuffix } from './ids.js';
 import {
   addWeightEntry, archiveDayTotals, normalizeWeightLog, pruneDayTotals, summarizeCalorieLogs,
@@ -845,6 +846,20 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     scheduleDraft,
     setScheduleDraft
   } = useSystemSettings({ setShowScheduleEditor, setState, state, triggerToast });
+
+  // Backup aberto pelo Android: só é lido com o app desbloqueado.
+  useEffect(() => {
+    if (appLocked) return undefined;
+    const check = async () => {
+      if (!(await pullIncomingBackup())) return;
+      setActiveGame(null);
+      setGamesOpen(false);
+      setActiveTab('profile');
+    };
+    check();
+    window.addEventListener('axionBackupFile', check);
+    return () => window.removeEventListener('axionBackupFile', check);
+  }, [appLocked]);
 
   const {
     todoTitle,

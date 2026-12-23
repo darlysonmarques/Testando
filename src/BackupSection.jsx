@@ -31,6 +31,7 @@ import AutoBackupInvite from './AutoBackupInvite.jsx';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
 import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
 import BottomSheet from './components/BottomSheet.jsx';
+import { INCOMING_EVENT, takeIncomingBackup } from './incomingBackup.js';
 
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
@@ -283,6 +284,19 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       triggerToast('Não foi possível ler o arquivo');
     }
   };
+
+  // Arquivo aberto por fora do app: passa pela mesma validação e só restaura após confirmação.
+  useEffect(() => {
+    const receive = () => {
+      const incoming = takeIncomingBackup();
+      if (!incoming) return;
+      if (incoming.error) triggerToast(incoming.error);
+      else stageImport(incoming.text);
+    };
+    receive();
+    window.addEventListener(INCOMING_EVENT, receive);
+    return () => window.removeEventListener(INCOMING_EVENT, receive);
+  }, []);
 
   const confirmImport = async () => {
     try {
