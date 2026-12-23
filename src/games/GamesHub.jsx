@@ -3,7 +3,7 @@ import { randSuffix } from '../ids.js';
 import HelpButton from '../components/HelpButton.jsx';
 import { Check, ChevronLeft, ChevronRight, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
-import ChessGame from './ChessGame.jsx';
+import ChessGame, { ChessLogo } from './ChessGame.jsx';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
 import { useTheme } from '../theme/useTheme.js';
@@ -1228,10 +1228,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div data-cores="originais" className="w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-600 p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 shrink-0">
-                    <span className="rounded-sm bg-zinc-500 flex items-center justify-center text-sm leading-none text-amber-400">♜&#xFE0E;</span>
-                    <span className="rounded-sm bg-zinc-950 flex items-center justify-center text-sm leading-none text-amber-400">♚&#xFE0E;</span>
-                    <span className="rounded-sm bg-zinc-950 flex items-center justify-center text-sm leading-none text-emerald-400">♞&#xFE0E;</span>
-                    <span className="rounded-sm bg-zinc-500 flex items-center justify-center text-sm leading-none text-emerald-400">♛&#xFE0E;</span>
+                    <ChessLogo tema={tema} />
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-extrabold text-zinc-100 leading-tight">Xadrez</h4>

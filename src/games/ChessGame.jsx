@@ -33,6 +33,16 @@ const PAINT = {
   crimson: ['fill-red-500 stroke-red-950', 'fill-zinc-950 stroke-red-400']
 };
 
+// Ícone do menu: mesmas peças e cores do tabuleiro, acompanhando o tema.
+export const ChessLogo = ({ tema }) => {
+  const [mine, rival] = PAINT[tema] || PAINT.padrao;
+  return [['r', rival, 'bg-zinc-500'], ['k', rival, 'bg-zinc-950'], ['n', mine, 'bg-zinc-950'], ['q', mine, 'bg-zinc-500']].map(([type, paint, bg]) => (
+    <span key={type} className={'rounded-sm min-w-0 min-h-0 flex items-center justify-center ' + bg}>
+      <Piece type={type} paint={paint} />
+    </span>
+  ));
+};
+
 const load = () => {
   const config = { mode: 'ai', level: 'easy', side: 'w', autoFlip: false, resigned: null, start: null, recorded: false };
   const game = new Chess();
