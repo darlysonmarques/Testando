@@ -85,3 +85,13 @@ export const isoFields = (s) => ({
 
 /** Base de uma série nova: depois de uma IS, volta a usar o peso e as reps fora da isometria. */
 export const baseForNewSet = (last, type) => (last && isIS(last) && type !== 'IS' ? changeSetType(last, type) : last);
+
+/** Série que serve de modelo para a nova: a IS copia a última IS; as demais, a última série. */
+export const modelForNewSet = (sets, type) =>
+  (type === 'IS' && [...sets].reverse().find(isIS)) || baseForNewSet(sets[sets.length - 1], type);
+
+/** Primeira IS do exercício: parte do tempo mínimo da faixa e guarda peso e reps. */
+export const finishNewSet = (set, model, ex) =>
+  set.type === 'IS' && !isIS(model)
+    ? changeSetType({ ...set, type: 'SV', seconds: holdRange(ex).min }, 'IS')
+    : set;
