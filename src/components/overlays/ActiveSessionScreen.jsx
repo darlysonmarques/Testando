@@ -240,7 +240,7 @@ export default function ActiveSessionScreen({ ctx }) {
                           IS
                         </span>
                         <span>
-                          <strong className="text-zinc-100">Isometria:</strong> série medida em segundos. Toque em ▶ Segurar (5 s de preparo). Ao voltar para outro tipo, peso e reps anteriores retornam. Faixa e "Por lado" aparecem abaixo do nome do exercício.
+                          <strong className="text-zinc-100">Isometria:</strong> série medida em segundos. Toque em ▶ Iniciar (3 s de preparo). Ao voltar para outro tipo, peso e reps anteriores retornam. Faixa e "Por lado" aparecem abaixo do nome do exercício.
                         </span>
                       </div>
 

@@ -47,7 +47,7 @@ function SetLegend() {
     ['AQ', 'Aquecimento', 'série preparatória para ativar articulação e musculatura.'],
     ['SV', 'Série válida', 'série principal de trabalho considerada no volume.'],
     ['F', 'Falha', 'série levada até a falha muscular (RIR 0).'],
-    ['IS', 'Isometria', 'série medida em segundos, com o botão Segurar no treino.']
+    ['IS', 'Isometria', 'série medida em segundos, com o botão Iniciar no treino.']
   ];
   return (
     <div className="bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3 space-y-1.5 text-[11px] text-zinc-300">
