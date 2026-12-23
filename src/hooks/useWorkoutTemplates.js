@@ -1,4 +1,4 @@
-import { holdConfig, syncHoldConfig, withHoldConfig } from '../utils/isometry.js';
+import { holdConfig, syncHoldConfig, withHoldConfig, changeSetType, isoFields } from '../utils/isometry.js';
 import { useState } from 'react';
 import { randSuffix } from '../ids.js';
 import { buildDefaultSetsFromConfig, buildSetsFromSavedExercise, createExerciseItem, legacyCountsFromSetTypes, normalizeSetTypes, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
@@ -334,7 +334,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
         // SV com RIR 0 já aparece como F no treino; o editor mostra igual.
         sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
           ...s,
-          type: s.type !== 'AQ' && Number(s.rir) === 0 ? 'F' : s.type
+          type: s.type !== 'AQ' && s.type !== 'IS' && Number(s.rir) === 0 ? 'F' : s.type
         }))
       }))
     );
@@ -381,7 +381,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
         return {
           ...ex,
           sets: ex.sets.map((s) =>
-            s.id === setId ? { ...s, [field]: field === 'type' ? val : Number(val) || 0 } : s
+            s.id !== setId ? s : field === 'type' ? changeSetType(s, val) : { ...s, [field]: Number(val) || 0 }
           )
         };
       })
@@ -402,7 +402,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
               type,
               weight: last ? last.weight : 20,
               reps: last ? last.reps : 10,
-              ...(last?.seconds ? { seconds: last.seconds } : {}),
+              ...(last ? isoFields(last) : {}),
               rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
               done: false
             }
@@ -492,12 +492,12 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       muscle: (ex.muscle || '').trim() || 'Geral',
       sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s) => ({
         id: s.id || ('s-' + Date.now() + '-' + randSuffix(6)),
-        type: s.type === 'AQ' || s.type === 'F' ? s.type : 'SV',
+        type: s.type === 'AQ' || s.type === 'F' || s.type === 'IS' ? s.type : 'SV',
         weight: Number(s.weight) || 0,
         reps: Number(s.reps) || 0,
         rir: s.type === 'F' ? 0 : clampRirValue(s.rir),
         done: Boolean(s.done),
-        ...(s.seconds ? { seconds: s.seconds } : {}),
+        ...isoFields(s),
         ...(s.restSeconds ? { restSeconds: s.restSeconds } : {})
       })),
       ...holdConfig(ex),

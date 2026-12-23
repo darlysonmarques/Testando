@@ -1,4 +1,4 @@
-import { holdLabel, isHoldPR, isTimed, pastHolds, toHold } from '../utils/isometry.js';
+import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType, NEXT_SET_TYPE, DEFAULT_HOLD_SEC } from '../utils/isometry.js';
 import { holdConfig, syncHoldConfig } from '../utils/isometry.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { agendarNotificacoes } from '../theme/notifColor.js';
@@ -170,6 +170,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     const clonedExercises = routine.exercises.map((ex) => {
       const historyEntry = state.exerciseHistory?.[ex.name.toLowerCase()];
       const prevSets = Array.isArray(historyEntry?.sets) ? historyEntry.sets : [];
+      const prevIso = historyEntry?.isoSets || [];
       return {
         ...ex,
         sets: ex.sets.map((s, idx) => {
@@ -179,9 +180,9 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
             done: false,
             holdAt: 0,
             secL: 0,
-            previousLabel: isTimed(ex)
-              ? (prevSet?.seconds ? holdLabel(prevSet) : '—')
-              : prevSet && historyEntry.measure !== 'time'
+            ...(isIS(s) ? { seconds: s.seconds || DEFAULT_HOLD_SEC } : {}),
+            previousHold: prevIso.length ? holdLabel(prevIso[idx] || prevIso[prevIso.length - 1]) : '—',
+            previousLabel: prevSet
               ? `${prevSet.weight} kg × ${prevSet.reps}${Number(prevSet.rir) === 0 ? ' [F]' : ''}`
               : '—'
           };
@@ -266,7 +267,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
             triggeredRestSetId = setId;
             startRestCountdown(setId, s.restSeconds || ex.restSeconds);
 
-            if (s.type !== 'AQ' && isTimed(ex)) {
+            if (isIS(s)) {
               const hold = toHold(s);
               const tag = `${ex.name.toLowerCase()}:${hold.weight}:${hold.seconds}s`;
               if (isHoldPR(hold, pastHolds(histEntry)) && !sessionPrKeysRef.current.has(tag)) {
@@ -328,7 +329,8 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 type,
                 weight: lastSet ? Number(lastSet.weight) || 0 : 20,
                 reps: lastSet ? Number(lastSet.reps) || 0 : 10,
-                ...(lastSet?.seconds ? { seconds: lastSet.seconds } : {}),
+                ...(lastSet ? isoFields(lastSet) : {}),
+                previousHold: lastSet?.previousHold || '—',
                 rir: type === 'AQ' ? 3 : type === 'F' ? 0 : 2,
                 done: false,
                 previousLabel: lastSet?.previousLabel || '—'
@@ -351,20 +353,8 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
             ...ex,
             sets: ex.sets.map((s) => {
               if (s.id !== setId) return s;
-              const isCurAQ = s.type === 'AQ';
-              const isCurF = !isCurAQ && (s.type === 'F' || Number(s.rir) === 0);
-              if (isCurAQ) {
-                // AQ -> SV
-                const nextRir = Number(s.rir) === 0 ? 2 : (Number(s.rir) || 2);
-                return { ...s, type: 'SV', rir: nextRir };
-              }
-              if (!isCurF) {
-                // SV -> F
-                return { ...s, type: 'F', rir: 0 };
-              }
-              // F -> AQ
-              const nextRir = Number(s.rir) === 0 ? 3 : (Number(s.rir) || 3);
-              return { ...s, type: 'AQ', rir: nextRir };
+              const cur = s.type === 'AQ' || s.type === 'IS' ? s.type : s.type === 'F' || Number(s.rir) === 0 ? 'F' : 'SV';
+              return changeSetType(s, NEXT_SET_TYPE[cur]);
             })
           };
         })
@@ -466,48 +456,51 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       const validSets = consideredSets.filter((s) => s.type !== 'AQ');
       const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
 
-      if (isTimed(ex)) {
+      const isoDone = doneSets.filter(isIS);
+      const repDone = doneSets.filter((x) => !isIS(x));
+      const hasReps = ex.sets.some((x) => !isIS(x));
+      let isoLabel = '';
+      let isoPR = false;
+      if (isoDone.length) {
         const key = String(ex.name || '').toLowerCase();
         const prev = nextHistory[key] || {};
-        const holds = doneSets.filter((s) => s.type !== 'AQ').map(toHold);
+        const holds = isoDone.map(toHold);
         const best = [...holds].sort((a, b) => b.weight - a.weight || b.seconds - a.seconds)[0];
         const prHold = holds.find((h) => isHoldPR(h, pastHolds(prev)));
-        const isPR = Boolean(prHold);
-        if (isPR) {
+        isoPR = Boolean(prHold);
+        isoLabel = holdLabel(best);
+        if (isoPR) {
           prsCount += 1;
           prDetails.push({ exerciseName: ex.name, bestSetLabel: holdLabel(prHold) });
         }
-        if (wasDone) {
-          const point = {
-            id: 'h-' + Date.now() + '-' + randSuffix(5),
-            dateKey: getTodayKey(),
-            label: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
-            weightKg: best?.weight || 0,
-            seconds: best?.seconds || 0,
-            holds,
-            volumeKg: 0,
-            est1RM: 0,
-            isPR
-          };
-          nextHistory[key] = {
-            ...prev,
-            exerciseName: ex.name,
-            muscle: ex.muscle || prev.muscle || 'Geral',
-            ...holdConfig(ex),
-            sessions: [...(prev.sessions || []), point].slice(-24),
-            sets: doneSets.map((s) => ({ type: s.type, ...toHold(s), rir: clampRirValue(s.rir) }))
-          };
-        } else {
-          skippedExercises.push(ex.name);
-        }
+        const point = {
+          id: 'hi-' + Date.now() + '-' + randSuffix(5),
+          dateKey: getTodayKey(),
+          label: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+          weightKg: best.weight,
+          seconds: best.seconds,
+          holds,
+          isPR: isoPR
+        };
+        nextHistory[key] = {
+          ...prev,
+          ...holdConfig(ex),
+          exerciseName: ex.name,
+          muscle: ex.muscle || prev.muscle || 'Geral',
+          isoSessions: [...(prev.isoSessions || []), point].slice(-24),
+          isoSets: isoDone.map((x) => ({ type: 'IS', ...toHold(x) }))
+        };
+      }
+      if (!repDone.length && (isoDone.length || !hasReps)) {
+        if (!isoDone.length) skippedExercises.push(ex.name);
         exerciseSummaries.push({
           id: ex.id,
           name: ex.name,
           wasDone,
-          setsCount: wasDone ? setsForSummary.length : 0,
+          setsCount: isoDone.length,
           plannedSetsCount: ex.sets.length,
-          bestSetLabel: best ? holdLabel(best) : wasDone ? 'Concluído' : 'Não feito',
-          isPR
+          bestSetLabel: isoLabel || 'Não feito',
+          isPR: isoPR
         });
         return;
       }
@@ -519,7 +512,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       let exVolumeKg = 0;
 
       if (wasDone) {
-        doneSets.forEach((s) => {
+        repDone.forEach((s) => {
           const w = Math.max(0, Number(s.weight) || 0);
           const r = Math.max(0, Number(s.reps) || 0);
           const vol = computeSetVolumeKg(w, r);
@@ -565,14 +558,14 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         };
         const mergedSessions = [...prevSessions, sessionPoint].slice(-24);
         nextHistory[key] = {
+          ...prevEntry,
           exerciseName: ex.name,
           muscle: ex.muscle || prevEntry.muscle || 'Geral',
-          measure: 'reps',
           bestScore: Math.round(Math.max(prevBestScore, bestScore) * 10) / 10,
           best1RM: Math.round(Math.max(Number(prevEntry.best1RM || 0), exBest1RM, bestScore) * 10) / 10,
           bestWeight: Math.max(Number(prevEntry.bestWeight || 0), exBestWeight),
           sessions: mergedSessions,
-          sets: doneSets.map((s) => ({
+          sets: repDone.map((s) => ({
             type: s.type,
             weight: Number(s.weight) || 0,
             reps: Number(s.reps) || 0,
@@ -592,7 +585,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           : wasDone
           ? 'Concluído'
           : 'Não feito',
-        isPR
+        isPR: isPR || isoPR
       });
     });
 
@@ -638,7 +631,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
                 return {
                   ...origEx,
                   ...holdConfig(sessEx),
-                  sets: sessEx.sets.map(({ previousLabel, holdAt, secL, ...rest }) => ({
+                  sets: sessEx.sets.map(({ previousLabel, previousHold, holdAt, secL, ...rest }) => ({
                     ...rest,
                     weight: Number(rest.weight) || 0,
                     reps: Number(rest.reps) || 0,
