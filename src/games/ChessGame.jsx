@@ -5,6 +5,7 @@ import HelpButton from '../components/HelpButton.jsx';
 import { useTheme } from '../theme/useTheme.js';
 import { randSuffix } from '../ids.js';
 import { CHESS_LEVELS } from './chessAI.js';
+import { chessSound } from './chessSounds.js';
 import { triggerHaptic } from '../utils/device.js';
 
 const KEY = 'axion_chess_v1';
@@ -44,17 +45,11 @@ const load = () => {
 };
 
 let audio;
-const beep = (freq) => {
+const sfx = (type, delay = 0) => {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.08, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.12);
-    osc.connect(gain).connect(audio.destination);
-    osc.start();
-    osc.stop(audio.currentTime + 0.12);
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    chessSound(audio, type, audio.currentTime + delay);
   } catch { /* sem áudio */ }
 };
 
@@ -77,6 +72,10 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
   const [promotion, setPromotion] = useState(null);
   const [confirm, setConfirm] = useState(null); // 'new' | 'resign'
   const movedRef = useRef(null);
+  // Ref: o lance da IA chega depois e precisa respeitar o botão de som atual.
+  const soundRef = useRef(soundEnabled);
+  soundRef.current = soundEnabled;
+  const sound = (type, delay) => { if (soundRef.current) sfx(type, delay); };
 
   const history = game.history({ verbose: true });
   const last = history[history.length - 1];
@@ -99,7 +98,14 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
     const done = game.move(move);
     setSelected(null);
     setPromotion(null);
-    if (soundEnabled) beep(game.inCheck() ? 880 : done.captured ? 220 : 440);
+    // Um som principal por lance, no fim do deslize da peça.
+    let type = done.captured ? 'capture' : 'move';
+    if (game.isCheckmate()) type = vsAI && done.color !== config.side ? 'lose' : 'win';
+    else if (game.isGameOver()) type = 'draw';
+    else if (game.inCheck()) type = 'check';
+    else if (done.promotion) type = 'promotion';
+    else if (/[kq]/.test(done.flags)) type = 'castle';
+    sound(type, 0.16);
     triggerHaptic(game.isGameOver() ? [120, 80, 160] : 15);
     save();
   };
@@ -133,7 +139,12 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
     const options = targets.filter((m) => m.to === square);
     if (options.length > 1) setPromotion({ from: selected, to: square });
     else if (options.length) play({ from: selected, to: square });
-    else setSelected(game.get(square)?.color === turn && square !== selected ? square : null);
+    else {
+      const own = game.get(square)?.color === turn && square !== selected;
+      if (own) sound('select');
+      else if (selected && square !== selected) sound('illegal');
+      setSelected(own ? square : null);
+    }
   };
 
   const restart = (patch = {}) => {
@@ -338,7 +349,7 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
                     <button type="button" onClick={() => setConfirm(null)} className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200">Cancelar</button>
                     <button type="button" className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold" onClick={() => {
                       if (confirm.type === 'new') restart(confirm.patch);
-                      else { setOption({ resigned: vsAI ? config.side : turn }); setSelected(null); setConfirm(null); }
+                      else { sound(vsAI ? 'lose' : 'win'); setOption({ resigned: vsAI ? config.side : turn }); setSelected(null); setConfirm(null); }
                     }}>Confirmar</button>
                   </div>
                 </div>
