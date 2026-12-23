@@ -280,7 +280,7 @@ export default function ActiveSessionScreen({ ctx }) {
                     </div>
 
                     <p className="text-[10px] text-zinc-400 pt-1 border-t border-zinc-800/80">
-                      Toque na sigla da série para alternar entre AQ, SV e F.
+                      Toque na sigla da série para alternar entre AQ, SV, F e IS.
                     </p>
                   </div>
                 )}
