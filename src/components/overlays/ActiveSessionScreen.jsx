@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { clampRange } from '../../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC } from '../../data/constants.js';
+import { DEFAULT_HOLD_SEC, isTimed } from '../../utils/isometry.js';
+import HoldTimer from '../HoldTimer.jsx';
 import BottomSheet from '../BottomSheet.jsx';
 import HelpButton from '../HelpButton.jsx';
 import { Pencil, Check, X, ChevronDown, GripVertical, ArrowUpDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
@@ -42,8 +44,20 @@ export default function ActiveSessionScreen({ ctx }) {
     startRestCountdown,
     swipedSessionSetId,
     toggleSessionSetDone,
-    updateSessionSetField
+    updateSessionSetField,
+    playWorkoutSoundFx
   } = ctx;
+
+  // Ao mudar para tempo, preenche os segundos para a meta não ficar vazia.
+  const toggleMeasure = (exId) =>
+    setActiveSession((prev) => prev && ({
+      ...prev,
+      exercises: prev.exercises.map((ex) => ex.id !== exId ? ex : {
+        ...ex,
+        measure: isTimed(ex) ? 'reps' : 'time',
+        sets: ex.sets.map((s) => ({ ...s, holdAt: 0, seconds: s.seconds ?? DEFAULT_HOLD_SEC, previousLabel: '—' }))
+      })
+    }));
 
   const [draggingId, setDraggingId] = useState(null);
   const [showReorder, setShowReorder] = useState(false);
@@ -275,6 +289,13 @@ export default function ActiveSessionScreen({ ctx }) {
                       {ex.muscle}
                     </span>
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
+                    <button
+                      type="button"
+                      onClick={() => toggleMeasure(ex.id)}
+                      className="mt-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-zinc-700 text-zinc-300"
+                    >
+                      Medir por: {isTimed(ex) ? 'tempo' : 'reps'} ⇄
+                    </button>
                   </div>
 
                   {/* Cabeçalho estilo Strong com RIR editável (0 a 6) */}
@@ -282,7 +303,7 @@ export default function ActiveSessionScreen({ ctx }) {
                     <span className="col-span-2">Série</span>
                     <span className="col-span-3">Anterior</span>
                     <span className="col-span-2 text-center">KG</span>
-                    <span className="col-span-2 text-center">Reps</span>
+                    <span className="col-span-2 text-center">{isTimed(ex) ? 'Seg' : 'Reps'}</span>
                     <span className="col-span-1 text-center">RIR</span>
                     <span className="col-span-2 text-right">Ok</span>
                   </div>
@@ -403,9 +424,9 @@ export default function ActiveSessionScreen({ ctx }) {
                               <div className="col-span-2">
                                 <input
                                   type="number"
-                                  min="1" max="999" value={s.reps}
+                                  min="1" max="999" value={isTimed(ex) ? s.seconds ?? DEFAULT_HOLD_SEC : s.reps}
                                   onChange={(e) =>
-                                    updateSessionSetField(ex.id, s.id, 'reps', e.target.value)
+                                    updateSessionSetField(ex.id, s.id, isTimed(ex) ? 'seconds' : 'reps', e.target.value)
                                   }
                                   className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg py-1.5 text-center text-xs font-bold tabular-nums text-zinc-100"
                                 />
@@ -453,6 +474,21 @@ export default function ActiveSessionScreen({ ctx }) {
                               </div>
                             </div>
                           </div>
+
+                          {isTimed(ex) && !s.done && (
+                            <HoldTimer
+                              holdAt={s.holdAt}
+                              target={Number(s.seconds ?? DEFAULT_HOLD_SEC)}
+                              beep={playWorkoutSoundFx}
+                              onStart={(ts) => updateSessionSetField(ex.id, s.id, 'holdAt', ts)}
+                              onCancel={() => updateSessionSetField(ex.id, s.id, 'holdAt', 0)}
+                              onStop={(sec) => {
+                                updateSessionSetField(ex.id, s.id, 'holdAt', 0);
+                                updateSessionSetField(ex.id, s.id, 'seconds', sec);
+                                toggleSessionSetDone(ex.id, s.id);
+                              }}
+                            />
+                          )}
 
                           {/* Barra de descanso logo abaixo da série com Play/Pause, Reiniciar e Editar */}
                           <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-zinc-950/70 border border-zinc-800/70 text-[11px] tabular-nums">

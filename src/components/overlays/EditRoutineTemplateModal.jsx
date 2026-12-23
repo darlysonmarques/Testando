@@ -1,3 +1,4 @@
+import { DEFAULT_HOLD_SEC, isTimed } from '../../utils/isometry.js';
 import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import BottomSheet from '../BottomSheet.jsx';
 
@@ -179,6 +180,17 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     />
                   )}
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateEditTemplateExerciseField(ex.id, 'measure', isTimed(ex) ? 'reps' : 'time');
+                      ex.sets.forEach((s) => updateEditTemplateSetField(ex.id, s.id, 'seconds', s.seconds ?? DEFAULT_HOLD_SEC));
+                    }}
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-zinc-700 text-zinc-300"
+                  >
+                    Medir por: {isTimed(ex) ? 'tempo' : 'reps'} ⇄
+                  </button>
+
                   <div className="space-y-1.5">
                     {ex.sets.map((s) => (
                       <div
@@ -215,13 +227,13 @@ export default function EditRoutineTemplateModal({ ctx }) {
                         <span className="text-zinc-500">kg</span>
                         <input
                           type="number"
-                          min="1" max="999" value={s.reps}
+                          min="1" max="999" value={isTimed(ex) ? s.seconds ?? DEFAULT_HOLD_SEC : s.reps}
                           onChange={(e) =>
-                            updateEditTemplateSetField(ex.id, s.id, 'reps', e.target.value)
+                            updateEditTemplateSetField(ex.id, s.id, isTimed(ex) ? 'seconds' : 'reps', e.target.value)
                           }
                           className="w-12 bg-zinc-900 border border-zinc-800 rounded-md px-1.5 py-0.5 text-center text-zinc-100 tabular-nums"
                         />
-                        <span className="text-zinc-500">reps</span>
+                        <span className="text-zinc-500">{isTimed(ex) ? 's' : 'reps'}</span>
                         <span className="text-zinc-500 ml-0.5">RIR</span>
                         <input
                           type="number"
