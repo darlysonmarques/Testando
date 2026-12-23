@@ -2905,6 +2905,29 @@ public class NativeAlarmPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    // Entrega ao app o backup recebido por "Abrir com" / "Compartilhar" (uma única vez).
+    @PluginMethod
+    public void consumeBackupFile(PluginCall call) {
+        JSObject ret = new JSObject();
+        synchronized (MainActivity.BACKUP_LOCK) {
+            java.io.File file = new java.io.File(getContext().getCacheDir(), "backup-recebido.json");
+            java.io.File fail = new java.io.File(getContext().getCacheDir(), "backup-recebido.erro");
+            if (fail.exists()) {
+                ret.put("error", "Não foi possível ler o arquivo recebido");
+                fail.delete();
+            } else if (file.exists()) {
+                try {
+                    byte[] data = java.nio.file.Files.readAllBytes(file.toPath());
+                    ret.put("text", new String(data, java.nio.charset.StandardCharsets.UTF_8));
+                } catch (Throwable e) {
+                    ret.put("error", "Não foi possível ler o arquivo recebido");
+                }
+                file.delete();
+            }
+        }
+        call.resolve(ret);
+    }
+
     // Guarda o tema do app para a tela nativa do alarme usar as mesmas cores.
     @PluginMethod
     public void setTheme(PluginCall call) {
@@ -3759,6 +3782,8 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         StepCounterForegroundService.ensureStarted(this);
         saveOpenTarget(getIntent());
+        // Só na abertura nova: recriar a tela não reapresenta o mesmo arquivo.
+        if (savedInstanceState == null) receiveBackup(getIntent());
 
         // Pede a maior taxa de atualização da tela (ex.: 120 Hz), sem trocar a resolução.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -3843,6 +3868,49 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         saveOpenTarget(intent);
+        receiveBackup(intent);
+    }
+
+    static final Object BACKUP_LOCK = new Object();
+
+    private void receiveBackup(android.content.Intent intent) {
+        if (intent == null) return;
+        if ((intent.getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String action = intent.getAction();
+        android.net.Uri uri = null;
+        if (android.content.Intent.ACTION_VIEW.equals(action)) uri = intent.getData();
+        else if (android.content.Intent.ACTION_SEND.equals(action)) uri = intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
+        // Apenas content://, para nenhum outro app apontar para arquivos internos do Axion.
+        if (uri == null || !"content".equals(uri.getScheme())) return;
+        final android.net.Uri source = uri;
+        intent.setAction(android.content.Intent.ACTION_MAIN);
+        new Thread(() -> {
+            synchronized (BACKUP_LOCK) {
+                java.io.File file = new java.io.File(getCacheDir(), "backup-recebido.json");
+                java.io.File fail = new java.io.File(getCacheDir(), "backup-recebido.erro");
+                file.delete();
+                fail.delete();
+                try (java.io.InputStream in = getContentResolver().openInputStream(source);
+                     java.io.OutputStream out = new java.io.FileOutputStream(file)) {
+                    byte[] buffer = new byte[65536];
+                    long total = 0;
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        total += read;
+                        if (total > 100L * 1024 * 1024) throw new java.io.IOException("arquivo grande demais");
+                        out.write(buffer, 0, read);
+                    }
+                } catch (Throwable e) {
+                    file.delete();
+                    try { fail.createNewFile(); } catch (Exception ignored) {}
+                }
+            }
+            runOnUiThread(() -> {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event('axionBackupFile'))", null);
+                }
+            });
+        }).start();
     }
 
     private void saveOpenTarget(android.content.Intent intent) {
@@ -4267,6 +4335,48 @@ public class VoiceRecorderService extends Service {
     try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
   }
   console.log("Icone Axion aplicado.");
+})();
+
+// ---- Abrir / compartilhar arquivos .json com o Axion ----
+(function installBackupFilters() {
+  const manifest = "android/app/src/main/AndroidManifest.xml";
+  if (!fs.existsSync(manifest)) return;
+  let xml = fs.readFileSync(manifest, "utf8");
+  if (xml.includes("android.intent.action.VIEW")) return;
+  const filtro = (action) => `    <intent-filter>
+                <action android:name="android.intent.action.${action}" />
+                <category android:name="android.intent.category.DEFAULT" />
+${action === "VIEW" ? '                <data android:scheme="content" />\n' : ""}                <data android:mimeType="application/json" />
+                <data android:mimeType="text/json" />
+            </intent-filter>
+        `;
+  if (!xml.includes("</activity>")) throw new Error("MainActivity não encontrada no AndroidManifest.");
+  xml = xml.replace("</activity>", () => filtro("VIEW") + filtro("SEND") + "</activity>");
+  fs.writeFileSync(manifest, xml, "utf8");
+})();
+
+// ---- Assinatura fixa e versão crescente, para atualizar sem desinstalar ----
+(function installSigning() {
+  if (!process.env.AXION_KEYSTORE || !fs.existsSync(appGradlePath)) return;
+  const build = Number(process.env.GITHUB_RUN_NUMBER || 0) + 100;
+  const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  fs.appendFileSync(appGradlePath, `
+android {
+    signingConfigs {
+        debug {
+            storeFile file(System.getenv("AXION_KEYSTORE"))
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+    defaultConfig {
+        versionCode ${build}
+        versionName "${version}"
+    }
+}
+`);
+  console.log("Assinatura fixa aplicada (versionCode " + build + ").");
 })();
 
 // ---- Um atalho por tema: o LAUNCHER sai da MainActivity e passa para os aliases ----
