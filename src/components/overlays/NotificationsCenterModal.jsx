@@ -93,7 +93,7 @@ export default function NotificationsCenterModal({ ctx }) {
                       <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap">{item.title}</p>
                       <p className="text-[11px] text-zinc-400 leading-snug tabular-nums">{item.detail}</p>
                     </button>
-                    <button type="button" onClick={() => snooze(item)} className="px-1.5 py-2 text-[11px] font-bold text-zinc-500 shrink-0">
+                    <button type="button" onClick={() => snooze(item)} className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-400 shrink-0">
                       Adiar
                     </button>
                     <button
@@ -109,7 +109,7 @@ export default function NotificationsCenterModal({ ctx }) {
             ))
           )}
           {pending.snoozedCount > 0 && (
-            <button type="button" onClick={restoreSnoozed} className="w-full py-2 text-[11px] font-bold text-zinc-500">
+            <button type="button" onClick={restoreSnoozed} className="w-full py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-400">
               Mostrar adiadas ({pending.snoozedCount})
             </button>
           )}
