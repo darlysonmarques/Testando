@@ -132,6 +132,27 @@ export const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => 
     ctx.stroke();
   };
 
+  // Número em colunas fixas: os algarismos mudam sem o texto tremer nem mudar de tamanho.
+  const writeNumber = (value, y, size, color) => {
+    ctx.font = `900 ${size}px ${FONT}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    const digit = Math.max(...'0123456789'.split('').map((d) => ctx.measureText(d).width));
+    const chars = value.split('');
+    const widths = chars.map((ch) => (/\d/.test(ch) ? digit : ctx.measureText(ch).width));
+    const full = widths.reduce((a, b) => a + b, 0);
+    const scale = Math.min(1, (width - 160) / full);
+    ctx.save();
+    ctx.translate(mid, y);
+    ctx.scale(scale, scale);
+    let x = -full / 2;
+    chars.forEach((ch, i) => {
+      ctx.fillText(ch, x + widths[i] / 2, 0);
+      x += widths[i];
+    });
+    ctx.restore();
+  };
+
   // 1. Abertura
   scene(0, 2.4, (l) => {
     enter(l, 0.1, (p) => {
@@ -147,13 +168,16 @@ export const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => 
   // 2. Números contando
   scene(2.4, 5.6, (l) => {
     const count = ease((l - 0.25) / 1.7);
+    // Começa já com a mesma quantidade de algarismos do valor final.
+    const from = volume >= 1 ? 10 ** (String(Math.floor(volume)).length - 1) : 0;
+    const shown = count >= 1 ? volume : Math.floor(from + (volume - from) * count);
     enter(l, 0, () => write('Volume total', mid, 600, 44, 600, c.muted(1)));
-    enter(l, 0.15, () => write(Math.round(volume * count).toLocaleString('pt-BR'), mid, 850, 250, 900, c.accent(1)));
+    enter(l, 0.15, () => writeNumber(shown.toLocaleString('pt-BR'), 850, 250, c.accent(1)));
     enter(l, 0.3, (p) => {
       write('kg', mid, 940, 52, 700, c.text(1));
       rule(1010, p);
     });
-    [['Duração', formatDurationSummary(Math.round(seconds * count))], ['Recordes', String(Math.round(prs * count))]].forEach(([label, value], i) => {
+    [['Duração', formatDurationSummary(seconds)], ['Recordes', String(prs)]].forEach(([label, value], i) => {
       enter(l, 0.6 + i * 0.2, () => {
         const x = 80 + i * 470;
         box(x, 1110, 450, 240);
