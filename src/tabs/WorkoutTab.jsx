@@ -1037,7 +1037,7 @@ export default function WorkoutTab({ ctx }) {
                             </p>
                           </div>
                         </div>
-                        <button
+                        <button data-abrir
                           type="button"
                           onClick={() => {
                             if (!showWorkoutCompare && logs.length >= 2) {
@@ -1051,7 +1051,7 @@ export default function WorkoutTab({ ctx }) {
                             setShowWorkoutCompare(true);
                           }}
                           className={
-                            'px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ' +
+                            'px-3 py-1.5 min-h-[40px] min-w-[6rem] rounded-xl text-xs font-semibold border shrink-0 inline-flex items-center justify-center transition ' +
                             (showWorkoutCompare
                               ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
                               : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:text-white')
@@ -1322,7 +1322,7 @@ export default function WorkoutTab({ ctx }) {
                         <button data-abrir
                           type="button"
                           onClick={() => setShowExercisePrCard((prev) => !prev)}
-                          className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
+                          className="px-3 py-1.5 min-h-[40px] min-w-[6rem] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                         >
                           Abrir
                         </button>
