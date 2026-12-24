@@ -1190,12 +1190,14 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
           visibility: 1,
           vibration: true
         });
+        // Canais não podem ser alterados depois de criados: o antigo (flutuante) é removido.
+        await LocalNotifications.deleteChannel({ id: 'axion_hydration' }).catch(() => {});
         await LocalNotifications.createChannel({
-          id: 'axion_hydration',
-          name: 'Notificação flutuante de água',
-          description: 'Notificação flutuante heads-up para beber água na tela inicial ou em outros apps',
-          importance: 5,
-          visibility: 1,
+          id: 'axion_hydration_v2',
+          name: 'Lembretes de água e peso',
+          description: 'Avisos na barra de notificações, sem abrir por cima de outros apps',
+          importance: 3,
+          visibility: 0,
           vibration: true
         });
         await LocalNotifications.createChannel({
@@ -1441,6 +1443,16 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
   const { notificationsCenterOpen, setNotificationsCenterOpen, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab });
 
+  const hydrationBlocked = Boolean(
+    activeSession || state.activeCardioSession?.active || appLocked || gamesOpen || calendarOpen ||
+    activeNoteId || editingRoutineTemplateId || !state.onboardingCompleted ||
+    (activeTab !== 'today' && activeTab !== 'nutrition') || (activeTab === 'today' && todaySubTab === 'studies')
+  );
+  // Fora dessas telas o aviso é descartado (a notificação do sistema continua registrando o lembrete).
+  useEffect(() => {
+    if (hydrationBlocked && hydrationPopup) setHydrationPopup(null);
+  }, [hydrationBlocked, hydrationPopup]);
+
   const pending = buildPending(state, { hasActiveSession: Boolean(activeSession) });
 
   // Toque no widget alternável: usa os mesmos destinos da central de notificações.
@@ -1535,7 +1547,11 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     diaryPhotoViewerSrc,
     gamesOpen,
     activeGame,
-    showPermissionsDrawer
+    showPermissionsDrawer,
+    activeSession,
+    activeNoteId,
+    activeTab,
+    todaySubTab
   };
 
   React.useEffect(() => {
@@ -1552,6 +1568,10 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       }
       if (cur.showActivityCalibrator) {
         setShowActivityCalibrator(false);
+        return 'closed_modal';
+      }
+      if (cur.diaryPhotoViewerSrc) {
+        setDiaryPhotoViewerSrc('');
         return 'closed_modal';
       }
       if (closeTopBottomSheet()) {
@@ -1594,10 +1614,6 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         }
         return 'closed_modal';
       }
-      if (cur.diaryPhotoViewerSrc) {
-        setDiaryPhotoViewerSrc('');
-        return 'closed_modal';
-      }
       if (cur.notificationsCenterOpen) {
         setNotificationsCenterOpen(false);
         return 'closed_modal';
@@ -1634,12 +1650,21 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         setEditingNoteId(null);
         return 'closed_modal';
       }
+      if (cur.activeNoteId) {
+        setActiveNoteId(null);
+        return 'closed_modal';
+      }
       if (cur.editingTodoId) {
         setEditingTodoId(null);
         return 'closed_modal';
       }
-      if (activeSession && !activeSession.minimized) {
-        setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null));
+      // Treino aberto: minimiza (segue rodando) e volta à tela inicial.
+      const sessionOpen = cur.activeSession && !cur.activeSession.minimized;
+      if (sessionOpen || cur.activeTab !== 'today' || cur.todaySubTab !== 'overview') {
+        if (sessionOpen) setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null));
+        setActiveTab('today');
+        setTodaySubTab('overview');
+        window.scrollTo({ top: 0 });
         return 'closed_modal';
       }
 
@@ -1731,7 +1756,6 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     handleSkipOnboarding,
     handleCompleteOnboarding
   } = useProfile({ addRestPreset, setState, state, triggerToast });
-
   // showActivityCalibrator vem do useProfile (declarado depois de backStateRef): atualiza aqui para não ler antes da inicialização.
   backStateRef.current.showActivityCalibrator = showActivityCalibrator;
 
@@ -1836,7 +1860,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         </div>
       )}
 
-      <HydrationPopup ctx={{ consumeDrink, hydrationPopup, playWorkoutSoundFx, ringingAlarm, setHydrationPopup, snoozeHydrationReminder, state, totalWaterMl }} />
+      <HydrationPopup ctx={{ blocked: hydrationBlocked, consumeDrink, hydrationPopup, playWorkoutSoundFx, ringingAlarm, setHydrationPopup, snoozeHydrationReminder, state, totalWaterMl }} />
 
       <AlarmRingingOverlay ctx={{ addXp, applyMuteState, dismissAlarmCompletely, formatBRL, handleToggleTodo, ringingAlarm, setDismissedAlarmKey, setRingingAlarm, setState, soundMuted, state, triggerToast }} />
 
