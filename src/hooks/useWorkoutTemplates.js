@@ -1,3 +1,4 @@
+import { splitMuscles } from '../utils/muscles.js';
 import { holdConfig, syncHoldConfig, withHoldConfig, changeSetType, modelForNewSet, finishNewSet, isoFields, baseForNewSet } from '../utils/isometry.js';
 import { useState } from 'react';
 import { randSuffix } from '../ids.js';
@@ -64,7 +65,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
   const getAvailableMuscleGroups = () => {
     const seen = new Set();
     const result = [];
-    const addGroup = (raw) => {
+    const addOne = (raw) => {
       const clean = String(raw || '').trim().replace(/\s+/g, ' ');
       if (!clean) return;
       const lower = clean.toLowerCase();
@@ -73,6 +74,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       seen.add(lower);
       result.push(clean);
     };
+    const addGroup = (raw) => splitMuscles(raw).forEach(addOne);
     (Array.isArray(state.userExercises) ? state.userExercises : []).forEach((u) => addGroup(u?.muscle));
     (Array.isArray(state.routines) ? state.routines : []).forEach((r) => {
       (Array.isArray(r?.exercises) ? r.exercises : []).forEach((ex) => addGroup(ex?.muscle));

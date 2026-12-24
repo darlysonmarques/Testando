@@ -47,7 +47,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
               title: 'Hidratação (adiado)',
               body: 'Hora de beber água e manter a meta do dia.',
               schedule: { at: d },
-              channelId: 'axion_hydration',
+              channelId: 'axion_hydration_v2',
               extra: { type: 'hydration', time: tLabel, popup: true }
             }
           ]
@@ -121,7 +121,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
             title: 'Hora de se hidratar',
             body: `Lembrete das ${tLabel}: beba água e registre na aba Água.`,
             schedule: { at: d },
-            channelId: 'axion_hydration',
+            channelId: 'axion_hydration_v2',
             extra: { type: 'hydration', time: tLabel, popup: true }
           };
         });
