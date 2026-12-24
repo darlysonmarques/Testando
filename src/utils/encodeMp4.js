@@ -10,12 +10,17 @@ export const encodeMp4 = async (canvas, drawAt, { durationMs, fps = 30, bitrate 
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
   const { width, height } = canvas;
   let config = null;
-  for (const codec of CODECS) {
-    const candidate = { codec, width, height, bitrate, framerate: fps };
-    if ((await VideoEncoder.isConfigSupported(candidate)).supported) {
-      config = candidate;
-      break;
+  // Taxa constante primeiro: na variável, o aparelho gasta bem menos que o pedido e o
+  // degradê escuro perde definição. Se não houver suporte, cai na variável.
+  for (const bitrateMode of ['constant', 'variable']) {
+    for (const codec of CODECS) {
+      const candidate = { codec, width, height, bitrate, bitrateMode, framerate: fps };
+      if ((await VideoEncoder.isConfigSupported(candidate)).supported) {
+        config = candidate;
+        break;
+      }
     }
+    if (config) break;
   }
   if (!config) return null;
 
