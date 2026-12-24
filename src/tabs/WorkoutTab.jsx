@@ -1430,43 +1430,37 @@ export default function WorkoutTab({ ctx }) {
                       key={log.id}
                       className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex items-center gap-2">
                             <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-extrabold tabular-nums">
                               Treino #{log.workoutNumber}
                             </span>
                             <h3 className="font-bold text-sm text-zinc-100">{log.routineName}</h3>
                           </div>
-                          <p className="text-[11px] text-zinc-400 first-letter:uppercase mt-1">{log.dateLabel}</p>
-                        </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {Number(log.prsCount) > 0 && (
-                            <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold flex items-center gap-1">
-                              <Trophy className="w-3.5 h-3.5" />
-                              <span>{log.prsCount} PR{log.prsCount > 1 ? 's' : ''}</span>
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => openWorkoutShareModal(log)}
-                            title="Visualizar cartão animado e compartilhar treino"
-                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition active:scale-95"
-                          >
-                            <Share2 className="w-3.5 h-3.5" />
-                            <span>Compartilhar</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setLogToDelete(log)}
-                            title="Excluir treino do histórico"
-                            aria-label="Excluir treino do histórico"
-                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 transition active:scale-95"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openWorkoutShareModal(log)}
+                              title="Visualizar cartão animado e compartilhar treino"
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition active:scale-95"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              <span>Compartilhar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLogToDelete(log)}
+                              title="Excluir treino do histórico"
+                              aria-label="Excluir treino do histórico"
+                              className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 transition active:scale-95"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
+                        <p className="text-[11px] text-zinc-400 first-letter:uppercase mt-1.5">{log.dateLabel}</p>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-2.5 text-xs tabular-nums">
