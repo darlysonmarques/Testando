@@ -130,7 +130,7 @@ export default function BudgetsCard({ state, setState, monthKey, formatBRL, trig
           )}
         </div>
         <button data-abrir type="button" onClick={() => setOpen(true)} className={ABRIR_BTN_CLASS}>
-          {rows.length === 0 ? 'Definir' : 'Editar'}
+          {rows.length === 0 ? 'Abrir' : 'Editar'}
         </button>
       </div>
 
