@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  /* Sem isto, um botão que ganha borda ao ser marcado pisca branco: a transição
+     parte do cinza claro padrão do Tailwind até a cor final. */
+  button {
+    border-color: transparent;
+  }
+
   html,
   body {
     background-color: rgb(var(--c-zinc-950, 9 9 11));
