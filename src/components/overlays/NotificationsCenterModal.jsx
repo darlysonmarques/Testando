@@ -3,6 +3,9 @@ import { addSnooze } from '../../utils/pending.js';
 
 const ACTION_LABEL = { bill: 'Pagar', subscription: 'Pagar', debt: 'Abrir', todo: 'Concluir', workout: 'Iniciar', water: '+250 ml', routine: 'Concluir', groom: 'Feito', weight: 'Atualizar', budget: 'Ver' };
 
+// Mesmo tamanho para todos os botões dos itens; só a cor do texto muda.
+const BTN = 'w-[76px] h-9 flex items-center justify-center rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold whitespace-nowrap shrink-0';
+
 /** Central de pendências: o que precisa de ação agora. */
 export default function NotificationsCenterModal({ ctx }) {
   const {
@@ -93,13 +96,13 @@ export default function NotificationsCenterModal({ ctx }) {
                       <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap">{item.title}</p>
                       <p className="text-[11px] text-zinc-400 leading-snug tabular-nums">{item.detail}</p>
                     </button>
-                    <button type="button" onClick={() => snooze(item)} className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-zinc-400 shrink-0">
+                    <button type="button" onClick={() => snooze(item)} className={BTN + ' text-zinc-400'}>
                       Adiar
                     </button>
                     <button
                       type="button"
                       onClick={() => resolve(item)}
-                      className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 whitespace-nowrap shrink-0"
+                      className={BTN + ' text-emerald-300'}
                     >
                       {ACTION_LABEL[item.type]}
                     </button>
