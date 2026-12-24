@@ -17,7 +17,7 @@ export const SHARE_HOLD_MS = 1000;
 
 // Roteiro em 11 unidades, esticado para caber em SHARE_ANIM_MS.
 const STORY_LEN = 11;
-const FONT = 'system-ui, -apple-system, sans-serif';
+const FONT = 'Inter, system-ui, -apple-system, sans-serif';
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
 
@@ -78,10 +78,9 @@ export const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => 
 
   ctx.save();
   ctx.textBaseline = 'alphabetic';
+  // Fundo vivo: dois clarões que se movem devagar e partículas subindo.
   ctx.fillStyle = c.bg(1);
   ctx.fillRect(0, 0, width, height);
-
-  // Fundo vivo: dois clarões que se movem devagar e partículas subindo.
   [[0.85 - t * 0.012, 0.16, 0.24], [0.1 + t * 0.014, 0.86, 0.16]].forEach(([gx, gy, a]) => {
     const g = ctx.createRadialGradient(width * gx, height * gy, 0, width * gx, height * gy, 760);
     g.addColorStop(0, c.accent(a));
