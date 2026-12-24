@@ -24,14 +24,16 @@ const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
 // Cores do tema selecionado no app (variáveis --c-* em "R G B"); sem tema, as originais.
 const readPalette = () => {
   const css = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  // O Crimson pinta fundos por seletor no CSS, não por variável: repete aqui as cores dele.
+  const crimson = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'crimson';
   const pick = (name, fallback) => {
     const rgb = css?.getPropertyValue('--c-' + name).trim() || fallback;
     return (a = 1) => `rgba(${rgb.split(/\s+/).join(',')},${a})`;
   };
   return {
     accent: pick('emerald-400', '52 211 153'),
-    bg: pick('zinc-950', '9 9 11'),
-    card: pick('zinc-900', '24 24 27'),
+    bg: pick('zinc-950', crimson ? '7 2 3' : '9 9 11'),
+    card: pick('zinc-900', crimson ? '18 5 7' : '24 24 27'),
     line: pick('zinc-800', '39 39 42'),
     muted: pick('zinc-400', '161 161 170'),
     text: pick('zinc-100', '244 244 245')
