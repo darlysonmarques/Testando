@@ -60,26 +60,6 @@ const fitText = (ctx, text, x, y, maxW, size, weight, maxLines = 1) => {
   return (lines.length - 1) * px * 1.12;
 };
 
-// Os clarões são suaves: desenhados pequenos e ampliados, ficam iguais e custam bem menos.
-let glowLayer = null;
-const drawBackground = (ctx, width, height, t, c) => {
-  glowLayer = glowLayer || document.createElement('canvas');
-  glowLayer.width = width / 4;
-  glowLayer.height = height / 4;
-  const g2 = glowLayer.getContext('2d');
-  g2.scale(0.25, 0.25);
-  g2.fillStyle = c.bg(1);
-  g2.fillRect(0, 0, width, height);
-  [[0.85 - t * 0.012, 0.16, 0.24], [0.1 + t * 0.014, 0.86, 0.16]].forEach(([gx, gy, a]) => {
-    const g = g2.createRadialGradient(width * gx, height * gy, 0, width * gx, height * gy, 760);
-    g.addColorStop(0, c.accent(a));
-    g.addColorStop(1, c.accent(0));
-    g2.fillStyle = g;
-    g2.fillRect(0, 0, width, height);
-  });
-  ctx.drawImage(glowLayer, 0, 0, width, height);
-};
-
 /**
  * Desenha um quadro do resumo. progress vai de 0 a 1 em quatro cenas:
  * abertura, números, exercícios e fechamento. Em 1 fica o resumo completo (usado na imagem).
@@ -99,7 +79,15 @@ export const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => 
   ctx.save();
   ctx.textBaseline = 'alphabetic';
   // Fundo vivo: dois clarões que se movem devagar e partículas subindo.
-  drawBackground(ctx, width, height, t, c);
+  ctx.fillStyle = c.bg(1);
+  ctx.fillRect(0, 0, width, height);
+  [[0.85 - t * 0.012, 0.16, 0.24], [0.1 + t * 0.014, 0.86, 0.16]].forEach(([gx, gy, a]) => {
+    const g = ctx.createRadialGradient(width * gx, height * gy, 0, width * gx, height * gy, 760);
+    g.addColorStop(0, c.accent(a));
+    g.addColorStop(1, c.accent(0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width, height);
+  });
   for (let i = 0; i < 70; i += 1) {
     const x = (i * 397) % width;
     const y = height - ((i * 571 + t * (18 + (i % 5) * 14)) % height);
