@@ -1,3 +1,4 @@
+import MusclePicker from '../MusclePicker.jsx';
 import { useState } from 'react';
 import AddSetSheet from '../AddSetSheet.jsx';
 import HoldSettings from '../HoldSettings.jsx';
@@ -108,41 +109,12 @@ export default function EditRoutineTemplateModal({ ctx }) {
                       placeholder="Nome do exercício"
                       className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs font-bold text-zinc-100"
                     />
-                    {(() => {
-                      const availGroups = getAvailableMuscleGroups();
-                      const isCustomGrp =
-                        Boolean(editTplCustomMuscleIds[ex.id]) ||
-                        (Boolean(ex.muscle) && !availGroups.includes(ex.muscle));
-                      return (
-                        <div className="relative w-28 shrink-0 flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200">
-                          <span className={'apx-wrap pr-1 ' + (ex.muscle || isCustomGrp ? 'text-zinc-200 font-medium' : 'text-zinc-400')}>
-                            {isCustomGrp ? (ex.muscle || 'Personalizar') : (ex.muscle || 'Grupo')}
-                          </span>
-                          <ChevronDown className="w-3 h-3 text-zinc-400 shrink-0" />
-                          <select
-                            aria-label="Selecionar grupo muscular do exercício"
-                            value={isCustomGrp ? '__custom__' : (ex.muscle || '')}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === '__custom__') {
-                                setEditTplCustomMuscleIds((prev) => ({ ...prev, [ex.id]: true }));
-                                updateEditTemplateExerciseField(ex.id, 'muscle', '');
-                              } else {
-                                setEditTplCustomMuscleIds((prev) => ({ ...prev, [ex.id]: false }));
-                                updateEditTemplateExerciseField(ex.id, 'muscle', val);
-                              }
-                            }}
-                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                          >
-                            <option value="" disabled hidden>Grupo muscular</option>
-                            {availGroups.map((grp) => (
-                              <option key={'tpl_ex_grp_' + ex.id + '_' + grp} value={grp}>{grp}</option>
-                            ))}
-                            <option value="__custom__">Personalizar</option>
-                          </select>
-                        </div>
-                      );
-                    })()}
+                    <MusclePicker
+                      value={ex.muscle}
+                      onChange={(v) => updateEditTemplateExerciseField(ex.id, 'muscle', v)}
+                      options={getAvailableMuscleGroups()}
+                      className="w-28 shrink-0 rounded-lg px-2 py-1.5 text-[11px]"
+                    />
                     <button
                       type="button"
                       onClick={() => moveEditTemplateExercise(idx, -1)}
@@ -171,19 +143,6 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     </button>
                   </div>
 
-                  {(Boolean(editTplCustomMuscleIds[ex.id]) ||
-                    (Boolean(ex.muscle) && !getAvailableMuscleGroups().includes(ex.muscle))) && (
-                    <input
-                      type="text"
-                      maxLength={25}
-                      value={ex.muscle}
-                      onChange={(e) =>
-                        updateEditTemplateExerciseField(ex.id, 'muscle', e.target.value)
-                      }
-                      placeholder="Digite o grupo muscular..."
-                      className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 focus:outline-none"
-                    />
-                  )}
 
 
                   {ex.sets.some(isIS) && <HoldSettings ex={ex} onChange={(f, v) => updateEditTemplateExerciseField(ex.id, f, v)} />}
@@ -302,43 +261,12 @@ export default function EditRoutineTemplateModal({ ctx }) {
                 onChange={(e) => setEditTplNewExName(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
               />
-              <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100">
-                <span className={'apx-wrap pr-2 ' + ((editTplNewExMuscleCustomMode || editTplNewExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                  {editTplNewExMuscleCustomMode ? 'Personalizar' : (editTplNewExMuscle || 'Selecionar grupo muscular')}
-                </span>
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                <select
-                  aria-label="Selecionar grupo muscular do novo exercício"
-                  value={editTplNewExMuscleCustomMode ? '__custom__' : editTplNewExMuscle}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '__custom__') {
-                      setEditTplNewExMuscleCustomMode(true);
-                      setEditTplNewExMuscle('');
-                    } else {
-                      setEditTplNewExMuscleCustomMode(false);
-                      setEditTplNewExMuscle(val);
-                    }
-                  }}
-                  className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                >
-                  <option value="" disabled hidden>Selecionar grupo muscular</option>
-                  {getAvailableMuscleGroups().map((grp) => (
-                    <option key={'tpl_new_grp_' + grp} value={grp}>{grp}</option>
-                  ))}
-                  <option value="__custom__">Personalizar</option>
-                </select>
-              </div>
-              {editTplNewExMuscleCustomMode && (
-                <input
-                  type="text"
-                  placeholder="Digite o grupo muscular..."
-                  maxLength={25}
-                  value={editTplNewExMuscle}
-                  onChange={(e) => setEditTplNewExMuscle(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none"
-                />
-              )}
+              <MusclePicker
+                value={editTplNewExMuscle}
+                onChange={setEditTplNewExMuscle}
+                options={getAvailableMuscleGroups()}
+                className="w-full rounded-xl px-3 py-2 text-xs"
+              />
             </div>
             <div className="flex gap-1.5 items-center">
               <input

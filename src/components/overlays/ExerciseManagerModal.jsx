@@ -1,3 +1,4 @@
+import MusclePicker from '../MusclePicker.jsx';
 import { useEffect, useState } from 'react';
 import HelpButton from '../HelpButton.jsx';
 import { Pencil, ChevronDown, Trash2, Dumbbell, Plus, X, PersonStanding } from 'lucide-react';
@@ -239,44 +240,13 @@ export default function ExerciseManagerModal({ ctx }) {
                   onChange={(e) => setCreateExName(e.target.value)}
                   className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                 />
-                <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
-                  <span className={'apx-wrap pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                    {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                  <select
-                    aria-label="Selecionar grupamento muscular"
-                    value={createExMuscleCustomMode ? '__custom__' : createExMuscle}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === '__custom__') {
-                        setCreateExMuscleCustomMode(true);
-                        setCreateExMuscle('');
-                      } else {
-                        setCreateExMuscleCustomMode(false);
-                        setCreateExMuscle(val);
-                      }
-                    }}
-                    className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                  >
-                    <option value="" disabled hidden>Selecionar grupo muscular</option>
-                    {getAvailableMuscleGroups().map((grp) => (
-                      <option key={'mgr_grp_' + grp} value={grp}>{grp}</option>
-                    ))}
-                    <option value="__custom__">Personalizar</option>
-                  </select>
-                </div>
-              </div>
-              {createExMuscleCustomMode && (
-                <input
-                  type="text"
-                  placeholder="Digite o grupo ou região específica"
-                  maxLength={25}
+                <MusclePicker
                   value={createExMuscle}
-                  onChange={(e) => setCreateExMuscle(e.target.value)}
-                  className="w-full bg-zinc-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                  onChange={setCreateExMuscle}
+                  options={getAvailableMuscleGroups()}
+                  className="w-full rounded-xl px-3 py-2 text-xs"
                 />
-              )}
+              </div>
               <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="number"
@@ -352,12 +322,11 @@ export default function ExerciseManagerModal({ ctx }) {
                               placeholder="Nome do exercício"
                               className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-100"
                             />
-                            <input
-                              type="text"
-                              maxLength={25} value={editSavedMuscle}
-                              onChange={(e) => setEditSavedMuscle(e.target.value)}
-                              placeholder="Grupo"
-                              className="w-24 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-zinc-100"
+                            <MusclePicker
+                              value={editSavedMuscle}
+                              onChange={setEditSavedMuscle}
+                              options={getAvailableMuscleGroups()}
+                              className="w-28 shrink-0 rounded-xl px-2 py-1.5 text-xs"
                             />
                           </div>
                           <div className="flex flex-wrap gap-2 items-center">

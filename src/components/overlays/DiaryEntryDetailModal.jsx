@@ -1,3 +1,4 @@
+import { useBackClose } from '../BottomSheet.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, Flag, Mic, Square, Trash2, X } from 'lucide-react';
@@ -375,6 +376,7 @@ export default function DiaryEntryDetailModal({
   onDelete,
   onTogglePin
 }) {
+  useBackClose(Boolean(entry), editing ? onCancelEdit : onClose);
   if (!entry || typeof document === 'undefined') return null;
 
   const audios = typeof getEntryAudioList === 'function' ? getEntryAudioList(entry) : [];

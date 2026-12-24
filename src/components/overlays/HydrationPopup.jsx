@@ -6,6 +6,7 @@ import { triggerHaptic } from '../../utils/device.js';
 /** Aviso de hidratação com registro rápido de água. */
 export default function HydrationPopup({ ctx }) {
   const {
+    blocked,
     consumeDrink,
     hydrationPopup,
     ringingAlarm,
@@ -17,7 +18,7 @@ export default function HydrationPopup({ ctx }) {
 
   return (
     <>
-      {hydrationPopup && !ringingAlarm && (() => {
+      {hydrationPopup && !ringingAlarm && !blocked && (() => {
         const goalMl = Math.max(1, Number(state.waterGoal) || 2000);
         const doneMl = Math.max(0, Number(totalWaterMl) || 0);
         const pct = Math.min(100, Math.round((doneMl / goalMl) * 100));
