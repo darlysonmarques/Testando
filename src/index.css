@@ -196,3 +196,9 @@ html.axion-bg-blur body::after {
 .apx-theme-switching *::after {
   transition: none !important;
 }
+
+/* Contorno visível no tema crimson; não muda tamanhos. */
+[data-theme="crimson"] button:not([data-abrir]):is([class~="border-zinc-600"], [class~="border-zinc-600/40"], [class~="border-zinc-700"], [class~="border-zinc-700/60"], [class~="border-zinc-700/70"], [class~="border-zinc-700/80"], [class~="border-zinc-700/90"], [class~="border-zinc-800"], [class~="border-zinc-800/50"], [class~="border-zinc-800/60"], [class~="border-zinc-800/70"], [class~="border-zinc-800/75"], [class~="border-zinc-800/80"], [class~="border-zinc-800/85"], [class~="border-zinc-800/90"]) { border-color: rgb(245 16 31 / 0.35); }
+
+/* Contorno visível no tema dourado; não muda tamanhos. */
+[data-theme="dourado"] button:not([data-abrir]):is([class~="border-zinc-600"], [class~="border-zinc-600/40"], [class~="border-zinc-700"], [class~="border-zinc-700/60"], [class~="border-zinc-700/70"], [class~="border-zinc-700/80"], [class~="border-zinc-700/90"], [class~="border-zinc-800"], [class~="border-zinc-800/50"], [class~="border-zinc-800/60"], [class~="border-zinc-800/70"], [class~="border-zinc-800/75"], [class~="border-zinc-800/80"], [class~="border-zinc-800/85"], [class~="border-zinc-800/90"]) { border-color: rgb(226 166 70 / 0.35); }

@@ -96,7 +96,7 @@ class AppErrorBoundary extends React.Component {
                 } catch (_) { /* segue para o reload */ }
                 window.location.reload();
               }}
-              className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 text-zinc-200 font-bold text-xs"
+              className="border border-zinc-700 w-full py-2.5 px-4 rounded-xl bg-zinc-800 text-zinc-200 font-bold text-xs"
             >
               Restaurar padrão (guarda cópia dos dados)
             </button>
