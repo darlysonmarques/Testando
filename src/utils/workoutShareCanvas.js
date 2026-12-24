@@ -32,8 +32,8 @@ const readPalette = () => {
   };
   return {
     accent: pick('emerald-400', '52 211 153'),
-    bg: pick('zinc-950', crimson ? '7 2 3' : '9 9 11'),
-    card: pick('zinc-900', crimson ? '18 5 7' : '24 24 27'),
+    bg: pick('zinc-950', crimson ? '6 0 1' : '9 9 11'),
+    card: pick('zinc-900', crimson ? '17 3 5' : '24 24 27'),
     line: pick('zinc-800', '39 39 42'),
     muted: pick('zinc-400', '161 161 170'),
     text: pick('zinc-100', '244 244 245')
