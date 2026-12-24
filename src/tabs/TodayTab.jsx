@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import HelpButton from '../components/HelpButton.jsx';
-import { AlarmClock, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
+import { AlarmClock, ArrowDownRight, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
 import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SUBSCRIPTION_PRESETS } from '../data/constants.js';
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { AmbientSoundIcon, FinanceCategoryIcon, SubscriptionBrandBadge } from '../components/icons.jsx';
@@ -18,7 +18,7 @@ import GlobalTimelineCard from '../components/GlobalTimelineCard.jsx';
 import DiaryEntryDetailModal from '../components/overlays/DiaryEntryDetailModal.jsx';
 import { DIARY_TEXT_MAX } from '../utils/diaryLimits.js';
 import GlobalTimelineView from '../components/GlobalTimelineView.jsx';
-import PrimaryTabSelector from '../components/PrimaryTabSelector.jsx';
+import PrimaryTabSelector, { PRIMARY_TABS } from '../components/PrimaryTabSelector.jsx';
 import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
@@ -61,7 +61,7 @@ export default function TodayTab({ ctx }) {
 <div className="space-y-5">
             {(() => {
               const todayBday = getBirthdayInfoForDate(state.profile, getTodayKey());
-              if (!todayBday || dismissedBirthdayDateKey === todayBday.dateKey) return null;
+              if (todaySubTab !== 'overview' || !todayBday || dismissedBirthdayDateKey === todayBday.dateKey) return null;
               return (
                 <section className="bg-gradient-to-r from-emerald-500/15 via-sky-500/10 to-zinc-900/90 border border-emerald-500/35 rounded-3xl p-4 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -91,7 +91,32 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            <PrimaryTabSelector value={todaySubTab} onChange={setTodaySubTab} />
+            {todaySubTab === 'overview' ? (
+              <PrimaryTabSelector
+                value={todaySubTab}
+                onChange={(id) => {
+                  setTodaySubTab(id);
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            ) : (
+              <header className={'sticky top-0 z-30 -mx-5 md:-mx-8 !-mt-5 md:!-mt-7 px-5 md:px-8 py-3 flex items-center gap-3 border-b border-zinc-900 backdrop-blur-xl ' + (nightMode ? 'bg-fundo-oled/95' : 'bg-fundo-suave/95')}>
+                <button
+                  type="button"
+                  aria-label="Voltar para Hoje"
+                  onClick={() => {
+                    setTodaySubTab('overview');
+                    window.scrollTo({ top: 0 });
+                  }}
+                  className="w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-200 flex items-center justify-center shrink-0 transition active:scale-95"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <h1 className="min-w-0 text-base font-bold text-zinc-100 apx-wrap">
+                  {PRIMARY_TABS.find((t) => t.id === todaySubTab)?.label}
+                </h1>
+              </header>
+            )}
 
             {todaySubTab === 'studies' && (
               <StudiesTab
@@ -283,6 +308,7 @@ export default function TodayTab({ ctx }) {
                         <span className="shrink-0 flex items-center justify-center">
                           {tile.icon}
                         </span>
+                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0 transition" />
                       </div>
                       <div className="flex items-end justify-between gap-1 min-w-0">
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -296,7 +322,6 @@ export default function TodayTab({ ctx }) {
                             {tile.subText}
                           </div>
                         </div>
-                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0 transition" />
                       </div>
                     </button>
                   ))}
