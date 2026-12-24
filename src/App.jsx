@@ -1658,10 +1658,13 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
         setEditingTodoId(null);
         return 'closed_modal';
       }
-      // Treino aberto: minimiza (segue rodando) e volta à tela inicial.
-      const sessionOpen = cur.activeSession && !cur.activeSession.minimized;
-      if (sessionOpen || cur.activeTab !== 'today' || cur.todaySubTab !== 'overview') {
-        if (sessionOpen) setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null));
+      // Treino aberto: só minimiza (segue rodando) e fica na aba de onde foi aberto.
+      if (cur.activeSession && !cur.activeSession.minimized) {
+        setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null));
+        return 'closed_modal';
+      }
+      // Fora da tela inicial: volta para ela.
+      if (cur.activeTab !== 'today' || cur.todaySubTab !== 'overview') {
         setActiveTab('today');
         setTodaySubTab('overview');
         window.scrollTo({ top: 0 });
