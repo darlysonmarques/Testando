@@ -459,7 +459,7 @@ export default function GlobalTimelineView({
           {filteredGroups.map((grp) => (
             <div key={grp.dateKey} className="space-y-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-bold text-zinc-300 capitalize apx-wrap">
+                <span className="text-[11px] font-bold text-zinc-300 inline-block first-letter:uppercase apx-wrap">
                   {grp.dayLabel}
                 </span>
                 <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">
