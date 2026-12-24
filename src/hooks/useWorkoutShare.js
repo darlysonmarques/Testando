@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { NativeAlarm } from '../native.js';
 import { formatDurationSummary } from '../utils/formatters.js';
 import { drawWorkoutShareFrame, SHARE_ANIM_MS, SHARE_HOLD_MS } from '../utils/workoutShareCanvas.js';
@@ -17,8 +17,33 @@ export function useWorkoutShare({ triggerToast }) {
 
   const [sharingAnimatedVideo, setSharingAnimatedVideo] = useState(false);
 
+  const preparedVideo = useRef({ key: '', promise: null });
+
+  // Gera o vídeo (1080x1920) uma vez por treino e tema. Resolve com null se não for possível.
+  const prepareWorkoutVideo = (log) => {
+    const key = `${log.id}|${document.documentElement.getAttribute('data-theme')}`;
+    if (preparedVideo.current.key === key) return preparedVideo.current.promise;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const promise = encodeWorkoutVideo({
+      canvas,
+      drawFrame: (p) => drawWorkoutShareFrame(ctx, 1080, 1920, log, p),
+      animMs: SHARE_ANIM_MS,
+      holdMs: SHARE_HOLD_MS
+    }).catch(() => null).then((blob) => {
+      if (!blob && preparedVideo.current.key === key) preparedVideo.current = { key: '', promise: null };
+      return blob;
+    });
+    preparedVideo.current = { key, promise };
+    return promise;
+  };
+
   const openWorkoutShareModal = (log) => {
     if (!log) return;
+    // Começa já, para o vídeo estar pronto quando o botão for tocado.
+    if (typeof VideoEncoder !== 'undefined') prepareWorkoutVideo(log);
     setWorkoutSharePreviewLog(log);
     setWorkoutShareAnimTick((prev) => prev + 1);
   };
@@ -178,34 +203,17 @@ export function useWorkoutShare({ triggerToast }) {
     }
     setSharingAnimatedVideo(true);
     try {
-      // O desenho usa 1080x1920; o vídeo sai em 720x1280 para ser gerado bem mais rápido.
       const width = 1080;
       const height = 1920;
-      const scale = 2 / 3;
 
       const canvas = document.createElement('canvas');
-      canvas.width = width * scale;
-      canvas.height = height * scale;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext('2d', { alpha: false });
 
-      const drawFrame = (p) => {
-        ctx.setTransform(scale, 0, 0, scale, 0, 0);
-        drawWorkoutShareFrame(ctx, width, height, log, p);
-      };
-
-      // Caminho rápido: codifica direto. Se falhar, grava em tempo real como antes.
-      let blob = null;
-      try {
-        blob = await encodeWorkoutVideo({
-          canvas,
-          drawFrame,
-          animMs: SHARE_ANIM_MS,
-          holdMs: SHARE_HOLD_MS
-        });
-      } catch (e) {
-        blob = null;
-      }
-      if (!blob) blob = await recordInRealTime(canvas, drawFrame);
+      // Normalmente já está pronto. Sem codificador, grava em tempo real como antes.
+      let blob = await prepareWorkoutVideo(log);
+      if (!blob) blob = await recordInRealTime(canvas, (p) => drawWorkoutShareFrame(ctx, width, height, log, p));
 
       const isMp4 = blob.type.includes('mp4');
       const ext = isMp4 ? 'mp4' : 'webm';
