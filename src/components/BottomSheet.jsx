@@ -17,6 +17,21 @@ export function closeTopBottomSheet() {
   return true;
 }
 
+/** Registra uma tela própria (fora do BottomSheet) para o botão voltar fechá-la. */
+export function useBackClose(open, onClose) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open) return undefined;
+    const entry = { close: () => onCloseRef.current && onCloseRef.current() };
+    openSheetStack.push(entry);
+    return () => {
+      const i = openSheetStack.indexOf(entry);
+      if (i >= 0) openSheetStack.splice(i, 1);
+    };
+  }, [open]);
+}
+
 /**
  * Componente base reutilizável no padrão Bottom Sheet para sheets, formulários e edições.
  * Não há botão "X": a barrinha no topo é a alça — arraste para baixo (ou toque nela) para fechar.
