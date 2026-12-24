@@ -54,7 +54,7 @@ export default function WorkoutCelebrationModal({ ctx }) {
                 <h3 className="text-lg font-extrabold text-zinc-100">
                   {workoutCelebration.routineName}
                 </h3>
-                <p className="text-xs text-zinc-400 capitalize mt-0.5">
+                <p className="text-xs text-zinc-400 first-letter:uppercase mt-0.5">
                   {workoutCelebration.dateLabel}
                 </p>
               </div>
