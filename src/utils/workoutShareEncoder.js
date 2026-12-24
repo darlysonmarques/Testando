@@ -1,6 +1,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 
 const FPS = 30;
+const BITRATE = 12000000;
 
 /**
  * Gera o MP4 quadro a quadro, na velocidade do aparelho (sem gravar em tempo real).
@@ -10,13 +11,13 @@ export const encodeWorkoutVideo = async ({ canvas, drawFrame, animMs, holdMs }) 
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
 
   const { width, height } = canvas;
-  const base = { width, height, framerate: FPS, bitrate: 8000000 };
+  const base = { width, height, framerate: FPS, bitrate: BITRATE, latencyMode: 'quality' };
   let config = null;
-  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.420028']) {
-    const test = { ...base, codec, avc: { format: 'avc' } };
-    if ((await VideoEncoder.isConfigSupported(test)).supported) {
-      config = test;
-      break;
+  // Primeiro o codificador do chip do aparelho; depois o que o sistema oferecer.
+  for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
+    for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.420028']) {
+      const test = { ...base, codec, hardwareAcceleration, avc: { format: 'avc' } };
+      if (!config && (await VideoEncoder.isConfigSupported(test)).supported) config = test;
     }
   }
   if (!config) return null;
@@ -34,16 +35,18 @@ export const encodeWorkoutVideo = async ({ canvas, drawFrame, animMs, holdMs }) 
   encoder.configure(config);
 
   const animFrames = Math.round((animMs / 1000) * FPS);
-  const total = animFrames + Math.round((holdMs / 1000) * FPS);
+  // Na pausa final nada muda: bastam um quadro no começo dela e outro no fim.
+  const total = animFrames + 2;
+  const lastTime = Math.round((animMs + holdMs) * 1000 - 1e6 / FPS);
   try {
     for (let i = 0; i < total; i += 1) {
       if (failure) throw failure;
       drawFrame(Math.min(1, i / animFrames));
-      const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+      const frame = new VideoFrame(canvas, { timestamp: i > animFrames ? lastTime : Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
       encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
       frame.close();
       // Não acumula quadros na memória e deixa a tela respirar.
-      while (encoder.encodeQueueSize > 4 && !failure) await new Promise((r) => setTimeout(r, 4));
+      while (encoder.encodeQueueSize > 8 && !failure) await new Promise((r) => setTimeout(r, 4));
       if (i % 10 === 0) await new Promise((r) => setTimeout(r, 0));
     }
     await encoder.flush();
