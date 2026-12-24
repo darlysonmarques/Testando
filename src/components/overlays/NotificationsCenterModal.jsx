@@ -93,7 +93,7 @@ export default function NotificationsCenterModal({ ctx }) {
                 {section.items.map((item) => (
                   <div key={item.key} className="p-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 space-y-2.5">
                     <button type="button" onClick={() => open(item)} className="block w-full min-w-0 text-left space-y-0.5">
-                      <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap line-clamp-2">{item.title}</p>
+                      <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap">{item.title}</p>
                       <p className="text-[11px] text-zinc-400 leading-snug tabular-nums">{item.detail}</p>
                     </button>
                     <div className="flex gap-2">
