@@ -37,9 +37,10 @@
     "@capacitor/filesystem": "^6.0.0",
     "@capacitor/local-notifications": "^6.0.0",
     "@capacitor/share": "^6.0.0",
+    "@fontsource/inter": "^5.2.8",
     "chess.js": "1.4.0",
     "lucide-react": "^0.454.0",
-    "mp4-muxer": "5.2.2",
+    "mp4-muxer": "^5.2.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
