@@ -140,7 +140,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
                   className="py-3 px-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/90 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
                 >
                   <Play className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{sharingAnimatedVideo ? 'Gravando vídeo...' : 'Compartilhar vídeo'}</span>
+                  <span>{sharingAnimatedVideo ? 'Preparando vídeo...' : 'Compartilhar vídeo'}</span>
                 </button>
 
                 <button
