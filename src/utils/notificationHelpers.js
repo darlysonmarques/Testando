@@ -36,7 +36,7 @@ export const syncWeightReminderNotification = async (enabled, nextReminderAtMs =
         title: 'Atualização de peso (7 dias)',
         body: 'Hora de conferir e atualizar seu peso corporal no Perfil',
         schedule: { at: new Date(times[i]), allowWhileIdle: true },
-        channelId: 'axion_hydration',
+        channelId: 'axion_hydration_v2',
         extra: { type: 'weight_reminder_7d' }
       }))
     });
