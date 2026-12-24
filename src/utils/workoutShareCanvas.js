@@ -11,259 +11,201 @@ export const drawRoundedRectCanvas = (ctx, x, y, w, h, r) => {
   ctx.closePath();
 };
 
-export const truncateCanvasText = (ctx, text, maxWidth) => {
-  const raw = String(text || '');
-  if (ctx.measureText(raw).width <= maxWidth) return raw;
-  let trimmed = raw;
-  while (trimmed.length > 1 && ctx.measureText(trimmed + '…').width > maxWidth) {
-    trimmed = trimmed.slice(0, -1);
-  }
-  return trimmed + '…';
+// Duração total do clipe: a animação termina antes, e o último trecho fica parado para leitura.
+export const SHARE_ANIM_MS = 14000;
+export const SHARE_HOLD_MS = 1000;
+
+// Roteiro em 11 unidades, esticado para caber em SHARE_ANIM_MS.
+const STORY_LEN = 11;
+const FONT = 'system-ui, -apple-system, sans-serif';
+const clamp = (t) => Math.max(0, Math.min(1, t));
+const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
+
+// Cores do tema selecionado no app (variáveis --c-* em "R G B"); sem tema, as originais.
+const readPalette = () => {
+  const css = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const pick = (name, fallback) => {
+    const rgb = css?.getPropertyValue('--c-' + name).trim() || fallback;
+    return (a = 1) => `rgba(${rgb.split(/\s+/).join(',')},${a})`;
+  };
+  return {
+    accent: pick('emerald-400', '52 211 153'),
+    bg: pick('zinc-950', '9 9 11'),
+    card: pick('zinc-900', '24 24 27'),
+    line: pick('zinc-800', '39 39 42'),
+    muted: pick('zinc-400', '161 161 170'),
+    text: pick('zinc-100', '244 244 245')
+  };
 };
 
-export const drawWorkoutShareFrame = (ctx, width, canvasHeight, log, progress = 1, cachedBackdrop = null) => {
-  const p = Math.max(0, Math.min(1, Number(progress)));
-  const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
-
-  const doneExercises = Array.isArray(log.exerciseSummaries)
-    ? log.exerciseSummaries.filter((ex) => ex && ex.wasDone)
-    : [];
-  const visibleRows = doneExercises.slice(0, 8);
-  const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
-
-  const cardBaseH = 760 + visibleRows.length * 76 + (extraCount > 0 ? 54 : 0);
-  const height = Math.max(1080, Math.min(1620, cardBaseH));
-  const offsetY = canvasHeight > height ? Math.round((canvasHeight - height) / 2) : 0;
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.clearRect(0, 0, width, canvasHeight);
-
-  if (cachedBackdrop) {
-    ctx.drawImage(cachedBackdrop, 0, 0);
-  } else {
-    const bgGrad = ctx.createLinearGradient(0, 0, width, canvasHeight);
-    bgGrad.addColorStop(0, '#07090B');
-    bgGrad.addColorStop(0.5, '#0D1318');
-    bgGrad.addColorStop(1, '#07090B');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, canvasHeight);
+// Escreve sem cortar o texto: quebra em até maxLines e reduz a fonte até caber.
+const fitText = (ctx, text, x, y, maxW, size, weight, maxLines = 1) => {
+  let lines;
+  let px = size;
+  for (;;) {
+    ctx.font = `${weight} ${px}px ${FONT}`;
+    lines = [''];
+    String(text || '').split(/\s+/).forEach((word) => {
+      const last = lines[lines.length - 1];
+      const next = last ? last + ' ' + word : word;
+      if (ctx.measureText(next).width <= maxW || !last) lines[lines.length - 1] = next;
+      else lines.push(word);
+    });
+    if (px <= 16 || (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxW))) break;
+    px -= 2;
   }
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * px * 1.12, maxW));
+  return (lines.length - 1) * px * 1.12;
+};
 
-  const glowPhase = 0.78 + 0.22 * Math.sin(p * Math.PI * 2);
-  const glow = ctx.createRadialGradient(Math.round(width * 0.8), offsetY + 120, 20, Math.round(width * 0.8), offsetY + 120, 560);
-  glow.addColorStop(0, `rgba(52, 211, 153, ${(0.20 * glowPhase).toFixed(3)})`);
-  glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, canvasHeight);
+/**
+ * Desenha um quadro do resumo. progress vai de 0 a 1 em quatro cenas:
+ * abertura, números, exercícios e fechamento. Em 1 fica o resumo completo (usado na imagem).
+ */
+export const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => {
+  const t = clamp(Number(progress)) * STORY_LEN;
+  const c = readPalette();
+  const done = (log.exerciseSummaries || []).filter((ex) => ex && ex.wasDone);
+  const rows = done.slice(0, 8);
+  const extra = done.length - rows.length;
+  const seconds = Math.max(0, Number(log.elapsedSeconds) || 0);
+  const volume = Math.max(0, Number(log.totalVolumeKg) || 0);
+  const prs = Math.max(0, Number(log.prsCount) || 0);
+  const name = log.routineName || 'Treino';
+  const mid = width / 2;
 
-  if (offsetY > 0) {
-    const bottomY = Math.round(canvasHeight - offsetY * 0.55);
-    const bottomGlow = ctx.createRadialGradient(Math.round(width * 0.22), bottomY, 20, Math.round(width * 0.22), bottomY, 520);
-    bottomGlow.addColorStop(0, `rgba(16, 185, 129, ${(0.12 * glowPhase).toFixed(3)})`);
-    bottomGlow.addColorStop(1, 'rgba(16, 185, 129, 0)');
-    ctx.fillStyle = bottomGlow;
-    ctx.fillRect(0, 0, width, canvasHeight);
-  }
-
-  const frameP = easeOut(p / 0.22);
   ctx.save();
-  ctx.globalAlpha = frameP;
-  ctx.translate(0, Math.round(offsetY + (1 - frameP) * 26));
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = c.bg(1);
+  ctx.fillRect(0, 0, width, height);
 
-  drawRoundedRectCanvas(ctx, 44, 44, width - 88, height - 88, 44);
-  ctx.fillStyle = 'rgba(24, 24, 27, 0.84)';
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = 'rgba(63, 63, 70, 0.88)';
-  ctx.stroke();
-
-  drawRoundedRectCanvas(ctx, 88, 92, 230, 50, 25);
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
-  ctx.stroke();
-
-  ctx.fillStyle = '#34D399';
-  ctx.font = '800 22px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`TREINO #${log.workoutNumber || 1}`, 203, 125);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#A1A1AA';
-  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('AXION', width - 88, 125);
-
-  const titleP = easeOut((p - 0.08) / 0.22);
-  ctx.save();
-  ctx.globalAlpha = frameP * titleP;
-  ctx.translate(0, Math.round((1 - titleP) * 16));
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#F4F4F5';
-  ctx.font = '800 54px system-ui, -apple-system, sans-serif';
-  const titleLine = truncateCanvasText(ctx, log.routineName || 'Treino concluído', width - 176);
-  ctx.fillText(titleLine, 88, 215);
-
-  ctx.fillStyle = '#A1A1AA';
-  ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-  const dateText = truncateCanvasText(ctx, log.dateLabel || '', width - 176);
-  ctx.fillText(dateText, 88, 260);
-  ctx.restore();
-
-  const cardTop = 305;
-  const cardGap = 20;
-  const cardW = Math.round((width - 176 - cardGap * 2) / 3);
-  const cardH = 148;
-  const countP = easeOut((p - 0.18) / 0.38);
-
-  const targetSec = Math.max(0, Number(log.elapsedSeconds) || 0);
-  const animSec = Math.round(targetSec * countP);
-  const targetVol = Math.max(0, Number(log.totalVolumeKg) || 0);
-  const animVol = Math.round(targetVol * countP);
-  const targetPrs = Math.max(0, Number(log.prsCount) || 0);
-  const animPrs = Math.round(targetPrs * countP);
-
-  const metrics = [
-    {
-      label: 'DURAÇÃO',
-      value: formatDurationSummary(p >= 0.99 ? targetSec : animSec),
-      accent: '#F4F4F5'
-    },
-    {
-      label: 'VOLUME TOTAL',
-      value: `${p >= 0.99 ? targetVol : animVol} kg`,
-      accent: '#34D399'
-    },
-    {
-      label: 'RECORDES',
-      value: `${p >= 0.99 ? targetPrs : animPrs} PR${(p >= 0.99 ? targetPrs : animPrs) === 1 ? '' : 's'}`,
-      accent: targetPrs > 0 ? '#FBBF24' : '#E4E4E7'
-    }
-  ];
-
-  metrics.forEach((m, idx) => {
-    const cardReveal = easeOut((p - (0.16 + idx * 0.05)) / 0.24);
-    ctx.save();
-    ctx.globalAlpha = frameP * cardReveal;
-    ctx.translate(0, Math.round((1 - cardReveal) * 18));
-
-    const cx = 88 + idx * (cardW + cardGap);
-    drawRoundedRectCanvas(ctx, cx, cardTop, cardW, cardH, 28);
-    ctx.fillStyle = '#09090B';
+  // Fundo vivo: dois clarões que se movem devagar e partículas subindo.
+  [[0.85 - t * 0.012, 0.16, 0.24], [0.1 + t * 0.014, 0.86, 0.16]].forEach(([gx, gy, a]) => {
+    const g = ctx.createRadialGradient(width * gx, height * gy, 0, width * gx, height * gy, 760);
+    g.addColorStop(0, c.accent(a));
+    g.addColorStop(1, c.accent(0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width, height);
+  });
+  for (let i = 0; i < 70; i += 1) {
+    const x = (i * 397) % width;
+    const y = height - ((i * 571 + t * (18 + (i % 5) * 14)) % height);
+    ctx.fillStyle = c.accent(0.12 + (i % 4) * 0.08);
+    ctx.beginPath();
+    ctx.arc(x + Math.sin(t + i) * 14, y, 1.5 + (i % 3), 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#27272A';
-    ctx.stroke();
+  }
 
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#71717A';
-    ctx.font = '700 19px system-ui, -apple-system, sans-serif';
-    ctx.fillText(m.label, cx + 24, cardTop + 48);
-
-    ctx.fillStyle = m.accent;
-    ctx.font = '800 34px system-ui, -apple-system, sans-serif';
-    ctx.fillText(truncateCanvasText(ctx, m.value, cardW - 44), cx + 24, cardTop + 105);
+  // Cada cena entra subindo e sai sumindo.
+  const scene = (start, end, draw) => {
+    if (t < start || t >= end) return;
+    ctx.save();
+    ctx.globalAlpha = end > 100 ? 1 : 1 - ease((t - (end - 0.45)) / 0.45);
+    draw(t - start);
     ctx.restore();
+  };
+  const enter = (local, delay, draw, dx = 0, dy = 40) => {
+    const p = ease((local - delay) / 0.7);
+    ctx.save();
+    ctx.globalAlpha *= p;
+    ctx.translate((1 - p) * dx, (1 - p) * dy);
+    draw(p);
+    ctx.restore();
+  };
+  const write = (text, x, y, size, weight, color, align = 'center', maxW = width - 160, lines = 1) => {
+    ctx.textAlign = align;
+    ctx.fillStyle = color;
+    return fitText(ctx, text, x, y, maxW, size, weight, lines);
+  };
+  const rule = (y, p) => {
+    ctx.fillStyle = c.accent(0.9);
+    ctx.fillRect(mid - 220 * p, y, 440 * p, 4);
+  };
+  const box = (x, y, w, h) => {
+    drawRoundedRectCanvas(ctx, x, y, w, h, 36);
+    ctx.fillStyle = c.card(0.82);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = c.accent(0.35);
+    ctx.stroke();
+  };
+
+  // 1. Abertura
+  scene(0, 2.4, (l) => {
+    enter(l, 0.1, (p) => {
+      ctx.translate(mid, 640);
+      ctx.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
+      write('AXION', 0, 0, 64, 900, c.accent(1));
+    }, 0, 0);
+    enter(l, 0.45, () => write(name.toUpperCase(), mid, 940, 170, 900, c.text(1), 'center', width - 140, 3));
+    enter(l, 0.8, (p) => rule(1240, p), 0, 0);
+    enter(l, 1.0, () => write(`TREINO #${log.workoutNumber || 1}`, mid, 1320, 40, 700, c.muted(1)));
   });
 
-  const listHeaderP = easeOut((p - 0.34) / 0.16);
-  const listStartY = 515;
-  ctx.save();
-  ctx.globalAlpha = frameP * listHeaderP;
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#71717A';
-  ctx.font = '800 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText('RESUMO DOS EXERCÍCIOS', 88, listStartY);
-
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(88, listStartY + 18);
-  ctx.lineTo(Math.round(88 + (width - 176) * listHeaderP), listStartY + 18);
-  ctx.stroke();
-  ctx.restore();
-
-  let rowY = listStartY + 72;
-  if (visibleRows.length === 0) {
-    ctx.save();
-    ctx.globalAlpha = frameP * listHeaderP;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#A1A1AA';
-    ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-    ctx.fillText(truncateCanvasText(ctx, 'Sessão registrada no histórico.', width - 176), 88, rowY);
-    ctx.restore();
-  } else {
-    visibleRows.forEach((ex, i) => {
-      const rowStart = 0.40 + i * 0.055;
-      const rowP = easeOut((p - rowStart) / 0.18);
-      ctx.save();
-      ctx.globalAlpha = frameP * rowP;
-      ctx.translate(Math.round((1 - rowP) * -22), 0);
-
-      if (i > 0) {
-        ctx.strokeStyle = 'rgba(39, 39, 42, 0.7)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(88, rowY - 44);
-        ctx.lineTo(width - 88, rowY - 44);
-        ctx.stroke();
-      }
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#34D399';
-      ctx.font = '800 25px system-ui, -apple-system, sans-serif';
-      const setsPrefix = `${ex.setsCount || 1}× `;
-      ctx.fillText(setsPrefix, 88, rowY);
-      const prefixW = ctx.measureText(setsPrefix).width;
-
-      ctx.fillStyle = '#E4E4E7';
-      ctx.font = '600 26px system-ui, -apple-system, sans-serif';
-      const exName = truncateCanvasText(ctx, ex.name || 'Exercício', 520 - prefixW);
-      ctx.fillText(exName, Math.round(88 + prefixW), rowY);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#F4F4F5';
-      ctx.font = '700 25px system-ui, -apple-system, sans-serif';
-      const bestTxt = truncateCanvasText(ctx, ex.bestSetLabel || '', 340);
-      ctx.fillText(bestTxt, width - 88, rowY);
-
-      ctx.restore();
-      rowY += 76;
+  // 2. Números contando
+  scene(2.4, 5.6, (l) => {
+    const count = ease((l - 0.25) / 1.7);
+    enter(l, 0, () => write('Volume total', mid, 600, 44, 600, c.muted(1)));
+    enter(l, 0.15, () => write(Math.round(volume * count).toLocaleString('pt-BR'), mid, 850, 250, 900, c.accent(1)));
+    enter(l, 0.3, (p) => {
+      write('kg', mid, 940, 52, 700, c.text(1));
+      rule(1010, p);
     });
+    [['Duração', formatDurationSummary(Math.round(seconds * count))], ['Recordes', String(Math.round(prs * count))]].forEach(([label, value], i) => {
+      enter(l, 0.6 + i * 0.2, () => {
+        const x = 80 + i * 470;
+        box(x, 1110, 450, 240);
+        write(label, x + 225, 1190, 36, 600, c.muted(1));
+        write(value, x + 225, 1285, 66, 800, c.text(1), 'center', 400);
+      });
+    });
+  });
 
-    if (extraCount > 0) {
-      const extraP = easeOut((p - 0.78) / 0.16);
-      ctx.save();
-      ctx.globalAlpha = frameP * extraP;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#A1A1AA';
-      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`+ ${extraCount} exercício(s) concluído(s)`, 88, rowY - 12);
-      ctx.restore();
-    }
-  }
+  // 3. Exercícios entrando pela lateral
+  const list = (local, top, step, delay, gap) => {
+    rows.forEach((ex, i) => {
+      enter(local, delay + i * gap, () => {
+        const y = top + i * step;
+        const h = step - 16;
+        box(80, y, width - 160, h);
+        const base = y + h / 2 + 12;
+        write(`${ex.setsCount || 1}×`, 112, base, 36, 900, c.accent(1), 'left', 70);
+        const more = String(ex.name || '').length > 22;
+        write(ex.name || 'Exercício', 196, more ? base - 17 : base, 36, 700, c.text(1), 'left', 440, 2);
+        write(ex.bestSetLabel || '', width - 112, base, 34, 700, c.muted(1), 'right', 300);
+      }, 160, 0);
+    });
+    if (extra > 0) enter(local, delay + rows.length * gap, () => write(`+ ${extra} exercício(s)`, mid, top + rows.length * step + 36, 32, 600, c.muted(1)));
+  };
 
-  const footerP = easeOut((p - 0.25) / 0.25);
-  ctx.save();
-  ctx.globalAlpha = frameP * footerP;
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(88, height - 132);
-  ctx.lineTo(width - 88, height - 132);
-  ctx.stroke();
+  scene(5.6, 8.6, (l) => {
+    const step = 128;
+    const top = 960 - (rows.length * step) / 2;
+    enter(l, 0, () => write('Exercícios', 80, top - 56, 64, 900, c.text(1), 'left'));
+    list(l, top, step, 0.15, 0.18);
+  });
 
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#34D399';
-  ctx.font = '800 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Axion', 88, height - 84);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#71717A';
-  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Treino concluído • RIR / Heavy Duty', width - 88, height - 84);
-  ctx.restore();
+  // 4. Fechamento com o resumo completo
+  scene(8.6, 999, (l) => {
+    const step = 108;
+    const top = 960 - (620 + rows.length * step) / 2;
+    enter(l, 0, () => write('AXION', mid, top, 40, 900, c.accent(1)));
+    enter(l, 0.1, () => write(name, mid, top + 130, 110, 900, c.text(1), 'center', width - 160, 1));
+    enter(l, 0.2, (p) => {
+      write('Treino concluído', mid, top + 200, 44, 700, c.accent(1));
+      rule(top + 232, p);
+    });
+    [['Volume', `${volume.toLocaleString('pt-BR')} kg`], ['Duração', formatDurationSummary(seconds)], ['Recordes', String(prs)]].forEach(([label, value], i) => {
+      enter(l, 0.3 + i * 0.1, () => {
+        const x = 80 + i * 314;
+        box(x, top + 290, 292, 170);
+        write(label, x + 146, top + 350, 30, 600, c.muted(1));
+        write(value, x + 146, top + 420, 46, 800, i === 0 ? c.accent(1) : c.text(1), 'center', 256);
+      });
+    });
+    list(l, top + 500, step, 0.45, 0.12);
+    enter(l, 0.9, () => write(`Treino #${log.workoutNumber || 1}  •  ${log.dateLabel || ''}`, mid, top + 590 + rows.length * step, 28, 500, c.muted(1)));
+  });
 
   ctx.restore();
 };
