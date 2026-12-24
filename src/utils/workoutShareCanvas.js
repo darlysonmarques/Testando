@@ -78,9 +78,10 @@ export const drawWorkoutShareFrame = (ctx, width, height, log, progress = 1) => 
 
   ctx.save();
   ctx.textBaseline = 'alphabetic';
-  // Fundo vivo: dois clarões que se movem devagar e partículas subindo.
   ctx.fillStyle = c.bg(1);
   ctx.fillRect(0, 0, width, height);
+
+  // Fundo vivo: dois clarões que se movem devagar e partículas subindo.
   [[0.85 - t * 0.012, 0.16, 0.24], [0.1 + t * 0.014, 0.86, 0.16]].forEach(([gx, gy, a]) => {
     const g = ctx.createRadialGradient(width * gx, height * gy, 0, width * gx, height * gy, 760);
     g.addColorStop(0, c.accent(a));
