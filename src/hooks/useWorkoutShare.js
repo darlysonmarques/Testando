@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NativeAlarm } from '../native.js';
 import { formatDurationSummary } from '../utils/formatters.js';
-import { drawWorkoutShareFrame } from '../utils/workoutShareCanvas.js';
+import { drawWorkoutShareFrame, SHARE_ANIM_MS, SHARE_HOLD_MS } from '../utils/workoutShareCanvas.js';
 import { isNativeAndroid } from '../utils/device.js';
 
 /**
@@ -98,17 +98,6 @@ export function useWorkoutShare({ triggerToast }) {
         throw new Error('captureStream indisponível');
       }
 
-      const backdropCanvas = document.createElement('canvas');
-      backdropCanvas.width = width;
-      backdropCanvas.height = height;
-      const bCtx = backdropCanvas.getContext('2d', { alpha: false });
-      const bgGrad = bCtx.createLinearGradient(0, 0, width, height);
-      bgGrad.addColorStop(0, '#07090B');
-      bgGrad.addColorStop(0.5, '#0D1318');
-      bgGrad.addColorStop(1, '#07090B');
-      bCtx.fillStyle = bgGrad;
-      bCtx.fillRect(0, 0, width, height);
-
       const preferredTypes = [
         'video/mp4;codecs=avc1.640028',
         'video/mp4;codecs=avc1.4D401F',
@@ -151,7 +140,7 @@ export function useWorkoutShare({ triggerToast }) {
       });
 
       const pushFrame = (progressVal) => {
-        drawWorkoutShareFrame(ctx, width, height, log, progressVal, backdropCanvas);
+        drawWorkoutShareFrame(ctx, width, height, log, progressVal);
         if (videoTrack && typeof videoTrack.requestFrame === 'function') {
           try {
             videoTrack.requestFrame();
@@ -164,10 +153,9 @@ export function useWorkoutShare({ triggerToast }) {
       pushFrame(0);
       recorder.start();
 
-      // 7.0s totais: 4.2s de animação fluida + 2.8s de leitura estável, sincronizado ao relógio real (30fps)
-      const animDurationMs = 4200;
-      const holdDurationMs = 2800;
-      const totalDurationMs = animDurationMs + holdDurationMs;
+      // Animação em tempo real a 30fps, seguida de uma pausa para leitura.
+      const animDurationMs = SHARE_ANIM_MS;
+      const totalDurationMs = SHARE_ANIM_MS + SHARE_HOLD_MS;
       const targetIntervalMs = 1000 / 30;
       const startTime = performance.now();
 
