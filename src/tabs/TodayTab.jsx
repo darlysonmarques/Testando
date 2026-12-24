@@ -1847,7 +1847,7 @@ export default function TodayTab({ ctx }) {
                                 <button
                                   type="button"
                                   onClick={togglePauseVoiceRecording}
-                                  className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs transition"
+                                  className="border border-zinc-700 flex-1 py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs transition"
                                 >
                                   {isPausedVoice ? 'Retomar' : 'Pausar'}
                                 </button>
@@ -3326,7 +3326,7 @@ export default function TodayTab({ ctx }) {
                           type="button"
                           onClick={handleAddDraftSubtask}
                           title="Adicionar subtarefa"
-                          className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-extrabold text-zinc-200 transition"
+                          className="border border-zinc-700 px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-extrabold text-zinc-200 transition"
                         >
                           +
                         </button>
@@ -3812,7 +3812,7 @@ export default function TodayTab({ ctx }) {
                                       <button
                                         type="button"
                                         onClick={() => setEditingTodoId(null)}
-                                        className="px-2.5 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-300"
+                                        className="border border-zinc-700 px-2.5 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-300"
                                       >
                                         Cancelar
                                       </button>
@@ -3868,7 +3868,7 @@ export default function TodayTab({ ctx }) {
                                       <button
                                         type="button"
                                         onClick={() => handleAddSubtaskToTodo(item.id)}
-                                        className="px-2 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-200"
+                                        className="border border-zinc-700 px-2 py-1 rounded-lg bg-zinc-800 text-[10px] font-bold text-zinc-200"
                                       >
                                         +
                                       </button>
@@ -4469,7 +4469,7 @@ export default function TodayTab({ ctx }) {
                                             <button
                                               type="button"
                                               onClick={() => setEditingSubId(null)}
-                                              className="px-2.5 py-1 rounded-lg bg-zinc-900 text-[11px] text-zinc-400"
+                                              className="border border-zinc-700 px-2.5 py-1 rounded-lg bg-zinc-900 text-[11px] text-zinc-400"
                                             >
                                               Cancelar
                                             </button>

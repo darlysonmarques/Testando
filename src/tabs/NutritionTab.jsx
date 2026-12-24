@@ -2359,7 +2359,7 @@ export default function NutritionTab({ ctx }) {
                           <button
                             type="button"
                             onClick={() => saveCustomIntervalDraft(customIntervalDraft)}
-                            className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 font-bold text-xs"
+                            className="border border-zinc-700 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 font-bold text-xs"
                           >
                             Salvar min
                           </button>

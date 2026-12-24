@@ -836,7 +836,7 @@ export default function WorkoutTab({ ctx }) {
                           <span className="text-[10px] uppercase tracking-wider text-violet-400 font-bold block">
                             Calendário unificado
                           </span>
-                          <h3 className="text-sm font-extrabold text-zinc-100 capitalize">
+                          <h3 className="text-sm font-extrabold text-zinc-100 first-letter:uppercase">
                             {monthNamePt}
                           </h3>
                         </div>
@@ -1435,7 +1435,7 @@ export default function WorkoutTab({ ctx }) {
                             </span>
                             <h3 className="font-bold text-sm text-zinc-100">{log.routineName}</h3>
                           </div>
-                          <p className="text-[11px] text-zinc-400 capitalize mt-1">{log.dateLabel}</p>
+                          <p className="text-[11px] text-zinc-400 first-letter:uppercase mt-1">{log.dateLabel}</p>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -1600,7 +1600,7 @@ export default function WorkoutTab({ ctx }) {
                       setRestSeconds(restDuration);
                     }}
                     title="Resetar cronômetro"
-                    className="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition active:scale-95"
+                    className="border border-zinc-700 p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition active:scale-95"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
@@ -1863,7 +1863,7 @@ export default function WorkoutTab({ ctx }) {
                       <button
                         type="button"
                         onClick={createSavedExercise}
-                        className="ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs"
+                        className="border border-zinc-700 ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs"
                       >
                         Criar
                       </button>
