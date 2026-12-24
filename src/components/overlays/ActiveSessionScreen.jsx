@@ -52,6 +52,8 @@ export default function ActiveSessionScreen({ ctx }) {
     cancelHoldNotice
   } = ctx;
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   const setExerciseField = (exId, field, value) =>
     setActiveSession((prev) => prev && ({
       ...prev,
@@ -162,7 +164,10 @@ export default function ActiveSessionScreen({ ctx }) {
 
               <button
                 type="button"
-                onClick={completeActiveWorkoutSession}
+                onClick={() => {
+                  if (activeSession.exercises.some((ex) => ex.sets.some((s) => s.done))) completeActiveWorkoutSession();
+                  else setConfirmDiscard(true);
+                }}
                 className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs tracking-wide transition active:scale-95"
               >
                 TERMINAR
@@ -701,6 +706,33 @@ export default function ActiveSessionScreen({ ctx }) {
               </button>
             </div>
           ))}
+        </div>
+      </BottomSheet>
+      <BottomSheet
+        open={confirmDiscard && Boolean(activeSession) && !activeSession.minimized}
+        onClose={() => setConfirmDiscard(false)}
+        title="Descartar este treino?"
+        subtitle="Nenhuma série foi marcada como feita, então nada será salvo no histórico."
+        zIndexClass="z-[70]"
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setConfirmDiscard(false)}
+            className="py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-300"
+          >
+            Continuar treino
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmDiscard(false);
+              cancelActiveWorkoutSession();
+            }}
+            className="py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs font-extrabold text-rose-300"
+          >
+            Descartar
+          </button>
         </div>
       </BottomSheet>
     </>
