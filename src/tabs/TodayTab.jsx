@@ -431,6 +431,8 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
+            {/* Sono e Treino lado a lado */}
+            <div className="grid grid-cols-2 gap-2 items-stretch">
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
             {(() => {
               const sleepData = state.sleepTracker || DEFAULT_STATE.sleepTracker;
@@ -564,43 +566,28 @@ export default function TodayTab({ ctx }) {
               const goalHitPct = last30Logs.length > 0 ? Math.round((goalHitCount / last30Logs.length) * 100) : 0;
 
               return (
-                <section id="section-sleep" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-2xl px-4 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
-                        <Moon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="font-semibold text-sm text-zinc-100">
-                            Sono
-                          </h3>
-                          {latestLog && (
-                            <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-[10px] font-bold text-violet-300 tabular-nums shrink-0">
-                              {formatSleepMinutes(latestLog.durationMinutes)}
-                            </span>
-                          )}
-                        </div>
-                        {latestLog ? (
-                          <p className="text-xs text-zinc-400">
-                            {`${latestLog.bedTime} → ${latestLog.wakeTime} • Meta ${targetHours}h`}
-                          </p>
-                        ) : (
-                          <p className="text-xs text-zinc-400 apx-wrap">
-                            {`Meta de ${targetHours}h de sono`}
-                          </p>
-                        )}
-                      </div>
+                <section id="section-sleep" className="scroll-mt-20 min-w-0 bg-zinc-900/60 border border-dashed border-zinc-700/80 rounded-3xl p-2.5 flex flex-col justify-between gap-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
+                      <Moon className="w-4 h-4" />
                     </div>
-
-                    <button data-abrir
-                      type="button"
-                      onClick={() => setShowSleepPanel((prev) => !prev)}
-                      className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
-                    >
-                      Abrir
-                    </button>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-sm text-zinc-100">Sono</h3>
+                      <p className="text-[10px] leading-tight text-zinc-400 tabular-nums apx-wrap">
+                        {latestLog
+                          ? `${formatSleepMinutes(latestLog.durationMinutes)} • Meta ${targetHours}h`
+                          : `Meta de ${targetHours}h de sono`}
+                      </p>
+                    </div>
                   </div>
+
+                  <button data-abrir
+                    type="button"
+                    onClick={() => setShowSleepPanel((prev) => !prev)}
+                    className="w-full px-2.5 py-1.5 min-h-[32px] rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
+                  >
+                    Abrir
+                  </button>
 
                   <BottomSheet open={showSleepPanel} onClose={() => { setShowSleepPanel(false); setRedConflictCard(null); }} title="Sono">
 <div className="pt-2.5 border-t border-zinc-800/80 space-y-3">
@@ -1407,14 +1394,16 @@ export default function TodayTab({ ctx }) {
                 </section>
               );
             })()}
-            <section className="bg-zinc-900/55 border border-dashed border-zinc-700/80 rounded-full px-4 py-3 flex items-center justify-between gap-3 min-w-0">
+            <section className="min-w-0 bg-zinc-900/60 border border-dashed border-zinc-700/80 rounded-3xl p-2.5 flex flex-col justify-between gap-2.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('workout')}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                className="flex items-center gap-2 min-w-0 text-left"
               >
-                <Dumbbell className="w-4 h-4 text-violet-400 shrink-0" strokeWidth={2} />
-                <span className="text-sm font-semibold text-zinc-100 apx-wrap">
+                <span className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
+                  <Dumbbell className="w-4 h-4" strokeWidth={2} />
+                </span>
+                <span className="min-w-0 text-sm font-semibold text-zinc-100 apx-wrap">
                   {state.workoutCompletedToday
                     ? 'Treino concluído'
                     : activeRoutine
@@ -1428,7 +1417,7 @@ export default function TodayTab({ ctx }) {
                   if (activeRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
                   else setActiveTab('workout');
                 }}
-                className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
+                className="w-full px-2.5 py-1.5 min-h-[32px] rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
               >
                 {activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}
               </button>
@@ -1479,7 +1468,8 @@ export default function TodayTab({ ctx }) {
                 </div>
               </BottomSheet>
             </section>
-            <section id="section-ambient" className="scroll-mt-20 bg-zinc-900/60 border border-zinc-800/70 rounded-2xl px-4 py-3">
+            </div>
+            <section id="section-ambient" className="scroll-mt-20 min-w-0 bg-zinc-900/60 border border-dashed border-zinc-700/80 rounded-3xl px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={
@@ -1502,7 +1492,7 @@ export default function TodayTab({ ctx }) {
                   <button
                     type="button"
                     onClick={() => handleToggleAmbientWithTimer()}
-                    className={'px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (
+                    className={'px-3 py-1.5 min-h-[32px] rounded-full text-xs font-bold border transition ' + (
                       state.ambientSound.enabled
                         ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
                         : 'bg-zinc-950 text-zinc-400 border-zinc-800'
@@ -1514,7 +1504,7 @@ export default function TodayTab({ ctx }) {
                   <button data-abrir
                     type="button"
                     onClick={() => setShowAmbientPanel((prev) => !prev)}
-                    className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
+                    className="px-3 py-1.5 min-h-[32px] rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                   >
                     Abrir
                   </button>
