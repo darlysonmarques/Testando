@@ -44,7 +44,7 @@ import {
 import * as StudyLimits from '../../studies/studyLimits.js';
 import { NEW_PER_DAY_OPTIONS, getReviewQueueInfo, previewIntervalLabels } from '../../studies/flashcardSrs.js';
 import NoteRichEditor from './NoteRichEditor.jsx';
-import BottomSheet from '../BottomSheet.jsx';
+import BottomSheet, { useBackClose } from '../BottomSheet.jsx';
 
 // Tolerante: se studyLimits.js não exportar estes itens, a tela continua funcionando.
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
@@ -613,6 +613,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   };
 
   const closeNoteModal = () => setNoteModal(null);
+  useBackClose(Boolean(noteModal), closeNoteModal);
 
   const resetNoteEditor = () => {
     setNoteTitleDraft('');
