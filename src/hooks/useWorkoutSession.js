@@ -441,6 +441,8 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
 
   const completeActiveWorkoutSession = () => {
     if (!activeSession) return;
+    // Sem série marcada não há treino para salvar (a tela oferece descartar).
+    if (!activeSession.exercises.some((ex) => ex.sets.some((s) => s.done))) return;
     const elapsedSeconds = Math.max(1, Math.floor((Date.now() - activeSession.startedAt) / 1000));
     let totalVolumeKg = 0;
     let prsCount = 0;
@@ -448,10 +450,15 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     const skippedExercises = [];
     const prDetails = [];
     const nextHistory = { ...(state.exerciseHistory || {}) };
+    const historyRefs = [];
 
     activeSession.exercises.forEach((ex) => {
       const doneSets = ex.sets.filter((s) => s.done);
       const wasDone = doneSets.length > 0;
+      // O que este treino acrescenta ao histórico, para poder ser excluído depois.
+      const refKey = String(ex.name || '').toLowerCase();
+      const ref = { key: refKey, prevSets: nextHistory[refKey]?.sets || [], prevIsoSets: nextHistory[refKey]?.isoSets || [] };
+      if (wasDone) historyRefs.push(ref);
       const consideredSets = wasDone ? doneSets : ex.sets;
       const validSets = consideredSets.filter((s) => s.type !== 'AQ');
       const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
@@ -482,6 +489,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           holds,
           isPR: isoPR
         };
+        ref.isoPointId = point.id;
         nextHistory[key] = {
           ...prev,
           ...holdConfig(ex),
@@ -556,6 +564,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           est1RM: Math.round((exBest1RM || bestScore) * 10) / 10,
           isPR
         };
+        ref.pointId = sessionPoint.id;
         const mergedSessions = [...prevSessions, sessionPoint].slice(-24);
         nextHistory[key] = {
           ...prevEntry,
@@ -600,6 +609,10 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
 
     const logEntry = {
       id: 'wlog-' + Date.now(),
+      dateKey: getTodayKey(),
+      completedAt: Date.now(),
+      xpEarned: earnedXp,
+      historyRefs,
       workoutNumber: nextWorkoutNumber,
       routineName: activeSession.routineName,
       routineFocus: activeSession.routineFocus,
