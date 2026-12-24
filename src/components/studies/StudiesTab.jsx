@@ -1579,7 +1579,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                                           setTopicDrafts((prev) => ({ ...prev, [cap.id]: '' }));
                                         }
                                       }}
-                                      className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0"
+                                      className="border border-zinc-700 px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0"
                                     >
                                       Adicionar tópico
                                     </button>
@@ -2114,7 +2114,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
                     setNewFolderDraft('');
                   }
                 }}
-                className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 shrink-0"
+                className="border border-zinc-700 min-h-[36px] px-3.5 py-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 shrink-0"
               >
                 Pasta
               </button>
