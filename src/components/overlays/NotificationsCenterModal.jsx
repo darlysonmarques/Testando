@@ -3,8 +3,8 @@ import { addSnooze } from '../../utils/pending.js';
 
 const ACTION_LABEL = { bill: 'Pagar', subscription: 'Pagar', debt: 'Abrir', todo: 'Concluir', workout: 'Iniciar', water: '+250 ml', routine: 'Concluir', groom: 'Feito', weight: 'Atualizar', budget: 'Ver' };
 
-// Mesmo tamanho para todos os botões dos itens; só a cor do texto muda.
-const BTN = 'w-[76px] h-9 flex items-center justify-center rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold whitespace-nowrap shrink-0';
+// Os dois botões dividem a largura do item; só a cor do texto muda.
+const BTN = 'flex-1 min-w-0 h-9 flex items-center justify-center rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold whitespace-nowrap';
 
 /** Central de pendências: o que precisa de ação agora. */
 export default function NotificationsCenterModal({ ctx }) {
@@ -91,21 +91,23 @@ export default function NotificationsCenterModal({ ctx }) {
               <div key={section.id} className="space-y-2">
                 <p className={'text-[10px] font-extrabold uppercase tracking-wider ' + section.tone}>{section.label}</p>
                 {section.items.map((item) => (
-                  <div key={item.key} className="p-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 flex items-center gap-2.5">
-                    <button type="button" onClick={() => open(item)} className="flex-1 min-w-0 text-left space-y-0.5">
-                      <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap">{item.title}</p>
+                  <div key={item.key} className="p-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 space-y-2.5">
+                    <button type="button" onClick={() => open(item)} className="block w-full min-w-0 text-left space-y-0.5">
+                      <p className="text-xs font-bold text-zinc-100 leading-snug apx-wrap line-clamp-2">{item.title}</p>
                       <p className="text-[11px] text-zinc-400 leading-snug tabular-nums">{item.detail}</p>
                     </button>
-                    <button type="button" onClick={() => snooze(item)} className={BTN + ' text-zinc-400'}>
-                      Adiar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resolve(item)}
-                      className={BTN + ' text-emerald-300'}
-                    >
-                      {ACTION_LABEL[item.type]}
-                    </button>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => snooze(item)} className={BTN + ' text-zinc-400'}>
+                        Adiar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => resolve(item)}
+                        className={BTN + ' text-emerald-300'}
+                      >
+                        {ACTION_LABEL[item.type]}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
