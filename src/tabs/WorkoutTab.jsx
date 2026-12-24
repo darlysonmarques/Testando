@@ -1,3 +1,4 @@
+import MusclePicker from '../components/MusclePicker.jsx';
 import { useState } from 'react';
 import { ChevronDown, Clock, Dumbbell, Flame, History, Layers, Pause, Pencil, Play, RotateCcw, Share2, SlidersHorizontal, Trash2, Trophy } from 'lucide-react';
 import { randSuffix } from '../ids.js';
@@ -1837,44 +1838,13 @@ export default function WorkoutTab({ ctx }) {
                         onChange={(e) => setCreateExName(e.target.value)}
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100"
                       />
-                      <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100">
-                        <span className={'apx-wrap pr-2 ' + ((createExMuscleCustomMode || createExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                          {createExMuscleCustomMode ? 'Personalizar' : (createExMuscle || 'Selecionar grupo muscular')}
-                        </span>
-                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                        <select
-                          aria-label="Selecionar grupamento muscular"
-                          value={createExMuscleCustomMode ? '__custom__' : createExMuscle}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === '__custom__') {
-                              setCreateExMuscleCustomMode(true);
-                              setCreateExMuscle('');
-                            } else {
-                              setCreateExMuscleCustomMode(false);
-                              setCreateExMuscle(val);
-                            }
-                          }}
-                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                        >
-                          <option value="" disabled hidden>Selecionar grupo muscular</option>
-                          {getAvailableMuscleGroups().map((grp) => (
-                            <option key={'nr_grp_' + grp} value={grp}>{grp}</option>
-                          ))}
-                          <option value="__custom__">Personalizar</option>
-                        </select>
-                      </div>
-                    </div>
-                    {createExMuscleCustomMode && (
-                      <input
-                        type="text"
-                        placeholder="Digite o grupo ou região específica"
-                        maxLength={25}
+                      <MusclePicker
                         value={createExMuscle}
-                        onChange={(e) => setCreateExMuscle(e.target.value)}
-                        className="w-full bg-zinc-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                        onChange={setCreateExMuscle}
+                        options={getAvailableMuscleGroups()}
+                        className="w-full rounded-lg px-2.5 py-1.5 text-xs"
                       />
-                    )}
+                    </div>
                     <div className="flex gap-1.5 items-center">
                       <input
                         type="number"
@@ -2116,44 +2086,13 @@ export default function WorkoutTab({ ctx }) {
                           onChange={(e) => setCustomExName(e.target.value)}
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
                         />
-                        <div className="relative w-full flex items-center justify-between bg-zinc-950 border border-zinc-800 focus-within:border-emerald-500/50 rounded-xl px-3 py-2 text-xs text-zinc-100">
-                          <span className={'apx-wrap pr-2 ' + ((customExMuscleCustomMode || customExMuscle) ? 'text-zinc-100 font-medium' : 'text-zinc-400')}>
-                            {customExMuscleCustomMode ? 'Personalizar' : (customExMuscle || 'Selecionar grupo muscular')}
-                          </span>
-                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                          <select
-                            aria-label="Selecionar grupamento muscular"
-                            value={customExMuscleCustomMode ? '__custom__' : customExMuscle}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === '__custom__') {
-                                setCustomExMuscleCustomMode(true);
-                                setCustomExMuscle('');
-                              } else {
-                                setCustomExMuscleCustomMode(false);
-                                setCustomExMuscle(val);
-                              }
-                            }}
-                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                          >
-                            <option value="" disabled hidden>Selecionar grupo muscular</option>
-                            {getAvailableMuscleGroups().map((grp) => (
-                              <option key={'cust_grp_' + grp} value={grp}>{grp}</option>
-                            ))}
-                            <option value="__custom__">Personalizar</option>
-                          </select>
-                        </div>
+                        <MusclePicker
+                        value={customExMuscle}
+                        onChange={setCustomExMuscle}
+                        options={getAvailableMuscleGroups()}
+                        className="w-full rounded-xl px-3 py-2 text-xs"
+                      />
                       </div>
-                      {customExMuscleCustomMode && (
-                        <input
-                          type="text"
-                          placeholder="Digite o grupo ou região específica"
-                          maxLength={25}
-                          value={customExMuscle}
-                          onChange={(e) => setCustomExMuscle(e.target.value)}
-                          className="w-full bg-zinc-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
-                        />
-                      )}
                       <div className="flex gap-2 items-center">
                         <input
                           type="number"
