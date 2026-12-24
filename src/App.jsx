@@ -1898,7 +1898,10 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       <ActivityCalibratorScreen ctx={{ activeCardioFreqObj, nightMode, resetPhaseOverridesToFormula, setShowActivityCalibrator, setShowMetabolismHelp, showActivityCalibrator, showMetabolismHelp, state, updateActivityAndMetabolism }} />
 
       <AppLockScreen ctx={{ appLocked, setAppLocked, setUnlockErrorMsg, unlockErrorMsg }} />
-      <AppHeader ctx={{ pendingCount: pending.count, level, levelProgress, nightMode, setActiveTab, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth, setGlobalSearchOpen, setNotificationsCenterOpen, state, xpInCurrentLevel }} />
+      {/* Tarefas, Finanças e Estudos abrem em tela própria, sem o cabeçalho do perfil. */}
+      {!(activeTab === 'today' && todaySubTab !== 'overview') && (
+        <AppHeader ctx={{ pendingCount: pending.count, level, levelProgress, nightMode, setActiveTab, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth, setGlobalSearchOpen, setNotificationsCenterOpen, state, xpInCurrentLevel }} />
+      )}
 
       <main className="px-5 md:px-8 pt-5 md:pt-7 space-y-5 md:space-y-6">
         {activeTab === 'today' && <TodayTab ctx={{ handleOpenNewSelfCareRoutine, setCalendarOpen, setCalendarSelectedDate, setCalendarViewMonth,
