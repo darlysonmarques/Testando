@@ -48,7 +48,7 @@ export const isRecurringWithoutDateToday = (t, now = new Date()) => {
 // Regra única da aba "Hoje": marcada em Hoje, vence hoje, está atrasada
 // ou é recorrente sem data que cai hoje.
 export const isTodoForToday = (t, todayKey = getTodayKey(), now = new Date()) =>
-  Boolean(t && (t.myDay || t.dueDate === todayKey || isTodoOverdue(t) || isRecurringWithoutDateToday(t, now)));
+  Boolean(t && (t.myDay || t.dueDate === todayKey || (!t.completed && t.dueDate && t.dueDate < todayKey) || isRecurringWithoutDateToday(t, now)));
 
 export const formatTodoWhatToDo = (title, subtasks = [], areaId = '') => {
   const cleanTitle = String(title || 'Tarefa').trim();
