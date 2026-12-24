@@ -9,6 +9,7 @@ import TrendChart from '../components/TrendChart.jsx';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
 import BottomSheet from '../components/BottomSheet.jsx';
+import { getWorkoutLogDateKey, removeWorkoutLog } from '../utils/workoutDelete.js';
 import WeekdayPicker, { ReminderEditor } from '../components/WeekdayPicker.jsx';
 
 export default function WorkoutTab({ ctx }) {
@@ -119,6 +120,7 @@ export default function WorkoutTab({ ctx }) {
     triggerToast,
     workoutSubTab
   } = ctx;
+  const [logToDelete, setLogToDelete] = useState(null);
 
   const [showExercisePrCard, setShowExercisePrCard] = useState(false);
   const [selectedPrExerciseKey, setSelectedPrExerciseKey] = useState('');
@@ -782,6 +784,7 @@ export default function WorkoutTab({ ctx }) {
                   const allWLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
                   const allCLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
                   const getLogDateKey = (entry) => {
+                    if (String(entry?.id || '').startsWith('wlog-')) return getWorkoutLogDateKey(entry) || getTodayKey();
                     if (entry && typeof entry.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.dateKey)) {
                       return entry.dateKey;
                     }
@@ -1454,6 +1457,15 @@ export default function WorkoutTab({ ctx }) {
                             <Share2 className="w-3.5 h-3.5" />
                             <span>Compartilhar</span>
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setLogToDelete(log)}
+                            title="Excluir treino do histórico"
+                            aria-label="Excluir treino do histórico"
+                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 transition active:scale-95"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 
@@ -1530,6 +1542,40 @@ export default function WorkoutTab({ ctx }) {
                     </p>
                   </div>
                 )}
+
+                <BottomSheet
+                  open={Boolean(logToDelete)}
+                  onClose={() => setLogToDelete(null)}
+                  title="Excluir este treino?"
+                  subtitle={logToDelete ? `${logToDelete.routineName} • ${logToDelete.dateLabel}` : ''}
+                >
+                  <div className="space-y-3">
+                    <p className="text-xs text-zinc-300">
+                      O XP, a contagem, os recordes e os gráficos deste treino também serão desfeitos. Não dá para recuperar depois.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setLogToDelete(null)}
+                        className="py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-300"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const id = logToDelete.id;
+                          setState((prev) => removeWorkoutLog(prev, id));
+                          setLogToDelete(null);
+                          triggerToast('Treino excluído');
+                        }}
+                        className="py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs font-extrabold text-rose-300"
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  </div>
+                </BottomSheet>
               </div>
             ) : (
               <>
