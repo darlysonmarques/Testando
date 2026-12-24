@@ -3,6 +3,7 @@ import { NativeAlarm } from '../native.js';
 import { formatDurationSummary } from '../utils/formatters.js';
 import { drawWorkoutShareFrame, SHARE_ANIM_MS, SHARE_HOLD_MS } from '../utils/workoutShareCanvas.js';
 import { encodeMp4 } from '../utils/encodeMp4.js';
+import { renderWorkoutShareAudio } from '../utils/workoutShareAudio.js';
 import { isNativeAndroid } from '../utils/device.js';
 
 /**
@@ -185,10 +186,11 @@ export function useWorkoutShare({ triggerToast }) {
         return new Blob(chunks, { type: (recorder.mimeType || chosenMime || 'video/webm').includes('mp4') ? 'video/mp4' : 'video/webm' });
       };
 
+      const audio = await renderWorkoutShareAudio(log).catch(() => null);
       const blob = await encodeMp4(
         canvas,
         (ms) => drawWorkoutShareFrame(ctx, width, height, log, Math.min(1, ms / SHARE_ANIM_MS)),
-        { durationMs: SHARE_ANIM_MS + SHARE_HOLD_MS }
+        { durationMs: SHARE_ANIM_MS + SHARE_HOLD_MS, audio }
       ).catch(() => null) || await recordRealtime();
       if (!blob || blob.size === 0) {
         throw new Error('Clipe vazio');
