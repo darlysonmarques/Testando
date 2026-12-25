@@ -426,6 +426,7 @@ export function useProfile({ addRestPreset, setState, state, triggerToast }) {
         birthDate: cleanBirthDate,
         birthDateUserSet: Boolean(cleanBirthDate),
         weight: cleanWeight,
+        weightUserSet: true,
         height: cleanHeight,
         age: cleanAge
       }
