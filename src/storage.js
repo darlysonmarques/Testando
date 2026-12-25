@@ -184,7 +184,7 @@ export function compressImageToDataUrl(file, size = 320, quality = 0.85) {
 }
 
 // ---------------------------------------------------------------------------
-// Áudios fora do localStorage
+// Áudios e fotos fora do localStorage
 // Gravações antigas/web guardam o áudio inteiro em base64 no campo `audioDataUrl`.
 // Ao salvar, esses textos grandes vão para o IndexedDB (indexado por hash do conteúdo)
 // e o localStorage guarda só uma referência "idb:<hash>". Na memória o app continua
@@ -247,14 +247,14 @@ function refFor(data) {
   let ref = refCache.get(data);
   if (!ref) {
     ref = `idb:${fnv(data, 2166136261)}${fnv(data, 3339675911)}${data.length.toString(16)}`;
-    if (refCache.size > 64) refCache.clear();
+    if (refCache.size > 5000) refCache.clear();
     refCache.set(data, ref);
   }
   return ref;
 }
 
-// Campos de mídia pesada que vão para o IndexedDB: áudios e a foto de perfil original.
-const MEDIA_KEYS = ['audioDataUrl', 'avatarOriginalUrl'];
+// Campos de mídia pesada que vão para o IndexedDB: áudios, fotos do diário e a foto de perfil original.
+const MEDIA_KEYS = ['audioDataUrl', 'avatarOriginalUrl', 'photoDataUrl'];
 const isMediaKey = (k) => MEDIA_KEYS.includes(k);
 
 function isInlineAudio(k, v) {
@@ -326,7 +326,9 @@ export async function loadAudioMap(root) {
         }
       }
       const all = await idbKeys();
-      await Promise.all(all.filter((k) => !keep.has(k)).map((k) => idbDelete(k)));
+      // Não apaga o que foi gravado nesta sessão: a referência pode ainda não estar no localStorage.
+      const orphan = (k) => !keep.has(k) && !idbConfirmed.has(k) && !idbInflight.has(k);
+      await Promise.all(all.filter(orphan).map((k) => idbDelete(k)));
     } catch (_) {
       /* limpeza é best-effort */
     }
@@ -549,6 +551,7 @@ export async function buildBackupWithReport({ includeNativeAudio = false } = {})
     walkObjects(stateObj, (o) => {
       if (typeof o.audioDataUrl === 'string' && o.audioDataUrl.startsWith('idb:')) report.unresolvedAudio += 1;
       if (typeof o.avatarOriginalUrl === 'string' && o.avatarOriginalUrl.startsWith('idb:')) report.unresolvedAudio += 1;
+      if (typeof o.photoDataUrl === 'string' && o.photoDataUrl.startsWith('idb:')) report.unresolvedAudio += 1;
     });
     const paths = Capacitor.isNativePlatform() ? collectNativeAudioPaths(stateObj) : [];
     if (includeNativeAudio) {
@@ -603,6 +606,24 @@ export function buildLightBackupPayload() {
     if (v !== null) settings[k] = v;
   });
   return { app: 'axion', backupVersion: 2, auto: true, exportedAt: new Date().toISOString(), state: stateObj, settings };
+}
+
+// As fotos do diário entram no backup automático (os áudios não): troca "idb:..." pela imagem.
+// Sem isso, a cópia em Documentos perderia as fotos ao reinstalar o app.
+export async function inlineBackupPhotos(payload) {
+  const found = [];
+  walkObjects(payload && payload.state, (o) => {
+    if (typeof o.photoDataUrl === 'string' && o.photoDataUrl.startsWith('idb:')) found.push(o);
+  });
+  for (const o of found) {
+    try {
+      const data = await idbGet(o.photoDataUrl);
+      if (typeof data === 'string' && data) o.photoDataUrl = data;
+    } catch (_) {
+      /* mantém a referência: ainda vale neste aparelho */
+    }
+  }
+  return payload;
 }
 
 // Valida um backup e, se válido, grava no localStorage. O chamador deve recarregar a página

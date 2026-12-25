@@ -7,7 +7,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
-import { applyBackupPayload, buildBackupWithReport, buildLightBackupPayload, isValidBackupApp } from './storage.js';
+import { applyBackupPayload, buildBackupWithReport, buildLightBackupPayload, inlineBackupPhotos, isValidBackupApp } from './storage.js';
 import { logSoft } from './log.js';
 
 export const AUTO_BACKUP_KEEP = 3;
@@ -255,6 +255,7 @@ export function runAutoBackupIfDue({ now = new Date(), force = false } = {}) {
       if (!force && names.includes(name)) return { status: 'exists', name };
       let payload = buildLightBackupPayload();
       if (!payload) return { status: 'nodata' };
+      await inlineBackupPhotos(payload);
       if (getPref(AUDIO_KEY) === '1') {
         payload = { ...(await buildBackupWithReport({ includeNativeAudio: true })).payload, auto: true };
       }

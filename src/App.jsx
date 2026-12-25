@@ -360,7 +360,9 @@ export default function App() {
             birthDateUserSet: cleanBirthDateUserSet,
             gender: cleanGender,
             height: cleanHeight,
-            weight: cleanWeight
+            weight: cleanWeight,
+            // Dados salvos antes deste campo existir: quem já passou do início mantém o peso.
+            weightUserSet: parsed.profile?.weightUserSet ?? Boolean(parsed.onboardingCompleted)
           }
         };
       }
@@ -549,13 +551,13 @@ export default function App() {
   useEffect(() => {
     setState((prev) => {
       const w = Number(prev.profile && prev.profile.weight);
-      if (!Number.isFinite(w) || w <= 0) return prev;
+      if (!prev.profile.weightUserSet || !Number.isFinite(w) || w <= 0) return prev;
       const log = normalizeWeightLog(prev.weightLog);
       const last = log.length ? log[log.length - 1] : null;
       if (last && Math.abs(last.kg - w) < 0.05) return prev;
       return { ...prev, weightLog: addWeightEntry(log, getTodayKey(), w) };
     });
-  }, [state.profile.weight]);
+  }, [state.profile.weight, state.profile.weightUserSet]);
 
   // Mantém o campo do Perfil em sincronia quando a meta muda por outro lugar (±250 ml, aba Água)
   useEffect(() => {
