@@ -52,6 +52,7 @@ import { useSleepLogs } from './hooks/useSleepLogs.js';
 import { useStudies } from './hooks/useStudies.js';
 import { usePersistence } from './hooks/usePersistence.js';
 import { useStepsSensor } from './hooks/useStepsSensor.js';
+import { useHealthAutoImport } from './hooks/useHealthAutoImport.js';
 import { useAlarmRinging } from './hooks/useAlarmRinging.js';
 import { useProfilePhoto } from './hooks/useProfilePhoto.js';
 import { useNotificationsCenter } from './hooks/useNotificationsCenter.js';
@@ -1770,6 +1771,8 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   } = useProfile({ addRestPreset, setState, state, triggerToast });
   // showActivityCalibrator vem do useProfile (declarado depois de backStateRef): atualiza aqui para não ler antes da inicialização.
   backStateRef.current.showActivityCalibrator = showActivityCalibrator;
+
+  useHealthAutoImport({ stateRef: latestStateRef, setState, saveWeightDraft, onStepsGoal: () => awardDailyXp('steps') });
 
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
 
