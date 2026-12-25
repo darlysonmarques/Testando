@@ -1,19 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { HeartPulse } from 'lucide-react';
-import { mergeHealthData } from '../utils/healthImport.js';
+import { HealthConnect, hasAnyAccess, importHealth } from '../healthSync.js';
 import { logSoft } from '../log.js';
-
-const HealthConnect = registerPlugin('HealthConnect');
-const SEEN_KEY = 'axion_health_seen_v1';
-
-const readSeen = () => {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {};
-  } catch (_) {
-    return {};
-  }
-};
 
 const MESSAGES = {
   unsupported: 'Este aparelho não é compatível com o Health Connect (é preciso Android 9 ou mais novo).',
@@ -24,6 +13,8 @@ export default function HealthImportCard({ state, setState, saveWeightDraft }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const native = Capacitor.isNativePlatform();
 
   useEffect(() => {
@@ -46,36 +37,20 @@ export default function HealthImportCard({ state, setState, saveWeightDraft }) {
     setMessage('');
     try {
       const access = await HealthConnect.requestAccess();
-      if (!access.sleep && !access.weight) {
+      if (!hasAnyAccess(access)) {
         setMessage('Nenhuma permissão concedida. Libere o acesso nas configurações do Health Connect.');
         return;
       }
-      const data = await HealthConnect.read({ days: 30 });
-      const result = mergeHealthData(state, data, readSeen());
-      setState((prev) => {
-        const next = mergeHealthData(prev, data, readSeen());
-        return {
-          ...prev,
-          weightLog: next.weightLog,
-          sleepTracker: { ...prev.sleepTracker, logs: next.sleepLogs },
-          profile: next.latestKg ? { ...prev.profile, weight: next.latestKg, weightUserSet: true } : prev.profile
-        };
-      });
-      if (result.latestKg && typeof saveWeightDraft === 'function') saveWeightDraft(String(result.latestKg));
-      // grava só depois de o React aplicar a atualização acima
-      setTimeout(() => {
-        try {
-          localStorage.setItem(SEEN_KEY, JSON.stringify(result.seen));
-        } catch (e) {
-          logSoft('health-seen', e);
-        }
-      }, 1000);
-      const found = (data.sleep || []).length + (data.weight || []).length;
-      const partial = !access.sleep ? ' Sono sem permissão.' : !access.weight ? ' Peso sem permissão.' : '';
+      const { data, result } = await importHealth({ stateRef, setState, saveWeightDraft });
+      const found = ['sleep', 'weight', 'steps', 'exercise'].some((k) => data[k]?.length);
+      const missing = [['sleep', 'sono'], ['weight', 'peso'], ['steps', 'passos'], ['exercise', 'treinos']]
+        .filter(([k]) => !access[k])
+        .map(([, label]) => label);
       setMessage(
         (found
-          ? `Importado: ${result.sleepAdded} noite(s) de sono e ${result.weightAdded} peso(s). Dias já registrados foram mantidos.`
-          : 'O Health Connect não tem sono nem peso nos últimos 30 dias. Confira se o seu relógio ou app de saúde está sincronizando com ele.') + partial
+          ? `Importado: ${result.sleepAdded} noite(s) de sono, ${result.weightAdded} peso(s), passos de ${result.stepDays} dia(s) e ${result.workoutsAdded} treino(s).`
+          : 'O Health Connect não tem dados nos últimos 30 dias. Confira se o seu relógio ou app de saúde está sincronizando com ele.') +
+          (missing.length ? ` Sem permissão: ${missing.join(', ')}.` : '')
       );
     } catch (e) {
       logSoft('health-import', e);
@@ -94,7 +69,7 @@ export default function HealthImportCard({ state, setState, saveWeightDraft }) {
         <h3 className="text-sm font-bold text-zinc-100">Health Connect</h3>
       </div>
       <p className="text-xs text-zinc-400 leading-relaxed">
-        {MESSAGES[status] || 'Importe o sono e o peso dos últimos 30 dias. Os dados ficam no aparelho e entram nos seus backups.'}
+        {MESSAGES[status] || 'Importe sono, peso, passos e treinos dos últimos 30 dias. Depois de autorizado, o app importa sozinho ao abrir. Os dados ficam no aparelho e entram nos seus backups.'}
       </p>
       {status === 'available' && (
         <button type="button" disabled={busy} onClick={importNow} className={action}>
