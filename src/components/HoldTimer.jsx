@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { PerSideToggle } from './HoldSettings.jsx';
 
 const PREP_MS = 3000;
 
 /** Cronômetro de isometria: 3 s de preparo, avisa na meta e segue contando até parar. */
-export default function HoldTimer({ holdAt, target, onStart, onStop, onCancel, beep, side }) {
+export default function HoldTimer({ holdAt, target, onStart, onStop, onCancel, beep, side, onTogglePerSide }) {
   const [now, setNow] = useState(Date.now());
   const last = useRef(null);
   useEffect(() => {
@@ -26,9 +27,12 @@ export default function HoldTimer({ holdAt, target, onStart, onStop, onCancel, b
 
   if (!holdAt) {
     return (
-      <button type="button" onClick={() => onStart(Date.now() + PREP_MS)} className="w-full py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-bold">
-        ▶ Iniciar {target || 0}s{side ? ` • lado ${side}` : ''}
-      </button>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => onStart(Date.now() + PREP_MS)} className="flex-1 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-bold">
+          Iniciar {target || 0}s{side ? ` • lado ${side}` : ''}
+        </button>
+        {onTogglePerSide && <PerSideToggle active={Boolean(side)} onToggle={onTogglePerSide} />}
+      </div>
     );
   }
   return (

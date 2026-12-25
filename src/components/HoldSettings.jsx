@@ -1,7 +1,20 @@
 import { DEFAULT_HOLD_SEC, HOLD_CEILING_SEC } from '../utils/isometry.js';
 
-/** Faixa de tempo e opção "por lado" de um exercício isométrico. */
-export default function HoldSettings({ ex, onChange }) {
+/** Botão liga/desliga do "Por lado", no estilo da série IS. */
+export function PerSideToggle({ active, onToggle }) {
+  return (
+    <button
+      type="button" aria-pressed={active} onClick={onToggle}
+      className={'shrink-0 px-3 py-1.5 rounded-xl border text-xs font-bold ' +
+        (active ? 'bg-sky-500/15 border-sky-500/30 text-sky-300' : 'border-zinc-700 text-zinc-400')}
+    >
+      Por lado
+    </button>
+  );
+}
+
+/** Faixa de tempo de um exercício isométrico; no editor de ficha, também o "Por lado". */
+export default function HoldSettings({ ex, onChange, showPerSide = true }) {
   const input = (field, fallback, label) => (
     <input
       type="number" min="1" max="999" aria-label={label}
@@ -17,10 +30,7 @@ export default function HoldSettings({ ex, onChange }) {
       <span>a</span>
       {input('holdMax', HOLD_CEILING_SEC, 'Tempo máximo')}
       <span>s</span>
-      <label className="ml-2 flex items-center gap-1">
-        <input type="checkbox" checked={Boolean(ex.perSide)} onChange={(e) => onChange('perSide', e.target.checked)} />
-        Por lado
-      </label>
+      {showPerSide && <PerSideToggle active={Boolean(ex.perSide)} onToggle={() => onChange('perSide', !ex.perSide)} />}
     </div>
   );
 }
