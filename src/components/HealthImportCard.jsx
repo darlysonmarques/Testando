@@ -3,19 +3,24 @@ import { Capacitor } from '@capacitor/core';
 import { HeartPulse } from 'lucide-react';
 import { HealthConnect, hasAnyAccess, importHealth } from '../healthSync.js';
 import { logSoft } from '../log.js';
+import BottomSheet from './BottomSheet.jsx';
+import CollapsibleHeader from './CollapsibleHeader.jsx';
+import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 
 const MESSAGES = {
   unsupported: 'Este aparelho não é compatível com o Health Connect (é preciso Android 9 ou mais novo).',
   install: 'Instale ou atualize o app Health Connect e volte aqui.'
 };
 
-export default function HealthImportCard({ state, setState, saveWeightDraft }) {
+export default function HealthImportCard({ state, setState, saveWeightDraft, nightMode = true }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const stateRef = useRef(state);
   stateRef.current = state;
   const native = Capacitor.isNativePlatform();
+  const [open, setOpen] = useState(false);
+  useCollapseOnBackground(() => setOpen(false));
 
   useEffect(() => {
     if (!native) return undefined;
@@ -63,11 +68,18 @@ export default function HealthImportCard({ state, setState, saveWeightDraft }) {
   const action = 'w-full py-2.5 rounded-xl bg-emerald-400 text-zinc-950 text-xs font-extrabold disabled:opacity-50';
 
   return (
-    <section className="border border-zinc-800 bg-zinc-900/60 rounded-3xl p-5 space-y-3 mt-4">
-      <div className="flex items-center gap-3">
-        <HeartPulse className="w-5 h-5 shrink-0 text-emerald-400" />
-        <h3 className="text-sm font-bold text-zinc-100">Health Connect</h3>
-      </div>
+    <section
+      className={'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70')}
+    >
+      <CollapsibleHeader
+        icon={HeartPulse}
+        title="Health Connect"
+        summary={status === 'available' ? 'Sono, peso, passos e treinos' : status === 'install' ? 'Instalação necessária' : 'Aparelho incompatível'}
+        open={open}
+        onToggle={() => setOpen((v) => !v)}
+      />
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Health Connect">
+        <div className="space-y-3">
       <p className="text-xs text-zinc-400 leading-relaxed">
         {MESSAGES[status] || 'Importe sono, peso, passos e treinos dos últimos 30 dias. Depois de autorizado, o app importa sozinho ao abrir. Os dados ficam no aparelho e entram nos seus backups.'}
       </p>
@@ -82,6 +94,8 @@ export default function HealthImportCard({ state, setState, saveWeightDraft }) {
         </button>
       )}
       {message && <p role="status" className="text-xs text-zinc-200 leading-relaxed">{message}</p>}
+        </div>
+      </BottomSheet>
     </section>
   );
 }
