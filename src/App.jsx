@@ -112,7 +112,7 @@ import AlarmRingingOverlay from './components/overlays/AlarmRingingOverlay.jsx';
 import NotificationsCenterModal from './components/overlays/NotificationsCenterModal.jsx';
 import GlobalSearchModal from './components/overlays/GlobalSearchModal.jsx';
 import AppLockScreen from './components/overlays/AppLockScreen.jsx';
-import { closeTopBottomSheet } from './components/BottomSheet.jsx';
+import { closeTopBottomSheet, closeScreenBack } from './components/BottomSheet.jsx';
 import PermissionsScreen from './components/overlays/PermissionsScreen.jsx';
 import ActivityCalibratorScreen from './components/overlays/ActivityCalibratorScreen.jsx';
 import AppHeader from './components/overlays/AppHeader.jsx';
@@ -381,7 +381,7 @@ export default function App() {
   const [cardioDurationMinDraft, setCardioDurationMinDraft] = useState('30');
   const [cardioDistanceKmDraft, setCardioDistanceKmDraft] = useState('4.5');
   const [cardioCustomKcalDraft, setCardioCustomKcalDraft] = useState('');
-  const [showCardioFormCard, setShowCardioFormCard] = useState(true);
+  const [showCardioFormCard, setShowCardioFormCard] = useState(false);
   const [showCardioHistoryCard, setShowCardioHistoryCard] = useState(true);
   const [cardioLiveNowTs, setCardioLiveNowTs] = useState(() => Date.now());
   const [editingCardioTemplateId, setEditingCardioTemplateId] = useState(null);
@@ -1665,6 +1665,11 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       // Treino aberto: só minimiza (segue rodando) e fica na aba de onde foi aberto.
       if (cur.activeSession && !cur.activeSession.minimized) {
         setActiveSession((prev) => (prev ? { ...prev, minimized: true } : null));
+        return 'closed_modal';
+      }
+      // Tela interna de uma aba (ex.: Cronômetro em Estudos): volta para o painel dela.
+      if (closeScreenBack()) {
+        window.scrollTo({ top: 0 });
         return 'closed_modal';
       }
       // Fora da tela inicial: volta para ela.
