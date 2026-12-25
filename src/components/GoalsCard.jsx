@@ -204,7 +204,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
             return (
               <div key={g.id} className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 px-3 py-2.5 space-y-1.5 min-w-0">
                 <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                  <span className="text-zinc-200 font-medium truncate">{g.name}</span>
+                  <span className="text-zinc-200 font-medium apx-wrap">{g.name}</span>
                   <span className="text-zinc-300 font-bold shrink-0">
                     {formatBRL(s.saved)} <span className="text-zinc-500 font-medium">de {formatBRL(g.targetAmount)}</span>
                   </span>
@@ -363,7 +363,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
                       <span className="text-[10px] font-bold text-zinc-400 block">Últimos aportes</span>
                       {recent.map((c) => (
                         <div key={c.id} className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                          <span className="text-zinc-400 min-w-0 truncate">
+                          <span className="text-zinc-400 min-w-0 apx-wrap">
                             {formatDatePt(c.date) || '—'}{c.fromBalance ? ' • do saldo' : ''}
                           </span>
                           <span className="flex items-center gap-2 shrink-0">

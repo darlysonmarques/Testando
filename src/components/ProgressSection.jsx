@@ -70,7 +70,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
     const raw = String(weightInput || '').trim().replace(',', '.');
     if (!raw) return;
     const kg = clampWeightKg(raw);
-    setState((prev) => ({ ...prev, weightLog: addWeightEntry(prev.weightLog, today, kg) }));
+    setState((prev) => ({ ...prev, profile: { ...prev.profile, weightUserSet: true }, weightLog: addWeightEntry(prev.weightLog, today, kg) }));
     if (typeof saveWeightDraft === 'function' && kg !== Number(state.profile && state.profile.weight)) saveWeightDraft(String(kg));
     setWeightInput('');
     triggerToast('Peso registrado');

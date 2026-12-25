@@ -85,7 +85,7 @@ export default function FinanceReportsCard({ entries, monthKey, finObj, formatBR
                   <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.dot }} />
-                      <span className="text-zinc-200 font-medium truncate">{c.label}</span>
+                      <span className="text-zinc-200 font-medium apx-wrap">{c.label}</span>
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       <DiffChip

@@ -28,7 +28,7 @@ function BudgetRow({ row, formatBRL }) {
       <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: row.dot }} />
-          <span className="text-zinc-200 font-medium truncate">{row.label}</span>
+          <span className="text-zinc-200 font-medium apx-wrap">{row.label}</span>
         </span>
         <span className="text-zinc-300 font-bold shrink-0">
           {formatBRL(row.spent)} <span className="text-zinc-500 font-medium">de {formatBRL(row.limit)}</span>
@@ -160,7 +160,7 @@ export default function BudgetsCard({ state, setState, monthKey, formatBRL, trig
                   <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.dot }} />
-                      <span className="text-zinc-200 font-medium truncate">{cat.label}</span>
+                      <span className="text-zinc-200 font-medium apx-wrap">{cat.label}</span>
                     </span>
                     <span className="text-[10px] text-zinc-500 shrink-0">Gasto no mês: {formatBRL(spent)}</span>
                   </div>
