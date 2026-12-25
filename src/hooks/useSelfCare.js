@@ -52,6 +52,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
   const [selfCareCategoryFilter, setSelfCareCategoryFilter] = useState('all');
   const [editingSelfCareId, setEditingSelfCareId] = useState(null);
   const [selfCareTitleDraft, setSelfCareTitleDraft] = useState('');
+  const [selfCareTriggerDraft, setSelfCareTriggerDraft] = useState('');
   const [selfCareCategoryDraft, setSelfCareCategoryDraft] = useState('skincare');
   const [selfCarePeriodDraft, setSelfCarePeriodDraft] = useState('morning');
   const [selfCareNoteDraft, setSelfCareNoteDraft] = useState('');
@@ -174,11 +175,12 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
             if (dayDone.includes(it.id)) continue;
             const schedInfo = evaluateSelfCareItemForDate(it, dk);
             if (!schedInfo.isScheduled) continue;
+            const cue = it.trigger ? `Depois de ${it.trigger}: ` : '';
 
             notificationsToSchedule.push({
               id: notifIds[offset],
               title: it.title || 'Autocuidado',
-              body: bodyText.slice(0, 120),
+              body: (cue + bodyText).slice(0, 120),
               schedule: { at: targetDt },
               extra: { type: 'selfcare_reminder', routineId: it.id }
             });
@@ -234,6 +236,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
   const resetSelfCareDraftForm = () => {
     setEditingSelfCareId(null);
     setSelfCareTitleDraft('');
+    setSelfCareTriggerDraft('');
     setSelfCareCategoryDraft('skincare');
     setSelfCarePeriodDraft('morning');
     setSelfCareNoteDraft('');
@@ -291,6 +294,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
       ? String(selfCareCycleStartDraft).trim()
       : getTodayKey();
     const isActiveRoutine = !selfCarePausedDraft;
+    const cleanTrigger = String(selfCareTriggerDraft || '').trim().slice(0, 48);
     const rawTime = String(selfCareTimeDraft || '').trim();
     const cleanTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '';
 
@@ -332,6 +336,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
             ? {
                 ...it,
                 title: cleanTitle,
+                trigger: cleanTrigger,
                 category: cleanCat,
                 period: cleanPeriod,
                 time: cleanTime,
@@ -355,6 +360,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
       const newItem = {
         id: 'sc_' + Date.now() + '_' + randSuffix(6),
         title: cleanTitle,
+        trigger: cleanTrigger,
         category: cleanCat,
         period: cleanPeriod,
         time: cleanTime,
@@ -404,6 +410,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
         : normSteps;
 
     setEditingSelfCareId(item.id);
+    setSelfCareTriggerDraft(item.trigger || '');
     setSelfCareTitleDraft(
       item.title === 'Rotina Diurna' || item.title === 'Rotina Noturna' ? '' : item.title || ''
     );
@@ -749,6 +756,23 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     });
   };
 
+  // Encadeamento: ao concluir uma rotina, lembra a que vem "depois de" ela.
+  const announceNextRoutine = (doneId, todayKey) => {
+    const items = Array.isArray(state.selfCareItems) ? state.selfCareItems : [];
+    const done = items.find((it) => it.id === doneId);
+    if (!done) return;
+    const key = String(done.title || '').trim().toLowerCase();
+    const doneIds = Array.isArray(state.selfCareLogs?.[todayKey]) ? state.selfCareLogs[todayKey] : [];
+    const next = items.find(
+      (it) =>
+        it.id !== doneId &&
+        !doneIds.includes(it.id) &&
+        String(it.trigger || '').trim().toLowerCase() === key &&
+        evaluateSelfCareItemForDate(it, todayKey).isScheduled
+    );
+    if (next) triggerToast(`Agora: ${next.title}`);
+  };
+
   const handleToggleSelfCareDoneToday = (itemId) => {
     const todayKey = getTodayKey();
     const curDoneList = Array.isArray(state.selfCareLogs?.[todayKey])
@@ -756,6 +780,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
       : [];
     if (!curDoneList.includes(itemId)) {
       playSelfCareCompleteSound(soundMuted);
+      announceNextRoutine(itemId, todayKey);
     }
     setState((prev) => {
       const logs = prev.selfCareLogs && typeof prev.selfCareLogs === 'object' ? prev.selfCareLogs : {};
@@ -839,6 +864,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
       const willCompleteAll = normStepsNow.length > 0 && curStepsNow.length + 1 >= normStepsNow.length;
       if (willCompleteAll) {
         playSelfCareCompleteSound(soundMuted);
+        announceNextRoutine(item.id, todayKey);
       } else {
         playSelfCareStepSound(soundMuted);
       }
@@ -975,6 +1001,8 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     editingSelfCareId,
     setEditingSelfCareId,
     selfCareTitleDraft,
+    selfCareTriggerDraft,
+    setSelfCareTriggerDraft,
     setSelfCareTitleDraft,
     selfCareCategoryDraft,
     setSelfCareCategoryDraft,
