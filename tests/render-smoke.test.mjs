@@ -113,6 +113,26 @@ await openCard('Dados biométricos');
 assert.ok(/Gênero/.test(text()), 'sheet Dados biométricos não abriu');
 await back();
 
+// ---- Estudos: telas próprias e voltar em dois passos ----
+await goToTab('Hoje');
+await clickButton(/^Estudos$/, 'abrir Estudos');
+await clickButton(/^Cronômetro$/, 'Estudos > Cronômetro');
+assert.ok($('[aria-label="Voltar para o painel de Estudos"]'), 'Cronômetro deveria abrir em tela própria');
+assert.ok(!allButtons().some((b) => b.textContent.trim() === 'Matérias'), 'a grade do painel não deveria aparecer no Cronômetro');
+await back();
+assert.ok(allButtons().some((b) => b.textContent.trim() === 'Matérias'), 'o primeiro voltar deveria ir ao painel');
+assert.ok($('[aria-label="Voltar para Hoje"]'), 'painel de Estudos deveria ter o voltar para Hoje');
+await back();
+assert.ok(!$('[aria-label="Voltar para Hoje"]'), 'o segundo voltar deveria ir para Hoje');
+
+// ---- Cárdio: o sheet de configuração não abre sozinho ----
+await goToTab('Treino');
+await clickButton(/^Cárdio$/, 'subaba Cárdio');
+assert.ok(!$('[role="dialog"]'), 'o sheet de cárdio não deveria abrir sozinho');
+await clickButton(/^Configurar cárdio$/, 'Configurar cárdio');
+assert.ok($('[role="dialog"]'), 'o sheet de cárdio deveria abrir pelo botão');
+await back();
+
 assert.deepEqual(errors, [], 'erros durante a renderização:\n' + errors.join('\n'));
 console.log('render-smoke: ok');
 process.exit(0);
