@@ -1135,7 +1135,7 @@ export default function ProfileTab({ ctx }) {
 </BottomSheet>
             </section>
             <ProgressSection state={state} setState={setState} nightMode={nightMode} triggerToast={triggerToast} saveWeightDraft={saveWeightDraft} />
-            <HealthImportCard state={state} setState={setState} saveWeightDraft={saveWeightDraft} />
+            <HealthImportCard state={state} setState={setState} saveWeightDraft={saveWeightDraft} nightMode={nightMode} />
             <BackupSection nightMode={nightMode} triggerToast={triggerToast} />
           </>
   );
