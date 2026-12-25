@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
+import ExternalBackupWarning from '../components/ExternalBackupWarning.jsx';
+import { requestOpenBackup } from '../utils/backupStatus.js';
 import HelpButton from '../components/HelpButton.jsx';
 import { AlarmClock, ArrowDownRight, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell, BellRing, BookOpen, Calendar, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Droplets, Dumbbell, Eye, EyeOff, Flag, Footprints, ListChecks, Mic, Minus, Moon, Pencil, Plus, Repeat, Search, Sparkles, Square, Trash2, Utensils, Volume2, X } from 'lucide-react';
 import { AMBIENT_SOUNDS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CUSTOM_COLORS, SUBSCRIPTION_PRESETS } from '../data/constants.js';
@@ -143,6 +145,7 @@ export default function TodayTab({ ctx }) {
 
             {todaySubTab === 'overview' && (
               <>
+            <ExternalBackupWarning onBackup={() => { requestOpenBackup(); setActiveTab('profile'); }} />
             {(() => {
               const todayKey = getTodayKey();
               const allItems = Array.isArray(state.selfCareItems) ? state.selfCareItems : [];
