@@ -7,9 +7,12 @@ import androidx.activity.result.ActivityResult
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.getcapacitor.JSArray
@@ -21,6 +24,9 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Period
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +42,9 @@ class HealthConnectPlugin : Plugin() {
     private val provider = "com.google.android.apps.healthdata"
     private val sleepPermission = HealthPermission.getReadPermission(SleepSessionRecord::class)
     private val weightPermission = HealthPermission.getReadPermission(WeightRecord::class)
+    private val stepsPermission = HealthPermission.getReadPermission(StepsRecord::class)
+    private val exercisePermission = HealthPermission.getReadPermission(ExerciseSessionRecord::class)
+    private val wanted = setOf(sleepPermission, weightPermission, stepsPermission, exercisePermission)
 
     private fun sdkStatus(): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "unsupported"
@@ -62,7 +71,11 @@ class HealthConnectPlugin : Plugin() {
     }
 
     private fun access(granted: Set<String>): JSObject =
-        JSObject().put("sleep", sleepPermission in granted).put("weight", weightPermission in granted)
+        JSObject()
+            .put("sleep", sleepPermission in granted)
+            .put("weight", weightPermission in granted)
+            .put("steps", stepsPermission in granted)
+            .put("exercise", exercisePermission in granted)
 
     @PluginMethod
     fun status(call: PluginCall) {
@@ -80,10 +93,34 @@ class HealthConnectPlugin : Plugin() {
         }
     }
 
+    // Só consulta, sem abrir a tela de permissões (usado na importação ao abrir o app).
+    @PluginMethod
+    fun checkAccess(call: PluginCall) {
+        run(call) { client -> access(client.permissionController.getGrantedPermissions()) }
+    }
+
+    private fun exerciseKind(type: Int): String = when (type) {
+        ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "walking"
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "running"
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "biking"
+        ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+        ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "strength"
+        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
+        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "swimming"
+        ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "hiking"
+        ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "yoga"
+        ExerciseSessionRecord.EXERCISE_TYPE_PILATES -> "pilates"
+        ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "elliptical"
+        ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE -> "rowing"
+        ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "hiit"
+        else -> "other"
+    }
+
     @PluginMethod
     fun requestAccess(call: PluginCall) {
         run(call) { client ->
-            val wanted = setOf(sleepPermission, weightPermission)
             val granted = client.permissionController.getGrantedPermissions()
             if (granted.containsAll(wanted)) {
                 access(granted)
@@ -122,6 +159,8 @@ class HealthConnectPlugin : Plugin() {
             val granted = client.permissionController.getGrantedPermissions()
             val sleep = JSArray()
             val weight = JSArray()
+            val steps = JSArray()
+            val exercise = JSArray()
             if (sleepPermission in granted) {
                 val awake = setOf(
                     SleepSessionRecord.STAGE_TYPE_AWAKE,
@@ -144,7 +183,34 @@ class HealthConnectPlugin : Plugin() {
                     weight.put(JSObject().put("time", w.time.toEpochMilli()).put("kg", w.weight.inKilograms))
                 }
             }
-            JSObject().put("sleep", sleep).put("weight", weight)
+            if (stepsPermission in granted) {
+                // O total agregado do Health Connect já remove a sobreposição entre apps.
+                val request = AggregateGroupByPeriodRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(
+                        LocalDate.now().minusDays((days - 1).toLong()).atStartOfDay(),
+                        LocalDateTime.now()
+                    ),
+                    timeRangeSlicer = Period.ofDays(1)
+                )
+                client.aggregateGroupByPeriod(request).forEach { day ->
+                    val count = day.result[StepsRecord.COUNT_TOTAL] ?: 0L
+                    steps.put(JSObject().put("date", day.startTime.toLocalDate().toString()).put("count", count))
+                }
+            }
+            if (exercisePermission in granted) {
+                readAll(client, ExerciseSessionRecord::class, range).forEach { e ->
+                    exercise.put(
+                        JSObject()
+                            .put("id", e.metadata.id)
+                            .put("start", e.startTime.toEpochMilli())
+                            .put("end", e.endTime.toEpochMilli())
+                            .put("kind", exerciseKind(e.exerciseType))
+                            .put("title", e.title ?: "")
+                    )
+                }
+            }
+            JSObject().put("sleep", sleep).put("weight", weight).put("steps", steps).put("exercise", exercise)
         }
     }
 

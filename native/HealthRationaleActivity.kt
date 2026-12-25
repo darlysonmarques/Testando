@@ -14,8 +14,8 @@ class HealthRationaleActivity : Activity() {
         text.setPadding(pad, pad * 2, pad, pad)
         text.textSize = 16f
         text.text = "Uso dos dados de saúde no Axion\n\n" +
-            "O Axion lê o sono e o peso do Health Connect somente quando você toca em importar, " +
-            "para mostrar no seu histórico.\n\n" +
+            "O Axion lê sono, peso, passos e treinos do Health Connect quando você toca em importar " +
+            "e, depois de autorizado, ao abrir o app, para mostrar no seu histórico.\n\n" +
             "Os dados ficam neste aparelho e não são enviados a servidores do Axion. " +
             "Eles entram nos backups que você criar; a exportação pode ser protegida com senha.\n\n" +
             "Você pode retirar a permissão a qualquer momento nas configurações do Health Connect."
