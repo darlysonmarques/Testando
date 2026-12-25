@@ -44,7 +44,7 @@ import {
 import * as StudyLimits from '../../studies/studyLimits.js';
 import { NEW_PER_DAY_OPTIONS, getReviewQueueInfo, previewIntervalLabels } from '../../studies/flashcardSrs.js';
 import NoteRichEditor from './NoteRichEditor.jsx';
-import BottomSheet, { useBackClose } from '../BottomSheet.jsx';
+import BottomSheet, { useBackClose, useScreenBack } from '../BottomSheet.jsx';
 
 // Tolerante: se studyLimits.js não exportar estes itens, a tela continua funcionando.
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
@@ -189,7 +189,7 @@ const renderFormattedNoteBody = (rawText) => {
   });
 };
 
-export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar }) {
+export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, renderHeader }) {
   const {
     studies,
     timer,
@@ -237,6 +237,15 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
   } = studiesApi;
 
   const [section, setSection] = useState('overview');
+  const backToPanel = () => setSection('overview');
+  useScreenBack(section !== 'overview', backToPanel);
+  // Cada tela abre do topo.
+  const previousSectionRef = useRef(section);
+  useEffect(() => {
+    if (previousSectionRef.current === section) return;
+    previousSectionRef.current = section;
+    window.scrollTo?.({ top: 0 });
+  }, [section]);
   const [editing, setEditing] = useState(null); // { kind, ...campos }
 
   // Matérias & Templates
@@ -691,7 +700,13 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
 
   return (
     <div className="space-y-4 min-w-0">
-      {/* Navegação padronizada das subabas de Estudos */}
+      {renderHeader?.(
+        section === 'overview' ? null : { plan: 'Plano', cards: 'Cards' }[section] || mainTabs.find((t) => t.id === section)?.label,
+        backToPanel
+      )}
+
+      {/* Navegação das telas de Estudos: aparece só no Painel */}
+      {section === 'overview' && (
       <div className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-2.5 space-y-2">
         <div className="grid grid-cols-2 gap-2">
           {[
@@ -740,6 +755,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar })
           <span>Histórico</span>
         </button>
       </div>
+      )}
 
       {/* ETAPA 4 + ETAPA 9: PAINEL PRINCIPAL & METAS SEMANAIS */}
       {section === 'overview' && (
