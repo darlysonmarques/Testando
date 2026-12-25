@@ -7,6 +7,66 @@ const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDa
 const clock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 // seen: datas já importadas, para não recriar o que a pessoa apagou.
+// Passos: vale o maior entre o Health Connect e o contador do app (nunca a soma).
+// O que foi digitado à mão continua sendo acrescentado.
+function mergeSteps(state, data, now) {
+  const today = dayKey(new Date(now));
+  const manual = state.stepsManual || {};
+  const health = { ...(state.stepsHealth || {}) };
+  const history = { ...(state.stepsHistory || {}) };
+  let steps = state.lastStepDate === today ? Number(state.steps) || 0 : 0;
+  let days = 0;
+  (data?.steps || []).forEach((s) => {
+    const key = String(s?.date || '');
+    const count = Math.round(Number(s?.count));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key > today || !(count > 0)) return;
+    health[key] = count;
+    const total = Math.max(0, count + (Number(manual[key]) || 0));
+    const before = key === today ? steps : Number(history[key]) || 0;
+    if (total <= before) return;
+    days += 1;
+    history[key] = total;
+    if (key === today) steps = total;
+  });
+  if (!days && !(data?.steps || []).length) return { days: 0, patch: {} };
+  // Virada de dia: guarda o total de ontem antes de trocar a data.
+  const last = state.lastStepDate;
+  if (last && last !== today && Number(state.steps) > (Number(history[last]) || 0)) history[last] = Number(state.steps);
+  return {
+    days,
+    patch: {
+      stepsHealth: Object.fromEntries(Object.entries(health).sort().slice(-400)),
+      stepsHistory: history,
+      steps,
+      lastStepDate: today
+    }
+  };
+}
+
+// Treinos importados ficam numa lista própria: não mexem nos treinos registrados no app.
+function mergeWorkouts(state, data, seen, now) {
+  const seenIds = new Set(seen.workouts || []);
+  const list = new Map((state.healthWorkouts || []).map((w) => [w.id, w]));
+  let added = 0;
+  (data?.exercise || []).forEach((e) => {
+    const id = String(e?.id || '');
+    const start = Number(e?.start);
+    const end = Number(e?.end);
+    const minutes = Math.round((end - start) / 60000);
+    if (!id || !(minutes >= 1 && minutes <= 1440) || end > now) return;
+    const known = list.has(id);
+    if (!known && seenIds.has(id)) return;
+    if (!known) added += 1;
+    seenIds.add(id);
+    list.set(id, { id, start, minutes, dateKey: dayKey(new Date(start)), kind: e.kind || 'other', title: String(e.title || '').slice(0, 80), source: 'health' });
+  });
+  return {
+    added,
+    workouts: [...list.values()].sort((a, b) => b.start - a.start).slice(0, 200),
+    seen: [...seenIds].slice(-1000)
+  };
+}
+
 export function mergeHealthData(state, data, seen = {}, now = Date.now()) {
   const seenSleep = new Set(seen.sleep || []);
   const seenWeight = new Set(seen.weight || []);
@@ -64,7 +124,14 @@ export function mergeHealthData(state, data, seen = {}, now = Date.now()) {
   const merged = [...newLogs, ...logs].sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey))).slice(0, SLEEP_LIMIT);
   const newest = weightLog[weightLog.length - 1];
 
+  const steps = mergeSteps(state, data, now);
+  const workouts = mergeWorkouts(state, data, seen, now);
+
   return {
+    stepsPatch: steps.patch,
+    stepDays: steps.days,
+    healthWorkouts: workouts.workouts,
+    workoutsAdded: workouts.added,
     sleepLogs: newLogs.length ? merged : logs,
     weightLog,
     // Só muda o peso do perfil se o registro mais recente veio desta importação.
@@ -73,7 +140,8 @@ export function mergeHealthData(state, data, seen = {}, now = Date.now()) {
     weightAdded: addedWeights.length,
     seen: {
       sleep: [...new Set([...seenSleep, ...nights.keys()])].sort().slice(-400),
-      weight: [...new Set([...seenWeight, ...weights.keys()])].sort().slice(-400)
+      weight: [...new Set([...seenWeight, ...weights.keys()])].sort().slice(-400),
+      workouts: workouts.seen
     }
   };
 }

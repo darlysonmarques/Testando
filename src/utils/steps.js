@@ -13,6 +13,7 @@ export function cleanupInflatedSteps(saved) {
 export function applyNativeSteps(prev, snap, todayKey, onGoal) {
   if (snap.nativeDateKey !== todayKey) return prev;
   const manual = prev.stepsManual || {};
+  const health = prev.stepsHealth || {};
   const native = snap.nativeHistory || {};
   const history = { ...(prev.stepsHistory || {}) };
   let changed = false;
@@ -20,7 +21,7 @@ export function applyNativeSteps(prev, snap, todayKey, onGoal) {
   // Dias anteriores: completa com o que o serviço contou com o app fechado.
   Object.entries(native).forEach(([day, value]) => {
     if (day === todayKey) return;
-    const total = Math.max(0, Math.round(Number(value) || 0) + (Number(manual[day]) || 0));
+    const total = Math.max(0, Math.max(Math.round(Number(value) || 0), Number(health[day]) || 0) + (Number(manual[day]) || 0));
     if (total > (Number(history[day]) || 0)) {
       history[day] = total;
       changed = true;
@@ -33,7 +34,7 @@ export function applyNativeSteps(prev, snap, todayKey, onGoal) {
   }
 
   const before = sameDay ? Number(prev.steps) || 0 : 0;
-  const steps = Math.max(0, Math.round(snap.nativeTodaySteps) + (Number(manual[todayKey]) || 0));
+  const steps = Math.max(0, Math.max(Math.round(snap.nativeTodaySteps), Number(health[todayKey]) || 0) + (Number(manual[todayKey]) || 0));
   if ((Number(history[todayKey]) || 0) !== steps) {
     history[todayKey] = steps;
     changed = true;
