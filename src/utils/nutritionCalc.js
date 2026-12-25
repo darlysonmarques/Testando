@@ -133,7 +133,7 @@ export const applyWeightChange = (prev, nextWeightKg, nowMs = Date.now()) => {
   const wrCur = prev.weightReminder7d || { enabled: false };
   return {
     ...prev,
-    profile: { ...prev.profile, weight: nextWeightKg },
+    profile: { ...prev.profile, weight: nextWeightKg, weightUserSet: true },
     waterGoal: waterGoalForWeight(prev.waterGoal, prev.profile.weight, nextWeightKg),
     phaseCalorieTargets: nextTargets,
     calorieGoal: nextTargets[activePhase],
