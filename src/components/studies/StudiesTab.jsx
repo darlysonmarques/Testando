@@ -850,30 +850,6 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
               })}
             </div>
           </section>
-
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setSection('timer')}
-              className="min-h-[38px] py-2 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs transition apx-wrap"
-            >
-              Cronômetro
-            </button>
-            <button
-              type="button"
-              onClick={() => setSection('plan')}
-              className="min-h-[38px] py-2 px-3 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-bold text-xs transition apx-wrap"
-            >
-              Planejamento
-            </button>
-            <button
-              type="button"
-              onClick={() => setSection('cards')}
-              className="min-h-[38px] py-2 px-3 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 font-bold text-xs transition apx-wrap"
-            >
-              Revisar cards
-            </button>
-          </div>
         </div>
       )}
 
