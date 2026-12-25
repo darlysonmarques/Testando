@@ -57,6 +57,26 @@ export default function TodayTab({ ctx }) {
     setShowWorkoutPeek(false);
   });
 
+  const backToToday = () => {
+    setTodaySubTab('overview');
+    window.scrollTo({ top: 0 });
+  };
+  const renderScreenHeader = (title, backLabel, onBack) => (
+    <header className={'sticky top-0 z-30 -mx-5 md:-mx-8 !-mt-5 md:!-mt-7 px-5 md:px-8 py-3 flex items-center gap-3 border-b border-zinc-900 backdrop-blur-xl ' + (nightMode ? 'bg-fundo-oled/95' : 'bg-fundo-suave/95')}>
+      <button
+        type="button"
+        aria-label={backLabel}
+        onClick={onBack}
+        className="w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-200 flex items-center justify-center shrink-0 transition active:scale-95"
+      >
+        <ArrowLeft className="w-5 h-5" />
+      </button>
+      <h1 className="min-w-0 text-base font-bold text-zinc-100 apx-wrap">
+        {title}
+      </h1>
+    </header>
+  );
+
   return (
 <div className="space-y-5">
             {(() => {
@@ -91,7 +111,7 @@ export default function TodayTab({ ctx }) {
               );
             })()}
 
-            {todaySubTab === 'overview' ? (
+            {todaySubTab === 'studies' ? null : todaySubTab === 'overview' ? (
               <PrimaryTabSelector
                 value={todaySubTab}
                 onChange={(id) => {
@@ -100,27 +120,17 @@ export default function TodayTab({ ctx }) {
                 }}
               />
             ) : (
-              <header className={'sticky top-0 z-30 -mx-5 md:-mx-8 !-mt-5 md:!-mt-7 px-5 md:px-8 py-3 flex items-center gap-3 border-b border-zinc-900 backdrop-blur-xl ' + (nightMode ? 'bg-fundo-oled/95' : 'bg-fundo-suave/95')}>
-                <button
-                  type="button"
-                  aria-label="Voltar para Hoje"
-                  onClick={() => {
-                    setTodaySubTab('overview');
-                    window.scrollTo({ top: 0 });
-                  }}
-                  className="w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-200 flex items-center justify-center shrink-0 transition active:scale-95"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </button>
-                <h1 className="min-w-0 text-base font-bold text-zinc-100 apx-wrap">
-                  {PRIMARY_TABS.find((t) => t.id === todaySubTab)?.label}
-                </h1>
-              </header>
+              renderScreenHeader(PRIMARY_TABS.find((t) => t.id === todaySubTab)?.label, 'Voltar para Hoje', backToToday)
             )}
 
             {todaySubTab === 'studies' && (
               <StudiesTab
                 studiesApi={studiesApi}
+                renderHeader={(title, backToPanel) =>
+                  title
+                    ? renderScreenHeader(title, 'Voltar para o painel de Estudos', backToPanel)
+                    : renderScreenHeader('Estudos', 'Voltar para Hoje', backToToday)
+                }
                 onToggleTodo={handleToggleTodo}
                 onOpenCalendar={() => {
                   const now = new Date();
