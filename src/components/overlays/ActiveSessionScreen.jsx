@@ -191,7 +191,7 @@ export default function ActiveSessionScreen({ ctx }) {
                       >
                         {getWorkoutRoutineCategoryMeta(activeSession.routineCategory).label}
                       </span>
-                      <span className="flex shrink-0 ml-1.5">
+                      <span className="flex shrink-0">
                         <HelpButton onClick={() => setShowSessionSetLegend((prev) => !prev)} label="Explicação de AQ, SV, F e IS" active={!!showSessionSetLegend} />
                       </span>
                     </div>
