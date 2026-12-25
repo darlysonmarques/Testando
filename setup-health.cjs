@@ -1,4 +1,4 @@
-// Health Connect (sono e peso): dependências, permissões e plugin nativo em Kotlin.
+// Health Connect (sono, peso, passos e treinos): dependências, permissões e plugin nativo em Kotlin.
 const fs = require("fs");
 const path = require("path");
 
@@ -38,6 +38,8 @@ if (fs.existsSync(files.manifest)) {
 
   edit(files.manifest, "health.READ_SLEEP", "<application", `<uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <queries><package android:name="com.google.android.apps.healthdata" /></queries>
     <application`);
   edit(files.manifest, "HealthRationaleActivity", "</application>", `    <activity android:name=".HealthRationaleActivity" android:exported="true">

@@ -4417,5 +4417,5 @@ android {
 // ---- Widgets de tela inicial ----
 require("./setup-widgets.cjs");
 
-// ---- Health Connect (sono e peso) ----
+// ---- Health Connect (sono, peso, passos e treinos) ----
 require("./setup-health.cjs");
