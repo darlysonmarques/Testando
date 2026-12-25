@@ -10,7 +10,7 @@ export const DEFAULT_ALARMS = [
     notiId: 1001,
     label: 'Despertar',
     time: '06:30',
-    enabled: true,
+    enabled: false,
     scheduleMode: 'weekly',
     rotative: true,
     weekADays: [1],
@@ -30,7 +30,7 @@ export const INITIAL_PHASE_TARGETS = computeCalculatedPhaseTargets({
 });
 
 export const DEFAULT_STATE = {
-  xp: 420,
+  xp: 0,
   streak: 0,
   waterGoal: 2380,
   waterDate: getTodayKey(),
@@ -187,6 +187,7 @@ export const DEFAULT_STATE = {
     gender: 'male',
     height: 171,
     weight: 68.0,
+    weightUserSet: false, // 68 kg é só exemplo até a pessoa informar o peso
     avatarUrl: '',
     avatarOriginalUrl: '',
     avatarGradient: 'from-emerald-500 to-teal-700'
