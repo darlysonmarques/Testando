@@ -101,6 +101,8 @@ export default function SelfCareModal({ ctx }) {
     setSelfCareSubTab,
     setSelfCareTimeDraft,
     setSelfCareTitleDraft,
+    selfCareTriggerDraft,
+    setSelfCareTriggerDraft,
     setSelfCareWeekDaysDraft,
     setShowSelfCareManager,
     setShowSelfCareProductForm,
@@ -540,6 +542,49 @@ export default function SelfCareModal({ ctx }) {
                             placeholder="Nome personalizado (opcional)"
                             className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
                           />
+
+                          <div className="space-y-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                              Depois de quê? (opcional)
+                            </span>
+                            <input
+                              type="text"
+                              maxLength={48}
+                              value={selfCareTriggerDraft}
+                              onChange={(e) => setSelfCareTriggerDraft(e.target.value)}
+                              placeholder="Ex: tomar café"
+                              aria-label="Depois de quê"
+                              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                            />
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'acordar',
+                                'tomar café',
+                                'almoçar',
+                                'treinar',
+                                'tomar banho',
+                                'jantar',
+                                ...(state.selfCareItems || []).filter((r) => r.id !== editingSelfCareId).map((r) => r.title)
+                              ]
+                                .filter((v, idx, all) => v && all.indexOf(v) === idx)
+                                .slice(0, 10)
+                                .map((cue) => (
+                                  <button
+                                    key={cue}
+                                    type="button"
+                                    onClick={() => setSelfCareTriggerDraft(cue)}
+                                    className={
+                                      'px-2.5 py-1 rounded-full border text-[11px] font-semibold ' +
+                                      (selfCareTriggerDraft === cue
+                                        ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                                        : 'bg-zinc-950 border-zinc-800 text-zinc-300')
+                                    }
+                                  >
+                                    {cue}
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
 
                           <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
@@ -1308,6 +1353,10 @@ export default function SelfCareModal({ ctx }) {
                                       );
                                     })}
                                   </div>
+                                )}
+
+                                {item.trigger && (
+                                  <p className="text-[11px] text-emerald-300 apx-wrap">Depois de {item.trigger}</p>
                                 )}
 
                                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70 text-[10px] text-zinc-400">
