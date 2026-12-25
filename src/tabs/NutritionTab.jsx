@@ -357,6 +357,11 @@ export default function NutritionTab({ ctx }) {
 
             {nutritionSubTab === 'calories' ? (
               <div className="space-y-5">
+            {!state.profile.weightUserSet && (
+              <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-2xl px-3 py-2">
+                A meta usa dados de exemplo ({state.profile.weight} kg). Informe seu peso em Perfil para calcular a sua.
+              </p>
+            )}
 
             {(() => {
               const macroTargets = resolveMacroTargets(state, bmi, calorieGoalSafe);
