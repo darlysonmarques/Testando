@@ -245,7 +245,7 @@ export default function ActiveSessionScreen({ ctx }) {
                           IS
                         </span>
                         <span>
-                          <strong className="text-zinc-100">Isometria:</strong> série medida em segundos. Toque em ▶ Iniciar (3 s de preparo). Ao voltar para outro tipo, peso e reps anteriores retornam. Faixa e "Por lado" aparecem abaixo do nome do exercício.
+                          <strong className="text-zinc-100">Isometria:</strong> série medida em segundos. A opção "Por lado" marca o tempo dos dois lados em exercícios unilaterais, antes de iniciar o descanso.
                         </span>
                       </div>
 
@@ -305,7 +305,7 @@ export default function ActiveSessionScreen({ ctx }) {
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
                     {ex.sets.some(isIS) && (
                       <div className="mt-1.5">
-                        <HoldSettings ex={ex} onChange={(f, v) => setExerciseField(ex.id, f, v)} />
+                        <HoldSettings showPerSide={false} ex={ex} onChange={(f, v) => setExerciseField(ex.id, f, v)} />
                       </div>
                     )}
                   </div>
@@ -495,6 +495,7 @@ export default function ActiveSessionScreen({ ctx }) {
                               target={Number(s.seconds ?? DEFAULT_HOLD_SEC)}
                               beep={playWorkoutSoundFx}
                               side={ex.perSide ? (s.secL ? 2 : 1) : 0}
+                              onTogglePerSide={s.id === ex.sets.find((x) => isIS(x) && !x.done)?.id ? () => setExerciseField(ex.id, 'perSide', !ex.perSide) : undefined}
                               onStart={(ts) => {
                                 updateSessionSetField(ex.id, s.id, 'holdAt', ts);
                                 scheduleHoldNotice(ts + Number(s.seconds ?? DEFAULT_HOLD_SEC) * 1000, ex.name);
