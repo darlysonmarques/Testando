@@ -231,7 +231,7 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
       if (!sl) return;
       const dateLbl = formatShortDatePt(sl.dateKey || '');
       const durLbl = formatSleepMinutes(sl.durationMinutes || 0);
-      const qLbl = sleepQMap[sl.quality] || 'Boa';
+      const qLbl = sleepQMap[sl.quality] || (sl.source ? 'Não avaliada' : 'Boa');
       const title = `Sono ${dateLbl} • ${durLbl}`;
       const subtitle = `${sl.bedTime || '23:00'} → ${sl.wakeTime || '07:00'} • Qualidade: ${qLbl}`;
       pushUnique({
