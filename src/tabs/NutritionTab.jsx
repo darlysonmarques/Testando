@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import HelpButton from '../components/HelpButton.jsx';
-import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, Minus, Pause, Pencil, Play, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
+import { Bell, Bookmark, Check, CheckCircle2, ChevronDown, Clock, Coffee, Cookie, Droplets, Flame, Minus, Pause, Pencil, Play, Plus, ScanBarcode, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import QuickMealsSection from '../components/QuickMealsSection.jsx';
 import QuickDrinksSection, { QuickWaterLog } from '../components/QuickDrinksSection.jsx';
 import { clampRange, clampWaterGoal, formatIntervalLabel, formatKcalLabel, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
@@ -11,12 +11,14 @@ import { DrinkIcon, MealIcon, SupplementBrandBadge } from '../components/icons.j
 import { DEFAULT_STATE } from '../data/defaultState.js';
 import { evaluateAdaptiveTdee, evaluateFastingSupplementWorkout, evaluateSupplementStock } from '../utils/nutritionInsights.js';
 import BottomSheet from '../components/BottomSheet.jsx';
+import BarcodeSheet from '../components/BarcodeSheet.jsx';
 import { corDeRegistro, useTema } from '../theme/corAtalho.js';
 import { buildFreeMealSummary, countDoneThisWeek, FREE_MEAL_TYPES, FREE_MEAL_WEEK_ROW, getFreeMealType, isFreeMealDay, patchFreeMeal, toggleFreeMealDone } from '../utils/freeMeal.js';
 
 export default function NutritionTab({ ctx }) {
   const tema = useTema();
   const [showFreeMealPanel, setShowFreeMealPanel] = useState(false);
+  const [showBarcode, setShowBarcode] = useState(false);
   const {
     addCustomReminderTime,
     adjustMealPresetDirect,
@@ -542,6 +544,16 @@ export default function NutritionTab({ ctx }) {
                   <Flame className="w-3.5 h-3.5 text-orange-400" />
                   <span>Registro rápido</span>
                 </h3>
+                <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowBarcode(true)}
+                  title="Ler código de barras"
+                  aria-label="Ler código de barras"
+                  className="p-1.5 rounded-full bg-black hover:bg-zinc-900 border border-zinc-800/80 text-zinc-100 hover:text-orange-300 transition"
+                >
+                  <ScanBarcode className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setFoodSearchOpen(true)}
@@ -550,7 +562,21 @@ export default function NutritionTab({ ctx }) {
                 >
                   <Search className="w-3.5 h-3.5" />
                 </button>
+                </div>
               </div>
+
+              <BarcodeSheet
+                open={showBarcode}
+                onClose={() => setShowBarcode(false)}
+                state={state}
+                setState={setState}
+                onUse={(food) => {
+                  setQuickFoodName(food.name);
+                  setQuickFoodMode('grams');
+                  setQuickFoodGramsDraft(String(food.defaultGrams || 100));
+                  setQuickFoodKcal100Draft(String(food.kcalPer100g));
+                }}
+              />
 
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
@@ -777,7 +803,7 @@ export default function NutritionTab({ ctx }) {
                         estimar o seu gasto de verdade e sugerir um ajuste na meta.
                       </p>
                       <p className="text-zinc-400">
-                        Precisa de pelo menos 14 dias com peso e calorias registrados. Quanto mais constante o
+                        Precisa de 14 dias com calorias registradas e 4 pesagens ao longo de 14 dias. Quanto mais constante o
                         registro, mais confiável a estimativa.
                       </p>
                     </div>
