@@ -11,6 +11,8 @@ import {
   applyBackupPayload,
   isValidBackupApp
 } from './storage.js';
+import { BACKUP_PASSWORD_MIN, decryptBackup, encryptBackup, isEncryptedBackup } from './utils/backupCrypto.js';
+import { markExternalBackup, takeOpenBackupRequest } from './utils/backupStatus.js';
 import { getSoftLogText } from './log.js';
 import {
   AUTO_BACKUP_KEEP,
@@ -54,11 +56,16 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const [withAudio, setWithAudio] = useState(() => getPref(AUDIO_KEY) === '1');
   const [publicCopy, setPublicCopy] = useState(() => getPref(PUBLIC_KEY) === '1');
   const [details, setDetails] = useState(false);
+  const [protect, setProtect] = useState(false);
+  const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
+  const [lockedBackup, setLockedBackup] = useState(null); // arquivo protegido aguardando a senha
+  const [unlockPassword, setUnlockPassword] = useState('');
   const busyRef = useRef(false);
   busyRef.current = busy;
   // Decisões em andamento (restaurar? incluir áudios? texto colado) não podem ser recolhidas pelo app em segundo plano
   const pendingRef = useRef(false);
-  pendingRef.current = !!pendingImport || !!audioInfo || !!pasteText.trim();
+  pendingRef.current = !!pendingImport || !!lockedBackup || !!password || !!audioInfo || !!pasteText.trim();
   // Como os demais cards: recolhe ao minimizar o app (exceto durante exportação, que abre a folha de compartilhar)
   useCollapseOnBackground(() => {
     if (busyRef.current || pendingRef.current) return;
@@ -157,18 +164,34 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
     }
   };
 
+  // Com a proteção marcada, a senha precisa estar correta antes de gerar qualquer arquivo.
+  const passwordProblem = () => {
+    if (!protect) return '';
+    if (password.length < BACKUP_PASSWORD_MIN) return `A senha precisa ter pelo menos ${BACKUP_PASSWORD_MIN} caracteres`;
+    if (password !== password2) return 'As senhas não são iguais';
+    return '';
+  };
+
+  const finishExport = () => {
+    markExternalBackup();
+    setPassword('');
+    setPassword2('');
+  };
+
   const exportBackup = async (includeAudio = false) => {
+    const problem = passwordProblem();
+    if (problem) return triggerToast(problem);
     setAudioInfo(null);
     setBusy(true);
     try {
       const { payload, report } = await buildBackupWithReport({ includeNativeAudio: includeAudio });
-      const text = JSON.stringify(payload);
+      const text = JSON.stringify(protect ? await encryptBackup(payload, password) : payload);
       const notes = [];
       if (report.nativeEmbedded) notes.push(report.nativeEmbedded + ' áudio(s) do Android incluído(s)');
       if (report.nativeMissing) notes.push(report.nativeMissing + ' áudio(s) não encontrado(s) no aparelho');
       if (report.nativeSkipped) notes.push('sem os áudios do Android');
       if (report.unresolvedAudio) notes.push(report.unresolvedAudio + ' áudio(s) não puderam ser lidos');
-      const doneMsg = 'Backup exportado' + (notes.length ? ' — ' + notes.join(', ') : '');
+      const doneMsg = 'Backup exportado' + (protect ? ' com senha' : '') + (notes.length ? ' — ' + notes.join(', ') : '');
       const stamp = new Date().toISOString().slice(0, 10);
       const fileName = `axion-backup-${stamp}.json`;
 
@@ -188,6 +211,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
             url: written.uri,
             dialogTitle: 'Salvar backup'
           });
+          finishExport();
           triggerToast(doneMsg);
           return;
         } catch (e) {
@@ -202,6 +226,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
         const file = new File([text], fileName, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
           await navigator.share({ files: [file], title: 'Backup Axion' });
+          finishExport();
           triggerToast(doneMsg);
           return;
         }
@@ -227,6 +252,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       document.body.appendChild(a);
       a.click();
       a.remove();
+      finishExport();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       triggerToast('Backup gerado');
     } catch (e) {
@@ -241,6 +267,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   // porque elas deixam o arquivo de backup bem maior.
   const onExportClick = async () => {
     if (busy) return;
+    const problem = passwordProblem();
+    if (problem) return triggerToast(problem);
     if (Capacitor.isNativePlatform()) {
       setBusy(true);
       let info = null;
@@ -264,6 +292,14 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
   const stageImport = (text) => {
     try {
       const payload = JSON.parse(String(text || '').trim());
+      setPendingImport(null);
+      setLockedBackup(null);
+      setUnlockPassword('');
+      if (isEncryptedBackup(payload)) {
+        setLockedBackup(payload);
+        setOpen(true);
+        return;
+      }
       if (!payload || !isValidBackupApp(payload.app) || !payload.state) {
         throw new Error('Arquivo não é um backup válido do Axion.');
       }
@@ -273,6 +309,27 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       triggerToast(e && e.message ? e.message : 'Backup inválido');
     }
   };
+
+  const unlockBackup = async () => {
+    setBusy(true);
+    try {
+      const payload = await decryptBackup(lockedBackup, unlockPassword);
+      if (!payload || !isValidBackupApp(payload.app) || !payload.state) throw new Error('Arquivo não é um backup válido do Axion.');
+      setPendingImport(payload);
+      setLockedBackup(null);
+      setUnlockPassword('');
+    } catch (e) {
+      triggerToast(e && e.message ? e.message : 'Backup inválido');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (takeOpenBackupRequest()) setOpen(true);
+  }, []);
+
+  const inputCls = 'w-full rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 p-2.5 outline-none focus:border-emerald-500/60';
 
   const onFileChosen = async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -360,6 +417,28 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           <Copy className="w-4 h-4" /> Colar
         </button>
       </div>
+
+      {check(protect, () => { setProtect(!protect); setPassword(''); setPassword2(''); }, 'Proteger a exportação com senha')}
+      {protect && (
+        <div className="space-y-2">
+          <input type="password" autoComplete="new-password" aria-label="Senha do backup" placeholder={`Senha (mínimo ${BACKUP_PASSWORD_MIN} caracteres)`} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
+          <input type="password" autoComplete="new-password" aria-label="Repetir senha" placeholder="Repetir senha" value={password2} onChange={(e) => setPassword2(e.target.value)} className={inputCls} />
+          <p className="text-[11px] text-amber-300 leading-relaxed">Guarde a senha. Sem ela não é possível restaurar este arquivo.</p>
+        </div>
+      )}
+
+      {lockedBackup && (
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-2">
+          <p className="text-xs text-zinc-100">Este backup é protegido. Digite a senha.</p>
+          <input type="password" autoComplete="off" aria-label="Senha para abrir o backup" value={unlockPassword} onChange={(e) => setUnlockPassword(e.target.value)} className={inputCls} />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => { setLockedBackup(null); setUnlockPassword(''); }} className={btnCls}>Cancelar</button>
+            <button type="button" disabled={busy || !unlockPassword} onClick={unlockBackup} className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 text-zinc-950 text-xs font-extrabold disabled:opacity-40">
+              {busy ? 'Aguarde…' : 'Abrir'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {audioInfo && (
         <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-2">
