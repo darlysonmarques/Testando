@@ -659,7 +659,7 @@ export default function TodayTab({ ctx }) {
                             <div className="flex items-center justify-between gap-2">
                               <span className={'px-2.5 py-0.5 rounded-full border text-[11px] font-bold ' + latestQualityStyle.badge}>
                                 {latestLog
-                                  ? `Qualidade: ${QUALITY_LABELS[latestLog.quality] || 'Boa'}`
+                                  ? `Qualidade: ${QUALITY_LABELS[latestLog.quality] || (latestLog.source ? 'Não avaliada' : 'Boa')}`
                                   : 'Nenhum sono registrado'}
                               </span>
                               <span className="text-[11px] font-bold text-zinc-400 tabular-nums">
@@ -1163,7 +1163,7 @@ export default function TodayTab({ ctx }) {
                                 </div>
                                 {selectedLog && selectedQStyle && (
                                   <span className={'px-2 py-0.5 rounded-full border text-[10px] font-bold ' + selectedQStyle.badge}>
-                                    {QUALITY_LABELS[selectedLog.quality] || 'Boa'} • {selectedScore}%
+                                    {QUALITY_LABELS[selectedLog.quality] || (selectedLog.source ? 'Não avaliada' : 'Boa')} • {selectedScore}%
                                   </span>
                                 )}
                               </div>
@@ -1287,7 +1287,7 @@ export default function TodayTab({ ctx }) {
                                             {formatSleepMinutes(item.durationMinutes)} • {itemScore}%
                                           </span>
                                           <span className="text-[10px] font-semibold text-zinc-400">
-                                            {QUALITY_LABELS[item.quality] || 'Boa'}
+                                            {QUALITY_LABELS[item.quality] || (item.source ? 'Não avaliada' : 'Boa')}
                                           </span>
                                         </div>
                                         <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5">

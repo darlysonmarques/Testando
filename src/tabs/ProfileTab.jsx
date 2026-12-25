@@ -1,3 +1,4 @@
+import HealthImportCard from '../components/HealthImportCard.jsx';
 import { useState } from 'react';
 import { GamepadIcon } from '../components/icons.jsx';
 import EstiloPicker from '../theme/EstiloPicker.jsx';
@@ -1134,6 +1135,7 @@ export default function ProfileTab({ ctx }) {
 </BottomSheet>
             </section>
             <ProgressSection state={state} setState={setState} nightMode={nightMode} triggerToast={triggerToast} saveWeightDraft={saveWeightDraft} />
+            <HealthImportCard state={state} setState={setState} saveWeightDraft={saveWeightDraft} />
             <BackupSection nightMode={nightMode} triggerToast={triggerToast} />
           </>
   );
