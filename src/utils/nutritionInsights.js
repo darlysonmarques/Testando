@@ -1,4 +1,5 @@
 import { getTodayKey } from './dates.js';
+import { daysBetween, lastNDays, normalizeWeightLog } from './history.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,106 +28,73 @@ const parseMinutesOfDay = (hhmm) => {
 };
 
 /**
- * TDEE adaptativo: exige pelo menos 14 dias de registos de peso e calorias.
- * Sem base suficiente, devolve status 'insufficient' ("Dados insuficientes").
+ * TDEE adaptativo: compara as calorias dos últimos 28 dias (histórico diário) com a tendência do peso.
+ * Exige 14 dias de calorias e 4 pesagens espalhadas por 14 dias; senão devolve 'insufficient'.
  */
 export const evaluateAdaptiveTdee = (state = {}, options = {}) => {
   const minDays = Math.max(7, Number(options.minDays) || 14);
-  const weightEntries = Array.isArray(state.weightLog) ? state.weightLog : [];
-  const calorieLogs = Array.isArray(state.calorieLogs) ? state.calorieLogs : [];
+  const minWeights = 4;
+  const windowDays = 28;
+  const todayKey = options.todayKey || getTodayKey();
   const baseGoal = Math.max(800, Number(state.calorieGoal) || 2400);
+  const keys = new Set(lastNDays(windowDays + 1, todayKey));
+  keys.delete(todayKey); // hoje ainda está incompleto
 
-  const weightByDay = new Map();
-  for (const w of weightEntries) {
-    const dk = toDateKey(w?.dateKey || w?.date || w?.createdAt);
-    const kg = Number(w?.weight ?? w?.kg ?? w?.value);
-    if (dk && Number.isFinite(kg) && kg > 0) {
-      weightByDay.set(dk, kg);
-    }
-  }
+  const totals = state.dayTotals || {};
+  // Dias com menos de 800 kcal quase sempre são registro incompleto.
+  const intakes = [...keys].map((k) => Number(totals[k] && totals[k].kcal) || 0).filter((v) => v >= 800);
+  const weights = normalizeWeightLog(state.weightLog).filter((e) => keys.has(e.date) || e.date === todayKey);
+  const span = weights.length ? daysBetween(weights[0].date, weights[weights.length - 1].date) : 0;
 
-  const kcalByDay = new Map();
-  for (const c of calorieLogs) {
-    const dk = toDateKey(c?.dateKey || c?.date || c?.timestamp || c?.createdAt);
-    const kcal = Number(c?.kcal ?? c?.calories ?? c?.amount ?? 0);
-    if (dk && Number.isFinite(kcal) && kcal > 0) {
-      kcalByDay.set(dk, (kcalByDay.get(dk) || 0) + kcal);
-    }
-  }
-
-  const weightDaysCount = weightByDay.size;
-  const calorieDaysCount = kcalByDay.size;
-
-  if (weightDaysCount < minDays || calorieDaysCount < minDays) {
+  if (intakes.length < minDays || weights.length < minWeights || span < minDays) {
     return {
       status: 'insufficient',
       label: 'Dados insuficientes',
       requiredDays: minDays,
-      weightDays: weightDaysCount,
-      calorieDays: calorieDaysCount,
+      weightDays: weights.length,
+      calorieDays: intakes.length,
       suggestedGoalKcal: baseGoal,
       deltaKcal: 0,
-      summary: `Requer pelo menos ${minDays} dias de peso e calorias (${weightDaysCount}/${minDays} dias de peso • ${calorieDaysCount}/${minDays} dias de calorias).`
+      summary: `Precisa de ${minDays} dias de calorias (${intakes.length}/${minDays}) e ${minWeights} pesagens ao longo de ${minDays} dias (${weights.length}/${minWeights}, ${span}/${minDays} dias).`
     };
   }
 
-  const sortedWeights = [...weightByDay.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(-minDays);
-  const halfW = Math.max(3, Math.floor(sortedWeights.length / 2));
-  const startAvgKg =
-    sortedWeights.slice(0, halfW).reduce((acc, [, kg]) => acc + kg, 0) / halfW;
-  const endAvgKg =
-    sortedWeights.slice(-halfW).reduce((acc, [, kg]) => acc + kg, 0) / halfW;
+  // Inclinação por mínimos quadrados: uma pesagem fora do normal pesa menos no resultado.
+  const points = weights.map((e) => ({ x: daysBetween(weights[0].date, e.date), y: e.kg }));
+  const mx = points.reduce((a, p) => a + p.x, 0) / points.length;
+  const my = points.reduce((a, p) => a + p.y, 0) / points.length;
+  const slope =
+    points.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / points.reduce((a, p) => a + (p.x - mx) ** 2, 0);
 
-  const weightDeltaKg = Math.round((endAvgKg - startAvgKg) * 100) / 100;
-
-  const sortedKcals = [...kcalByDay.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(-minDays);
-  const avgDailyIntake = Math.round(
-    sortedKcals.reduce((acc, [, kcal]) => acc + kcal, 0) / sortedKcals.length
-  );
-
-  const impliedDailyEnergyDiff = Math.round((weightDeltaKg * 7700) / sortedWeights.length);
-  const estimatedTdee = Math.max(1000, avgDailyIntake - impliedDailyEnergyDiff);
+  const weightDeltaKg = Math.round(slope * span * 100) / 100;
+  const avgDailyIntake = Math.round(intakes.reduce((a, v) => a + v, 0) / intakes.length);
+  const estimatedTdee = Math.max(1000, Math.round(avgDailyIntake - slope * 7700));
 
   const phase = String(state.caloriePhase || 'maintenance');
   const phaseOffset = phase === 'bulking' ? 250 : phase === 'cutting' ? -300 : 0;
-  const targetCandidate = Math.max(1000, estimatedTdee + phaseOffset);
-  const rawDelta = targetCandidate - baseGoal;
+  const rawDelta = Math.max(1000, estimatedTdee + phaseOffset) - baseGoal;
+  const common = {
+    requiredDays: minDays,
+    weightDays: weights.length,
+    calorieDays: intakes.length,
+    estimatedTdee,
+    avgDailyIntake,
+    weightDeltaKg
+  };
+  const summary = `Média de ${avgDailyIntake.toLocaleString('pt-BR')} kcal e peso ${weightDeltaKg >= 0 ? '+' : ''}${String(weightDeltaKg).replace('.', ',')} kg em ${span} dias.`;
 
   if (Math.abs(rawDelta) < 80) {
-    return {
-      status: 'aligned',
-      label: 'Meta alinhada',
-      requiredDays: minDays,
-      weightDays: weightDaysCount,
-      calorieDays: calorieDaysCount,
-      estimatedTdee,
-      avgDailyIntake,
-      weightDeltaKg,
-      suggestedGoalKcal: baseGoal,
-      deltaKcal: 0,
-      summary: `TDEE estimado ~${estimatedTdee.toLocaleString('pt-BR')} kcal • Variação ${weightDeltaKg >= 0 ? '+' : ''}${String(weightDeltaKg).replace('.', ',')} kg.`
-    };
+    return { ...common, status: 'aligned', label: 'Meta alinhada', suggestedGoalKcal: baseGoal, deltaKcal: 0, summary };
   }
 
   const cappedDelta = Math.max(-250, Math.min(250, Math.round(rawDelta / 25) * 25));
-  const suggestedGoalKcal = Math.max(1000, baseGoal + cappedDelta);
-
   return {
+    ...common,
     status: 'adjust',
     label: cappedDelta > 0 ? `Sugestão +${cappedDelta} kcal` : `Sugestão ${cappedDelta} kcal`,
-    requiredDays: minDays,
-    weightDays: weightDaysCount,
-    calorieDays: calorieDaysCount,
-    estimatedTdee,
-    avgDailyIntake,
-    weightDeltaKg,
-    suggestedGoalKcal,
+    suggestedGoalKcal: Math.max(1000, baseGoal + cappedDelta),
     deltaKcal: cappedDelta,
-    summary: `Média ${avgDailyIntake.toLocaleString('pt-BR')} kcal • Peso ${weightDeltaKg >= 0 ? '+' : ''}${String(weightDeltaKg).replace('.', ',')} kg em ${sortedWeights.length} dias.`
+    summary
   };
 };
 
