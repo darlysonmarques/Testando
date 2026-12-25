@@ -32,6 +32,30 @@ export function useBackClose(open, onClose) {
   }, [open]);
 }
 
+// Tela interna aberta dentro de uma aba. Fica fora da pilha acima para o voltar fechar antes
+// os sheets e telas cheias (ex.: calendário) que estejam por cima dela.
+let screenBack = null;
+
+/** Volta da tela interna aberta. Devolve true se havia uma. */
+export function closeScreenBack() {
+  if (!screenBack) return false;
+  try { screenBack.close(); } catch { /* ignore */ }
+  return true;
+}
+
+export function useScreenBack(open, onBack) {
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  useEffect(() => {
+    if (!open) return undefined;
+    const entry = { close: () => onBackRef.current && onBackRef.current() };
+    screenBack = entry;
+    return () => {
+      if (screenBack === entry) screenBack = null;
+    };
+  }, [open]);
+}
+
 /**
  * Componente base reutilizável no padrão Bottom Sheet para sheets, formulários e edições.
  * Não há botão "X": a barrinha no topo é a alça — arraste para baixo (ou toque nela) para fechar.
