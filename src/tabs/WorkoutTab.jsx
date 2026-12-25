@@ -1,3 +1,4 @@
+import HealthWorkouts from '../components/HealthWorkouts.jsx';
 import MusclePicker from '../components/MusclePicker.jsx';
 import { useState } from 'react';
 import { ChevronDown, Clock, Dumbbell, Flame, History, Layers, Pause, Pencil, Play, RotateCcw, Share2, SlidersHorizontal, Trash2, Trophy } from 'lucide-react';
@@ -1536,6 +1537,8 @@ export default function WorkoutTab({ ctx }) {
                     </p>
                   </div>
                 )}
+
+                <HealthWorkouts workouts={state.healthWorkouts} setState={setState} />
 
                 <BottomSheet
                   open={Boolean(logToDelete)}
