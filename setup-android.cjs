@@ -4416,3 +4416,6 @@ android {
 
 // ---- Widgets de tela inicial ----
 require("./setup-widgets.cjs");
+
+// ---- Health Connect (sono e peso) ----
+require("./setup-health.cjs");
