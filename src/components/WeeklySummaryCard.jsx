@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { getTodayKey } from '../utils/dates.js';
 import BottomSheet from './BottomSheet.jsx';
+import InsightsBlock from './InsightsBlock.jsx';
 import { buildSmartSummaryByMode } from '../utils/weeklySummary.js';
 
 const PERIOD_TABS = [
@@ -354,6 +355,8 @@ export default function WeeklySummaryCard({ state, open, onToggle }) {
               </div>
             </div>
           )}
+
+          {open && <InsightsBlock state={state} />}
         </div>
       </BottomSheet>
     </section>
