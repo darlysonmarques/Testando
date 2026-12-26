@@ -23,6 +23,9 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
   const [newAlarmWeekB, setNewAlarmWeekB] = useState([0]);
   const [newAlarmDates, setNewAlarmDates] = useState([]);
 
+  const [newAlarmChallenge, setNewAlarmChallenge] = useState(false);
+  const [editAlarmChallenge, setEditAlarmChallenge] = useState(false);
+
   const [editingAlarmId, setEditingAlarmId] = useState(null);
   const [editAlarmTime, setEditAlarmTime] = useState('07:00');
   const [editAlarmLabel, setEditAlarmLabel] = useState('');
@@ -91,7 +94,9 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
         });
         await NativeAlarm.syncAlarms({
           weekLabel: 'SEMANA ' + state.currentRotationWeek,
-          alarms: scheduledList
+          alarms: scheduledList,
+          // Inclui os desligados: um alarme de uma vez só ainda pode estar tocando ou adiado.
+          challengeIds: state.alarms.filter((a) => a.dismissChallenge && !a.linkedTodoId).map((a) => a.id)
         });
       } catch (e) {
         console.error('Erro ao sincronizar AlarmManager nativo:', e);
@@ -142,6 +147,7 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
   const startEditingAlarm = (al) => {
     setEditingAlarmId(al.id);
     setEditAlarmTime(al.time);
+    setEditAlarmChallenge(Boolean(al.dismissChallenge));
     setEditAlarmLabel(al.label);
     setEditAlarmMode(al.scheduleMode || 'weekly');
     setEditAlarmRotative(Boolean(al.rotative));
@@ -179,7 +185,8 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
               label: editAlarmLabel.trim(),
               scheduleMode: editAlarmMode,
               rotative: editAlarmMode === 'calendar' ? false : editAlarmRotative,
-              specificDates: editAlarmDates
+              specificDates: editAlarmDates,
+              dismissChallenge: editAlarmChallenge
             }
           : al
       )
@@ -228,11 +235,13 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
       weekADays: newAlarmWeekA,
       weekBDays: newAlarmRotative ? newAlarmWeekB : newAlarmWeekA,
       specificDates: newAlarmMode === 'calendar' ? newAlarmDates : [],
-      xpReward: 50
+      xpReward: 50,
+      dismissChallenge: newAlarmChallenge
     };
     setState((prev) => ({ ...prev, alarms: [...prev.alarms, alarm] }));
     setNewAlarmLabel('');
     setNewAlarmDates([]);
+    setNewAlarmChallenge(false);
     setShowAddAlarm(false);
     triggerToast('Alarme criado e agendado');
   };
@@ -251,6 +260,10 @@ export function useAlarms({ findAlarmSlotConflict, formatBRL, setRedConflictCard
     setShowAddAlarm,
     alarmSubTab,
     setAlarmSubTab,
+    newAlarmChallenge,
+    setNewAlarmChallenge,
+    editAlarmChallenge,
+    setEditAlarmChallenge,
     newAlarmLabel,
     setNewAlarmLabel,
     newAlarmTime,
