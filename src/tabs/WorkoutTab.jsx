@@ -11,6 +11,7 @@ import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { getWorkoutLogDateKey, removeWorkoutLog } from '../utils/workoutDelete.js';
+import MuscleVolumeCard from '../components/MuscleVolumeCard.jsx';
 import CyclePlanner from '../components/CyclePlanner.jsx';
 import WeekdayPicker, { ReminderEditor } from '../components/WeekdayPicker.jsx';
 
@@ -786,6 +787,7 @@ export default function WorkoutTab({ ctx }) {
               );
             })() : workoutSubTab === 'history' ? (
               <div className="space-y-4">
+                <MuscleVolumeCard state={state} />
                 {(() => {
                   const allWLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
                   const allCLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
