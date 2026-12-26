@@ -5,6 +5,7 @@ import { Share } from '@capacitor/share';
 import { readFileAsDataUrl } from '../storage.js';
 import { getTodayKey } from '../utils/dates.js';
 import { buildAvatarFileName, parseImageDataUrl } from '../utils/avatarFile.js';
+import { deleteAvatarVideo, loadAvatarVideo, readVideoPoster, saveAvatarVideo, videoExtension } from '../utils/avatarVideo.js';
 
 /**
  * Foto de perfil: enviar (com compressão), visualizar e salvar a foto no aparelho (arquivo + folha de compartilhar no Android).
@@ -12,7 +13,38 @@ import { buildAvatarFileName, parseImageDataUrl } from '../utils/avatarFile.js';
 export function useProfilePhoto({ setState, state, triggerToast }) {
   const [showAvatarViewer, setShowAvatarViewer] = useState(false);
 
+  const saveVideoFile = async (blob) => {
+    const fileName = buildAvatarFileName(videoExtension(blob.type), getTodayKey());
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const data = (await readFileAsDataUrl(blob)).split(',').pop();
+        const written = await Filesystem.writeFile({ path: fileName, data, directory: Directory.Cache });
+        await Share.share({ title: 'Vídeo de perfil', url: written.uri, dialogTitle: 'Salvar vídeo' });
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      triggerToast('Vídeo de perfil salvo');
+    } catch (e) {
+      if (/cancel/i.test(String(e?.message || e))) return;
+      triggerToast('Não foi possível salvar o vídeo');
+    }
+  };
+
   const handleSaveAvatarPhoto = async () => {
+    const videoId = state.profile?.avatarVideo?.id;
+    if (videoId) {
+      const blob = await loadAvatarVideo(videoId).catch(() => null);
+      if (blob) {
+        await saveVideoFile(blob);
+        return;
+      }
+    }
     // Salva o arquivo original (máxima qualidade) quando existir; senão a versão de exibição.
     const src = state.profile?.avatarOriginalUrl || state.profile?.avatarUrl;
     if (!src) return;
@@ -57,10 +89,32 @@ export function useProfilePhoto({ setState, state, triggerToast }) {
   // sem `fresh` = reajuste do original já guardado.
   const [avatarCrop, setAvatarCrop] = useState(null);
 
+  const saveNewVideo = async (file) => {
+    try {
+      const poster = await readVideoPoster(file);
+      const id = `v-${Date.now()}`;
+      await saveAvatarVideo(id, file).catch(() => { throw new Error('Não foi possível guardar o vídeo'); });
+      const oldId = state.profile?.avatarVideo?.id;
+      setState((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, avatarUrl: poster, avatarOriginalUrl: '', avatarVideo: { id } }
+      }));
+      deleteAvatarVideo(oldId);
+      triggerToast('Vídeo de perfil salvo');
+    } catch (e) {
+      triggerToast(e.message);
+    }
+  };
+
   const handleAvatarUpload = (e) => {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
+    if (file.type.startsWith('video/')) {
+      input.value = '';
+      saveNewVideo(file);
+      return;
+    }
     readFileAsDataUrl(file)
       .then((src) => setAvatarCrop({ src, fresh: true }))
       .catch(() => triggerToast('Não foi possível ler a imagem'))
@@ -84,11 +138,13 @@ export function useProfilePhoto({ setState, state, triggerToast }) {
   const handleAvatarCropConfirm = (dataUrl) => {
     const crop = avatarCrop;
     if (!crop || !dataUrl) return;
+    if (crop.fresh) deleteAvatarVideo(state.profile?.avatarVideo?.id);
     setState((prev) => ({
       ...prev,
       profile: {
         ...prev.profile,
         avatarUrl: dataUrl,
+        avatarVideo: null,
         avatarOriginalUrl: crop.fresh ? crop.src : prev.profile?.avatarOriginalUrl || ''
       }
     }));
@@ -106,7 +162,7 @@ export function useProfilePhoto({ setState, state, triggerToast }) {
     }
     setState((prev) => ({
       ...prev,
-      profile: { ...prev.profile, avatarUrl: crop.src, avatarOriginalUrl: crop.src }
+      profile: { ...prev.profile, avatarUrl: crop.src, avatarOriginalUrl: crop.src, avatarVideo: null }
     }));
     triggerToast('Formato sem editor: foto salva como veio');
   };
