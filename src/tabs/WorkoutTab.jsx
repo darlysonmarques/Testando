@@ -343,19 +343,25 @@ export default function WorkoutTab({ ctx }) {
               return (
                 <div className="space-y-4">
                   <RunCard />
-                  {state.workoutPlan?.mode === 'cycle' ? (
-                    <p className="text-[11px] text-zinc-400">Os dias de cárdio seguem o ciclo, na aba de treino.</p>
-                  ) : (
-                    <WeekdayPicker
-                      label="Dias do cárdio"
-                      days={state.cardioDays}
-                      onChange={(days) => setState((prev) => ({ ...prev, cardioDays: days }))}
+                  <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-zinc-100">Lembrete de cárdio</h3>
+                      {state.workoutPlan?.mode === 'cycle' && (
+                        <p className="text-[11px] text-zinc-400">Os dias seguem o ciclo definido na aba Treino.</p>
+                      )}
+                    </div>
+                    {state.workoutPlan?.mode !== 'cycle' && (
+                      <WeekdayPicker
+                        label="Dias do cárdio"
+                        days={state.cardioDays}
+                        onChange={(days) => setState((prev) => ({ ...prev, cardioDays: days }))}
+                      />
+                    )}
+                    <ReminderEditor
+                      reminder={state.cardioReminder}
+                      onChange={(cardioReminder) => setState((prev) => ({ ...prev, cardioReminder }))}
                     />
-                  )}
-                  <ReminderEditor
-                    reminder={state.cardioReminder}
-                    onChange={(cardioReminder) => setState((prev) => ({ ...prev, cardioReminder }))}
-                  />
+                  </section>
                   {/* Resumo de hoje */}
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 flex items-center justify-between gap-2">
                     <div>
