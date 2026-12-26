@@ -12,9 +12,10 @@ export const resolveTheme = (id) => (THEMES.includes(id) ? id : DEFAULT_THEME);
 
 // Automático: cada período vale do seu início até o começo do próximo (o último vira a noite).
 export const AUTO_KEY = 'axion_theme_auto';
-export const PERIODOS_PADRAO = [{ inicio: '06:00', tema: 'claro' }, { inicio: '18:00', tema: DEFAULT_THEME }];
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutos = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+// Só contam os períodos com horário e tema; o automático começa a valer com pelo menos dois.
+export const completos = (periodos) => periodos.filter((p) => p.inicio && p.tema);
 
 export function temaNoHorario(periodos, agora) {
   const lista = [...periodos].sort((a, b) => minutos(a.inicio) - minutos(b.inicio));
@@ -25,10 +26,16 @@ export function temaNoHorario(periodos, agora) {
 export function loadAuto() {
   try {
     const cfg = JSON.parse(localStorage.getItem(AUTO_KEY));
-    const periodos = (cfg?.periodos || []).filter((p) => HORA.test(p?.inicio) && THEMES.includes(p?.tema));
-    return { ativo: Boolean(cfg?.ativo), periodos: periodos.length ? periodos : PERIODOS_PADRAO };
+    const usados = new Set();
+    const periodos = (cfg?.periodos || []).map((p) => {
+      // Um horário só pode ter um tema: repetido volta em branco.
+      const inicio = HORA.test(p?.inicio) && !usados.has(p.inicio) ? p.inicio : '';
+      usados.add(inicio);
+      return { inicio, tema: THEMES.includes(p?.tema) ? p.tema : '' };
+    });
+    return { ativo: Boolean(cfg?.ativo), periodos };
   } catch (_) {
-    return { ativo: false, periodos: PERIODOS_PADRAO };
+    return { ativo: false, periodos: [] };
   }
 }
 
@@ -57,9 +64,10 @@ function freezeTransitions() {
 // Tema que deve estar na tela agora.
 export function loadTheme() {
   const auto = loadAuto();
-  if (!auto.ativo) return loadManualTheme();
+  const periodos = completos(auto.periodos);
+  if (!auto.ativo || periodos.length < 2) return loadManualTheme();
   const d = new Date();
-  return temaNoHorario(auto.periodos, d.getHours() * 60 + d.getMinutes());
+  return temaNoHorario(periodos, d.getHours() * 60 + d.getMinutes());
 }
 
 const avisar = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(THEME_EVENT)); };
