@@ -308,6 +308,7 @@ export function normalizeStudiesState(raw) {
     return {
       version: 2,
       dailyGoalMinutes: clampNum(src.dailyGoalMinutes, STUDY_TIME_LIMITS.dailyGoalMinMinutes, STUDY_TIME_LIMITS.dailyGoalMaxMinutes, 60),
+      weeklyGoalMinutes: clampNum(src.weeklyGoalMinutes, 0, 10080, 0), // 0 = 7x a diária
       streakCount: clampNum(src.streakCount, 0, 3650, 0),
       lastQualifiedDateKey:
         typeof src.lastQualifiedDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.lastQualifiedDateKey)
