@@ -10,7 +10,30 @@ export const acentoDoTema = (id) => ACENTOS[id] || null;
 
 export const resolveTheme = (id) => (THEMES.includes(id) ? id : DEFAULT_THEME);
 
-export function loadTheme() {
+// Automático: cada período vale do seu início até o começo do próximo (o último vira a noite).
+export const AUTO_KEY = 'axion_theme_auto';
+export const PERIODOS_PADRAO = [{ inicio: '06:00', tema: 'claro' }, { inicio: '18:00', tema: DEFAULT_THEME }];
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const minutos = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+
+export function temaNoHorario(periodos, agora) {
+  const lista = [...periodos].sort((a, b) => minutos(a.inicio) - minutos(b.inicio));
+  const passados = lista.filter((p) => minutos(p.inicio) <= agora);
+  return resolveTheme((passados.pop() || lista[lista.length - 1])?.tema);
+}
+
+export function loadAuto() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem(AUTO_KEY));
+    const periodos = (cfg?.periodos || []).filter((p) => HORA.test(p?.inicio) && THEMES.includes(p?.tema));
+    return { ativo: Boolean(cfg?.ativo), periodos: periodos.length ? periodos : PERIODOS_PADRAO };
+  } catch (_) {
+    return { ativo: false, periodos: PERIODOS_PADRAO };
+  }
+}
+
+// Tema tocado à mão (também define o ícone do app).
+export function loadManualTheme() {
   try {
     return resolveTheme(localStorage.getItem(THEME_KEY));
   } catch (_) {
@@ -31,6 +54,37 @@ function freezeTransitions() {
   });
 }
 
+// Tema que deve estar na tela agora.
+export function loadTheme() {
+  const auto = loadAuto();
+  if (!auto.ativo) return loadManualTheme();
+  const d = new Date();
+  return temaNoHorario(auto.periodos, d.getHours() * 60 + d.getMinutes());
+}
+
+const avisar = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(THEME_EVENT)); };
+
+export function saveAuto(cfg) {
+  try {
+    localStorage.setItem(AUTO_KEY, JSON.stringify(cfg));
+  } catch (_) { /* sem armazenamento */ }
+  applyTheme(loadTheme());
+  avisar();
+  return loadAuto();
+}
+
+// Troca sozinho na virada do período, também ao voltar para o app.
+export function initAutoTheme() {
+  const conferir = () => {
+    const tema = loadTheme();
+    if (document.documentElement.getAttribute('data-theme') === tema) return;
+    applyTheme(tema);
+    avisar();
+  };
+  setInterval(conferir, 15000);
+  document.addEventListener('visibilitychange', conferir);
+}
+
 export function applyTheme(id) {
   const theme = resolveTheme(id);
   const root = document.documentElement;
@@ -42,8 +96,11 @@ export function applyTheme(id) {
 export function saveTheme(id) {
   const theme = applyTheme(id);
   try {
+    // Escolha manual desliga o automático.
+    const auto = loadAuto();
+    if (auto.ativo) localStorage.setItem(AUTO_KEY, JSON.stringify({ ...auto, ativo: false }));
     localStorage.setItem(THEME_KEY, theme);
   } catch (_) { /* sem armazenamento: vale só até fechar o app */ }
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(THEME_EVENT));
+  avisar();
   return theme;
 }
