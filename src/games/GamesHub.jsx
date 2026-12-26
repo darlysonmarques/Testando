@@ -2,8 +2,9 @@ import React from 'react';
 import { randSuffix } from '../ids.js';
 import HelpButton from '../components/HelpButton.jsx';
 import { Check, ChevronLeft, ChevronRight, Grid3x3, History, Info, Settings, Swords, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { CHECKERS_TURN_START, checkersChooseAIMove, checkersCloneBoard, checkersCrown, checkersHasShield, checkersHit, checkersNextTurn, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
+import { CHECKERS_TURN_START, checkersCloneBoard, checkersCrown, checkersHasShield, checkersHit, checkersNextTurn, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
 import { CHK_FUN_DEFAULT, checkersCreateFunBoard, checkersFunActive, checkersFunLabels, checkersMaxExtra, checkersNormalizeFun, checkersRules } from './checkersModes.js';
+import { checkersCancelAI, checkersRequestAIMove } from './checkersAI.js';
 import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard } from './GameSettingsSheet.jsx';
 import ChessGame, { ChessLogo } from './ChessGame.jsx';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
@@ -513,6 +514,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const timersRef = React.useRef([]);
   const boardRef = React.useRef(board);
   const aiRunningRef = React.useRef(false);
+  // Muda a cada cancelamento, para descartar um lance calculado para a partida anterior
+  const aiGenRef = React.useRef(0);
 
   React.useEffect(() => {
     boardRef.current = board;
@@ -528,6 +531,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       tttTimerRef.current = null;
     }
     aiRunningRef.current = false;
+    aiGenRef.current += 1;
+    checkersCancelAI();
   };
 
   const scheduleTimer = (fn, ms) => {
@@ -747,9 +752,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
     aiRunningRef.current = true;
     setAiThinking(true);
-    scheduleTimer(() => {
-      const startBoard = boardRef.current;
-      const aiMove = checkersChooseAIMove(startBoard, difficulty, chkRules, turnInfo);
+    const startBoard = boardRef.current;
+    const generation = aiGenRef.current;
+    const startedAt = Date.now();
+    const playMove = (aiMove) => {
       if (!aiMove || !aiMove.steps || aiMove.steps.length === 0) {
         aiRunningRef.current = false;
         setAiThinking(false);
@@ -801,7 +807,14 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       };
 
       executeStepIndex(0, startBoard, aiMove.fromR, aiMove.fromC);
-    }, difficulty === 'master' ? 180 : difficulty === 'hard' ? 160 : 140);
+    };
+
+    checkersRequestAIMove([startBoard, difficulty, chkRules, turnInfo], (aiMove) => {
+      if (generation !== aiGenRef.current) return;
+      // O tempo de cálculo é descontado da pausa antes do lance
+      const pause = difficulty === 'master' ? 180 : difficulty === 'hard' ? 160 : 140;
+      scheduleTimer(() => playMove(aiMove), Math.max(0, pause - (Date.now() - startedAt)));
+    });
   }, [activeGame, mode, turn, turnInfo, difficulty, gameResult.status]);
 
   const handleSquareClick = (r, c) => {
