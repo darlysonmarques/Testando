@@ -392,6 +392,7 @@ export const BACKUP_SETTING_KEYS = [
   'axion_checkers_fun',
   'axion_ttt_size',
   'axion_theme',
+  'axion_runs_v1',
   'axion_theme_auto',
   'axion_steps_per_km_v1',
   'axion_cd_duration_sec',
