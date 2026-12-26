@@ -16,6 +16,7 @@ assert.equal(kings(make(8, { allKings: true }), 1), 12);
 assert.equal(kings(make(8, { allKings: true }), -1), 0);
 assert.equal(kings(make(8, { allKings: true, side: 'p2' }), -1), 12);
 assert.equal(kings(make(8, { guard: 3 }), 1), 3);
+for (const guard of [1, 2, 4]) assert.equal(kings(make(8, { guard }), 1), guard);
 assert.equal(checkersCountPieces(make(8, { extra: 4 })).p1, 16);
 assert.equal(checkersCountPieces(make(8, { extra: 4, side: 'both' })).p2, 14);
 assert.equal(checkersCountPieces(make(10, { extra: 4, side: 'both' })).p2, 24);
@@ -29,7 +30,7 @@ let total = 0;
 for (const size of [8, 10])
   for (const side of ['p1', 'p2', 'both'])
     for (const allKings of [false, true])
-      for (const guard of [0, 2, 3])
+      for (const guard of [0, 1, 2, 3, 4])
         for (const extra of [0, 2, 4])
           for (const minus of [0, 4])
             for (const chaos of [false, true])
