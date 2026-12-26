@@ -100,20 +100,16 @@ export default function EditRoutineTemplateModal({ ctx }) {
                   className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3 space-y-2.5"
                 >
                   <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
+                    <textarea
+                      rows={1}
                       maxLength={35} value={ex.name}
+                      aria-label="Nome do exercício"
                       onChange={(e) =>
-                        updateEditTemplateExerciseField(ex.id, 'name', e.target.value)
+                        updateEditTemplateExerciseField(ex.id, 'name', e.target.value.replace(/\n/g, ''))
                       }
                       placeholder="Nome do exercício"
-                      className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs font-bold text-zinc-100"
-                    />
-                    <MusclePicker
-                      value={ex.muscle}
-                      onChange={(v) => updateEditTemplateExerciseField(ex.id, 'muscle', v)}
-                      options={getAvailableMuscleGroups()}
-                      className="w-28 shrink-0 rounded-lg px-2 py-1.5 text-[11px]"
+                      style={{ fieldSizing: 'content' }}
+                      className="flex-1 min-w-0 resize-none bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs font-bold text-zinc-100"
                     />
                     <button
                       type="button"
@@ -143,6 +139,12 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     </button>
                   </div>
 
+                  <MusclePicker
+                    value={ex.muscle}
+                    onChange={(v) => updateEditTemplateExerciseField(ex.id, 'muscle', v)}
+                    options={getAvailableMuscleGroups()}
+                    className="w-full rounded-lg px-2.5 py-1.5 text-[11px]"
+                  />
 
 
                   {ex.sets.some(isIS) && <HoldSettings ex={ex} onChange={(f, v) => updateEditTemplateExerciseField(ex.id, f, v)} />}
