@@ -1,3 +1,5 @@
+import { linkedInfo } from '../../utils/superset.js';
+import { suggestLoad } from '../../utils/progression.js';
 import AddSetSheet from '../AddSetSheet.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { clampRange } from '../../utils/dates.js';
@@ -61,6 +63,15 @@ export default function ActiveSessionScreen({ ctx }) {
     const saved = (state.userExercises || []).find((u) => String(u.name || '').trim().toLowerCase() === name);
     return (saved?.category || ex.category || activeSession?.routineCategory) !== 'calisthenics';
   };
+
+  // Preenche as séries de trabalho ainda não feitas com a carga sugerida.
+  const applySuggestion = (exId, tip) =>
+    setActiveSession((prev) => (prev ? {
+      ...prev,
+      exercises: prev.exercises.map((ex) => (ex.id === exId
+        ? { ...ex, sets: ex.sets.map((s) => (s.done || s.type === 'AQ' || isIS(s) ? s : { ...s, weight: tip.weight, reps: tip.reps })) }
+        : ex))
+    } : prev));
 
   const setExerciseField = (exId, field, value) =>
     setActiveSession((prev) => prev && ({
@@ -301,7 +312,10 @@ export default function ActiveSessionScreen({ ctx }) {
                 )}
               </div>
 
-              {activeSession.exercises.map((ex) => (
+              {activeSession.exercises.map((ex, exIndex) => {
+                const linked = linkedInfo(activeSession.exercises, exIndex);
+                const tip = suggestLoad(state.exerciseHistory?.[String(ex.name || '').toLowerCase()]?.sets);
+                return (
                 <div
                   key={ex.id}
                   className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
@@ -311,6 +325,22 @@ export default function ActiveSessionScreen({ ctx }) {
                       {ex.muscle}
                     </span>
                     <h3 className="text-base font-bold text-sky-400">{ex.name}</h3>
+                    {linked && (
+                      <p className="text-[11px] font-bold text-violet-300">
+                        {linked.name} {linked.position}/{linked.size}{linked.position < linked.size ? ' · siga para o próximo sem descanso' : ' · descanse ao terminar'}
+                      </p>
+                    )}
+                    {tip && ex.sets.some((s) => !s.done && s.type !== 'AQ' && !isIS(s)) && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2">
+                        <p className="min-w-0 text-[11px] text-zinc-400">
+                          <span className="block font-bold text-emerald-300">Sugestão: {tip.text}</span>
+                          {tip.reason}
+                        </p>
+                        <button type="button" onClick={() => applySuggestion(ex.id, tip)} className="shrink-0 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-sky-400">
+                          Usar
+                        </button>
+                      </div>
+                    )}
                     {ex.sets.some(isIS) && (
                       <div className="mt-1.5">
                         <HoldSettings showPerSide={false} ex={ex} onChange={(f, v) => setExerciseField(ex.id, f, v)} />
@@ -627,7 +657,8 @@ export default function ActiveSessionScreen({ ctx }) {
                   </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
