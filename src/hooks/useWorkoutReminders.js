@@ -4,6 +4,7 @@ import { isNativeAndroid } from '../utils/device.js';
 import { agendarNotificacoes } from '../theme/notifColor.js';
 import { uniqueNotiId } from '../ids.js';
 import { getTodayKey } from '../utils/dates.js';
+import { cycleWeekdays, isCycle } from '../utils/cycle.js';
 
 export const WORKOUT_CHANNEL_ID = 'axion_workout';
 const BASE_ID = 6200;
@@ -12,11 +13,13 @@ const ALARM_PREFIX = 'al_wk_';
 // Lembretes: { enabled, time: 'HH:MM', mode: 'notification' | 'alarm' }. Dias: rotina.days / state.cardioDays.
 export const buildWorkoutReminders = (state) => {
   const out = [];
+  // No ciclo, os dias são os dos próximos 7 dias; são recalculados sempre que o app abre.
+  const daysFor = (key, fixed) => (isCycle(state) ? cycleWeekdays(state, key) : Array.isArray(fixed) ? fixed : [0, 1, 2, 3, 4, 5, 6]);
   (Array.isArray(state.routines) ? state.routines : []).forEach((r) => {
-    if (r?.reminder?.enabled) out.push({ key: r.id, label: r.name || 'Treino', days: Array.isArray(r.days) ? r.days : [0, 1, 2, 3, 4, 5, 6], ...r.reminder });
+    if (r?.reminder?.enabled) out.push({ key: r.id, label: r.name || 'Treino', days: daysFor(r.id, r.days), ...r.reminder });
   });
   const c = state.cardioReminder;
-  if (c?.enabled) out.push({ key: 'cardio', label: 'Cárdio', days: Array.isArray(state.cardioDays) ? state.cardioDays : [0, 1, 2, 3, 4, 5, 6], ...c });
+  if (c?.enabled) out.push({ key: 'cardio', label: 'Cárdio', days: daysFor('cardio', state.cardioDays), ...c });
   return out.filter((x) => /^\d{2}:\d{2}$/.test(x.time || ''));
 };
 
