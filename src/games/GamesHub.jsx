@@ -217,6 +217,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [tttAiThinking, setTttAiThinking] = React.useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = React.useState(false);
   const restoredSessionRef = React.useRef(false);
+  // Fica true depois que a última partida salva foi restaurada.
+  const [sessionRestored, setSessionRestored] = React.useState(false);
 
   // Restaura última partida e configuração salva ao montar o GamesHubModal
   React.useEffect(() => {
@@ -242,6 +244,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         }
         if (saved.ttt.starter === 'human' || saved.ttt.starter === 'ai') setTttStarter(saved.ttt.starter);
         if (validCells) {
+          // Rodada já encerrada: placar, histórico e som não se repetem ao reabrir.
+          tttScoreRecordedRef.current = Boolean(
+            tttEvaluateResult(saved.ttt.cells, nextSize, tttWinLength(nextSize)).winner
+          );
           setTttCells(saved.ttt.cells);
           setTttTurn(saved.ttt.turn === 'O' ? 'O' : 'X');
           setTttLastMove(typeof saved.ttt.lastMove === 'number' ? saved.ttt.lastMove : null);
@@ -302,6 +308,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       }
     } catch {}
   }, []);
+
+  // Declarado depois do efeito acima: entra no mesmo lote que o tabuleiro restaurado.
+  React.useEffect(() => setSessionRestored(true), []);
 
   const persistLastGameSession = React.useCallback(() => {
     try {
@@ -384,7 +393,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const soundEnabledRef = React.useRef(true);
   const audioCtxRef = React.useRef(null);
-  const prevStatusRef = React.useRef('playing');
+  const prevStatusRef = React.useRef(null); // null = ainda sem base para comparar
 
   React.useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -528,6 +537,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   }, [counts, legalMoves, turn, chainState, quietCounter, isAnimating]);
 
   React.useEffect(() => {
+    // O estado restaurado vira a base: uma partida que já tinha acabado não toca de novo.
+    if (!sessionRestored) return;
     if (prevStatusRef.current === 'playing' && gameResult.status !== 'playing') {
       const endType =
         gameResult.status === 'draw'
@@ -572,7 +583,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       }, 180);
     }
     prevStatusRef.current = gameResult.status;
-  }, [gameResult.status, gameResult.winner, mode, difficulty, checkersActualStarter, checkersStartMode]);
+  }, [sessionRestored, gameResult.status, gameResult.winner, mode, difficulty, checkersActualStarter, checkersStartMode]);
 
   const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
 
@@ -929,7 +940,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
   // Atualiza placar e som ao fim de uma rodada do Jogo da Velha
   React.useEffect(() => {
-    if (activeGame !== 'tictactoe') return;
+    if (!sessionRestored || activeGame !== 'tictactoe') return;
     if (!tttResult.winner) {
       tttScoreRecordedRef.current = false;
       return;
@@ -991,7 +1002,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       });
       scheduleTimer(() => playCheckersSound(tttMode === 'ai' ? 'lose' : 'win'), 110);
     }
-  }, [activeGame, tttResult.winner, tttMode, tttDifficulty, tttStarter, tttCells]);
+  }, [sessionRestored, activeGame, tttResult.winner, tttMode, tttDifficulty, tttStarter, tttCells]);
 
   // Turno da IA no Jogo da Velha
   React.useEffect(() => {
