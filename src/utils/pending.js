@@ -3,6 +3,7 @@ import { computeSubscriptionCycleInfo } from './subscriptions.js';
 import { getDebtSchedule, getInstallmentDueDate, normalizeDebts } from './debtHelpers.js';
 import { isTodoForToday, isTodoOverdue } from './todoHelpers.js';
 import { isTrainingDay } from './trainingDays.js';
+import { cycleForecast, isCycle } from './cycle.js';
 import { getBudgetRows } from './budgetHelpers.js';
 import {
   evaluateSelfCareItemForDate,
@@ -98,7 +99,8 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
   });
 
   if (!state.workoutCompletedToday && !hasActiveSession) {
-    const routines = (state.routines || []).filter((r) => r && isTrainingDay(r.days, now.getDay()));
+    const cycleStep = isCycle(state) ? cycleForecast(state, 1, getTodayKey(now))[0] : null;
+    const routines = (state.routines || []).filter((r) => r && (cycleStep ? r.id === cycleStep.routineId : isTrainingDay(r.days, now.getDay())));
     const routine = routines.find((r) => r.id === state.selectedRoutineId) || routines[0];
     if (routine) {
       due.push({ key: 'workout_' + routine.id, type: 'workout', refId: routine.id, title: routine.name || 'Treino', detail: 'Treino de hoje', route: 'workout' });

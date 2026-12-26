@@ -1,3 +1,5 @@
+import { weekLetterFor } from './rotation.js';
+
 // Próximas ocorrências dos alarmes, para o widget avançar sozinho com o app fechado.
 export const buildWidgetAlarms = (alarms, rotationWeek, now = new Date()) => {
   const out = [];
@@ -14,9 +16,10 @@ export const buildWidgetAlarms = (alarms, rotationWeek, now = new Date()) => {
       });
       return;
     }
-    const days = alarm.rotative && rotationWeek !== 'A' ? alarm.weekBDays : alarm.weekADays;
     for (let i = 0; i <= 7; i += 1) {
       const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
+      const useB = alarm.rotative && weekLetterFor(date, rotationWeek || 'A', now) === 'B';
+      const days = useB ? alarm.weekBDays : alarm.weekADays;
       if ((days || []).includes(date.getDay())) add(date);
     }
   });

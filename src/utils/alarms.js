@@ -1,3 +1,4 @@
+import { weekLetterFor } from './rotation.js';
 export const getNextAlarmOccurrence = (alarm, currentRotationWeek) => {
   if (!alarm || !alarm.enabled) return null;
   const [hours, minutes] = (alarm.time || '07:00').split(':').map(Number);
@@ -14,20 +15,15 @@ export const getNextAlarmOccurrence = (alarm, currentRotationWeek) => {
     return null;
   }
 
-  const activeDays = alarm.rotative
-    ? currentRotationWeek === 'A'
-      ? alarm.weekADays
-      : alarm.weekBDays
-    : alarm.weekADays;
-
-  if (!activeDays || activeDays.length === 0) return null;
-
-  for (let offset = 0; offset <= 7; offset++) {
+  // Alarme rotativo pode só tocar na outra semana: olha até 14 dias, cada data com sua letra.
+  for (let offset = 0; offset <= 14; offset++) {
     const candidate = new Date(now);
     candidate.setDate(now.getDate() + offset);
     candidate.setHours(hours, minutes, 0, 0);
     if (candidate <= now) continue;
-    if (activeDays.includes(candidate.getDay())) return candidate;
+    const useB = alarm.rotative && weekLetterFor(candidate, currentRotationWeek || 'A', now) === 'B';
+    const days = useB ? alarm.weekBDays : alarm.weekADays;
+    if (days?.includes(candidate.getDay())) return candidate;
   }
   return null;
 };
