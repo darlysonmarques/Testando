@@ -1,3 +1,4 @@
+import DismissChallengeSwitch from '../components/DismissChallengeSwitch.jsx';
 import { weekStartKey } from '../utils/rotation.js';
 import { useState } from 'react';
 import HelpButton from '../components/HelpButton.jsx';
@@ -11,6 +12,10 @@ import AlarmQuickEditSheet from '../components/AlarmQuickEditSheet.jsx';
 
 export default function AlarmsTab({ ctx }) {
   const {
+    newAlarmChallenge,
+    setNewAlarmChallenge,
+    editAlarmChallenge,
+    setEditAlarmChallenge,
     alarmSubTab,
     cdCustomMin,
     cdCustomSec,
@@ -622,6 +627,8 @@ export default function AlarmsTab({ ctx }) {
                   </>
                 )}
 
+                <DismissChallengeSwitch checked={newAlarmChallenge} onChange={setNewAlarmChallenge} />
+
                 <button
                   onClick={createNewAlarm}
                   className="w-full py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
@@ -830,6 +837,8 @@ export default function AlarmsTab({ ctx }) {
                             )}
                           </div>
                         )}
+
+                        <DismissChallengeSwitch checked={editAlarmChallenge} onChange={setEditAlarmChallenge} />
 
                         <div className="flex justify-end gap-2">
                           <button
