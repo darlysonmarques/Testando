@@ -1,3 +1,4 @@
+import { linkedInfo } from '../utils/superset.js';
 import HealthWorkouts from '../components/HealthWorkouts.jsx';
 import MusclePicker from '../components/MusclePicker.jsx';
 import { useState } from 'react';
@@ -123,6 +124,12 @@ export default function WorkoutTab({ ctx }) {
     triggerToast,
     workoutSubTab
   } = ctx;
+  const toggleLinkNext = (exId) => setState((prev) => ({
+    ...prev,
+    routines: prev.routines.map((r) => (r.id === activeRoutine?.id
+      ? { ...r, exercises: r.exercises.map((e) => (e.id === exId ? { ...e, linkNext: !e.linkNext } : e)) }
+      : r))
+  }));
   const [logToDelete, setLogToDelete] = useState(null);
 
   const [showExercisePrCard, setShowExercisePrCard] = useState(false);
@@ -2179,10 +2186,8 @@ export default function WorkoutTab({ ctx }) {
                           return w > (Number(best?.weight) || 0) ? s : best;
                         }, setsArr[0]);
                         return (
-                          <div
-                            key={ex.id}
-                            className="py-2.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2.5"
-                          >
+                          <div key={ex.id} className="py-2.5 first:pt-1 last:pb-1 space-y-2">
+                          <div className="flex items-center justify-between gap-2.5">
                             <div className="min-w-0">
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400 block">
                                 {idx + 1}. {ex.muscle || 'Geral'}
@@ -2202,6 +2207,17 @@ export default function WorkoutTab({ ctx }) {
                                 </span>
                               )}
                             </div>
+                          </div>
+                          {idx < activeRoutine.exercises.length - 1 && (
+                            <button
+                              type="button"
+                              aria-pressed={Boolean(ex.linkNext)}
+                              onClick={() => toggleLinkNext(ex.id)}
+                              className={'px-3 py-1 rounded-full border text-[10px] font-bold transition ' + (ex.linkNext ? 'bg-violet-500/15 border-violet-500/35 text-violet-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400')}
+                            >
+                              {ex.linkNext ? `${linkedInfo(activeRoutine.exercises, idx).name} com o próximo ✓` : 'Unir ao próximo (bi-set/superset)'}
+                            </button>
+                          )}
                           </div>
                         );
                       })}

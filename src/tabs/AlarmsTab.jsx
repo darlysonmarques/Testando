@@ -1,4 +1,4 @@
-import DismissChallengeSwitch from '../components/DismissChallengeSwitch.jsx';
+import AlarmSwitch from '../components/AlarmSwitch.jsx';
 import { weekStartKey } from '../utils/rotation.js';
 import { useState } from 'react';
 import HelpButton from '../components/HelpButton.jsx';
@@ -16,6 +16,10 @@ export default function AlarmsTab({ ctx }) {
     setNewAlarmChallenge,
     editAlarmChallenge,
     setEditAlarmChallenge,
+    newAlarmRamp,
+    setNewAlarmRamp,
+    editAlarmRamp,
+    setEditAlarmRamp,
     alarmSubTab,
     cdCustomMin,
     cdCustomSec,
@@ -627,7 +631,8 @@ export default function AlarmsTab({ ctx }) {
                   </>
                 )}
 
-                <DismissChallengeSwitch checked={newAlarmChallenge} onChange={setNewAlarmChallenge} />
+                <AlarmSwitch title="Desafio para desligar" hint="Resolver uma conta de somar" checked={newAlarmChallenge} onChange={setNewAlarmChallenge} />
+                <AlarmSwitch title="Volume crescente" hint="Começa baixo e sobe em 30 segundos" checked={newAlarmRamp} onChange={setNewAlarmRamp} />
 
                 <button
                   onClick={createNewAlarm}
@@ -838,7 +843,8 @@ export default function AlarmsTab({ ctx }) {
                           </div>
                         )}
 
-                        <DismissChallengeSwitch checked={editAlarmChallenge} onChange={setEditAlarmChallenge} />
+                        <AlarmSwitch title="Desafio para desligar" hint="Resolver uma conta de somar" checked={editAlarmChallenge} onChange={setEditAlarmChallenge} />
+                        <AlarmSwitch title="Volume crescente" hint="Começa baixo e sobe em 30 segundos" checked={editAlarmRamp} onChange={setEditAlarmRamp} />
 
                         <div className="flex justify-end gap-2">
                           <button
