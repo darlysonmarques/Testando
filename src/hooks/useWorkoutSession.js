@@ -1,3 +1,4 @@
+import { skipsRest } from '../utils/superset.js';
 import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType, modelForNewSet, finishNewSet, baseForNewSet, NEXT_SET_TYPE, DEFAULT_HOLD_SEC } from '../utils/isometry.js';
 import { holdConfig, syncHoldConfig } from '../utils/isometry.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -264,8 +265,11 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           const nextDone = !s.done;
           if (nextDone) {
             playWorkoutSoundFx('set_done');
-            triggeredRestSetId = setId;
-            startRestCountdown(setId, s.restSeconds || ex.restSeconds);
+            // Bi-set/superset: o descanso só começa depois do último exercício do grupo.
+            if (!skipsRest(prev.exercises, ex.id)) {
+              triggeredRestSetId = setId;
+              startRestCountdown(setId, s.restSeconds || ex.restSeconds);
+            }
 
             if (isIS(s)) {
               const hold = toHold(s);
