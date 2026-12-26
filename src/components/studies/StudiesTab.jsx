@@ -2462,7 +2462,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                         <button
                           type="button"
                           onClick={() => setReviewLog({ again: 0, hard: 0, good: 0, easy: 0 })}
-                          className="text-[11px] text-zinc-400 hover:text-emerald-300 transition"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-emerald-400"
                         >
                           Limpar resumo
                         </button>
