@@ -463,6 +463,13 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       const validSets = consideredSets.filter((s) => s.type !== 'AQ');
       const setsForSummary = validSets.length > 0 ? validSets : consideredSets;
 
+      // Série a série, para a exportação em planilha.
+      const loggedSets = doneSets.map((s) => ({
+        type: s.type || 'SV',
+        weight: Number(s.weight) || 0,
+        ...(isIS(s) ? { seconds: toHold(s).seconds } : { reps: Number(s.reps) || 0 }),
+        rir: clampRirValue(s.rir)
+      }));
       const isoDone = doneSets.filter(isIS);
       const repDone = doneSets.filter((x) => !isIS(x));
       const hasReps = ex.sets.some((x) => !isIS(x));
@@ -506,6 +513,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
           name: ex.name,
           wasDone,
           setsCount: isoDone.length,
+          sets: loggedSets,
           plannedSetsCount: ex.sets.length,
           bestSetLabel: isoLabel ? `IS ${isoLabel}` : 'Não feito',
           isPR: isoPR
@@ -589,6 +597,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
         wasDone,
         setsCount: wasDone ? setsForSummary.length : 0,
         plannedSetsCount: ex.sets.length,
+        sets: loggedSets,
         bestSetLabel: [
           bestSet ? `${bestSet.weight} kg × ${bestSet.reps}${bestSet.rir === 0 ? ' [F]' : ` (RIR ${bestSet.rir})`}` : '',
           isoLabel ? `IS ${isoLabel}` : ''
