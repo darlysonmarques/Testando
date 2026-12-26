@@ -533,7 +533,7 @@ export default function AlarmsTab({ ctx }) {
                         : 'text-zinc-400'
                     )}
                   >
-                    Calendário (Datas)
+                    Calendário
                   </button>
                 </div>
 
@@ -755,7 +755,7 @@ export default function AlarmsTab({ ctx }) {
                                 : 'text-zinc-400'
                             )}
                           >
-                            Calendário (Datas)
+                            Calendário
                           </button>
                         </div>
 
