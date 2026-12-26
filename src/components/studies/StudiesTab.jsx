@@ -50,7 +50,7 @@ import BottomSheet, { useBackClose, useScreenBack } from '../BottomSheet.jsx';
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
 const STUDY_ICON_LABELS = 'STUDY_ICON_LABELS' in StudyLimits ? StudyLimits['STUDY_ICON_LABELS'] || {} : {};
 
-const EDIT_TITLES = {
+const EDIT_TITLES = { goal: 'Meta diária (minutos)', task: 'Editar tarefa', session: 'Editar sessão',
   subject: 'Editar matéria',
   chapter: 'Editar capítulo',
   topic: 'Editar tópico',
@@ -220,6 +220,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
     finishAndSaveSession,
     addStudyTask,
     deleteStudyTask,
+    setDailyGoal,
+    updateStudyTask,
+    updateSession,
+    deleteSession,
     addExam,
     toggleExamCompleted,
     deleteExam,
@@ -681,6 +685,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
     if (e.kind === 'subject') ok = editSubject(e.id, e);
     else if (e.kind === 'chapter') ok = renameChapterOrTopic(e.subjectId, e.id, '', e.title);
     else if (e.kind === 'topic') ok = renameChapterOrTopic(e.subjectId, e.chapterId, e.id, e.title);
+    else if (e.kind === 'goal') ok = setDailyGoal(e.minutes);
+    else if (e.kind === 'task') ok = updateStudyTask(e.id, e);
+    else if (e.kind === 'session') ok = updateSession(e.id, e);
     else if (e.kind === 'exam') ok = updateExam(e.id, e);
     else if (e.kind === 'block') ok = updateWeeklyBlock(e.id, e);
     else if (e.kind === 'folder') {
@@ -829,7 +836,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-zinc-200">Ritmo nos últimos 7 dias</span>
-              <span className="text-[10px] text-zinc-400 tabular-nums">Meta: {dashboardMetrics.goalMinutes}m</span>
+              <button type="button" onClick={() => setEditing({ kind: 'goal', minutes: dashboardMetrics.goalMinutes })}
+                className="min-h-[34px] inline-flex items-center gap-1 text-[10px] text-zinc-400 tabular-nums">
+                Meta: {dashboardMetrics.goalMinutes}m/dia <Pencil className="w-3 h-3" />
+              </button>
             </div>
             <div className="grid grid-cols-7 gap-1.5 items-end h-24 pt-2">
               {dashboardMetrics.last7Days.map((d) => {
@@ -1751,6 +1761,14 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                               )}
                             </div>
                           </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing({ kind: 'task', id: td.id, title: td.title, subjectId: td.studySubjectId || '', dueDate: td.dueDate || '', priority: td.priority || 'high', repeat: td.repeat || 'none', alarm: Boolean(td.alarmEnabled) })}
+                          title="Editar tarefa"
+                          className="p-1 text-zinc-500 hover:text-emerald-400 shrink-0"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
@@ -2857,6 +2875,10 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                     <span className="font-extrabold text-emerald-400 tabular-nums shrink-0">
                       +{ses.minutes} min
                     </span>
+                    <button type="button" title="Editar sessão" className="p-2 text-zinc-500 shrink-0"
+                      onClick={() => setEditing({ kind: 'session', id: ses.id, minutes: ses.minutes, subjectId: ses.subjectId || '' })}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -2919,6 +2941,40 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                 </>
               )}
               {(kind === 'chapter' || kind === 'topic') && text('title', 'Nome', STUDY_TEXT_LIMITS.chapterOrTopic)}
+              {kind === 'goal' && (
+                <input type="number" inputMode="numeric" className={field} aria-label="Meta diária em minutos"
+                  value={editing.minutes} onChange={(e) => set('minutes', e.target.value)} />
+              )}
+              {kind === 'task' && (
+                <>
+                  {text('title', 'Título da tarefa', STUDY_TEXT_LIMITS.taskTitle)}
+                  {subjectSelect()}
+                  {select('priority', 'Prioridade', Object.entries(STUDY_PRIORITY_META).map(([k, m]) => [k, m.label]))}
+                  {editing.alarm ? (
+                    <p className="text-[11px] text-zinc-400">Tarefa com alarme: altere data e repetição na lista de tarefas.</p>
+                  ) : (
+                    <>
+                      <input type="date" className={field} aria-label="Data" value={editing.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
+                      {select('repeat', 'Repetição', [['none', 'Não repete'], ['daily', 'Todo dia'], ['weekdays', 'Dias úteis'], ['weekly', 'Toda semana']])}
+                    </>
+                  )}
+                </>
+              )}
+              {kind === 'session' && (
+                <>
+                  <input type="number" inputMode="numeric" min="1" max="720" className={field} aria-label="Duração em minutos"
+                    value={editing.minutes} onChange={(e) => set('minutes', e.target.value)} />
+                  {subjectSelect()}
+                  <button type="button" className="w-full py-2 text-xs font-bold text-rose-400"
+                    onClick={() => {
+                      if (!editing.confirm) return set('confirm', true);
+                      deleteSession(editing.id);
+                      setEditing(null);
+                    }}>
+                    {editing.confirm ? 'Toque de novo para excluir' : 'Excluir sessão'}
+                  </button>
+                </>
+              )}
               {kind === 'exam' && (
                 <>
                   {text('title', 'Nome da prova', STUDY_TEXT_LIMITS.examTitle)}
