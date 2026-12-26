@@ -1,3 +1,4 @@
+import { weekLetterFor } from '../../utils/rotation.js';
 import { randSuffix } from '../../ids.js';
 import { Calendar, Check, X, ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { getTodayKey } from '../../utils/dates.js';
@@ -127,7 +128,7 @@ export default function CalendarModal({ ctx }) {
               return Array.isArray(al.specificDates) && al.specificDates.includes(dateKey);
             }
             if (al.rotative) {
-              const targetDays = rotWeek === 'B' ? al.weekBDays : al.weekADays;
+              const targetDays = weekLetterFor(dateKey, rotWeek) === 'B' ? al.weekBDays : al.weekADays;
               return Array.isArray(targetDays) && targetDays.includes(dow);
             }
             return Array.isArray(al.weekADays) && al.weekADays.includes(dow);
