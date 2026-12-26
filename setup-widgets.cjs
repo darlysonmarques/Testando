@@ -121,6 +121,28 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", theme).apply();
     }
 
+    // Tema claro: inverte a luminosidade do cartao pronto (fundo escuro vira branco, texto branco vira
+    // preto) mantendo o matiz. Cores vivas escurecem um pouco para aparecer no branco.
+    static Bitmap clarear(Bitmap bmp, String tema) {
+        if (!"claro".equals(tema)) return bmp;
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+            int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+            int shift = 255 - max - min;
+            float k = max - min > 80 ? 0.82f : 1f;
+            r = (int) ((r + shift) * k);
+            g = (int) ((g + shift) * k);
+            b = (int) ((b + shift) * k);
+            px[i] = (c & 0xFF000000) | (r << 16) | (g << 8) | b;
+        }
+        bmp.setPixels(px, 0, w, 0, 0, w, h);
+        return bmp;
+    }
+
     static int tom(String tema, int padrao, int dourado, int carmim) {
         return "crimson".equals(tema) ? carmim : "dourado".equals(tema) ? dourado : padrao;
     }
@@ -167,8 +189,9 @@ public class StepsWidgetProvider extends AppWidgetProvider {
                 pct = (up ? "+" : "") + v + "%";
             }
 
-            return buildCard(progress, nf.format(steps),
-                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up, cfg.getString("theme", "padrao"));
+            String tema = cfg.getString("theme", "padrao");
+            return clarear(buildCard(progress, nf.format(steps),
+                    String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up, tema), tema);
     }
 
     private static void render(Context ctx, AppWidgetManager manager, int appWidgetId) {
@@ -766,7 +789,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
                 cv.drawCircle(500 + (i - (PAGES.length - 1) / 2f) * 30, 362, 7, fill(i == page ? 0xFFFFFFFF : 0x55FFFFFF));
             }
             RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_pager);
-            views.setImageViewBitmap(R.id.p_card, bmp);
+            views.setImageViewBitmap(R.id.p_card, StepsWidgetProvider.clarear(bmp, theme(ctx)));
             views.setOnClickPendingIntent(R.id.p_prev, turn(ctx, id, -1));
             views.setOnClickPendingIntent(R.id.p_next, turn(ctx, id, 1));
             Intent open = new Intent(ctx, MainActivity.class).putExtra("axion_open", PAGES[page]);

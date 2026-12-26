@@ -379,6 +379,7 @@ public class AlarmActivity extends Activity {
     // Tema escolhido no app: "dourado" ou "crimson" trocam as cores de destaque desta tela.
     private boolean gold = false;
     private boolean crimson = false;
+    private boolean claro = false;
 
     private int tom(String padrao, String dourado, String carmim) {
         return Color.parseColor(crimson ? carmim : gold ? dourado : padrao);
@@ -415,6 +416,8 @@ public class AlarmActivity extends Activity {
 
         gold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
         crimson = "crimson".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+
+        claro = "claro".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
 
         Intent src = getIntent();
         if (src != null) {
@@ -486,8 +489,8 @@ public class AlarmActivity extends Activity {
 
             if ("high".equals(alarmPriority)) {
                 prioTitle = "PRIORIDADE ALTA";
-                mainColor = Color.parseColor("#DC2626");
-                rimColor = Color.parseColor("#F87171");
+                mainColor = Color.parseColor(claro ? "#FF8B8B" : "#DC2626");
+                rimColor = Color.parseColor(claro ? "#FF9C9C" : "#F87171");
             } else if ("low".equals(alarmPriority)) {
                 prioTitle = "PRIORIDADE BAIXA";
                 mainColor = tom("#16A34A", "#A86E1E", "#B4000C");
@@ -949,8 +952,21 @@ public class AlarmActivity extends Activity {
         scroll.addView(root);
         screen.addView(scroll);
         setContentView(screen);
-        getWindow().setStatusBarColor(Color.BLACK);
-        getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(claro ? Color.WHITE : Color.BLACK);
+        getWindow().setNavigationBarColor(claro ? Color.WHITE : Color.BLACK);
+        if (claro) {
+            // Tema claro: inverte a luminosidade de tudo o que a tela desenha, mantendo o matiz.
+            android.graphics.Paint inverter = new android.graphics.Paint();
+            inverter.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
+                0.574f, -1.430f, -0.144f, 0, 255,
+                -0.426f, -0.430f, -0.144f, 0, 255,
+                -0.426f, -1.430f, 0.856f, 0, 255,
+                0, 0, 0, 1, 0
+            }));
+            screen.setLayerType(View.LAYER_TYPE_HARDWARE, inverter);
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
     }
 
     // Com a tela bloqueada, o Android pede senha/digital antes; o app só abre depois do desbloqueio.
@@ -3021,10 +3037,45 @@ public class NativeAlarmPlugin extends Plugin {
             String theme = call.getString("theme", "padrao");
             getContext().getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                 .edit()
-                .putString("theme", "dourado".equals(theme) || "crimson".equals(theme) ? theme : "padrao")
+                .putString("theme", "dourado".equals(theme) || "claro".equals(theme) || "crimson".equals(theme) ? theme : "padrao")
                 .apply();
+            aplicarBarras("claro".equals(theme));
         } catch (Exception ignored) {}
         call.resolve();
+    }
+
+    // Cores originais das barras do sistema, para voltar a elas ao sair do tema claro.
+    private static Integer corStatus = null;
+    private static int corNavegacao;
+    private static int visibilidadeBarras;
+
+    private void aplicarBarras(final boolean claro) {
+        final android.app.Activity tela = getActivity();
+        if (tela == null) return;
+        tela.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                android.view.Window janela = tela.getWindow();
+                android.view.View decor = janela.getDecorView();
+                if (claro) {
+                    if (corStatus == null) {
+                        corStatus = janela.getStatusBarColor();
+                        corNavegacao = janela.getNavigationBarColor();
+                        visibilidadeBarras = decor.getSystemUiVisibility();
+                    }
+                    janela.setStatusBarColor(android.graphics.Color.WHITE);
+                    janela.setNavigationBarColor(android.graphics.Color.WHITE);
+                    decor.setSystemUiVisibility(visibilidadeBarras
+                        | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                        | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                } else if (corStatus != null) {
+                    janela.setStatusBarColor(corStatus);
+                    janela.setNavigationBarColor(corNavegacao);
+                    decor.setSystemUiVisibility(visibilidadeBarras);
+                    corStatus = null;
+                }
+            }
+        });
     }
 
     @PluginMethod
@@ -4029,7 +4080,7 @@ public class MainActivity extends BridgeActivity {
             } else if (privacyCover == null && decor instanceof android.view.ViewGroup) {
                 // Android 8 a 11 não têm borrão nativo da janela: cobre com a cor de fundo do app.
                 android.view.View cover = new android.view.View(this);
-                cover.setBackgroundColor(0xFF09090B);
+                cover.setBackgroundColor("claro".equals(getSharedPreferences("axion_prefs", android.content.Context.MODE_PRIVATE).getString("theme", "padrao")) ? 0xFFFFFFFF : 0xFF09090B);
                 ((android.view.ViewGroup) decor).addView(cover, new android.view.ViewGroup.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT));
