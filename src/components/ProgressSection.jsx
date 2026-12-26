@@ -29,7 +29,7 @@ const METRIC_FORMAT = {
   cardio: (v) => `${fmtInt(v)} min`
 };
 
-export default function ProgressSection({ state, setState, nightMode = true, triggerToast = () => {}, saveWeightDraft }) {
+export default function ProgressSection({ state, setState, triggerToast = () => {}, saveWeightDraft }) {
   const today = getTodayKey();
   const [weightInput, setWeightInput] = useState('');
   const [showEntries, setShowEntries] = useState(false);
@@ -47,7 +47,7 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
   const [days, setDays] = useState(7);
 
   const cardCls =
-    'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70');
+    'border rounded-3xl p-5 space-y-4 mt-4 ' + 'bg-zinc-900/60 border-zinc-800';
   const chipBase = 'w-full px-1 py-1.5 rounded-full border text-[11px] font-bold text-center apx-wrap transition ';
   const chipOn = chipBase + 'bg-emerald-500 text-zinc-950 border-emerald-400';
   const chipOff = chipBase + 'bg-zinc-950/70 text-zinc-300 border-zinc-700';

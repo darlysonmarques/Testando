@@ -12,7 +12,7 @@ const MESSAGES = {
   install: 'Instale ou atualize o app Health Connect e volte aqui.'
 };
 
-export default function HealthImportCard({ state, setState, saveWeightDraft, nightMode = true }) {
+export default function HealthImportCard({ state, setState, saveWeightDraft }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -69,7 +69,7 @@ export default function HealthImportCard({ state, setState, saveWeightDraft, nig
 
   return (
     <section
-      className={'border rounded-3xl p-5 space-y-4 mt-4 ' + (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70')}
+      className={'border rounded-3xl p-5 space-y-4 mt-4 ' + 'bg-zinc-900/60 border-zinc-800'}
     >
       <CollapsibleHeader
         icon={HeartPulse}
