@@ -22,6 +22,8 @@ import {
 } from './utils/dates.js';
 import { DEFAULT_ALARMS, DEFAULT_STATE } from './data/defaultState.js';
 import { computeCalculatedPhaseTargets, getBmiCalorieGuidance, recommendedWaterForWeight, sanitizeMacroOverrides } from './utils/nutrition.js';
+import { Capacitor } from '@capacitor/core';
+import { logSoft } from './log.js';
 import { NativeAlarm } from './native.js';
 
 import ProfileTab from './tabs/ProfileTab.jsx';
@@ -1775,6 +1777,12 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   useHealthAutoImport({ stateRef: latestStateRef, setState, saveWeightDraft, onStepsGoal: () => awardDailyXp('steps') });
 
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
+
+  const keepScreenOn = Boolean(activeSession || state.activeCardioSession?.active || swRunning || cdRunning);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    NativeAlarm.setKeepScreenOn({ on: keepScreenOn }).catch((e) => logSoft('keep-screen-on', e));
+  }, [keepScreenOn]);
 
   const { showAvatarViewer, setShowAvatarViewer, handleSaveAvatarPhoto, handleAvatarUpload, avatarCrop, handleAvatarReadjust, handleAvatarCropClose, handleAvatarCropConfirm, handleAvatarCropLoadError } = useProfilePhoto({ setState, state, triggerToast });
 

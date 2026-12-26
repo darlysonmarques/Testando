@@ -32,6 +32,7 @@ import {
 import AutoBackupInvite from './AutoBackupInvite.jsx';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
 import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
+import { getTodayKey } from './utils/dates.js';
 import BottomSheet from './components/BottomSheet.jsx';
 import { INCOMING_EVENT, takeIncomingBackup } from './incomingBackup.js';
 
@@ -192,7 +193,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
       if (report.nativeSkipped) notes.push('sem os áudios do Android');
       if (report.unresolvedAudio) notes.push(report.unresolvedAudio + ' áudio(s) não puderam ser lidos');
       const doneMsg = 'Backup exportado' + (protect ? ' com senha' : '') + (notes.length ? ' — ' + notes.join(', ') : '');
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = getTodayKey();
       const fileName = `axion-backup-${stamp}.json`;
 
       // 0) App Android: grava um arquivo .json real e abre a folha de compartilhar
