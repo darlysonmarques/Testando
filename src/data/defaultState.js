@@ -151,6 +151,7 @@ export const DEFAULT_STATE = {
   diaryEntries: [],
   dayTotals: {},
   weightLog: [],
+  bodyMeasures: [],
   weightReminder7d: {
     enabled: false,
     lastUpdatedAt: null,
