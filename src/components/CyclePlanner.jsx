@@ -1,4 +1,7 @@
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight, ChevronUp, X } from 'lucide-react';
+import BottomSheet from './BottomSheet.jsx';
+import WeekdayPicker, { ReminderEditor } from './WeekdayPicker.jsx';
 import { cycleForecast, isCycle, isRest, isStepDone, rollCycle, stepLabel } from '../utils/cycle.js';
 import { getTodayKey } from '../utils/dates.js';
 import { randSuffix } from '../ids.js';
@@ -7,8 +10,19 @@ const chip = 'px-3 py-1.5 rounded-xl border text-[11px] font-bold ';
 const off = chip + 'bg-zinc-950 text-zinc-300 border-zinc-800';
 const on = chip + 'bg-emerald-500 text-zinc-950 border-emerald-400';
 
-/** Escolha entre dias fixos e ciclo, e montagem do ciclo. */
+const seg = 'py-2 rounded-xl text-xs font-bold transition ';
+const DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+const weekSummary = (routines) => {
+  const days = new Set(routines.flatMap((r) => (Array.isArray(r.days) ? r.days : [0, 1, 2, 3, 4, 5, 6])));
+  if (!days.size) return 'Montar agenda';
+  if (days.size === 7) return 'Todos os dias';
+  return [...days].sort().map((d) => DAY_NAMES[d]).join(', ');
+};
+
+/** Linha-resumo da agenda no card; a edição (dias fixos, ciclo e lembretes) fica no sheet. */
 export default function CyclePlanner({ state, setState }) {
+  const [open, setOpen] = useState(false);
   const today = getTodayKey();
   const plan = state.workoutPlan || { mode: 'week', steps: [], pos: 0 };
   const steps = plan.steps || [];
@@ -39,11 +53,41 @@ export default function CyclePlanner({ state, setState }) {
   const done = active && isStepDone(state, now, today);
   const pos = active ? rollCycle(state, today).workoutPlan.pos : 0;
 
+  const routines = state.routines || [];
+  // Seleciona o treino de hoje só quando o dia ou o passo mudam, para não desfazer a escolha manual.
+  const todayRoutineId = active && routines.some((r) => r.id === now.routineId) ? now.routineId : '';
+  const autoKey = active ? `${today}|${todayRoutineId}` : '';
+  useEffect(() => {
+    if (!autoKey || plan.autoKey === autoKey) return;
+    setState((prev) => ({
+      ...prev,
+      selectedRoutineId: todayRoutineId || prev.selectedRoutineId,
+      workoutPlan: { ...prev.workoutPlan, autoKey }
+    }));
+  }, [autoKey, plan.autoKey]);
+
+  const summary = !cycleMode
+    ? `Dias fixos · ${weekSummary(routines)}`
+    : active
+      ? `Ciclo · Hoje: ${stepLabel(now, routines)}${done ? ' ✓' : ''} · Amanhã: ${stepLabel(tomorrow, routines)}`
+      : 'Ciclo · Montar agenda';
+
+  const setRoutine = (id, patch) => setState((prev) => ({
+    ...prev,
+    routines: prev.routines.map((r) => (r.id === id ? { ...r, ...patch } : r))
+  }));
+
   return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
-        <button type="button" className={cycleMode ? off : on} onClick={() => update(() => ({ mode: 'week' }))}>Dias fixos</button>
-        <button type="button" className={cycleMode ? on : off} onClick={() => update(() => ({ mode: 'cycle' }))}>Ciclo</button>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="w-full flex items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-left">
+        <span className="min-w-0 apx-wrap text-xs font-bold text-zinc-200">{summary}</span>
+        <ChevronRight className="w-4 h-4 shrink-0 text-zinc-500" />
+      </button>
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Agenda de treino">
+      <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 p-1 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+        <button type="button" aria-pressed={!cycleMode} className={seg + (cycleMode ? 'text-zinc-400' : 'bg-emerald-500 text-zinc-950')} onClick={() => update(() => ({ mode: 'week' }))}>Dias fixos</button>
+        <button type="button" aria-pressed={cycleMode} className={seg + (cycleMode ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400')} onClick={() => update(() => ({ mode: 'cycle' }))}>Ciclo</button>
       </div>
       {cycleMode && (
         <div className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
@@ -54,9 +98,6 @@ export default function CyclePlanner({ state, setState }) {
                 <p className="text-[11px] text-zinc-400">Amanhã: {stepLabel(tomorrow, state.routines)}</p>
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
-                {now.routineId && (
-                  <button type="button" className={off} onClick={() => setState((prev) => ({ ...prev, selectedRoutineId: now.routineId }))}>Abrir</button>
-                )}
                 {resting ? (
                   <button type="button" className={off} onClick={() => update((cur) => {
                     if (cur.restDate === today) return { restDate: '' };
@@ -90,6 +131,15 @@ export default function CyclePlanner({ state, setState }) {
           {active && <p className="text-[10px] text-zinc-500">Toque em um passo para começar dele.</p>}
         </div>
       )}
-    </div>
+      {routines.map((r) => (
+        <div key={r.id} className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+          <p className="text-sm font-bold text-zinc-100 apx-wrap">{r.name}</p>
+          {!cycleMode && <WeekdayPicker label="Dias do treino" days={r.days} onChange={(days) => setRoutine(r.id, { days })} />}
+          <ReminderEditor reminder={r.reminder} onChange={(reminder) => setRoutine(r.id, { reminder })} />
+        </div>
+      ))}
+      </div>
+      </BottomSheet>
+    </>
   );
 }
