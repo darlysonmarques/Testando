@@ -808,7 +808,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
               </p>
             )}
             <button type="button"
-              onClick={() => setEditing({ kind: 'goal', minutes: dashboardMetrics.goalMinutes, weekly: studies.weeklyGoalMinutes || '' })}
+              onClick={() => setEditing({ kind: 'goal', minutes: dashboardMetrics.goalMinutes, weekly: studies.weeklyGoalMinutes || dashboardMetrics.goalMinutes * 7 })}
               className="w-full px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-semibold">
               Editar meta
             </button>
@@ -2946,11 +2946,12 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
               {kind === 'goal' && (
                 <>
                   <label className="block text-[11px] text-zinc-400">Meta diária (min)
-                    <input type="number" inputMode="numeric" className={field} value={editing.minutes} onChange={(e) => set('minutes', e.target.value)} />
+                    <input type="number" inputMode="numeric" className={field} value={editing.minutes}
+                      onChange={(e) => { const v = e.target.value; set('minutes', v); set('weekly', v ? Number(v) * 7 : ''); }} />
                   </label>
                   <label className="block text-[11px] text-zinc-400">Meta semanal (min)
-                    <input type="number" inputMode="numeric" className={field} value={editing.weekly} onChange={(e) => set('weekly', e.target.value)}
-                      placeholder={`Automática: ${(Number(editing.minutes) || 0) * 7}`} />
+                    <input type="number" inputMode="numeric" className={field} value={editing.weekly}
+                      onChange={(e) => { const v = e.target.value; set('weekly', v); set('minutes', v ? Math.round(Number(v) / 7) : ''); }} />
                   </label>
                 </>
               )}
