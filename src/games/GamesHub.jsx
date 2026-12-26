@@ -1,9 +1,10 @@
 import React from 'react';
 import { randSuffix } from '../ids.js';
 import HelpButton from '../components/HelpButton.jsx';
-import { Check, ChevronLeft, ChevronRight, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Grid3x3, History, Info, Settings, Swords, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { CHECKERS_TURN_START, checkersChooseAIMove, checkersCloneBoard, checkersCrown, checkersHasShield, checkersHit, checkersNextTurn, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
 import { CHK_FUN_DEFAULT, checkersCreateFunBoard, checkersFunActive, checkersFunLabels, checkersMaxExtra, checkersNormalizeFun, checkersRules } from './checkersModes.js';
+import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard, SheetConfirm } from './GameSettingsSheet.jsx';
 import ChessGame, { ChessLogo } from './ChessGame.jsx';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
@@ -74,6 +75,12 @@ const CHK_VARIANT_INFO = {
   brazilian: { size: 8, label: 'Brasileiras', title: 'Damas brasileiras', board: '8×8', pieces: 12 },
   international: { size: 10, label: 'Internacionais', title: 'Damas internacionais', board: '10×10', pieces: 20 }
 };
+
+const RookIcon = ({ className }) => (
+  <svg viewBox="8 6 29 33" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M11 9h5v4h4V9h5v4h4V9h5v9l-4 3 1 14H14l1-14-4-3z" />
+  </svg>
+);
 
 const tttDiffLabel = (difficulty) => {
   if (difficulty === 'unbeatable') return 'Imbatível';
@@ -1626,153 +1633,65 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 </span>
                 <button
                   type="button"
-                  onClick={() => setTttConfigOpen((prev) => !prev)}
+                  onClick={() => setTttConfigOpen(true)}
                   data-chk="btn" className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
                 >
                   <SlidersHorizontal className="w-3 h-3" />
-                  <span>{tttConfigOpen ? 'Ocultar' : 'Ajustar'}</span>
+                  <span>Ajustar</span>
                 </button>
               </div>
 
-              {tttConfigOpen && (
-                <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                  <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
-                    {TTT_SIZES.map((sz) => (
-                      <button
-                        key={'ttt_size_' + sz}
-                        type="button"
-                        onClick={() => requestTttSize(sz)}
-                        className={'py-1 px-1 rounded-lg whitespace-nowrap transition-colors ' + (
-                          tttSize === sz
-                            ? 'bg-emerald-500 text-zinc-950'
-                            : 'text-zinc-400 hover:text-zinc-200'
-                        )}
-                      >
-                        <span className="block text-xs font-extrabold leading-tight">{sz}×{sz}</span>
-                        <span className="block text-[9px] font-semibold leading-tight opacity-75">
-                          {tttWinLength(sz)} em linha
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {tttSizeConfirm && (
-                    <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 space-y-1.5">
-                      <p className="text-[11px] text-rose-200 leading-snug">
-                        Trocar para {tttSizeConfirm}×{tttSizeConfirm} reinicia a partida em andamento e zera o placar. Continuar?
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setTttSizeConfirm(null)}
-                          className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, tttSizeConfirm)
-                          }
-                          className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
-                        >
-                          Trocar e reiniciar
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
-                    <button
-                      type="button"
-                      onClick={() => resetTttRound('ai', tttDifficulty, tttStarter, true)}
-                      className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
-                        tttMode === 'ai'
-                          ? 'bg-emerald-500 text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      )}
-                    >
-                      Contra IA
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resetTttRound('pvp', tttDifficulty, 'human', true)}
-                      className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
-                        tttMode === 'pvp'
-                          ? 'bg-emerald-500 text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      )}
-                    >
-                      2 Jogadores
-                    </button>
-                  </div>
-
+              <GameSettingsSheet
+                open={tttConfigOpen}
+                onClose={() => {
+                  setTttConfigOpen(false);
+                  setTttSizeConfirm(null);
+                }}
+              >
+                <SheetCard icon={Grid3x3} title="Tabuleiro" subtitle="Escolha o tamanho da grade.">
+                  <MainChoice
+                    value={tttSize}
+                    onPick={requestTttSize}
+                    options={TTT_SIZES.map((sz) => ({ id: sz, label: `${sz}×${sz}`, hint: `${tttWinLength(sz)} em linha` }))}
+                  />
+                </SheetCard>
+                <SheetCard>
+                  <MainChoice
+                    value={tttMode}
+                    onPick={(id) => resetTttRound(id, tttDifficulty, id === 'pvp' ? 'human' : tttStarter, true)}
+                    options={[{ id: 'ai', label: 'Contra IA' }, { id: 'pvp', label: '2 Jogadores' }]}
+                  />
                   {tttMode === 'ai' && (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-3 gap-1">
-                        <button
-                          type="button"
-                          onClick={() => resetTttRound('ai', 'normal', tttStarter, false)}
-                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
-                            tttDifficulty === 'normal'
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                          )}
-                        >
-                          Normal
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => resetTttRound('ai', 'medium', tttStarter, false)}
-                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
-                            tttDifficulty === 'medium'
-                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                          )}
-                        >
-                          Médio
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => resetTttRound('ai', 'unbeatable', tttStarter, false)}
-                          className={'py-1 px-1.5 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
-                            tttDifficulty === 'unbeatable'
-                              ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
-                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                          )}
-                        >
-                          Imbatível
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => resetTttRound('ai', tttDifficulty, 'human', false)}
-                          className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
-                            tttStarter === 'human'
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
-                          )}
-                        >
-                          Você (X)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => resetTttRound('ai', tttDifficulty, 'ai', false)}
-                          className={'px-2 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap transition-colors ' + (
-                            tttStarter === 'ai'
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                              : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400'
-                          )}
-                        >
-                          IA (O)
-                        </button>
-                      </div>
-                    </div>
+                    <>
+                      <ChoiceRow
+                        ariaLabel="Dificuldade"
+                        value={tttDifficulty}
+                        onPick={(lvl) => resetTttRound('ai', lvl, tttStarter, false)}
+                        options={[
+                          { id: 'normal', label: 'Normal', tone: 'amber' },
+                          { id: 'medium', label: 'Médio', tone: 'sky' },
+                          { id: 'unbeatable', label: 'Imbatível', tone: 'violet' }
+                        ]}
+                      />
+                      <ChoiceRow
+                        label="Saída:"
+                        ariaLabel="Saída"
+                        value={tttStarter}
+                        onPick={(id) => resetTttRound('ai', tttDifficulty, id, false)}
+                        options={[{ id: 'human', label: 'Você (X)' }, { id: 'ai', label: 'IA (O)' }]}
+                      />
+                    </>
                   )}
-                </div>
-              )}
+                </SheetCard>
+                {tttSizeConfirm && (
+                  <SheetConfirm
+                    text={`Trocar para ${tttSizeConfirm}×${tttSizeConfirm} reinicia a partida em andamento e zera o placar. Continuar?`}
+                    confirmLabel="Trocar e reiniciar"
+                    onCancel={() => setTttSizeConfirm(null)}
+                    onConfirm={() => resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, tttSizeConfirm)}
+                  />
+                )}
+              </GameSettingsSheet>
             </div>
 
             {/* Placar da sessão */}
@@ -2240,219 +2159,113 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
               </span>
               <button
                 type="button"
-                onClick={() => setCheckersConfigOpen((prev) => !prev)}
+                onClick={() => setCheckersConfigOpen(true)}
                 data-chk="btn" className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0"
               >
                 <SlidersHorizontal className="w-3 h-3" />
-                <span>{checkersConfigOpen ? 'Ocultar' : 'Ajustar'}</span>
+                <span>Ajustar</span>
               </button>
             </div>
 
-            {checkersConfigOpen && (
-              <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
-                  {Object.keys(CHK_VARIANT_INFO).map((vk) => (
-                    <button
-                      key={'chk_variant_' + vk}
-                      type="button"
-                      onClick={() => requestCheckersVariant(vk)}
-                      className={'py-1 px-1 rounded-lg whitespace-nowrap transition-colors ' + (
-                        checkersVariant === vk
-                          ? 'bg-emerald-500 text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      )}
-                    >
-                      <span className="block text-xs font-extrabold leading-tight">{CHK_VARIANT_INFO[vk].label}</span>
-                      <span className="block text-[9px] font-semibold leading-tight opacity-75">
-                        {CHK_VARIANT_INFO[vk].board} • {CHK_VARIANT_INFO[vk].pieces} peças
-                      </span>
-                    </button>
-                  ))}
-                </div>
+            <GameSettingsSheet
+              open={checkersConfigOpen}
+              onClose={() => {
+                setCheckersConfigOpen(false);
+                setChkVariantConfirm(null);
+                setChkFunConfirm(null);
+              }}
+            >
+              <SheetCard icon={CrownIcon} title="Modo de jogo" subtitle="Escolha o tipo de partida.">
+                <MainChoice
+                  value={checkersFun.on}
+                  onPick={(on) => requestCheckersFun({ on })}
+                  options={[{ id: false, label: 'Clássico' }, { id: true, label: 'Maluco' }]}
+                />
+                <ChoiceRow
+                  label="Tabuleiro"
+                  value={checkersVariant}
+                  onPick={requestCheckersVariant}
+                  options={Object.keys(CHK_VARIANT_INFO).map((vk) => ({ id: vk, label: `${CHK_VARIANT_INFO[vk].label} ${CHK_VARIANT_INFO[vk].board}` }))}
+                />
+              </SheetCard>
 
-                {chkVariantConfirm && (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 space-y-1.5">
-                    <p className="text-[11px] text-rose-200 leading-snug">
-                      Trocar para Damas {CHK_VARIANT_INFO[chkVariantConfirm].label} ({CHK_VARIANT_INFO[chkVariantConfirm].board}) reinicia a partida em andamento. Continuar?
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setChkVariantConfirm(null)}
-                        className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => resetGame(mode, difficulty, checkersStartMode, chkVariantConfirm)}
-                        className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
-                      >
-                        Trocar e reiniciar
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+              {checkersFun.on && (
+                <>
                   {[
-                    { id: false, label: 'Clássico' },
-                    { id: true, label: 'Maluco' }
-                  ].map((opt) => (
-                    <button
-                      key={'chk_fun_' + opt.label}
-                      type="button"
-                      aria-pressed={checkersFun.on === opt.id}
-                      onClick={() => requestCheckersFun({ on: opt.id })}
-                      className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
-                        checkersFun.on === opt.id
-                          ? 'bg-emerald-500 text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      )}
-                    >
-                      {opt.label}
-                    </button>
+                    { icon: Swords, title: 'Configuração da partida', subtitle: 'Defina as condições iniciais do confronto.', keys: ['side', 'allKings'] },
+                    { icon: RookIcon, title: 'Composição das peças', subtitle: 'Configure as peças especiais de cada lado.', keys: ['guard', 'extra', 'minus'] },
+                    { icon: Settings, title: 'Regras especiais', subtitle: 'Ative modificadores que alteram as partidas.', keys: ['chaos', 'shield', 'double', 'optional'] }
+                  ].map(({ keys, ...card }) => (
+                    <SheetCard key={card.title} {...card}>
+                      {chkFunRows.filter((row) => keys.includes(row.key)).map((row) => (
+                        <ChoiceRow
+                          key={row.key}
+                          label={row.label}
+                          value={row.value}
+                          options={row.options}
+                          onPick={(value) => requestCheckersFun(chkFunPatch(row.key, value))}
+                        />
+                      ))}
+                    </SheetCard>
                   ))}
-                </div>
-
-                {checkersFun.on && (
-                  <div className="space-y-1">
-                    {chkFunRows.map((row) => (
-                      <div key={'chk_fun_row_' + row.key} role="group" aria-label={row.label} className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-semibold text-zinc-400 pl-1 w-24 shrink-0 leading-tight">
-                          {row.label}
-                        </span>
-                        <div className="grid grid-flow-col auto-cols-fr gap-1 flex-1">
-                          {row.options.map((opt) => (
-                            <button
-                              key={String(opt.id)}
-                              type="button"
-                              aria-pressed={row.value === opt.id}
-                              onClick={() => requestCheckersFun(chkFunPatch(row.key, opt.id))}
-                              className={'py-1 px-1 rounded-lg text-[10px] font-bold border apx-wrap transition-colors ' + (
-                                row.value === opt.id
-                                  ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                                  : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                              )}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                    <p className="text-[10px] text-zinc-500 px-1 leading-snug">
-                      Escudo: a peça com contorno azul aguenta a primeira captura. Turno duplo: a cada 5ª jogada, joga duas vezes.
-                    </p>
-                    <p className="text-[10px] text-zinc-500 px-1 leading-snug">
-                      {checkersFunActive(checkersFun)
-                        ? 'Partidas malucas ficam no histórico, mas não contam no placar.'
-                        : 'Escolha ao menos um modificador. Sem nenhum, a partida é clássica.'}
-                    </p>
-                  </div>
-                )}
-
-                {chkFunConfirm && (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 space-y-1.5">
-                    <p className="text-[11px] text-rose-200 leading-snug">
-                      Mudar o modo reinicia a partida em andamento. Continuar?
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setChkFunConfirm(null)}
-                        className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => resetGame(mode, difficulty, checkersStartMode, checkersVariant, chkFunConfirm)}
-                        className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
-                      >
-                        Mudar e reiniciar
-                      </button>
+                  <SheetCard icon={Info} title="Informações das regras">
+                    <div className="text-[11px] text-zinc-400 leading-relaxed">
+                      <p>Escudo: a peça com contorno azul aguenta a primeira captura.</p>
+                      <p>Turno duplo: a cada 5ª jogada, joga duas vezes.</p>
+                      <p>
+                        {checkersFunActive(checkersFun)
+                          ? 'Partidas malucas ficam no histórico, mas não contam no placar.'
+                          : 'Escolha ao menos um modificador. Sem nenhum, a partida é clássica.'}
+                      </p>
                     </div>
-                  </div>
-                )}
+                  </SheetCard>
+                </>
+              )}
 
-                <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
-                  <button
-                    type="button"
-                    onClick={() => resetGame('ai', difficulty)}
-                    className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
-                      mode === 'ai'
-                        ? 'bg-emerald-500 text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    )}
-                  >
-                    Contra IA
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resetGame('pvp', difficulty)}
-                    className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
-                      mode === 'pvp'
-                        ? 'bg-emerald-500 text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    )}
-                  >
-                    2 Jogadores
-                  </button>
-                </div>
-
+              <SheetCard>
+                <MainChoice
+                  value={mode}
+                  onPick={(id) => resetGame(id, difficulty)}
+                  options={[{ id: 'ai', label: 'Contra IA' }, { id: 'pvp', label: '2 Jogadores' }]}
+                />
                 {mode === 'ai' && (
-                  <div className="grid grid-cols-4 gap-1">
-                    {['easy', 'medium', 'hard', 'master'].map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => resetGame('ai', lvl)}
-                        className={'py-1 px-1 rounded-lg text-[11px] font-bold border apx-wrap transition-colors ' + (
-                          difficulty === lvl
-                            ? lvl === 'master'
-                              ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
-                              : lvl === 'hard'
-                                ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                                : lvl === 'medium'
-                                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                                  : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                        )}
-                      >
-                        {diffLabels[lvl]}
-                      </button>
-                    ))}
-                  </div>
+                  <ChoiceRow
+                    ariaLabel="Dificuldade"
+                    value={difficulty}
+                    onPick={(lvl) => resetGame('ai', lvl)}
+                    options={[['easy', 'emerald'], ['medium', 'amber'], ['hard', 'rose'], ['master', 'violet']].map(([id, tone]) => ({ id, tone, label: diffLabels[id] }))}
+                  />
                 )}
+                <ChoiceRow
+                  label="Saída:"
+                  ariaLabel="Saída"
+                  value={checkersStartMode}
+                  onPick={(id) => resetGame(mode, difficulty, id)}
+                  options={[
+                    { id: 'random', label: 'Aleatório' },
+                    { id: 'p1', label: mode === 'ai' ? 'Você' : `J1 ${chkP1}` },
+                    { id: 'p2', label: mode === 'ai' ? 'I.A.' : `J2 ${chkP2}` }
+                  ]}
+                />
+              </SheetCard>
 
-                <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                  <span className="text-[10px] font-semibold text-zinc-400 pl-1 shrink-0">
-                    Saída:
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 flex-1">
-                    {[
-                      { id: 'random', label: 'Aleatório' },
-                      { id: 'p1', label: mode === 'ai' ? 'Você' : `J1 ${chkP1}` },
-                      { id: 'p2', label: mode === 'ai' ? 'I.A.' : `J2 ${chkP2}` }
-                    ].map((opt) => (
-                      <button
-                        key={'chk_start_' + opt.id}
-                        type="button"
-                        onClick={() => resetGame(mode, difficulty, opt.id)}
-                        className={'py-1 px-1.5 rounded-lg text-[10px] font-bold border apx-wrap transition-colors ' + (
-                          checkersStartMode === opt.id
-                            ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                            : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+              {chkVariantConfirm && (
+                <SheetConfirm
+                  text={`Trocar para Damas ${CHK_VARIANT_INFO[chkVariantConfirm].label} (${CHK_VARIANT_INFO[chkVariantConfirm].board}) reinicia a partida em andamento. Continuar?`}
+                  confirmLabel="Trocar e reiniciar"
+                  onCancel={() => setChkVariantConfirm(null)}
+                  onConfirm={() => resetGame(mode, difficulty, checkersStartMode, chkVariantConfirm)}
+                />
+              )}
+              {chkFunConfirm && (
+                <SheetConfirm
+                  text="Mudar o modo reinicia a partida em andamento. Continuar?"
+                  confirmLabel="Mudar e reiniciar"
+                  onCancel={() => setChkFunConfirm(null)}
+                  onConfirm={() => resetGame(mode, difficulty, checkersStartMode, checkersVariant, chkFunConfirm)}
+                />
+              )}
+            </GameSettingsSheet>
           </div>
 
           <div data-chk="card" className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">

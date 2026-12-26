@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ChevronLeft, Flag, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, Flag, History, Settings, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard, SheetConfirm } from './GameSettingsSheet.jsx';
 import HelpButton from '../components/HelpButton.jsx';
 import { useTheme } from '../theme/useTheme.js';
 import { randSuffix } from '../ids.js';
@@ -228,6 +229,18 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
   const card = 'bg-zinc-900/60 border border-zinc-800/80 rounded-2xl ';
   const background = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
 
+  const confirmText = confirm?.type === 'resign' ? 'Desistir desta partida?' : 'Descartar a partida em andamento e começar outra?';
+  const accept = () => {
+    if (confirm.type === 'new') restart(confirm.patch);
+    else {
+      sound(vsAI ? 'lose' : 'win');
+      setOption({ resigned: vsAI ? config.side : turn });
+      setSelected(null);
+      setConfirm(null);
+      setConfigOpen(false); // mostra o resultado no tabuleiro
+    }
+  };
+
   const segment = (options, value, onPick, on = 'bg-emerald-500 text-zinc-950') => (
     <div className="grid grid-flow-col auto-cols-fr gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
       {options.map(([id, label]) => (
@@ -334,33 +347,63 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
                   <span className="text-[11px] font-semibold text-zinc-300 apx-wrap">
                     {vsAI ? `Contra IA • ${levelLabel(config.level)}` : '2 Jogadores'} • Saída: {start === 'random' ? 'Aleatório' : nameOf('w')}
                   </span>
-                  <button type="button" data-chk="btn" onClick={() => setConfigOpen((v) => !v)} className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0">
+                  <button type="button" data-chk="btn" onClick={() => setConfigOpen(true)} className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 flex items-center gap-1 shrink-0">
                     <SlidersHorizontal className="w-3 h-3" />
-                    <span>{configOpen ? 'Ocultar' : 'Ajustar'}</span>
+                    <span>Ajustar</span>
                   </button>
                 </div>
-                {configOpen && (
-                  <div className="space-y-1.5 pt-1.5 border-t border-zinc-800/70">
-                    {segment([['ai', 'Contra IA'], ['pvp', '2 Jogadores']], config.mode, (mode) => change({ mode }))}
-                    {vsAI && segment(CHESS_LEVELS.map((l) => [l.id, l.label]), config.level, (level) => setOption({ level }))}
-                    {segment([['random', 'Saída aleatória'], ['p1', vsAI ? 'Você' : `J1 ${p1Name}`], ['p2', vsAI ? 'IA' : `J2 ${p2Name}`]], start, (id) => change({ start: id }))}
-                    {!vsAI && segment([[false, 'Tabuleiro fixo'], [true, 'Girar a cada lance']], config.autoFlip, (autoFlip) => setOption({ autoFlip }))}
-                    <button type="button" disabled={over || !history.length} onClick={() => setConfirm({ type: 'resign' })} className={footBtn + 'w-full text-rose-300'}>
-                      <Flag className="w-3.5 h-3.5" /> Desistir
-                    </button>
-                  </div>
-                )}
+                <GameSettingsSheet open={configOpen} onClose={() => { setConfigOpen(false); setConfirm(null); }}>
+                  <SheetCard>
+                    <MainChoice
+                      value={config.mode}
+                      onPick={(mode) => mode !== config.mode && change({ mode })}
+                      options={[{ id: 'ai', label: 'Contra IA' }, { id: 'pvp', label: '2 Jogadores' }]}
+                    />
+                    {vsAI && (
+                      <ChoiceRow
+                        ariaLabel="Dificuldade"
+                        value={config.level}
+                        onPick={(level) => setOption({ level })}
+                        options={CHESS_LEVELS.map((l) => ({ id: l.id, label: l.label, tone: { starter: 'sky', easy: 'emerald', medium: 'amber', hard: 'rose' }[l.id] }))}
+                      />
+                    )}
+                    <ChoiceRow
+                      label="Saída:"
+                      ariaLabel="Saída"
+                      value={start}
+                      onPick={(id) => id !== start && change({ start: id })}
+                      options={[{ id: 'random', label: 'Aleatória' }, { id: 'p1', label: vsAI ? 'Você' : `J1 ${p1Name}` }, { id: 'p2', label: vsAI ? 'IA' : `J2 ${p2Name}` }]}
+                    />
+                  </SheetCard>
+                  {!vsAI && (
+                    <SheetCard icon={Settings} title="Tabuleiro" subtitle="Posição durante a partida.">
+                      <MainChoice
+                        value={Boolean(config.autoFlip)}
+                        onPick={(autoFlip) => setOption({ autoFlip })}
+                        options={[{ id: false, label: 'Tabuleiro fixo' }, { id: true, label: 'Girar a cada lance' }]}
+                      />
+                    </SheetCard>
+                  )}
+                  <button type="button" disabled={over || !history.length} onClick={() => setConfirm({ type: 'resign' })} className={footBtn + 'w-full text-rose-300'}>
+                    <Flag className="w-3.5 h-3.5" /> Desistir
+                  </button>
+                  {confirm && (
+                    <SheetConfirm
+                      text={confirmText}
+                      confirmLabel="Confirmar"
+                      onCancel={() => setConfirm(null)}
+                      onConfirm={accept}
+                    />
+                  )}
+                </GameSettingsSheet>
               </div>
 
-              {confirm && (
+              {confirm && !configOpen && (
                 <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-2">
-                  <p className="text-[11px] text-rose-200">{confirm.type === 'resign' ? 'Desistir desta partida?' : 'Descartar a partida em andamento e começar outra?'}</p>
+                  <p className="text-[11px] text-rose-200">{confirmText}</p>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button type="button" onClick={() => setConfirm(null)} className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200">Cancelar</button>
-                    <button type="button" className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold" onClick={() => {
-                      if (confirm.type === 'new') restart(confirm.patch);
-                      else { sound(vsAI ? 'lose' : 'win'); setOption({ resigned: vsAI ? config.side : turn }); setSelected(null); setConfirm(null); }
-                    }}>Confirmar</button>
+                    <button type="button" className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold" onClick={accept}>Confirmar</button>
                   </div>
                 </div>
               )}
