@@ -3,9 +3,9 @@ import { loadAudioMap, applyAudioMap, scheduleSave, serializeState } from '../st
 import { STORAGE_KEY } from '../data/constants.js';
 
 /**
- * Salvamento dos dados: recarrega áudios grandes do IndexedDB e grava o estado, tema e agenda automática com aviso de falha ou armazenamento cheio.
+ * Salvamento dos dados: recarrega áudios grandes do IndexedDB e grava o estado com aviso de falha ou armazenamento cheio.
  */
-export function usePersistence({ autoSchedule, nightMode, setState, state, themeMode, triggerToast }) {
+export function usePersistence({ setState, state, triggerToast }) {
   const lastSaveWarnAtRef = useRef(0);
 
   // Áudios grandes ficam no IndexedDB: recoloca na memória os que estão como referência "idb:..."
@@ -26,10 +26,7 @@ export function usePersistence({ autoSchedule, nightMode, setState, state, theme
   useEffect(() => {
     scheduleSave(
       () => ({
-        [STORAGE_KEY]: serializeState(state),
-        axion_theme_v24: themeMode,
-        axion_auto_schedule_v24: JSON.stringify(autoSchedule),
-        axion_night_mode_v1: String(nightMode)
+        [STORAGE_KEY]: serializeState(state)
       }),
       (result) => {
         if (result.ok) return;
@@ -43,7 +40,7 @@ export function usePersistence({ autoSchedule, nightMode, setState, state, theme
         );
       }
     );
-  }, [state, themeMode, autoSchedule, nightMode]);
+  }, [state]);
 
   return {  };
 }

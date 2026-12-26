@@ -1,14 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { NativeAlarm } from '../native.js';
 import { logSoft } from '../log.js';
-import { isMinutesInRange, parseTimeToMinutes } from '../utils/timeMath.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { requestDeviceAuth, isNativeAndroid } from '../utils/device.js';
 
 /**
- * Sistema: armazenamento, permissões do Android, bloqueio de segurança e tema (claro, escuro e OLED).
+ * Sistema: armazenamento, permissões do Android, bloqueio de segurança.
  */
-export function useSystemSettings({ setShowScheduleEditor, setState, state, triggerToast }) {
+export function useSystemSettings({ setState, state, triggerToast }) {
   const [showAppSettingsPanel, setShowAppSettingsPanel] = useState(false);
   const [storageInfo, setStorageInfo] = useState({
     webBytes: 0,
@@ -92,93 +91,6 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
       refreshStorageUsage();
     }
   }, [showAppSettingsPanel]);
-
-  const [themeMode, setThemeMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('axion_theme_v24');
-      if (saved && ['oled', 'soft', 'auto'].includes(saved)) return saved;
-      const legacy = localStorage.getItem('axion_night_mode_v1');
-      return legacy === 'false' ? 'soft' : 'oled';
-    } catch {
-      return 'oled';
-    }
-  });
-
-  const [autoSchedule, setAutoSchedule] = useState(() => {
-    try {
-      const raw = localStorage.getItem('axion_auto_schedule_v24');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            softStart: typeof parsed.softStart === 'string' ? parsed.softStart : '06:00',
-            softEnd: typeof parsed.softEnd === 'string' ? parsed.softEnd : '18:00',
-            oledStart: typeof parsed.oledStart === 'string' ? parsed.oledStart : '18:00',
-            oledEnd: typeof parsed.oledEnd === 'string' ? parsed.oledEnd : '06:00'
-          };
-        }
-      }
-    } catch {}
-    return {
-      softStart: '06:00',
-      softEnd: '18:00',
-      oledStart: '18:00',
-      oledEnd: '06:00'
-    };
-  });
-
-  const [scheduleDraft, setScheduleDraft] = useState(() => ({ ...autoSchedule }));
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const d = new Date();
-    return d.getHours() * 60 + d.getMinutes();
-  });
-
-  useEffect(() => {
-    const syncClock = () => {
-      const d = new Date();
-      setNowMinutes(d.getHours() * 60 + d.getMinutes());
-    };
-    syncClock();
-    const timer = setInterval(syncClock, 15000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const softStartMin = parseTimeToMinutes(autoSchedule.softStart, 6 * 60);
-  const softEndMin = parseTimeToMinutes(autoSchedule.softEnd, 18 * 60);
-  const oledStartMin = parseTimeToMinutes(autoSchedule.oledStart, 18 * 60);
-  const oledEndMin = parseTimeToMinutes(autoSchedule.oledEnd, 6 * 60);
-
-  const autoResolvedMode = isMinutesInRange(nowMinutes, softStartMin, softEndMin)
-    ? 'soft'
-    : isMinutesInRange(nowMinutes, oledStartMin, oledEndMin)
-    ? 'oled'
-    : 'soft';
-
-  const activeResolvedMode = themeMode === 'auto' ? autoResolvedMode : themeMode;
-  const nightMode = activeResolvedMode === 'oled';
-
-  const applyThemeChoice = (nextMode) => {
-    setThemeMode(nextMode);
-    if (nextMode === 'oled') {
-    } else if (nextMode === 'soft') {
-    } else {
-    }
-  };
-
-  const handleSaveSchedule = (e) => {
-    e.preventDefault();
-    const cleanSchedule = {
-      softStart: parseTimeToMinutes(scheduleDraft.softStart, 6 * 60) >= 0 ? scheduleDraft.softStart : '06:00',
-      softEnd: parseTimeToMinutes(scheduleDraft.softEnd, 18 * 60) >= 0 ? scheduleDraft.softEnd : '18:00',
-      oledStart: parseTimeToMinutes(scheduleDraft.oledStart, 18 * 60) >= 0 ? scheduleDraft.oledStart : '18:00',
-      oledEnd: parseTimeToMinutes(scheduleDraft.oledEnd, 6 * 60) >= 0 ? scheduleDraft.oledEnd : '06:00'
-    };
-    setAutoSchedule(cleanSchedule);
-    setScheduleDraft({ ...cleanSchedule });
-    setShowScheduleEditor(false);
-  };
-
-
 
   const refreshPermissionsStatus = async (showFeedback = false) => {
     if (showFeedback) setRefreshingPerms(true);
@@ -377,19 +289,9 @@ export function useSystemSettings({ setShowScheduleEditor, setState, state, trig
     setUnlockErrorMsg,
     permStatus,
     refreshStorageUsage,
-    autoResolvedMode,
-    nightMode,
-    applyThemeChoice,
-    handleSaveSchedule,
     refreshPermissionsStatus,
     handleToggleSecurityLock,
     handleChangeLockTimeout,
-    handleOpenPermissionTarget,
-    themeMode,
-    autoSchedule,
-    setAutoSchedule,
-    scheduleDraft,
-    setScheduleDraft,
-    nowMinutes
+    handleOpenPermissionTarget
   };
 }
