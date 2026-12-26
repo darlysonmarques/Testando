@@ -10,15 +10,17 @@ const chip = 'px-3 py-1.5 rounded-xl border text-[11px] font-bold ';
 const off = chip + 'bg-zinc-950 text-zinc-300 border-zinc-800';
 const on = chip + 'bg-emerald-500 text-zinc-950 border-emerald-400';
 
+// Três semanas de passos (treino, cárdio e folga somados).
+const MAX_STEPS = 21;
 const seg = 'py-2 rounded-xl text-xs font-bold transition ';
-const DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const DAY_NAMES = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 const EMPTY = 'Montar agenda: dias fixos ou ciclo';
 
 const weekSummary = (routines) => {
   const days = new Set(routines.flatMap((r) => (Array.isArray(r.days) ? r.days : [0, 1, 2, 3, 4, 5, 6])));
   if (!days.size) return EMPTY;
-  if (days.size === 7) return 'Todos os dias';
+  if (days.size === 7) return 'todos os dias';
   return [...days].sort().map((d) => DAY_NAMES[d]).join(', ');
 };
 
@@ -42,13 +44,14 @@ export default function CyclePlanner({ state, setState }) {
     const found = next.findIndex((s) => s.id === currentId);
     return { steps: next, pos: found >= 0 ? found : Math.min(cur.pos || 0, Math.max(0, next.length - 1)) };
   });
-  const add = (routineId, cardio) => setSteps((list) => [...list, { id: `cy-${Date.now()}-${randSuffix(4)}`, routineId, cardio }]);
+  const add = (routineId, cardio) => setSteps((list) => (list.length >= MAX_STEPS ? list : [...list, { id: `cy-${Date.now()}-${randSuffix(4)}`, routineId, cardio }]));
   const move = (i, delta) => setSteps((list) => {
     const next = [...list];
     [next[i], next[i + delta]] = [next[i + delta], next[i]];
     return next;
   });
 
+  const full = steps.length >= MAX_STEPS;
   const active = isCycle(state);
   const [now, tomorrow] = active ? cycleForecast(state, 2, today) : [];
   const resting = active && isRest(now);
@@ -71,7 +74,7 @@ export default function CyclePlanner({ state, setState }) {
   const days = weekSummary(routines);
   const summary = cycleMode
     ? (active ? `Ciclo atual: ${steps.map((st) => stepLabel(st, routines)).join(' - ')}` : EMPTY)
-    : (days === EMPTY ? EMPTY : `Dias fixos · ${days}`);
+    : (days === EMPTY ? EMPTY : `Dias fixos: ${days}`);
 
   const setRoutine = (id, patch) => setState((prev) => ({
     ...prev,
@@ -128,11 +131,12 @@ export default function CyclePlanner({ state, setState }) {
             </div>
           ))}
           <div className="flex flex-wrap gap-1.5">
-            {(state.routines || []).map((r) => <button key={r.id} type="button" className={off} onClick={() => add(r.id, false)}>+ {r.name}</button>)}
-            <button type="button" className={off} onClick={() => add(null, true)}>+ Cárdio</button>
-            <button type="button" className={off} onClick={() => add(null, false)}>+ Folga</button>
+            {(state.routines || []).map((r) => <button key={r.id} type="button" disabled={full} className={off + ' disabled:opacity-30'} onClick={() => add(r.id, false)}>+ {r.name}</button>)}
+            <button type="button" disabled={full} className={off + ' disabled:opacity-30'} onClick={() => add(null, true)}>+ Cárdio</button>
+            <button type="button" disabled={full} className={off + ' disabled:opacity-30'} onClick={() => add(null, false)}>+ Folga</button>
           </div>
           {active && <p className="text-[10px] text-zinc-500">Toque em um passo para começar dele.</p>}
+          {full && <p className="text-[11px] text-zinc-400">Limite de {MAX_STEPS} passos atingido.</p>}
         </div>
       )}
       {routines.map((r) => (
