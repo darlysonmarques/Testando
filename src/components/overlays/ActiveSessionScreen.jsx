@@ -55,6 +55,12 @@ export default function ActiveSessionScreen({ ctx }) {
 
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [plateWeight, setPlateWeight] = useState(null);
+  // Anilhas só em exercício de academia. Vale a categoria do catálogo; sem ela, a do treino.
+  const usesPlates = (ex) => {
+    const name = String(ex.name || '').trim().toLowerCase();
+    const saved = (state.userExercises || []).find((u) => String(u.name || '').trim().toLowerCase() === name);
+    return (saved?.category || ex.category || activeSession?.routineCategory) !== 'calisthenics';
+  };
 
   const setExerciseField = (exId, field, value) =>
     setActiveSession((prev) => prev && ({
@@ -601,20 +607,24 @@ export default function ActiveSessionScreen({ ctx }) {
                   </div>
 
                   <div className="pt-1">
+                    <div className="flex gap-2">
                     <button
-                    type="button"
-                    onClick={() => setAddSetExId(ex.id)}
-                    className="w-full py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
-                  >
-                    Adicionar série
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPlateWeight(Number((ex.sets.find((x) => !x.done) || ex.sets[ex.sets.length - 1])?.weight) || 0)}
-                    className="w-full py-1.5 text-[11px] font-bold text-zinc-400 underline underline-offset-2"
-                  >
-                    Calcular anilhas
-                  </button>
+                      type="button"
+                      onClick={() => setAddSetExId(ex.id)}
+                      className="flex-1 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
+                    >
+                      Adicionar série
+                    </button>
+                    {usesPlates(ex) && (
+                      <button
+                        type="button"
+                        onClick={() => setPlateWeight(Number((ex.sets.find((x) => !x.done) || ex.sets[ex.sets.length - 1])?.weight) || 0)}
+                        className="shrink-0 px-4 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-sky-400"
+                      >
+                        Anilhas
+                      </button>
+                    )}
+                  </div>
                   </div>
                 </div>
               ))}
