@@ -43,7 +43,7 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export default function BackupSection({ nightMode = true, triggerToast = () => {} }) {
+export default function BackupSection({ triggerToast = () => {} }) {
   const fileRef = useRef(null);
   const [usage, setUsage] = useState(() => getStorageUsageBytes());
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -80,7 +80,7 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
 
   const cardCls =
     'border rounded-3xl p-5 space-y-4 mt-4 ' +
-    (nightMode ? 'bg-zinc-900/60 border-zinc-800' : 'bg-fundo-painel/85 border-slate-700/70');
+    'bg-zinc-900/60 border-zinc-800';
   const btnCls =
     'flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-200 text-xs font-bold active:scale-95 transition';
 

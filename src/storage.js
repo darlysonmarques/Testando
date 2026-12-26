@@ -391,9 +391,8 @@ export const BACKUP_SETTING_KEYS = [
   'axion_checkers_variant',
   'axion_checkers_fun',
   'axion_ttt_size',
-  'axion_theme_v24',
-  'axion_auto_schedule_v24',
-  'axion_night_mode_v1',
+  'axion_theme',
+  'axion_theme_auto',
   'axion_steps_per_km_v1',
   'axion_cd_duration_sec',
   'axion_cd_sound_enabled'
