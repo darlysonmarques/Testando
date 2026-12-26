@@ -3,6 +3,7 @@ import { randSuffix } from '../ids.js';
 import HelpButton from '../components/HelpButton.jsx';
 import { Check, ChevronLeft, ChevronRight, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
+import { CHK_FUN_DEFAULT, checkersCreateFunBoard, checkersFunActive, checkersFunLabels, checkersMaxExtra, checkersNormalizeFun } from './checkersModes.js';
 import ChessGame, { ChessLogo } from './ChessGame.jsx';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
@@ -121,7 +122,15 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     return 'brazilian';
   });
   const [chkVariantConfirm, setChkVariantConfirm] = React.useState(null); // variante aguardando confirmação
-  const [board, setBoard] = React.useState(() => checkersCreateBoard(CHK_VARIANT_INFO[checkersVariant].size));
+  // Modo maluco da partida atual (também é a preferência para a próxima)
+  const [checkersFun, setCheckersFun] = React.useState(() => {
+    try {
+      return checkersNormalizeFun(JSON.parse(localStorage.getItem('axion_checkers_fun')));
+    } catch {}
+    return { ...CHK_FUN_DEFAULT };
+  });
+  const [chkFunConfirm, setChkFunConfirm] = React.useState(null); // modo aguardando confirmação
+  const [board, setBoard] = React.useState(() => checkersCreateFunBoard(CHK_VARIANT_INFO[checkersVariant].size, checkersFun));
   const [turn, setTurn] = React.useState(() => checkersActualStarter);
   const [selected, setSelected] = React.useState(null);
   const [chainState, setChainState] = React.useState(null);
@@ -295,6 +304,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           setCheckersActualStarter(saved.checkers.actualStarter);
         }
         setCheckersVariant(nextVariant);
+        const nextFun = checkersNormalizeFun(saved.checkers.fun);
+        setCheckersFun(nextFun);
         if (validBoard) {
           setBoard(saved.checkers.board);
           setTurn(saved.checkers.turn === -1 ? -1 : 1);
@@ -303,7 +314,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           setQuietCounter(Number(saved.checkers.quietCounter) || 0);
           setChainState(saved.checkers.chainState && typeof saved.checkers.chainState === 'object' ? saved.checkers.chainState : null);
         } else {
-          setBoard(checkersCreateBoard(expectedBoardSize));
+          setBoard(checkersCreateFunBoard(expectedBoardSize, nextFun));
         }
       }
     } catch {}
@@ -333,6 +344,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           startMode: checkersStartMode,
           actualStarter: checkersActualStarter,
           variant: checkersVariant,
+          fun: checkersFun,
           board,
           turn,
           lastMove,
@@ -359,6 +371,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     checkersStartMode,
     checkersActualStarter,
     checkersVariant,
+    checkersFun,
     board,
     turn,
     lastMove,
@@ -570,6 +583,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         variant: checkersVariant,
         mode,
         difficulty: mode === 'ai' ? difficulty : null,
+        funLabels: checkersFunLabels(checkersFun, board.length),
+        funSide: checkersFun.side,
         outcome: endType,
         outcomeLabel,
         starterLabel,
@@ -603,6 +618,27 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     resetGame(mode, difficulty, checkersStartMode, nextVariant);
   };
 
+  const requestCheckersFun = (patch) => {
+    const nextFun = checkersNormalizeFun({ ...checkersFun, ...patch });
+    if (JSON.stringify(nextFun) === JSON.stringify(checkersFun)) {
+      setChkFunConfirm(null);
+      return;
+    }
+    // Só o que muda o tabuleiro precisa de confirmação no meio da partida.
+    if (checkersInProgress && (checkersFunActive(checkersFun) || checkersFunActive(nextFun))) {
+      setChkFunConfirm(nextFun);
+      return;
+    }
+    if (checkersInProgress) {
+      setCheckersFun(nextFun);
+      try {
+        localStorage.setItem('axion_checkers_fun', JSON.stringify(nextFun));
+      } catch {}
+      return;
+    }
+    resetGame(mode, difficulty, checkersStartMode, checkersVariant, nextFun);
+  };
+
   const movableOriginSet = React.useMemo(() => {
     const s = new Set();
     if (chainState) {
@@ -634,12 +670,13 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     return map;
   }, [selected, legalMoves, chainState]);
 
-  const resetGame = (nextMode = mode, nextDiff = difficulty, nextStartMode = checkersStartMode, nextVariant = checkersVariant) => {
+  const resetGame = (nextMode = mode, nextDiff = difficulty, nextStartMode = checkersStartMode, nextVariant = checkersVariant, nextFun = checkersFun) => {
     clearAllTimers();
     const initialTurn = resolveCheckersStarter(nextStartMode);
     try {
       localStorage.setItem('axion_checkers_start_mode', nextStartMode);
       localStorage.setItem('axion_checkers_variant', nextVariant);
+      localStorage.setItem('axion_checkers_fun', JSON.stringify(nextFun));
     } catch {}
     prevStatusRef.current = 'playing';
     setMode(nextMode);
@@ -648,7 +685,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setCheckersActualStarter(initialTurn);
     setCheckersVariant(nextVariant);
     setChkVariantConfirm(null);
-    setBoard(checkersCreateBoard(CHK_VARIANT_INFO[nextVariant].size));
+    setCheckersFun(nextFun);
+    setChkFunConfirm(null);
+    setBoard(checkersCreateFunBoard(CHK_VARIANT_INFO[nextVariant].size, nextFun));
     setTurn(initialTurn);
     setSelected(null);
     setChainState(null);
@@ -1864,10 +1903,37 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const chkVariantInfo = CHK_VARIANT_INFO[checkersVariant];
   const chkBoardN = board.length;
   const chkVariantPrefix = checkersVariant === 'international' ? 'Int. 10×10 • ' : '';
+  const chkFunPrefix = checkersFunActive(checkersFun) ? 'Maluco • ' : '';
   const chkConfigSummary =
     mode === 'ai'
-      ? `${chkVariantPrefix}Contra IA • ${diffLabels[difficulty]} • Saída: ${chkStartLabel}`
-      : `${chkVariantPrefix}2 Jogadores • Saída: ${chkStartLabel}`;
+      ? `${chkFunPrefix}${chkVariantPrefix}Contra IA • ${diffLabels[difficulty]} • Saída: ${chkStartLabel}`
+      : `${chkFunPrefix}${chkVariantPrefix}2 Jogadores • Saída: ${chkStartLabel}`;
+  const chkFunMaxExtra = checkersMaxExtra(chkVariantInfo.size, checkersFun.side);
+  const chkSideOptions = [
+    { id: 'p1', label: mode === 'ai' ? 'Você' : `J1 ${chkP1}` },
+    { id: 'p2', label: mode === 'ai' ? 'I.A.' : `J2 ${chkP2}` },
+    { id: 'both', label: 'Os dois' }
+  ];
+  const chkOnOff = [
+    { id: false, label: 'Não' },
+    { id: true, label: 'Sim' }
+  ];
+  const chkCounts = (values) => values.map((v) => ({ id: v, label: v === 0 ? 'Não' : String(v) }));
+  const chkFunRows = [
+    { key: 'side', label: 'Vantagem', value: checkersFun.side, options: chkSideOptions },
+    { key: 'allKings', label: 'Exército de damas', value: checkersFun.allKings, options: chkOnOff },
+    { key: 'guard', label: 'Guarda real', value: checkersFun.guard, options: chkCounts([0, 2, 3]) },
+    { key: 'extra', label: 'Reforços', value: Math.min(checkersFun.extra, chkFunMaxExtra), options: chkCounts([0, 1, 2, 3, 4].filter((v) => v <= chkFunMaxExtra)) },
+    { key: 'minus', label: checkersFun.side === 'both' ? 'Desfalque' : 'Desfalque rival', value: checkersFun.minus, options: chkCounts([0, 1, 2, 3, 4]) },
+    { key: 'chaos', label: 'Caos', value: checkersFun.chaos, options: chkOnOff }
+  ];
+  // Escolher um modificador incompatível desliga o outro.
+  const chkFunPatch = (key, value) => {
+    const patch = { [key]: value };
+    if (value && (key === 'guard' || key === 'chaos')) patch.allKings = false;
+    if (value && key === 'minus' && checkersFun.side === 'both') patch.extra = 0;
+    return patch;
+  };
   // Cor da seleção acompanha o dono da peça selecionada (J1 verde / J2 âmbar)
   const selOwner = selected && board[selected.r] ? checkersOwner(board[selected.r][selected.c]) : turn;
   const selStyle = chkTema ? CHK_SELECT_STYLE[chkTema] : CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
@@ -1961,42 +2027,43 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             const allChk = gameMatchHistory.filter((m) => m.game === 'checkers');
             const filteredChk =
               checkersHistFilter === 'all' ? allChk : allChk.filter((m) => m.mode === checkersHistFilter);
+            const countedChk = filteredChk.filter((m) => !(m.funLabels && m.funLabels.length));
 
             const chkStatCells =
               checkersHistFilter === 'pvp'
                 ? [
-                    { label: 'Partidas', value: filteredChk.length, cls: 'text-zinc-100' },
+                    { label: 'Partidas', value: countedChk.length, cls: 'text-zinc-100' },
                     {
                       label: `J1 (${chkP1})`,
-                      value: filteredChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J1')).length,
+                      value: countedChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J1')).length,
                       cls: 'text-emerald-300'
                     },
                     {
                       label: 'Empates',
-                      value: filteredChk.filter((m) => m.outcome === 'draw').length,
+                      value: countedChk.filter((m) => m.outcome === 'draw').length,
                       cls: 'text-zinc-200'
                     },
                     {
                       label: `J2 (${chkP2})`,
-                      value: filteredChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J2')).length,
+                      value: countedChk.filter((m) => m.outcomeLabel && m.outcomeLabel.includes('J2')).length,
                       cls: 'text-amber-300'
                     }
                   ]
                 : [
-                    { label: 'Partidas', value: filteredChk.length, cls: 'text-zinc-100' },
+                    { label: 'Partidas', value: countedChk.length, cls: 'text-zinc-100' },
                     {
                       label: 'Vitórias',
-                      value: filteredChk.filter((m) => m.outcome === 'win').length,
+                      value: countedChk.filter((m) => m.outcome === 'win').length,
                       cls: 'text-emerald-300'
                     },
                     {
                       label: 'Empates',
-                      value: filteredChk.filter((m) => m.outcome === 'draw').length,
+                      value: countedChk.filter((m) => m.outcome === 'draw').length,
                       cls: 'text-zinc-200'
                     },
                     {
                       label: 'Derrotas',
-                      value: filteredChk.filter((m) => m.outcome === 'lose').length,
+                      value: countedChk.filter((m) => m.outcome === 'lose').length,
                       cls: 'text-rose-300'
                     }
                   ];
@@ -2089,6 +2156,11 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                                 ? `I.A. (${diffLabels[item.difficulty] || item.difficulty})`
                                 : '2 Jogadores'}
                             </span>
+                            {item.funLabels && item.funLabels.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-sky-300">
+                                Maluco
+                              </span>
+                            )}
                             {item.variant === 'international' && (
                               <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-sky-300">
                                 10×10
@@ -2100,6 +2172,16 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                             {item.startMode === 'random' ? ' (Sorteio)' : ''}
                             {item.remainingPieces ? ` • Placar ${item.remainingPieces}` : ''}
                           </p>
+                          {item.funLabels && item.funLabels.length > 0 && (
+                            <p className="text-[10px] text-zinc-500 apx-wrap">
+                              {item.funLabels.join(' • ')} (vantagem:{' '}
+                              {item.funSide === 'both'
+                                ? 'os dois'
+                                : item.funSide === 'p2'
+                                  ? item.mode === 'ai' ? 'I.A.' : `J2 ${chkP2}`
+                                  : item.mode === 'ai' ? 'você' : `J1 ${chkP1}`})
+                            </p>
+                          )}
                         </div>
                         <span className="text-[10px] text-zinc-500 tabular-nums shrink-0">{item.playedAt}</span>
                       </div>
@@ -2187,6 +2269,85 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
                       >
                         Trocar e reiniciar
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/70">
+                  {[
+                    { id: false, label: 'Clássico' },
+                    { id: true, label: 'Maluco' }
+                  ].map((opt) => (
+                    <button
+                      key={'chk_fun_' + opt.label}
+                      type="button"
+                      aria-pressed={checkersFun.on === opt.id}
+                      onClick={() => requestCheckersFun({ on: opt.id })}
+                      className={'py-1.5 px-2 rounded-lg text-xs font-bold apx-wrap transition-colors ' + (
+                        checkersFun.on === opt.id
+                          ? 'bg-emerald-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {checkersFun.on && (
+                  <div className="space-y-1">
+                    {chkFunRows.map((row) => (
+                      <div key={'chk_fun_row_' + row.key} role="group" aria-label={row.label} className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold text-zinc-400 pl-1 w-24 shrink-0 leading-tight">
+                          {row.label}
+                        </span>
+                        <div className="grid grid-flow-col auto-cols-fr gap-1 flex-1">
+                          {row.options.map((opt) => (
+                            <button
+                              key={String(opt.id)}
+                              type="button"
+                              aria-pressed={row.value === opt.id}
+                              onClick={() => requestCheckersFun(chkFunPatch(row.key, opt.id))}
+                              className={'py-1 px-1 rounded-lg text-[10px] font-bold border apx-wrap transition-colors ' + (
+                                row.value === opt.id
+                                  ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                                  : 'bg-zinc-950/60 border-zinc-800/70 text-zinc-400 hover:text-zinc-200'
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-[10px] text-zinc-500 px-1 leading-snug">
+                      {checkersFunActive(checkersFun)
+                        ? 'Partidas malucas ficam no histórico, mas não contam no placar.'
+                        : 'Escolha ao menos um modificador. Sem nenhum, a partida é clássica.'}
+                    </p>
+                  </div>
+                )}
+
+                {chkFunConfirm && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 space-y-1.5">
+                    <p className="text-[11px] text-rose-200 leading-snug">
+                      Mudar o modo reinicia a partida em andamento. Continuar?
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setChkFunConfirm(null)}
+                        className="py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => resetGame(mode, difficulty, checkersStartMode, checkersVariant, chkFunConfirm)}
+                        className="py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold"
+                      >
+                        Mudar e reiniciar
                       </button>
                     </div>
                   </div>
