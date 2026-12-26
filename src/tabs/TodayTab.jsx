@@ -26,6 +26,8 @@ import { buildSubscriptionsOverview } from '../utils/subscriptions.js';
 import StudiesTab from '../components/studies/StudiesTab.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import DebtsCard from '../components/DebtsCard.jsx';
+import CreditCardsCard from '../components/CreditCardsCard.jsx';
+import { getCardsForecastForMonth } from '../utils/cardHelpers.js';
 import FinanceReportsCard from '../components/FinanceReportsCard.jsx';
 import BudgetsCard from '../components/BudgetsCard.jsx';
 import GoalsCard from '../components/GoalsCard.jsx';
@@ -5059,6 +5061,9 @@ export default function TodayTab({ ctx }) {
                   {/* Dívidas */}
                   <DebtsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
 
+                  {/* Cartão de crédito */}
+                  <CreditCardsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
+
                   {/* Orçamento por categoria */}
                   <BudgetsCard
                     state={state}
@@ -5119,7 +5124,8 @@ export default function TodayTab({ ctx }) {
                         .reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
 
                       const debtsTotal = getDebtsForecastForMonth(state.finances, mKey);
-                      const totalProjected = recurringTotal + subscriptionsMonthlyTotal + scheduledOneOff + debtsTotal;
+                      const cardsTotal = getCardsForecastForMonth(state.finances, mKey);
+                      const totalProjected = recurringTotal + subscriptionsMonthlyTotal + scheduledOneOff + debtsTotal + cardsTotal;
                       runningBalance = Number((runningBalance + recurringIncomeTotal - totalProjected).toFixed(2));
                       return {
                         mKey,
@@ -5128,6 +5134,7 @@ export default function TodayTab({ ctx }) {
                         subscriptionsTotal: subscriptionsMonthlyTotal,
                         scheduledOneOff,
                         debtsTotal,
+                        cardsTotal,
                         incomeProjected: recurringIncomeTotal,
                         projectedBalance: runningBalance,
                         totalProjected
@@ -5195,6 +5202,8 @@ export default function TodayTab({ ctx }) {
                                     ? 'Sem gastos'
                                     : fm.scheduledOneOff > 0
                                       ? 'Com avulsos'
+                                      : fm.cardsTotal > 0
+                                        ? 'Com cartão'
                                       : fm.debtsTotal > 0
                                         ? 'Com dívidas'
                                       : fm.subscriptionsTotal > 0 && fm.recurringTotal <= 0
