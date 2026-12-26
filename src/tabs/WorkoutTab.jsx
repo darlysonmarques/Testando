@@ -1815,26 +1815,6 @@ export default function WorkoutTab({ ctx }) {
 
               <CyclePlanner state={state} setState={setState} />
 
-              {activeRoutine && state.workoutPlan?.mode !== 'cycle' && (
-                <WeekdayPicker
-                  label={'Dias do treino: ' + activeRoutine.name}
-                  days={activeRoutine.days}
-                  onChange={(days) => setState((prev) => ({
-                    ...prev,
-                    routines: prev.routines.map((r) => (r.id === activeRoutine.id ? { ...r, days } : r))
-                  }))}
-                />
-              )}
-              {activeRoutine && (
-                <ReminderEditor
-                  reminder={activeRoutine.reminder}
-                  onChange={(reminder) => setState((prev) => ({
-                    ...prev,
-                    routines: prev.routines.map((r) => (r.id === activeRoutine.id ? { ...r, reminder } : r))
-                  }))}
-                />
-              )}
-
               <BottomSheet open={Boolean(showNewRoutineModal)} onClose={() => setShowNewRoutineModal(false)} title="Novo treino" subtitle="Monte o treino completo com seus exercícios">
                 <div className="space-y-3">
                   <input
