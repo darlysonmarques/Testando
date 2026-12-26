@@ -2215,7 +2215,7 @@ export default function WorkoutTab({ ctx }) {
                               onClick={() => toggleLinkNext(ex.id)}
                               className={'px-3 py-1 rounded-full border text-[10px] font-bold transition ' + (ex.linkNext ? 'bg-violet-500/15 border-violet-500/35 text-violet-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400')}
                             >
-                              {ex.linkNext ? `${linkedInfo(activeRoutine.exercises, idx).name} com o próximo ✓` : 'Unir ao próximo (bi-set/superset)'}
+                              {ex.linkNext ? `${linkedInfo(activeRoutine.exercises, idx).name} com o próximo` : 'Unir ao próximo (bi-set/superset)'}
                             </button>
                           )}
                           </div>
