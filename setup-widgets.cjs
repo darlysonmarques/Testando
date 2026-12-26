@@ -328,6 +328,7 @@ fs.writeFileSync(
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_steps"
     android:previewLayout="@layout/widget_steps"
+    android:previewImage="@drawable/preview_steps"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/axion_steps_widget_desc" />
@@ -810,7 +811,7 @@ fs.writeFileSync(path.join(resDir, "layout", "widget_pager.xml"),
 ` + zone("p_prev", "start", "Anterior") + zone("p_next", "end", "Próximo") + "</FrameLayout>\n", "utf8");
 fs.writeFileSync(path.join(resDir, "xml", "pager_widget_info.xml"),
   fs.readFileSync(path.join(resDir, "xml", "steps_widget_info.xml"), "utf8")
-    .replace(/@layout\/widget_steps/g, "@layout/widget_pager").replace("axion_steps_widget_desc", "axion_pager_widget_desc"), "utf8");
+    .replace(/@layout\/widget_steps/g, "@layout/widget_pager").replace("axion_steps_widget_desc", "axion_pager_widget_desc").replace("preview_steps", "preview_pager"), "utf8");
 fs.writeFileSync(path.join(resDir, "values", "axion_pager_strings.xml"),
   '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="axion_pager_widget_desc">Passos, água, calorias, tarefas, alarme e treino</string></resources>\n', "utf8");
 
@@ -826,3 +827,9 @@ if (fs.existsSync(manifestPath)) {
 
 console.log("Widget de passos configurado.");
 module.exports = {};
+
+// Imagem de cada widget na tela "Adicionar widgets".
+fs.mkdirSync(path.join(resDir, "drawable-nodpi"), { recursive: true });
+for (const nome of ["preview_steps", "preview_pager"]) {
+  fs.copyFileSync(path.join(__dirname, "assets", "widget-previews", nome + ".png"), path.join(resDir, "drawable-nodpi", nome + ".png"));
+}

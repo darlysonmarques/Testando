@@ -4592,3 +4592,6 @@ require("./setup-widgets.cjs");
 
 // ---- Health Connect (sono, peso, passos e treinos) ----
 require("./setup-health.cjs");
+
+// ---- Corrida com GPS ----
+require("./setup-run.cjs");
