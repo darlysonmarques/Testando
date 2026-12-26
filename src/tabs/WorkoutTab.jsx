@@ -143,7 +143,6 @@ export default function WorkoutTab({ ctx }) {
 
   return (
 <div className="space-y-5">
-            <RunCard />
             {/* Seletor rápido no topo para alternar entre Treino, Cárdio e Histórico */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
               <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
@@ -343,6 +342,7 @@ export default function WorkoutTab({ ctx }) {
 
               return (
                 <div className="space-y-4">
+                  <RunCard />
                   {state.workoutPlan?.mode === 'cycle' ? (
                     <p className="text-[11px] text-zinc-400">Os dias de cárdio seguem o ciclo, na aba de treino.</p>
                   ) : (
