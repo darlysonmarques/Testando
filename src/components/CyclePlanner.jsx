@@ -13,9 +13,11 @@ const on = chip + 'bg-emerald-500 text-zinc-950 border-emerald-400';
 const seg = 'py-2 rounded-xl text-xs font-bold transition ';
 const DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
+const EMPTY = 'Montar agenda: dias fixos ou ciclo';
+
 const weekSummary = (routines) => {
   const days = new Set(routines.flatMap((r) => (Array.isArray(r.days) ? r.days : [0, 1, 2, 3, 4, 5, 6])));
-  if (!days.size) return 'Montar agenda';
+  if (!days.size) return EMPTY;
   if (days.size === 7) return 'Todos os dias';
   return [...days].sort().map((d) => DAY_NAMES[d]).join(', ');
 };
@@ -66,11 +68,10 @@ export default function CyclePlanner({ state, setState }) {
     }));
   }, [autoKey, plan.autoKey]);
 
-  const summary = !cycleMode
-    ? `Dias fixos · ${weekSummary(routines)}`
-    : active
-      ? `Ciclo · Hoje: ${stepLabel(now, routines)}${done ? ' ✓' : ''} · Amanhã: ${stepLabel(tomorrow, routines)}`
-      : 'Ciclo · Montar agenda';
+  const days = weekSummary(routines);
+  const summary = cycleMode
+    ? (active ? `Ciclo atual: ${steps.map((st) => stepLabel(st, routines)).join(' - ')}` : EMPTY)
+    : (days === EMPTY ? EMPTY : `Dias fixos · ${days}`);
 
   const setRoutine = (id, patch) => setState((prev) => ({
     ...prev,
@@ -80,7 +81,10 @@ export default function CyclePlanner({ state, setState }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="w-full flex items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-left">
-        <span className="min-w-0 apx-wrap text-xs font-bold text-zinc-200">{summary}</span>
+        <span className="min-w-0 apx-wrap">
+          <span className="block text-xs font-bold text-zinc-200">{summary}</span>
+          {active && <span className="block text-[11px] text-zinc-400">Hoje: {stepLabel(now, routines)}{done ? ' ✓' : ''}</span>}
+        </span>
         <ChevronRight className="w-4 h-4 shrink-0 text-zinc-500" />
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Agenda de treino">
