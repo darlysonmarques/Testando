@@ -33,6 +33,7 @@ import AutoBackupInvite from './AutoBackupInvite.jsx';
 import CollapsibleHeader from './components/CollapsibleHeader.jsx';
 import { suppressBackgroundCollapse, useCollapseOnBackground } from './utils/backgroundCollapse.js';
 import { getTodayKey } from './utils/dates.js';
+import CsvExport from './components/CsvExport.jsx';
 import BottomSheet from './components/BottomSheet.jsx';
 import { INCOMING_EVENT, takeIncomingBackup } from './incomingBackup.js';
 
@@ -418,6 +419,8 @@ export default function BackupSection({ nightMode = true, triggerToast = () => {
           <Copy className="w-4 h-4" /> Colar
         </button>
       </div>
+
+      <CsvExport triggerToast={triggerToast} />
 
       {check(protect, () => { setProtect(!protect); setPassword(''); setPassword2(''); }, 'Proteger a exportação com senha')}
       {protect && (

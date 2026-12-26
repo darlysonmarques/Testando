@@ -24,6 +24,7 @@ import { DEFAULT_ALARMS, DEFAULT_STATE } from './data/defaultState.js';
 import { computeCalculatedPhaseTargets, getBmiCalorieGuidance, recommendedWaterForWeight, sanitizeMacroOverrides } from './utils/nutrition.js';
 import { Capacitor } from '@capacitor/core';
 import { logSoft } from './log.js';
+import { normalizeMeasures } from './utils/bodyMeasures.js';
 import { NativeAlarm } from './native.js';
 
 import ProfileTab from './tabs/ProfileTab.jsx';
@@ -213,6 +214,7 @@ export default function App() {
           // Arquiva água/calorias do último dia salvo ANTES de zerá-las num novo dia
           dayTotals: archiveDayTotals(parsed),
           weightLog: normalizeWeightLog(parsed.weightLog),
+          bodyMeasures: normalizeMeasures(parsed.bodyMeasures),
           subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
           supplements: Array.isArray(parsed.supplements) ? parsed.supplements : [],
           supplementLogs:
