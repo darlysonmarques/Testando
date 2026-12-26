@@ -19,7 +19,6 @@ export default function CalendarModal({ ctx }) {
     calendarViewMonth,
     calendarYearGridRef,
     handleToggleTodo,
-    nightMode,
     setActiveTab,
     setAlarmSubTab,
     setCalendarEventFormOpen,
@@ -221,8 +220,8 @@ export default function CalendarModal({ ctx }) {
         };
 
         return (
-          <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+          <div className={"fixed inset-0 z-50 flex flex-col transition-colors " + "bg-fundo-oled"}>
+            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + "bg-fundo-oled"}>
               <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">

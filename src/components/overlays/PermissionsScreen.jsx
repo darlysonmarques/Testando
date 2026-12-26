@@ -4,7 +4,6 @@ import { ArrowLeft, Check, ExternalLink, RotateCcw, Settings, ShieldCheck } from
 export default function PermissionsScreen({ ctx }) {
   const {
     handleOpenPermissionTarget,
-    nightMode,
     permStatus,
     refreshPermissionsStatus,
     refreshingPerms,
@@ -15,7 +14,7 @@ export default function PermissionsScreen({ ctx }) {
   if (!showPermissionsDrawer) return null;
 
   const onClose = () => setShowPermissionsDrawer(false);
-  const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
+  const bg = 'bg-fundo-oled';
 
   return (
     <div id="overlay-permissions" className={'fixed inset-0 z-[65] flex flex-col transition-colors ' + bg}>

@@ -359,7 +359,6 @@ export default function DiaryEntryDetailModal({
   moods,
   maxText,
   recordings,
-  nightMode,
   playingRecId,
   getEntryAudioList,
   formatDurationMMSS,
@@ -380,7 +379,7 @@ export default function DiaryEntryDetailModal({
   if (!entry || typeof document === 'undefined') return null;
 
   const audios = typeof getEntryAudioList === 'function' ? getEntryAudioList(entry) : [];
-  const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
+  const bg = 'bg-fundo-oled';
 
   return createPortal(
     <div data-portal className={'fixed inset-0 z-50 flex flex-col transition-colors ' + bg}>

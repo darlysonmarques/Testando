@@ -10,7 +10,6 @@ export default function OnboardingScreen({ ctx }) {
   const {
     handleCompleteOnboarding,
     handleSkipOnboarding,
-    nightMode,
     onboardingAge,
     onboardingBirthDate,
     onboardingBirthDateText,
@@ -54,7 +53,7 @@ export default function OnboardingScreen({ ctx }) {
   return (
     <>
       {!state.onboardingCompleted && (
-        <div className={"fixed inset-0 z-50 overflow-y-auto px-4 py-6 transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+        <div className={"fixed inset-0 z-50 overflow-y-auto px-4 py-6 transition-colors " + "bg-fundo-oled"}>
           <div className="max-w-md mx-auto min-h-full flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between">

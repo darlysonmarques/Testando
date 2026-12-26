@@ -171,7 +171,6 @@ export default function ExerciseManagerModal({ ctx }) {
     editSavedWorking,
     editingSavedExId,
     getAvailableMuscleGroups,
-    nightMode,
     saveEditedSavedExercise,
     setCreateExMuscle,
     setCreateExMuscleCustomMode,

@@ -26,7 +26,6 @@ export default function EditRoutineTemplateModal({ ctx }) {
     editingRoutineTemplateId,
     getAvailableMuscleGroups,
     moveEditTemplateExercise,
-    nightMode,
     removeEditTemplateExercise,
     removeEditTemplateSet,
     saveEditedRoutineTemplate,

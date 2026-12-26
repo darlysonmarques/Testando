@@ -7,7 +7,6 @@ import { triggerHaptic } from '../../utils/device.js';
 export default function StepsModal({ ctx }) {
   const {
     awardDailyXp,
-    nightMode,
     setState,
     setStepsGoalDraft,
     setStepsHistoryMonth,
@@ -139,8 +138,8 @@ export default function StepsModal({ ctx }) {
         const ringOffset = ringCirc * (1 - pctDisplay / 100);
 
         return (
-          <div id="overlay-steps" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+          <div id="overlay-steps" className={"fixed inset-0 z-50 flex flex-col transition-colors " + "bg-fundo-oled"}>
+            <div className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + "bg-fundo-oled"}>
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">

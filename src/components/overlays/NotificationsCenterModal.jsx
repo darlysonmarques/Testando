@@ -16,7 +16,6 @@ export default function NotificationsCenterModal({ ctx }) {
     handleToggleSelfCareDoneToday,
     handleToggleSelfCareGroomDoneToday,
     handleToggleTodo,
-    nightMode,
     notificationsCenterOpen,
     pending,
     setActiveTab,
@@ -62,7 +61,7 @@ export default function NotificationsCenterModal({ ctx }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 pt-6 overflow-y-auto">
-      <div className={"w-full max-w-md " + (nightMode ? "bg-zinc-950" : "bg-fundo-cartao") + " border border-zinc-800 rounded-3xl p-4 space-y-3.5 max-h-[88vh] flex flex-col shadow-2xl"}>
+      <div className={"w-full max-w-md " + "bg-zinc-950" + " border border-zinc-800 rounded-3xl p-4 space-y-3.5 max-h-[88vh] flex flex-col shadow-2xl"}>
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-800">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">

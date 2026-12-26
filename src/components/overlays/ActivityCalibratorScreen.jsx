@@ -6,7 +6,6 @@ import { CARDIO_FREQUENCY_OPTIONS, METABOLISM_RATE_OPTIONS, WORKOUT_FREQUENCY_OP
 export default function ActivityCalibratorScreen({ ctx }) {
   const {
     activeCardioFreqObj,
-    nightMode,
     resetPhaseOverridesToFormula,
     setShowActivityCalibrator,
     setShowMetabolismHelp,
@@ -19,7 +18,7 @@ export default function ActivityCalibratorScreen({ ctx }) {
   if (!showActivityCalibrator) return null;
 
   const onClose = () => setShowActivityCalibrator(false);
-  const bg = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
+  const bg = 'bg-fundo-oled';
 
   return (
     <div id="overlay-activity" className={'fixed inset-0 z-[65] flex flex-col transition-colors ' + bg}>

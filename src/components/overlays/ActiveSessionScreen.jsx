@@ -29,7 +29,6 @@ export default function ActiveSessionScreen({ ctx }) {
     handleRirDraftChange,
     inlineRestDraft,
     inlineRestEditingSetId,
-    nightMode,
     removeSetFromSessionExercise,
     restActive,
     restDuration,
@@ -123,12 +122,12 @@ export default function ActiveSessionScreen({ ctx }) {
         <div
           className={
             'fixed inset-0 z-50 overflow-y-auto pb-28 ' +
-            (nightMode ? 'bg-fundo-oled text-zinc-100' : 'bg-fundo-suave text-zinc-100')
+            "bg-fundo-oled text-zinc-100"
           }
         >
           <div className="max-w-md md:max-w-2xl lg:max-w-4xl mx-auto min-h-screen flex flex-col">
             {/* Barra superior fixa estilo Strong */}
-            <div className={"sticky top-0 z-20 backdrop-blur-xl border-b border-zinc-800/90 px-4 py-3 flex items-center justify-between gap-2 transition-colors " + (nightMode ? "bg-zinc-950/95" : "bg-fundo-suave/95")}>
+            <div className={"sticky top-0 z-20 backdrop-blur-xl border-b border-zinc-800/90 px-4 py-3 flex items-center justify-between gap-2 transition-colors " + "bg-zinc-950/95"}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"

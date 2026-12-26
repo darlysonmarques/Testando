@@ -7,7 +7,6 @@ export default function AppHeader({ ctx }) {
   const {
     level,
     levelProgress,
-    nightMode,
     setActiveTab,
     setCalendarOpen,
     setCalendarSelectedDate,
@@ -22,7 +21,7 @@ export default function AppHeader({ ctx }) {
   return (
     <>
 
-      <header className={"sticky top-0 z-30 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4 transition-colors " + (nightMode ? "bg-fundo-oled/85" : "bg-fundo-suave/85")}>
+      <header className={"sticky top-0 z-30 backdrop-blur-xl border-b border-zinc-900 px-5 pt-5 pb-4 transition-colors " + "bg-fundo-oled/85"}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
