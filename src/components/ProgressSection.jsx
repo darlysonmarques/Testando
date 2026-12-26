@@ -17,6 +17,7 @@ import {
   weightTrend
 } from '../utils/history.js';
 import BottomSheet from './BottomSheet.jsx';
+import MeasuresCard from './MeasuresCard.jsx';
 
 const fmtInt = (v) => Math.round(v).toLocaleString('pt-BR');
 
@@ -189,6 +190,8 @@ export default function ProgressSection({ state, setState, nightMode = true, tri
         </div>
 </BottomSheet>
       </section>
+
+      <MeasuresCard state={state} setState={setState} className={cardCls} triggerToast={triggerToast} />
 
       <section className={cardCls}>
         <CollapsibleHeader
