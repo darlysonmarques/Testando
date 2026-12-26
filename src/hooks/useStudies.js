@@ -1,3 +1,5 @@
+import { applyTaskQuickEdit } from '../utils/alarmQuickEdit.js';
+import { buildLinkedAlarmForTodo } from '../utils/todoHelpers.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatIsoDateKey, getTodayKey, parseLocalDateKey } from '../utils/dates.js';
 import { randSuffix } from '../ids.js';
@@ -767,30 +769,46 @@ export function useStudies({ setState, state, triggerToast }) {
   }, [state?.todos]);
 
   // Não passa por updateTimerConfig para não zerar um cronômetro em andamento.
-  const setDailyGoal = (value) => {
-    const n = Math.round(Number(value));
+  // weekly vazio = automática (7x a diária).
+  const setStudyGoals = (daily, weekly) => {
+    const d = Math.round(Number(daily));
+    const w = Math.round(Number(weekly || 0));
     const { dailyGoalMinMinutes: min, dailyGoalMaxMinutes: max } = STUDY_TIME_LIMITS;
-    if (!(n >= min && n <= max)) return false;
-    mutateStudies((cur) => ({ ...cur, dailyGoalMinutes: n }));
+    if (!(d >= min && d <= max && w >= 0 && w <= 10080)) return false;
+    mutateStudies((cur) => ({ ...cur, dailyGoalMinutes: d, weeklyGoalMinutes: w }));
     return true;
   };
 
-  // Tarefa com alarme mantém data e repetição, para não divergir do alarme ligado a ela.
   const updateStudyTask = (todoId, { title, subjectId = '', dueDate, priority, repeat }) => {
     const clean = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.taskTitle);
-    if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate || '')) return false;
+    const old = (state.todos || []).find((t) => t.id === todoId);
+    if (!old || !clean || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate || '')) return false;
+    const moved = dueDate !== old.dueDate;
+    // Alarme ligado não pode ser movido para o passado.
+    if (moved && old.alarmEnabled && new Date(`${dueDate}T${old.dueTime}`).getTime() <= Date.now()) return false;
     const subj = studies.subjects.find((s) => s.id === subjectId);
-    setState((prev) => ({
-      ...prev,
-      todos: (prev.todos || []).map((t) => t.id !== todoId ? t : {
-        ...t,
+    setState((prev) => {
+      const todo = {
+        ...old,
         title: clean,
         studySubjectId: subj ? subj.id : '',
         studySubjectName: subj ? subj.name : '',
         priority,
-        ...(t.alarmEnabled ? {} : { dueDate, repeat, myDay: dueDate === getTodayKey() })
-      })
-    }));
+        repeat,
+        dueDate,
+        myDay: moved ? dueDate === getTodayKey() : old.myDay
+      };
+      const todos = (prev.todos || []).map((t) => (t.id === todoId ? todo : t));
+      // Data nova num alarme ligado: mesma sincronia da edição rápida.
+      if (moved && old.alarmEnabled) {
+        const base = { ...prev, todos: todos.map((t) => (t.id === todoId ? { ...todo, dueDate: old.dueDate } : t)) };
+        return applyTaskQuickEdit(base, todoId, { time: old.dueTime, date: dueDate, alarmEnabled: true });
+      }
+      // Sem mudar a data: só o nome e a prioridade do alarme, sem religar um alarme desligado.
+      const { label, taskPriority } = buildLinkedAlarmForTodo({ todoObj: todo });
+      const alarms = (prev.alarms || []).map((a) => (a.linkedTodoId === todoId ? { ...a, label, taskPriority } : a));
+      return { ...prev, todos, alarms };
+    });
     return true;
   };
 
@@ -1259,7 +1277,7 @@ export function useStudies({ setState, state, triggerToast }) {
     finishAndSaveSession,
     addStudyTask,
     deleteStudyTask,
-    setDailyGoal,
+    setStudyGoals,
     updateStudyTask,
     updateSession,
     deleteSession,
