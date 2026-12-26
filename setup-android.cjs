@@ -414,10 +414,10 @@ public class AlarmActivity extends Activity {
 
         applyLockscreenFlags();
 
-        gold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
-        crimson = "crimson".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+        gold = "dourado".equals(TemaDoApp.ler(this));
+        crimson = "crimson".equals(TemaDoApp.ler(this));
 
-        claro = "claro".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+        claro = "claro".equals(TemaDoApp.ler(this));
 
         Intent src = getIntent();
         if (src != null) {
@@ -1188,9 +1188,9 @@ public class AlarmForegroundService extends Service {
         );
 
         // Tema dourado: ícone da notificação em dourado (padrão: cor do sistema).
-        boolean notifGold = "dourado".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+        boolean notifGold = "dourado".equals(TemaDoApp.ler(this));
 
-        boolean notifCrimson = "crimson".equals(getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao"));
+        boolean notifCrimson = "crimson".equals(TemaDoApp.ler(this));
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setColor(notifGold ? 0xFFE2A646 : notifCrimson ? 0xFFF5101F : NotificationCompat.COLOR_DEFAULT)
@@ -3038,7 +3038,9 @@ public class NativeAlarmPlugin extends Plugin {
             getContext().getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                 .edit()
                 .putString("theme", "dourado".equals(theme) || "claro".equals(theme) || "crimson".equals(theme) ? theme : "padrao")
+                .putString("theme_schedule", call.getString("schedule", ""))
                 .apply();
+            theme = TemaDoApp.ler(getContext());
             aplicarBarras("claro".equals(theme));
         } catch (Exception ignored) {}
         call.resolve();
@@ -4080,7 +4082,7 @@ public class MainActivity extends BridgeActivity {
             } else if (privacyCover == null && decor instanceof android.view.ViewGroup) {
                 // Android 8 a 11 não têm borrão nativo da janela: cobre com a cor de fundo do app.
                 android.view.View cover = new android.view.View(this);
-                cover.setBackgroundColor("claro".equals(getSharedPreferences("axion_prefs", android.content.Context.MODE_PRIVATE).getString("theme", "padrao")) ? 0xFFFFFFFF : 0xFF09090B);
+                cover.setBackgroundColor("claro".equals(TemaDoApp.ler(this)) ? 0xFFFFFFFF : 0xFF09090B);
                 ((android.view.ViewGroup) decor).addView(cover, new android.view.ViewGroup.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT));
@@ -4166,6 +4168,40 @@ public class IconeDoTema {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "IconeDoTema.java"), iconeDoTemaCode, "utf8");
+
+  // Tema que vale agora: o do horário (automático) ou o escolhido à mão.
+  const temaDoAppCode = `package com.axion.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.util.Calendar;
+
+public class TemaDoApp {
+    public static String ler(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE);
+        String manual = prefs.getString("theme", "padrao");
+        try {
+            String agenda = prefs.getString("theme_schedule", "");
+            if (agenda.length() == 0) return manual;
+            Calendar c = Calendar.getInstance();
+            int agora = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+            int melhor = -1, ultimo = -1;
+            String temaMelhor = null, temaUltimo = manual;
+            for (String item : agenda.split(",")) {
+                String[] par = item.split("=");
+                String[] hora = par[0].split(":");
+                int inicio = Integer.parseInt(hora[0]) * 60 + Integer.parseInt(hora[1]);
+                if (inicio <= agora && inicio > melhor) { melhor = inicio; temaMelhor = par[1]; }
+                if (inicio > ultimo) { ultimo = inicio; temaUltimo = par[1]; }
+            }
+            return temaMelhor != null ? temaMelhor : temaUltimo;
+        } catch (Exception e) {
+            return manual;
+        }
+    }
+}
+`;
+  fs.writeFileSync(path.join(javaDir, "TemaDoApp.java"), temaDoAppCode, "utf8");
 
   fs.writeFileSync(path.join(javaDir, "AlarmReceiver.java"), receiverCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "HydrationFloatingReceiver.java"), hydrationReceiverCode, "utf8");

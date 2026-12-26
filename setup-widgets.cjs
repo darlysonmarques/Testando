@@ -189,7 +189,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
                 pct = (up ? "+" : "") + v + "%";
             }
 
-            String tema = cfg.getString("theme", "padrao");
+            String tema = TemaDoApp.ler(ctx);
             return clarear(buildCard(progress, nf.format(steps),
                     String.format(br, "%.1f km", km), nf.format(kcal) + " kcal", pct, up, tema), tema);
     }
@@ -488,7 +488,7 @@ public class AxionPagerWidgetProvider extends AppWidgetProvider {
     }
 
     private static String theme(Context ctx) {
-        return ctx.getSharedPreferences(StepsWidgetProvider.PREFS, Context.MODE_PRIVATE).getString("theme", "padrao");
+        return TemaDoApp.ler(ctx);
     }
 
     private static int accent(Context ctx, int padrao) {
