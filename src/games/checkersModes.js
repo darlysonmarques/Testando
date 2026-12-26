@@ -8,7 +8,10 @@ export const CHK_FUN_DEFAULT = Object.freeze({
   guard: 0, // 0, 2 ou 3 damas
   extra: 0, // 0 a 4 peças a mais
   minus: 0, // 0 a 4 peças a menos no adversário
-  chaos: false
+  chaos: false,
+  shield: false, // uma peça aguenta a primeira captura
+  double: false, // jogada dupla a cada 5
+  optional: false // captura opcional
 });
 
 export function checkersNormalizeFun(raw) {
@@ -26,12 +29,15 @@ export function checkersNormalizeFun(raw) {
     // Para os dois, reforço e desfalque se anulam (e abririam captura na saída).
     minus: side === 'both' && extra ? 0 : pick(f.minus, [0, 1, 2, 3, 4]),
     // Com todas coroadas e sorteadas, quase toda posição já começaria em captura.
-    chaos: !allKings && f.chaos === true
+    chaos: !allKings && f.chaos === true,
+    shield: f.shield === true,
+    double: f.double === true,
+    optional: f.optional === true
   };
 }
 
 export function checkersFunActive(fun) {
-  return Boolean(fun && fun.on && (fun.allKings || fun.guard || fun.extra || fun.minus || fun.chaos));
+  return Boolean(fun && fun.on && (fun.allKings || fun.guard || fun.extra || fun.minus || fun.chaos || fun.shield || fun.double || fun.optional));
 }
 
 // No 8×8 só há duas fileiras livres: com os dois reforçados, o limite é 2 para cada.
@@ -47,7 +53,21 @@ export function checkersFunLabels(fun, size) {
   if (fun.extra) out.push(`Reforços +${Math.min(fun.extra, checkersMaxExtra(size, fun.side))}`);
   if (fun.minus) out.push(`Desfalque −${fun.minus}`);
   if (fun.chaos) out.push('Caos');
+  if (fun.shield) out.push('Escudo');
+  if (fun.double) out.push('Turno duplo');
+  if (fun.optional) out.push('Captura opcional');
   return out;
+}
+
+const winnersOf = (fun) => (fun.side === 'both' ? [1, -1] : [fun.side === 'p2' ? -1 : 1]);
+
+// Regras de partida (as demais vantagens já estão no próprio tabuleiro).
+export function checkersRules(fun) {
+  const active = checkersFunActive(fun);
+  return {
+    double: active && fun.double ? winnersOf(fun) : [],
+    optional: active && fun.optional ? winnersOf(fun) : []
+  };
 }
 
 const darkSquares = (size, rows) => {
@@ -107,7 +127,7 @@ export function checkersCreateFunBoard(size, rawFun, random = Math.random) {
   const fun = checkersNormalizeFun(rawFun);
   if (!checkersFunActive(fun)) return board;
 
-  const winners = fun.side === 'both' ? [1, -1] : [fun.side === 'p2' ? -1 : 1];
+  const winners = winnersOf(fun);
   const losers = fun.side === 'both' ? [1, -1] : [-winners[0]];
 
   // Desfalque: saem as peças da frente.
@@ -130,6 +150,16 @@ export function checkersCreateFunBoard(size, rawFun, random = Math.random) {
     const own = squaresOf(board, p);
     const crowned = fun.allKings ? own : own.slice(0, fun.guard);
     crowned.forEach(([r, c]) => (board[r][c] = p * 2));
+    if (fun.shield) {
+      // Escudo na peça mais avançada e mais central.
+      const center = (size - 1) / 2;
+      const front = squaresOf(board, p);
+      const frontRow = front[front.length - 1][0];
+      const [r, c] = front
+        .filter(([row]) => row === frontRow)
+        .sort((a, b) => Math.abs(a[1] - center) - Math.abs(b[1] - center))[0];
+      board[r][c] += p * 2;
+    }
   });
 
   return fun.chaos ? scatter(board, random) : board;

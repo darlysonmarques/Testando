@@ -34,8 +34,23 @@ export function checkersOwner(val) {
   return 0;
 }
 
+// Valores: ±1 peça, ±2 dama; ±3 e ±4 são as mesmas com escudo (modo maluco).
 export function checkersIsKing(val) {
-  return val === 2 || val === -2;
+  return Math.abs(val) === 2 || Math.abs(val) === 4;
+}
+
+export function checkersHasShield(val) {
+  return Math.abs(val) > 2;
+}
+
+// O que sobra na casa depois de uma captura: o escudo absorve a primeira.
+export function checkersHit(val) {
+  return checkersHasShield(val) ? val - Math.sign(val) * 2 : 0;
+}
+
+export function checkersCrown(val, row, size) {
+  const reached = (val > 0 && row === 0) || (val < 0 && row === size - 1);
+  return reached && !checkersIsKing(val) ? val * 2 - (checkersHasShield(val) ? Math.sign(val) * 2 : 0) : val;
 }
 
 export function checkersCapturesForPiece(board, r, c) {
@@ -169,7 +184,8 @@ export function checkersQuietMovesForPiece(board, r, c) {
   return moves;
 }
 
-export function checkersGetAllLegalMoves(board, player) {
+// rules.optional / rules.double: lista de jogadores (1, -1) que têm a vantagem.
+export function checkersGetAllLegalMoves(board, player, rules) {
   let maxCap = 0;
   const allCaptures = [];
   const n = board.length;
@@ -185,7 +201,8 @@ export function checkersGetAllLegalMoves(board, player) {
     }
   }
 
-  if (maxCap > 0) {
+  const optional = Boolean(rules?.optional?.includes(player));
+  if (maxCap > 0 && !optional) {
     return allCaptures.filter((m) => m.captures === maxCap);
   }
 
@@ -197,7 +214,21 @@ export function checkersGetAllLegalMoves(board, player) {
       for (let i = 0; i < qm.length; i++) quiet.push(qm[i]);
     }
   }
-  return quiet;
+  return allCaptures.concat(quiet);
+}
+
+export const CHECKERS_TURN_START = Object.freeze({ n1: 0, n2: 0, bonus: false });
+
+// Quem joga depois de um lance. Com Turno duplo, a cada 5ª jogada o mesmo lado repete.
+export function checkersNextTurn(info, player, rules, board) {
+  const key = player === 1 ? 'n1' : 'n2';
+  if (info.bonus) return { turn: -player, info: { ...info, bonus: false } };
+  const count = info[key] + 1;
+  const bonus =
+    Boolean(rules?.double?.includes(player)) &&
+    count % 5 === 0 &&
+    checkersGetAllLegalMoves(board, player, rules).length > 0;
+  return { turn: bonus ? player : -player, info: { ...info, [key]: count, bonus } };
 }
 
 export function checkersApplyFullMove(board, move) {
@@ -210,17 +241,13 @@ export function checkersApplyFullMove(board, move) {
   for (let i = 0; i < move.steps.length; i++) {
     const st = move.steps[i];
     if (st.capR >= 0 && st.capC >= 0) {
-      next[st.capR][st.capC] = 0;
+      next[st.capR][st.capC] = checkersHit(next[st.capR][st.capC]);
     }
     endR = st.toR;
     endC = st.toC;
   }
 
-  let finalPiece = piece;
-  if (piece === 1 && endR === 0) finalPiece = 2;
-  else if (piece === -1 && endR === next.length - 1) finalPiece = -2;
-
-  next[endR][endC] = finalPiece;
+  next[endR][endC] = checkersCrown(piece, endR, next.length);
   return next;
 }
 
@@ -254,8 +281,12 @@ export function checkersEvaluateBoard(board, evalLevel) {
 
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
-      const v = board[r][c];
+      let v = board[r][c];
       if (v === 0) continue;
+      if (checkersHasShield(v)) {
+        score += v < 0 ? 60 : -60;
+        v = checkersHit(v);
+      }
       const inCenter = r >= cLo && r <= cHi && c >= cLo && c <= cHi;
 
       if (v === -1) {
@@ -355,8 +386,8 @@ export function checkersOrderMoves(moves, board, player) {
   });
 }
 
-export function checkersChooseAIMove(board, difficulty) {
-  const moves = checkersGetAllLegalMoves(board, -1);
+export function checkersChooseAIMove(board, difficulty, rules, turnInfo = CHECKERS_TURN_START) {
+  const moves = checkersGetAllLegalMoves(board, -1, rules);
   if (moves.length === 0) return null;
   if (moves.length === 1) return moves[0];
 
@@ -393,7 +424,7 @@ export function checkersChooseAIMove(board, difficulty) {
   let nodes = 0;
   let aborted = false;
 
-  function alphabeta(curBoard, depth, alpha, beta, maximizing) {
+  function alphabeta(curBoard, depth, alpha, beta, maximizing, info) {
     nodes++;
     if ((nodes & 255) === 0) {
       if (nodes > maxNodes || Date.now() - startTime > timeBudgetMs) {
@@ -403,7 +434,7 @@ export function checkersChooseAIMove(board, difficulty) {
     }
 
     const player = maximizing ? -1 : 1;
-    const legal = checkersGetAllLegalMoves(curBoard, player);
+    const legal = checkersGetAllLegalMoves(curBoard, player, rules);
     if (legal.length === 0) {
       return maximizing ? -40000 - depth * 10 : 40000 + depth * 10;
     }
@@ -420,7 +451,8 @@ export function checkersChooseAIMove(board, difficulty) {
       let value = -Infinity;
       for (let i = 0; i < ordered.length; i++) {
         const nextB = checkersApplyFullMove(curBoard, ordered[i]);
-        const childVal = alphabeta(nextB, depth - 1, alpha, beta, false);
+        const after = checkersNextTurn(info, player, rules, nextB);
+        const childVal = alphabeta(nextB, depth - 1, alpha, beta, after.turn === -1, after.info);
         if (aborted) return value === -Infinity ? checkersEvaluateBoard(curBoard, evalLevel) : value;
         if (childVal > value) value = childVal;
         if (value > alpha) alpha = value;
@@ -431,7 +463,8 @@ export function checkersChooseAIMove(board, difficulty) {
       let value = Infinity;
       for (let i = 0; i < ordered.length; i++) {
         const nextB = checkersApplyFullMove(curBoard, ordered[i]);
-        const childVal = alphabeta(nextB, depth - 1, alpha, beta, true);
+        const after = checkersNextTurn(info, player, rules, nextB);
+        const childVal = alphabeta(nextB, depth - 1, alpha, beta, after.turn === -1, after.info);
         if (aborted) return value === Infinity ? checkersEvaluateBoard(curBoard, evalLevel) : value;
         if (childVal < value) value = childVal;
         if (value < beta) beta = value;
@@ -453,7 +486,8 @@ export function checkersChooseAIMove(board, difficulty) {
     for (let i = 0; i < orderedRoot.length; i++) {
       const m = orderedRoot[i];
       const nb = checkersApplyFullMove(board, m);
-      let val = alphabeta(nb, d - 1, alpha, Infinity, false);
+      const after = checkersNextTurn(turnInfo, -1, rules, nb);
+      let val = alphabeta(nb, d - 1, alpha, Infinity, after.turn === -1, after.info);
       if (aborted) break;
       if (difficulty === 'medium') val += Math.random() * 6 - 3;
       else if (isHard) val += Math.random() * 1.5 - 0.75;

@@ -2,8 +2,8 @@ import React from 'react';
 import { randSuffix } from '../ids.js';
 import HelpButton from '../components/HelpButton.jsx';
 import { Check, ChevronLeft, ChevronRight, History, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { checkersChooseAIMove, checkersCloneBoard, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
-import { CHK_FUN_DEFAULT, checkersCreateFunBoard, checkersFunActive, checkersFunLabels, checkersMaxExtra, checkersNormalizeFun } from './checkersModes.js';
+import { CHECKERS_TURN_START, checkersChooseAIMove, checkersCloneBoard, checkersCrown, checkersHasShield, checkersHit, checkersNextTurn, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
+import { CHK_FUN_DEFAULT, checkersCreateFunBoard, checkersFunActive, checkersFunLabels, checkersMaxExtra, checkersNormalizeFun, checkersRules } from './checkersModes.js';
 import ChessGame, { ChessLogo } from './ChessGame.jsx';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
@@ -132,6 +132,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const [chkFunConfirm, setChkFunConfirm] = React.useState(null); // modo aguardando confirmação
   const [board, setBoard] = React.useState(() => checkersCreateFunBoard(CHK_VARIANT_INFO[checkersVariant].size, checkersFun));
   const [turn, setTurn] = React.useState(() => checkersActualStarter);
+  const [turnInfo, setTurnInfo] = React.useState(() => ({ ...CHECKERS_TURN_START }));
   const [selected, setSelected] = React.useState(null);
   const [chainState, setChainState] = React.useState(null);
   const [lastMove, setLastMove] = React.useState(null);
@@ -282,7 +283,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             (row) =>
               Array.isArray(row) &&
               row.length === expectedBoardSize &&
-              row.every((v) => v === 0 || v === 1 || v === -1 || v === 2 || v === -2)
+              row.every((v) => Number.isInteger(v) && Math.abs(v) <= 4)
           );
         if (saved.checkers.mode === 'ai' || saved.checkers.mode === 'pvp') setMode(saved.checkers.mode);
         if (
@@ -309,6 +310,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         if (validBoard) {
           setBoard(saved.checkers.board);
           setTurn(saved.checkers.turn === -1 ? -1 : 1);
+          const info = saved.checkers.turnInfo;
+          setTurnInfo({ n1: Number(info?.n1) || 0, n2: Number(info?.n2) || 0, bonus: info?.bonus === true });
           setLastMove(saved.checkers.lastMove && typeof saved.checkers.lastMove === 'object' ? saved.checkers.lastMove : null);
           setHistory(Array.isArray(saved.checkers.history) ? saved.checkers.history : []);
           setQuietCounter(Number(saved.checkers.quietCounter) || 0);
@@ -347,6 +350,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           fun: checkersFun,
           board,
           turn,
+          turnInfo,
           lastMove,
           history,
           quietCounter,
@@ -374,6 +378,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     checkersFun,
     board,
     turn,
+    turnInfo,
     lastMove,
     history,
     quietCounter,
@@ -536,7 +541,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
   const isAnimating = Boolean(animStep);
 
-  const legalMoves = React.useMemo(() => checkersGetAllLegalMoves(board, turn), [board, turn]);
+  const chkRules = React.useMemo(() => checkersRules(checkersFun), [checkersFun]);
+  const legalMoves = React.useMemo(() => checkersGetAllLegalMoves(board, turn, chkRules), [board, turn, chkRules]);
   const counts = React.useMemo(() => checkersCountPieces(board), [board]);
 
   const gameResult = React.useMemo(() => {
@@ -600,7 +606,15 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     prevStatusRef.current = gameResult.status;
   }, [sessionRestored, gameResult.status, gameResult.winner, mode, difficulty, checkersActualStarter, checkersStartMode]);
 
-  const mustCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
+  const canCapture = !chainState && legalMoves.length > 0 && legalMoves[0].captures > 0;
+  const mustCapture = canCapture && !chkRules.optional.includes(turn);
+
+  // Passa a vez (ou repete, no Turno duplo)
+  const passCheckersTurn = (player, nextBoard) => {
+    const after = checkersNextTurn(turnInfo, player, chkRules, nextBoard);
+    setTurnInfo(after.info);
+    setTurn(after.turn);
+  };
 
   // Partida de Damas em andamento = já houve ao menos um lance e ainda não terminou
   const checkersInProgress =
@@ -689,6 +703,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setChkFunConfirm(null);
     setBoard(checkersCreateFunBoard(CHK_VARIANT_INFO[nextVariant].size, nextFun));
     setTurn(initialTurn);
+    setTurnInfo({ ...CHECKERS_TURN_START });
     setSelected(null);
     setChainState(null);
     setLastMove(null);
@@ -717,6 +732,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
       capR: hasCap ? step.capR : -1,
       capC: hasCap ? step.capC : -1,
       capPiece,
+      capShield: checkersHasShield(capPiece),
       active: false
     });
 
@@ -745,7 +761,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setAiThinking(true);
     scheduleTimer(() => {
       const startBoard = boardRef.current;
-      const aiMove = checkersChooseAIMove(startBoard, difficulty);
+      const aiMove = checkersChooseAIMove(startBoard, difficulty, chkRules, turnInfo);
       if (!aiMove || !aiMove.steps || aiMove.steps.length === 0) {
         aiRunningRef.current = false;
         setAiThinking(false);
@@ -765,14 +781,11 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           const p = nextBoard[curR][curC];
           nextBoard[curR][curC] = 0;
           if (st.capR >= 0 && st.capC >= 0) {
-            nextBoard[st.capR][st.capC] = 0;
+            nextBoard[st.capR][st.capC] = checkersHit(nextBoard[st.capR][st.capC]);
           }
 
-          let placedPiece = p;
-          if (isLastStep && p === -1 && st.toR === workingBoard.length - 1) {
-            placedPiece = -2;
-            playCheckersSound('king');
-          }
+          const placedPiece = isLastStep ? checkersCrown(p, st.toR, workingBoard.length) : p;
+          if (placedPiece !== p) playCheckersSound('king');
           nextBoard[st.toR][st.toC] = placedPiece;
 
           boardRef.current = nextBoard;
@@ -790,7 +803,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
             }, 60);
           } else {
             setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
-            setTurn(1);
+            passCheckersTurn(-1, nextBoard);
             setSelected(null);
             setChainState(null);
             aiRunningRef.current = false;
@@ -801,7 +814,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
       executeStepIndex(0, startBoard, aiMove.fromR, aiMove.fromC);
     }, difficulty === 'master' ? 180 : difficulty === 'hard' ? 160 : 140);
-  }, [activeGame, mode, turn, difficulty, gameResult.status]);
+  }, [activeGame, mode, turn, turnInfo, difficulty, gameResult.status]);
 
   const handleSquareClick = (r, c) => {
     if (gameResult.status !== 'playing') return;
@@ -823,6 +836,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           {
             board: checkersCloneBoard(board),
             turn,
+            turnInfo,
             lastMove,
             quietCounter
           }
@@ -839,7 +853,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         const nextBoard = checkersCloneBoard(board);
         nextBoard[originSnap.r][originSnap.c] = 0;
         if (step.capR >= 0 && step.capC >= 0) {
-          nextBoard[step.capR][step.capC] = 0;
+          nextBoard[step.capR][step.capC] = checkersHit(nextBoard[step.capR][step.capC]);
         }
 
         if (continuations.length > 0) {
@@ -862,14 +876,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
           return;
         }
 
-        let finalPiece = piece;
-        if (piece === 1 && step.toR === 0) {
-          finalPiece = 2;
-          playCheckersSound('king');
-        } else if (piece === -1 && step.toR === board.length - 1) {
-          finalPiece = -2;
-          playCheckersSound('king');
-        }
+        const finalPiece = checkersCrown(piece, step.toR, board.length);
+        if (finalPiece !== piece) playCheckersSound('king');
         nextBoard[step.toR][step.toC] = finalPiece;
 
         const hadCapture = step.capR >= 0 || Boolean(chainSnap);
@@ -885,7 +893,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         setQuietCounter((prev) => (isResetQuiet ? 0 : prev + 1));
         setSelected(null);
         setChainState(null);
-        setTurn(turn === 1 ? -1 : 1);
+        passCheckersTurn(turn, nextBoard);
       });
       return;
     }
@@ -910,6 +918,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     const prev = history[history.length - 1];
     setBoard(prev.board);
     setTurn(prev.turn);
+    setTurnInfo(prev.turnInfo || { ...CHECKERS_TURN_START });
     setLastMove(prev.lastMove);
     setQuietCounter(prev.quietCounter);
     setHistory((h) => h.slice(0, -1));
@@ -1118,20 +1127,28 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     }
     if (aiThinking) return 'IA pensando...';
     if (chainState) return 'Continue a captura múltipla';
+    if (turnInfo.bonus) return mode === 'ai' ? 'Turno duplo! Jogue de novo' : `Turno duplo! J${turn === 1 ? 1 : 2} joga de novo`;
+    if (canCapture && !mustCapture) {
+      return turn === 1 ? 'Sua vez • Captura opcional' : 'Vez do jogador 2 • Captura opcional';
+    }
     if (mustCapture) {
       return turn === 1 ? 'Sua vez • Captura obrigatória' : 'Vez do jogador 2 • Captura obrigatória';
+    }
+    if (chkRules.double.includes(turn) && (turnInfo[turn === 1 ? 'n1' : 'n2'] + 1) % 5 === 0) {
+      return mode === 'ai' ? 'Sua vez • Jogada dupla agora' : `Jogador ${turn === 1 ? 1 : 2} • Jogada dupla agora`;
     }
     if (mode === 'ai') return turn === 1 ? `Sua vez (${chkP1})` : `Vez da IA (${chkP2})`;
     return turn === 1 ? `Vez do jogador 1 (${chkP1})` : `Vez do jogador 2 (${chkP2})`;
   })();
 
-  const renderPieceDisc = (owner, king, extraClass = '') => (
+  const renderPieceDisc = (owner, king, extraClass = '', shield = false) => (
     <div data-cores="originais" data-peca={owner === 1 ? '1' : '2'}
       className={
         'w-[76%] h-[76%] rounded-full flex items-center justify-center ' +
         (owner === 1
           ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 border border-emerald-200/60 '
           : 'bg-gradient-to-br from-amber-400 to-orange-600 border border-amber-200/60 ') +
+        (shield ? 'outline outline-2 outline-offset-1 outline-sky-300 ' : '') +
         extraClass
       }
     >
@@ -1925,7 +1942,10 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     { key: 'guard', label: 'Guarda real', value: checkersFun.guard, options: chkCounts([0, 2, 3]) },
     { key: 'extra', label: 'Reforços', value: Math.min(checkersFun.extra, chkFunMaxExtra), options: chkCounts([0, 1, 2, 3, 4].filter((v) => v <= chkFunMaxExtra)) },
     { key: 'minus', label: checkersFun.side === 'both' ? 'Desfalque' : 'Desfalque rival', value: checkersFun.minus, options: chkCounts([0, 1, 2, 3, 4]) },
-    { key: 'chaos', label: 'Caos', value: checkersFun.chaos, options: chkOnOff }
+    { key: 'chaos', label: 'Caos', value: checkersFun.chaos, options: chkOnOff },
+    { key: 'shield', label: 'Escudo', value: checkersFun.shield, options: chkOnOff },
+    { key: 'double', label: 'Turno duplo', value: checkersFun.double, options: chkOnOff },
+    { key: 'optional', label: 'Captura opcional', value: checkersFun.optional, options: chkOnOff }
   ];
   // Escolher um modificador incompatível desliga o outro.
   const chkFunPatch = (key, value) => {
@@ -2322,6 +2342,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                       </div>
                     ))}
                     <p className="text-[10px] text-zinc-500 px-1 leading-snug">
+                      Escudo: a peça com contorno azul aguenta a primeira captura. Turno duplo: a cada 5ª jogada, joga duas vezes.
+                    </p>
+                    <p className="text-[10px] text-zinc-500 px-1 leading-snug">
                       {checkersFunActive(checkersFun)
                         ? 'Partidas malucas ficam no histórico, mas não contam no placar.'
                         : 'Escolha ao menos um modificador. Sem nenhum, a partida é clássica.'}
@@ -2555,7 +2578,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                           renderPieceDisc(
                             owner,
                             king,
-                            isBeingCaptured
+                            isBeingCaptured && !animStep.capShield
                               ? (animStep.active
                                   ? 'transition-transform duration-150 scale-0'
                                   : 'transition-transform duration-150 scale-105 ring-1 ring-rose-400')
@@ -2563,7 +2586,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                                 ? 'scale-105 ring-2 ring-white/80'
                                 : isForcedHighlight
                                   ? 'ring-2 ring-white/70'
-                                  : ''
+                                  : '',
+                            checkersHasShield(cell)
                           )
                         )}
                       </button>
@@ -2592,7 +2616,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   {renderPieceDisc(
                     checkersOwner(animStep.piece),
                     checkersIsKing(animStep.piece),
-                    'scale-105 ring-1 ring-white/60'
+                    'scale-105 ring-1 ring-white/60',
+                    checkersHasShield(animStep.piece)
                   )}
                 </div>
               )}
