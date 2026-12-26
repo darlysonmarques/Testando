@@ -927,7 +927,7 @@ export default function TodayTab({ ctx }) {
                                   <button
                                     type="button"
                                     onClick={handleFillWakeTimeFromAlarm}
-                                    className="text-[9px] font-extrabold text-violet-300 hover:text-violet-200 whitespace-nowrap"
+                                    className="px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[9px] font-extrabold text-violet-300 whitespace-nowrap"
                                   >
                                     Usar alarme
                                   </button>
@@ -3409,7 +3409,7 @@ export default function TodayTab({ ctx }) {
                         <button
                           type="button"
                           onClick={handleClearCompletedTodos}
-                          className="text-[11px] font-semibold text-zinc-400 hover:text-rose-300 transition"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-rose-400"
                         >
                           Limpar concluídas ({totalDoneCount})
                         </button>

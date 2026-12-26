@@ -2077,7 +2077,7 @@ export default function WorkoutTab({ ctx }) {
                       <button
                         type="button"
                         onClick={() => setShowExerciseManagerModal(true)}
-                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-emerald-400"
                       >
                         Gerenciar catálogo ({state.userExercises.length})
                       </button>
@@ -2167,7 +2167,7 @@ export default function WorkoutTab({ ctx }) {
                       <button
                         type="button"
                         onClick={() => openEditRoutineTemplate(activeRoutine)}
-                        className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-emerald-400"
                       >
                         Ajustar séries
                       </button>

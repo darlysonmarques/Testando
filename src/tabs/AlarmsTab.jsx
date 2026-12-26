@@ -544,26 +544,7 @@ export default function AlarmsTab({ ctx }) {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <span className="text-xs text-zinc-300 leading-snug">
-                        Ativar modo rotativo
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={newAlarmRotative}
-                        onClick={() => setNewAlarmRotative((prev) => !prev)}
-                        className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
-                          newAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
-                        )}
-                      >
-                        <span
-                          className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
-                            newAlarmRotative ? 'translate-x-4' : 'translate-x-0'
-                          )}
-                        />
-                      </button>
-                    </div>
+                    <AlarmSwitch title="Ativar modo rotativo" hint="Alterna os dias entre Semana A e B" checked={newAlarmRotative} onChange={setNewAlarmRotative} />
 
                     <div>
                       <span className="text-[11px] text-zinc-400 block mb-1.5">
@@ -768,26 +749,7 @@ export default function AlarmsTab({ ctx }) {
                           />
                         ) : (
                           <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-xs text-zinc-300 leading-snug">
-                                Ativar modo rotativo
-                              </span>
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={editAlarmRotative}
-                                onClick={() => setEditAlarmRotative((prev) => !prev)}
-                                className={'w-10 h-6 rounded-full p-0.5 transition shrink-0 ' + (
-                                  editAlarmRotative ? 'bg-emerald-500' : 'bg-zinc-800'
-                                )}
-                              >
-                                <span
-                                  className={'block w-5 h-5 rounded-full bg-zinc-950 transition-transform ' + (
-                                    editAlarmRotative ? 'translate-x-4' : 'translate-x-0'
-                                  )}
-                                />
-                              </button>
-                            </div>
+                            <AlarmSwitch title="Ativar modo rotativo" hint="Alterna os dias entre Semana A e B" checked={editAlarmRotative} onChange={setEditAlarmRotative} />
 
                             <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold block">
                               {editAlarmRotative ? 'Dias da semana A' : 'Dias da semana na edição'}
@@ -939,13 +901,13 @@ export default function AlarmsTab({ ctx }) {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-end pt-1 border-t border-zinc-800/60">
-                      <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-end pt-3 border-t border-zinc-800/60">
+                      <div className="flex items-center gap-2">
                         <button
                           onClick={() =>
                             isEditing ? setEditingAlarmId(null) : startEditingAlarm(al)
                           }
-                          className="text-xs text-emerald-400 hover:underline font-medium"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-emerald-400"
                         >
                           Editar
                         </button>
@@ -959,7 +921,7 @@ export default function AlarmsTab({ ctx }) {
                             setConfirmRemoveId(null);
                             deleteAlarm(al.id);
                           }}
-                          className="text-xs text-zinc-500 hover:text-rose-400"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-rose-400"
                         >
                           {confirmRemoveId === al.id ? 'Confirmar remoção?' : 'Remover'}
                         </button>

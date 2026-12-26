@@ -717,7 +717,7 @@ export default function NutritionTab({ ctx }) {
               {renderPhaseTargetsAndActivityBlock()}
 
               <div className="pt-2 border-t border-zinc-800/80 space-y-2">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3 bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
                   <div className="min-w-0">
                     <span className="text-xs font-bold text-zinc-200 block">
                       Ajustar meta com cárdio e passos extras
