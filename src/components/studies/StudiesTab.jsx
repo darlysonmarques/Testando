@@ -50,7 +50,7 @@ import BottomSheet, { useBackClose, useScreenBack } from '../BottomSheet.jsx';
 const STUDY_COMMON_TEMPLATES = 'STUDY_COMMON_TEMPLATES' in StudyLimits ? StudyLimits['STUDY_COMMON_TEMPLATES'] || [] : [];
 const STUDY_ICON_LABELS = 'STUDY_ICON_LABELS' in StudyLimits ? StudyLimits['STUDY_ICON_LABELS'] || {} : {};
 
-const EDIT_TITLES = { goal: 'Meta diária (minutos)', task: 'Editar tarefa', session: 'Editar sessão',
+const EDIT_TITLES = { goal: 'Metas de estudo', task: 'Editar tarefa', session: 'Editar sessão',
   subject: 'Editar matéria',
   chapter: 'Editar capítulo',
   topic: 'Editar tópico',
@@ -220,7 +220,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
     finishAndSaveSession,
     addStudyTask,
     deleteStudyTask,
-    setDailyGoal,
+    setStudyGoals,
     updateStudyTask,
     updateSession,
     deleteSession,
@@ -546,7 +546,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
 
   // Etapa 9: Metas semanais e insights de foco
   const weeklyInsights = useMemo(() => {
-    const weeklyGoal = (dashboardMetrics.goalMinutes || 60) * 7;
+    const weeklyGoal = studies.weeklyGoalMinutes || (dashboardMetrics.goalMinutes || 60) * 7;
     const weekMin = dashboardMetrics.weekMinutes || 0;
     const weeklyPct = Math.min(100, Math.round((weekMin / Math.max(1, weeklyGoal)) * 100));
     const activeDays = dashboardMetrics.last7Days.filter((d) => d.minutes > 0).length;
@@ -685,7 +685,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
     if (e.kind === 'subject') ok = editSubject(e.id, e);
     else if (e.kind === 'chapter') ok = renameChapterOrTopic(e.subjectId, e.id, '', e.title);
     else if (e.kind === 'topic') ok = renameChapterOrTopic(e.subjectId, e.chapterId, e.id, e.title);
-    else if (e.kind === 'goal') ok = setDailyGoal(e.minutes);
+    else if (e.kind === 'goal') ok = setStudyGoals(e.minutes, e.weekly);
     else if (e.kind === 'task') ok = updateStudyTask(e.id, e);
     else if (e.kind === 'session') ok = updateSession(e.id, e);
     else if (e.kind === 'exam') ok = updateExam(e.id, e);
@@ -699,7 +699,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
       }
     }
     if (!ok) {
-      setEditing({ ...e, error: e.kind === 'folder' ? 'Use um nome que ainda não exista.' : 'Preencha os campos obrigatórios.' });
+      setEditing({ ...e, error: e.kind === 'folder' ? 'Use um nome que ainda não exista.' : e.kind === 'goal' ? 'Confira os minutos informados.' : e.kind === 'task' ? 'Confira o título e a data (alarme precisa ser no futuro).' : 'Preencha os campos obrigatórios.' });
       return;
     }
     setEditing(null);
@@ -807,6 +807,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                 <strong className="text-zinc-200">{weeklyInsights.topSubject.label}</strong> ({weeklyInsights.topSubject.minutes} min).
               </p>
             )}
+            <button type="button"
+              onClick={() => setEditing({ kind: 'goal', minutes: dashboardMetrics.goalMinutes, weekly: studies.weeklyGoalMinutes || '' })}
+              className="w-full px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-semibold">
+              Editar meta
+            </button>
           </section>
 
           <div className="grid grid-cols-2 gap-2.5 min-w-0">
@@ -836,10 +841,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
           <section className="bg-zinc-900/80 border border-zinc-800/90 rounded-3xl p-4 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-zinc-200">Ritmo nos últimos 7 dias</span>
-              <button type="button" onClick={() => setEditing({ kind: 'goal', minutes: dashboardMetrics.goalMinutes })}
-                className="min-h-[34px] inline-flex items-center gap-1 text-[10px] text-zinc-400 tabular-nums">
-                Meta: {dashboardMetrics.goalMinutes}m/dia <Pencil className="w-3 h-3" />
-              </button>
+              <span className="text-[10px] text-zinc-400 tabular-nums">Meta: {dashboardMetrics.goalMinutes}m/dia</span>
             </div>
             <div className="grid grid-cols-7 gap-1.5 items-end h-24 pt-2">
               {dashboardMetrics.last7Days.map((d) => {
@@ -1764,11 +1766,11 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditing({ kind: 'task', id: td.id, title: td.title, subjectId: td.studySubjectId || '', dueDate: td.dueDate || '', priority: td.priority || 'high', repeat: td.repeat || 'none', alarm: Boolean(td.alarmEnabled) })}
+                          onClick={() => setEditing({ kind: 'task', id: td.id, title: td.title, subjectId: td.studySubjectId || '', dueDate: td.dueDate || '', priority: td.priority || 'high', repeat: td.repeat || 'none' })}
                           title="Editar tarefa"
-                          className="p-1 text-zinc-500 hover:text-emerald-400 shrink-0"
+                          className="px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-emerald-500/40 text-emerald-300 text-xs font-bold inline-flex items-center gap-1 shrink-0"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-3.5 h-3.5" /><span>Editar</span>
                         </button>
                         <button
                           type="button"
@@ -2875,9 +2877,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                     <span className="font-extrabold text-emerald-400 tabular-nums shrink-0">
                       +{ses.minutes} min
                     </span>
-                    <button type="button" title="Editar sessão" className="p-2 text-zinc-500 shrink-0"
+                    <button type="button" title="Editar sessão" className="px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-emerald-500/40 text-emerald-300 text-xs font-bold inline-flex items-center gap-1 shrink-0"
                       onClick={() => setEditing({ kind: 'session', id: ses.id, minutes: ses.minutes, subjectId: ses.subjectId || '' })}>
-                      <Pencil className="w-3.5 h-3.5" />
+                      <Pencil className="w-3.5 h-3.5" /><span>Editar</span>
                     </button>
                   </div>
                 ))}
@@ -2942,22 +2944,23 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
               )}
               {(kind === 'chapter' || kind === 'topic') && text('title', 'Nome', STUDY_TEXT_LIMITS.chapterOrTopic)}
               {kind === 'goal' && (
-                <input type="number" inputMode="numeric" className={field} aria-label="Meta diária em minutos"
-                  value={editing.minutes} onChange={(e) => set('minutes', e.target.value)} />
+                <>
+                  <label className="block text-[11px] text-zinc-400">Meta diária (min)
+                    <input type="number" inputMode="numeric" className={field} value={editing.minutes} onChange={(e) => set('minutes', e.target.value)} />
+                  </label>
+                  <label className="block text-[11px] text-zinc-400">Meta semanal (min)
+                    <input type="number" inputMode="numeric" className={field} value={editing.weekly} onChange={(e) => set('weekly', e.target.value)}
+                      placeholder={`Automática: ${(Number(editing.minutes) || 0) * 7}`} />
+                  </label>
+                </>
               )}
               {kind === 'task' && (
                 <>
                   {text('title', 'Título da tarefa', STUDY_TEXT_LIMITS.taskTitle)}
                   {subjectSelect()}
                   {select('priority', 'Prioridade', Object.entries(STUDY_PRIORITY_META).map(([k, m]) => [k, m.label]))}
-                  {editing.alarm ? (
-                    <p className="text-[11px] text-zinc-400">Tarefa com alarme: altere data e repetição na lista de tarefas.</p>
-                  ) : (
-                    <>
-                      <input type="date" className={field} aria-label="Data" value={editing.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
+                  <input type="date" className={field} aria-label="Data" value={editing.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
                       {select('repeat', 'Repetição', [['none', 'Não repete'], ['daily', 'Todo dia'], ['weekdays', 'Dias úteis'], ['weekly', 'Toda semana']])}
-                    </>
-                  )}
                 </>
               )}
               {kind === 'session' && (
