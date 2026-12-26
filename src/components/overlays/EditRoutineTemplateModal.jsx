@@ -1,5 +1,6 @@
 import MusclePicker from '../MusclePicker.jsx';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { linkedInfo } from '../../utils/superset.js';
 import AddSetSheet from '../AddSetSheet.jsx';
 import HoldSettings from '../HoldSettings.jsx';
 import { DEFAULT_HOLD_SEC, isIS, NEXT_SET_TYPE } from '../../utils/isometry.js';
@@ -95,8 +96,8 @@ export default function EditRoutineTemplateModal({ ctx }) {
           ) : (
             <div className="space-y-2.5">
               {editTemplateExercises.map((ex, idx) => (
+                <Fragment key={ex.id}>
                 <div
-                  key={ex.id}
                   className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3 space-y-2.5"
                 >
                   <div className="flex items-center gap-1.5">
@@ -228,6 +229,17 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     Adicionar série
                   </button>
                 </div>
+                {idx < editTemplateExercises.length - 1 && (
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(ex.linkNext)}
+                    onClick={() => updateEditTemplateExerciseField(ex.id, 'linkNext', !ex.linkNext)}
+                    className={'w-full py-2 rounded-lg border text-[11px] font-bold transition ' + (ex.linkNext ? 'bg-violet-500/15 border-violet-500/35 text-violet-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400')}
+                  >
+                    {ex.linkNext ? `${linkedInfo(editTemplateExercises, idx).name} com o próximo ✓` : 'Unir ao próximo (bi-set/superset)'}
+                  </button>
+                )}
+                </Fragment>
               ))}
             </div>
           )}
