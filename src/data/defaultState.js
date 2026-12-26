@@ -97,6 +97,8 @@ export const DEFAULT_STATE = {
   routines: [],
   selectedRoutineId: null,
   currentRotationWeek: 'A',
+  rotationAnchor: '',
+  workoutPlan: { mode: 'week', steps: [], pos: 0 },
   alarms: DEFAULT_ALARMS,
   onboardingCompleted: false,
   todos: [],
