@@ -4139,12 +4139,12 @@ import android.content.pm.PackageManager;
 
 // Cada tema tem um atalho próprio (activity-alias); só um fica ligado por vez.
 public class IconeDoTema {
-    private static final String[] ALIASES = { "IconePadrao", "IconeDourado", "IconeCrimson" };
+    private static final String[] ALIASES = { "IconePadrao", "IconeDourado", "IconeCrimson", "IconeClaro" };
 
     public static void aplicar(Context ctx) {
         try {
             String tema = ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao");
-            String alvo = "crimson".equals(tema) ? "IconeCrimson" : "dourado".equals(tema) ? "IconeDourado" : "IconePadrao";
+            String alvo = "crimson".equals(tema) ? "IconeCrimson" : "dourado".equals(tema) ? "IconeDourado" : "claro".equals(tema) ? "IconeClaro" : "IconePadrao";
             PackageManager pm = ctx.getPackageManager();
             // Liga o novo antes de desligar os outros: o app nunca fica sem ícone.
             definir(ctx, pm, alvo, true);
@@ -4481,7 +4481,7 @@ public class VoiceRecorderService extends Service {
 `;
   fs.writeFileSync(path.join(anyDpi, "ic_launcher.xml"), adaptiveXml, "utf8");
   fs.writeFileSync(path.join(anyDpi, "ic_launcher_round.xml"), adaptiveXml, "utf8");
-  for (const tema of ["dourado", "crimson"]) {
+  for (const tema of ["dourado", "crimson", "claro"]) {
     const xmlTema = adaptiveXml.replace("@mipmap/ic_launcher_foreground", `@mipmap/ic_${tema}_foreground`);
     fs.writeFileSync(path.join(anyDpi, `ic_${tema}.xml`), xmlTema, "utf8");
     fs.writeFileSync(path.join(anyDpi, `ic_${tema}_round.xml`), xmlTema, "utf8");
@@ -4581,6 +4581,7 @@ android {
     alias("IconePadrao", "ic_launcher", true) +
       alias("IconeDourado", "ic_dourado", false) +
       alias("IconeCrimson", "ic_crimson", false) +
+      alias("IconeClaro", "ic_claro", false) +
       "    </application>"
   );
   fs.writeFileSync(manifest, xml, "utf8");
