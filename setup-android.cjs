@@ -2507,6 +2507,18 @@ import org.json.JSONObject;
 public class NativeAlarmPlugin extends Plugin {
     private SensorManager sensorManager;
 
+    // Tela sempre ligada só durante treino, cárdio, cronômetro ou temporizador.
+    @PluginMethod
+    public void setKeepScreenOn(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            int flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            if (on) getActivity().getWindow().addFlags(flag);
+            else getActivity().getWindow().clearFlags(flag);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void syncAlarms(PluginCall call) {
         try {
@@ -3778,7 +3790,6 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeAlarmPlugin.class);
         super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         StepCounterForegroundService.ensureStarted(this);
         saveOpenTarget(getIntent());
         // Só na abertura nova: recriar a tela não reapresenta o mesmo arquivo.
