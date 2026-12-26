@@ -6,6 +6,7 @@ import { DEFAULT_HOLD_SEC, isIS } from '../../utils/isometry.js';
 import HoldSettings from '../HoldSettings.jsx';
 import HoldTimer from '../HoldTimer.jsx';
 import BottomSheet from '../BottomSheet.jsx';
+import PlateSheet from '../PlateSheet.jsx';
 import HelpButton from '../HelpButton.jsx';
 import { Pencil, Check, X, ChevronDown, GripVertical, ArrowUpDown, Trash2, Clock, Play, Pause, RotateCcw } from 'lucide-react';
 import { getWorkoutRoutineCategoryMeta } from '../../utils/workout.js';
@@ -53,6 +54,7 @@ export default function ActiveSessionScreen({ ctx }) {
   } = ctx;
 
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [plateWeight, setPlateWeight] = useState(null);
 
   const setExerciseField = (exId, field, value) =>
     setActiveSession((prev) => prev && ({
@@ -606,6 +608,13 @@ export default function ActiveSessionScreen({ ctx }) {
                   >
                     Adicionar série
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlateWeight(Number((ex.sets.find((x) => !x.done) || ex.sets[ex.sets.length - 1])?.weight) || 0)}
+                    className="w-full py-1.5 text-[11px] font-bold text-zinc-400 underline underline-offset-2"
+                  >
+                    Calcular anilhas
+                  </button>
                   </div>
                 </div>
               ))}
@@ -713,6 +722,7 @@ export default function ActiveSessionScreen({ ctx }) {
           ))}
         </div>
       </BottomSheet>
+      <PlateSheet weight={activeSession && !activeSession.minimized ? plateWeight : null} onClose={() => setPlateWeight(null)} />
       <BottomSheet
         open={confirmDiscard && Boolean(activeSession) && !activeSession.minimized}
         onClose={() => setConfirmDiscard(false)}
