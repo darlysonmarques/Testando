@@ -120,14 +120,14 @@ console.log('cor-atalho: ok');
 // Ícone por tema: imagens em todas as densidades e um atalho por tema.
 {
   for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
-    for (const t of ['dourado', 'crimson']) {
+    for (const t of ['dourado', 'crimson', 'claro']) {
       for (const f of [`ic_${t}.png`, `ic_${t}_round.png`, `ic_${t}_foreground.png`]) {
         assert.ok(fs.existsSync(`assets/android-icons/mipmap-${d}/${f}`), `${d}/${f}`);
       }
     }
   }
   const android = fs.readFileSync('setup-android.cjs', 'utf8');
-  for (const nome of ['IconePadrao', 'IconeDourado', 'IconeCrimson']) assert.ok(android.includes(`alias("${nome}"`), nome);
+  for (const nome of ['IconePadrao', 'IconeDourado', 'IconeCrimson', 'IconeClaro']) assert.ok(android.includes(`alias("${nome}"`), nome);
   assert.ok(android.includes('IconeDoTema.aplicar('));
   console.log('icone-por-tema: ok');
 }
