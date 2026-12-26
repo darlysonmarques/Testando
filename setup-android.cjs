@@ -840,10 +840,10 @@ public class AlarmActivity extends Activity {
             TextView question = new TextView(this);
             question.setText("Quanto é " + sumA + " + " + sumB + "?");
             question.setTextColor(Color.parseColor("#F4F4F5"));
-            question.setTextSize(22f);
+            question.setTextSize(20f);
             question.setTypeface(Typeface.DEFAULT_BOLD);
             question.setGravity(Gravity.CENTER);
-            question.setPadding(0, dp(12), 0, 0);
+            question.setPadding(0, dp(12), 0, dp(10));
             root.addView(question);
             answer.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             answer.setGravity(Gravity.CENTER);
@@ -851,7 +851,17 @@ public class AlarmActivity extends Activity {
             answer.setHintTextColor(Color.parseColor("#71717A"));
             answer.setHint("Resposta");
             answer.setTextSize(22f);
-            root.addView(answer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)));
+            answer.setTypeface(Typeface.DEFAULT_BOLD);
+            answer.setSingleLine(true);
+            GradientDrawable answerBg = new GradientDrawable();
+            answerBg.setColor(Color.parseColor("#E60A0E0F"));
+            answerBg.setStroke(dp(1), tom("#10E89A", "#E2A646", "#F5101F"));
+            answerBg.setCornerRadius(dp(999));
+            answer.setBackground(answerBg);
+            answer.setPadding(dp(16), 0, dp(16), 0);
+            LinearLayout.LayoutParams answerLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60));
+            answerLp.bottomMargin = dp(4);
+            root.addView(answer, answerLp);
         }
 
         Button dismissBtn = new Button(this);
