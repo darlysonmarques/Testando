@@ -417,7 +417,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(g.id)}
-                        className="flex items-center gap-1 text-[11px] text-zinc-500 hover:text-rose-300"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-rose-400"
                       >
                         <Trash2 className="w-3 h-3" /> Excluir meta
                       </button>

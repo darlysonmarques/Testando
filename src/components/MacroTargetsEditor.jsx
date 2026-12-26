@@ -52,14 +52,14 @@ export default function MacroTargetsEditor({ state, setState, targets, triggerTo
         </span>
         <div className="flex items-center gap-2">
           {anyOverride && (
-            <button type="button" onClick={resetAll} className="text-[10px] font-semibold text-amber-300 hover:text-amber-200">
+            <button type="button" onClick={resetAll} className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-amber-300">
               Voltar ao automático
             </button>
           )}
           <button
             type="button"
             onClick={() => (open ? setOpen(false) : openEditor())}
-            className="text-[10px] font-semibold text-sky-300 hover:text-sky-200"
+            className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-sky-300"
           >
             {open ? 'Fechar' : 'Editar'}
           </button>
