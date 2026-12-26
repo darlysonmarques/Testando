@@ -131,3 +131,16 @@ console.log('cor-atalho: ok');
   assert.ok(android.includes('IconeDoTema.aplicar('));
   console.log('icone-por-tema: ok');
 }
+
+// Claro: registrado e com contraste mínimo nos pares de texto mais usados.
+{
+  assert.equal(resolveTheme('claro'), 'claro');
+  const css = fs.readFileSync('src/theme/claro.css', 'utf8');
+  const tom = (n) => css.match(new RegExp(`--c-${n}: (\\d+) (\\d+) (\\d+);`)).slice(1).map(Number);
+  const razao = (a, b) => { const [x, y] = [lum(tom(a)), lum(tom(b))].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const [texto, fundo] of [
+    ['zinc-100', 'zinc-950'], ['zinc-400', 'zinc-900'], ['zinc-500', 'zinc-900'], ['zinc-950', 'emerald-500'],
+    ...['emerald', 'amber', 'sky', 'violet', 'rose', 'orange', 'yellow'].map((p) => [`${p}-300`, 'zinc-900'])
+  ]) assert.ok(razao(texto, fundo) >= 4.5, `claro: ${texto} sobre ${fundo} = ${razao(texto, fundo).toFixed(2)}`);
+  console.log('theme-claro: ok');
+}
