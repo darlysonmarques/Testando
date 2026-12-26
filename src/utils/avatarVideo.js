@@ -1,7 +1,7 @@
 // Vídeo de perfil: o arquivo fica no IndexedDB, fora do estado e do backup.
 // No estado vão só a capa (profile.avatarUrl) e a referência (profile.avatarVideo).
-export const MAX_VIDEO_SECONDS = 6;
-export const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 15;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const STORE = 'video';
 
 const run = async (mode, fn) => {
@@ -33,7 +33,7 @@ export const videoExtension = (type) => (String(type).includes('webm') ? 'webm' 
 /** Valida a duração e devolve a capa (quadro inicial, quadrado, JPEG). Rejeita com a mensagem para o usuário. */
 export const readVideoPoster = (file) => new Promise((resolve, reject) => {
   if (file.size > MAX_VIDEO_BYTES) {
-    reject(new Error('Vídeo grande demais: o limite é 8 MB'));
+    reject(new Error('Vídeo grande demais: o limite é 100 MB'));
     return;
   }
   const url = URL.createObjectURL(file);
@@ -54,7 +54,7 @@ export const readVideoPoster = (file) => new Promise((resolve, reject) => {
   video.onloadedmetadata = () => {
     // Meio segundo de folga: a câmera costuma gravar um pouco além do tempo marcado.
     if (Number.isFinite(video.duration) && video.duration > MAX_VIDEO_SECONDS + 0.5) {
-      fail('Vídeo longo demais: o limite é 6 segundos');
+      fail('Vídeo longo demais: o limite é 15 segundos');
       return;
     }
     video.currentTime = Math.min(0.1, (video.duration || 1) / 2);
