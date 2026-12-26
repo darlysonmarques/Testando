@@ -1229,9 +1229,27 @@ public class AlarmForegroundService extends Service {
             mediaPlayer.setDataSource(this, alertUri);
             mediaPlayer.setLooping(true);
             mediaPlayer.prepare();
+            boolean ramp = getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
+                .getStringSet("ramp_ids", new java.util.HashSet<String>()).contains(activeAlarmId);
+            rampLevel = ramp ? 0.1f : 1f;
+            mediaPlayer.setVolume(rampLevel, rampLevel);
             mediaPlayer.start();
+            if (ramp) rampHandler.postDelayed(rampStep, 1000L);
         } catch (Exception ignored) {}
     }
+
+    // Volume crescente: de 10% a 100% em 30 segundos.
+    private final android.os.Handler rampHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private float rampLevel = 1f;
+    private final Runnable rampStep = new Runnable() {
+        @Override
+        public void run() {
+            if (mediaPlayer == null) return;
+            rampLevel = Math.min(1f, rampLevel + 0.03f);
+            try { mediaPlayer.setVolume(rampLevel, rampLevel); } catch (Exception ignored) {}
+            if (rampLevel < 1f) rampHandler.postDelayed(this, 1000L);
+        }
+    };
 
     private void pauseRingtone() {
         if (mediaPlayer != null) {
@@ -1254,6 +1272,7 @@ public class AlarmForegroundService extends Service {
     }
 
     private void releaseRingtone() {
+        rampHandler.removeCallbacks(rampStep);
         if (mediaPlayer != null) {
             try {
                 if (mediaPlayer.isPlaying()) mediaPlayer.stop();
@@ -2575,6 +2594,13 @@ public class NativeAlarmPlugin extends Plugin {
             }
             ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                .edit().putStringSet("challenge_ids", challengeSet).apply();
+            JSArray rampIds = call.getArray("rampIds");
+            java.util.HashSet<String> rampSet = new java.util.HashSet<>();
+            if (rampIds != null) {
+                for (int i = 0; i < rampIds.length(); i++) rampSet.add(rampIds.getString(i));
+            }
+            ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
+               .edit().putStringSet("ramp_ids", rampSet).apply();
 
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             SharedPreferences prefs = ctx.getSharedPreferences("axion_alarm_ids", Context.MODE_PRIVATE);
