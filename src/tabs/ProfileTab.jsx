@@ -1,3 +1,5 @@
+import AvatarMedia, { useAvatarVideoUrl } from '../components/AvatarMedia.jsx';
+import { deleteAvatarVideo } from '../utils/avatarVideo.js';
 import HealthImportCard from '../components/HealthImportCard.jsx';
 import { useState } from 'react';
 import { GamepadIcon } from '../components/icons.jsx';
@@ -90,6 +92,10 @@ export default function ProfileTab({ ctx }) {
     waterGoalDraft,
     weightDraft
   } = ctx;
+  // "vídeo" só quando o arquivo está neste aparelho; sem ele, o que aparece é a capa (uma foto).
+  const hasVideo = Boolean(useAvatarVideoUrl(state.profile.avatarVideo?.id));
+  const media = hasVideo ? 'vídeo' : 'foto';
+  const mediaTitle = hasVideo ? 'Vídeo de perfil' : 'Foto de perfil';
 
   return (
 <>
@@ -129,7 +135,7 @@ export default function ProfileTab({ ctx }) {
                     onClick={() => {
                       if (state.profile.avatarUrl) setShowAvatarViewer(true);
                     }}
-                    title={state.profile.avatarUrl ? 'Visualizar foto de perfil' : undefined}
+                    title={state.profile.avatarUrl ? `Visualizar ${media} de perfil` : undefined}
                     className={
                       'w-24 h-24 rounded-full p-1 bg-gradient-to-tr ' +
                       (state.profile.avatarGradient || 'from-emerald-500 to-teal-700') +
@@ -138,11 +144,7 @@ export default function ProfileTab({ ctx }) {
                   >
                     <div data-cores="originais" className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
                       {state.profile.avatarUrl ? (
-                        <img
-                          src={state.profile.avatarUrl}
-                          alt="Avatar"
-                          className="w-full h-full object-cover"
-                        />
+                        <AvatarMedia profile={state.profile} alt="Avatar" className="w-full h-full object-cover" />
                       ) : (
                         <div
                           className={'w-full h-full bg-gradient-to-br ' + state.profile.avatarGradient + ' flex items-center justify-center text-white font-bold text-3xl'}
@@ -159,7 +161,7 @@ export default function ProfileTab({ ctx }) {
                       if (state.profile.avatarUrl) setShowAvatarActions(true);
                       else fileInputRef.current?.click();
                     }}
-                    title={state.profile.avatarUrl ? 'Opções da foto de perfil' : 'Adicionar foto de perfil'}
+                    title={state.profile.avatarUrl ? hasVideo ? 'Opções do vídeo de perfil' : 'Opções da foto de perfil' : 'Adicionar foto ou vídeo de perfil'}
                     className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-500 text-zinc-950 flex items-center justify-center shadow-lg border-2 border-zinc-950"
                   >
                     <Camera className="w-4 h-4" />
@@ -167,7 +169,7 @@ export default function ProfileTab({ ctx }) {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/*"
                     onChange={handleAvatarUpload}
                     className="hidden"
                   />
@@ -177,16 +179,12 @@ export default function ProfileTab({ ctx }) {
               <BottomSheet
                 open={Boolean(showAvatarViewer && state.profile.avatarUrl)}
                 onClose={() => setShowAvatarViewer(false)}
-                title="Foto de perfil"
+                title={mediaTitle}
                 maxWidthClass="max-w-sm"
               >
                 <div className="space-y-3.5">
                 <div className="w-full aspect-square rounded-2xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center">
-                  <img
-                    src={state.profile.avatarUrl}
-                    alt="Foto de perfil ampliada"
-                    className="w-full h-full object-contain"
-                  />
+                  <AvatarMedia profile={state.profile} alt={`${mediaTitle} em tamanho maior`} className="w-full h-full object-contain" />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -195,7 +193,7 @@ export default function ProfileTab({ ctx }) {
                     onClick={handleSaveAvatarPhoto}
                     className="py-2.5 px-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold transition"
                   >
-                    Salvar foto
+                    Salvar {media}
                   </button>
                   <button
                     type="button"
@@ -211,14 +209,14 @@ export default function ProfileTab({ ctx }) {
               <BottomSheet
                 open={showAvatarActions}
                 onClose={() => { setShowAvatarActions(false); setConfirmRemoveAvatar(false); }}
-                title="Foto de perfil"
+                title={mediaTitle}
                 maxWidthClass="max-w-sm"
               >
                 <div className="space-y-2">
                   {confirmRemoveAvatar ? (
                     <div className="space-y-3">
                       <p className="text-xs text-zinc-300 leading-snug">
-                        Remover a foto de perfil? Ela some do app (a original guardada também).
+                        {hasVideo ? 'Remover o vídeo de perfil? Ele some do app.' : 'Remover a foto de perfil? Ela some do app (a original guardada também).'}
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         <button
@@ -231,9 +229,10 @@ export default function ProfileTab({ ctx }) {
                         <button
                           type="button"
                           onClick={() => {
+                            deleteAvatarVideo(state.profile.avatarVideo?.id);
                             setState((prev) => ({
                               ...prev,
-                              profile: { ...prev.profile, avatarUrl: '', avatarOriginalUrl: '' }
+                              profile: { ...prev.profile, avatarUrl: '', avatarOriginalUrl: '', avatarVideo: null }
                             }));
                             setConfirmRemoveAvatar(false);
                             setShowAvatarActions(false);
@@ -250,7 +249,7 @@ export default function ProfileTab({ ctx }) {
                         {
                           id: 'change',
                           icon: ImagePlus,
-                          label: 'Alterar foto',
+                          label: `Alterar ${media}`,
                           show: true,
                           // O clique no input precisa acontecer dentro do toque do usuário.
                           run: () => { fileInputRef.current?.click(); setShowAvatarActions(false); }
@@ -265,7 +264,7 @@ export default function ProfileTab({ ctx }) {
                         {
                           id: 'view',
                           icon: Eye,
-                          label: 'Ver e salvar foto',
+                          label: `Ver e salvar ${media}`,
                           show: true,
                           run: () => { setShowAvatarActions(false); setShowAvatarViewer(true); }
                         }
@@ -286,7 +285,7 @@ export default function ProfileTab({ ctx }) {
                         className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-rose-300 text-sm font-semibold text-left transition"
                       >
                         <Trash2 className="w-4 h-4 shrink-0" />
-                        <span>Remover foto</span>
+                        <span>Remover {media}</span>
                       </button>
                     </>
                   )}
