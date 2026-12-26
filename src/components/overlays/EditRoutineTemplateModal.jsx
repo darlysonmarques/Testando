@@ -236,7 +236,7 @@ export default function EditRoutineTemplateModal({ ctx }) {
                     onClick={() => updateEditTemplateExerciseField(ex.id, 'linkNext', !ex.linkNext)}
                     className={'w-full py-2 rounded-lg border text-[11px] font-bold transition ' + (ex.linkNext ? 'bg-violet-500/15 border-violet-500/35 text-violet-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400')}
                   >
-                    {ex.linkNext ? `${linkedInfo(editTemplateExercises, idx).name} com o próximo ✓` : 'Unir ao próximo (bi-set/superset)'}
+                    {ex.linkNext ? `${linkedInfo(editTemplateExercises, idx).name} com o próximo` : 'Unir ao próximo (bi-set/superset)'}
                   </button>
                 )}
                 </Fragment>
