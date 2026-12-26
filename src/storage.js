@@ -389,6 +389,7 @@ export const BACKUP_SETTING_KEYS = [
   'axion_ttt_session_v1',
   'axion_checkers_start_mode',
   'axion_checkers_variant',
+  'axion_checkers_fun',
   'axion_ttt_size',
   'axion_theme_v24',
   'axion_auto_schedule_v24',
