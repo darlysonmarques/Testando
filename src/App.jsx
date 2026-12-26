@@ -25,6 +25,8 @@ import { computeCalculatedPhaseTargets, getBmiCalorieGuidance, recommendedWaterF
 import { Capacitor } from '@capacitor/core';
 import { logSoft } from './log.js';
 import { normalizeMeasures } from './utils/bodyMeasures.js';
+import { cycleWidgetWeek, isCycle, rollCycle } from './utils/cycle.js';
+import { rollRotationWeek } from './utils/rotation.js';
 import { NativeAlarm } from './native.js';
 
 import ProfileTab from './tabs/ProfileTab.jsx';
@@ -1495,7 +1497,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
     const lastTime = Number(String(lastLog?.id || '').replace('wlog-', ''));
     NativeAlarm.syncPagerWidget({
       alarms: JSON.stringify(buildWidgetAlarms(state.alarms, state.currentRotationWeek)),
-      routine: JSON.stringify(buildWidgetWeek(state.routines, state.selectedRoutineId, state.cardioDays)),
+      routine: JSON.stringify(isCycle(state) ? cycleWidgetWeek(state) : buildWidgetWeek(state.routines, state.selectedRoutineId, state.cardioDays)),
       routineInfo: '',
       doneName: lastLog?.routineName || '',
       doneDate: lastTime ? getTodayKey(new Date(lastTime)) : '',
@@ -1508,7 +1510,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       tasksDone: list.filter((t) => t.completed).length,
       dateKey: today
     }).catch(() => {});
-  }, [totalWaterMl, state.waterGoal, totalCaloriesToday, baseCalorieGoalSafe, activeBurnBonusKcal, state.todos, state.alarms, state.currentRotationWeek, state.routines, state.selectedRoutineId, state.cardioDays, state.workoutLogs]);
+  }, [totalWaterMl, state.waterGoal, totalCaloriesToday, baseCalorieGoalSafe, activeBurnBonusKcal, state.todos, state.alarms, state.currentRotationWeek, state.workoutPlan, state.workoutLogs, state.routines, state.selectedRoutineId, state.cardioDays, state.workoutLogs]);
 
   const backStateRef = React.useRef({
     globalSearchOpen: false,
@@ -1779,6 +1781,18 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   useHealthAutoImport({ stateRef: latestStateRef, setState, saveWeightDraft, onStepsGoal: () => awardDailyXp('steps') });
 
   const { swRunning, setSwRunning, swElapsedMs, setSwElapsedMs, swStartedAt, setSwStartedAt, swLaps, setSwLaps, cdDurationSec, setCdDurationSec, cdRemainingMs, setCdRemainingMs, cdRunning, setCdRunning, cdEndsAt, setCdEndsAt, cdCustomMin, setCdCustomMin, cdCustomSec, setCdCustomSec, cdSoundEnabled, setCdSoundEnabled, syncStopwatchSystemNotification, syncCountdownSystemNotifications } = useClockTimers({ playWorkoutSoundFx, triggerToast });
+
+  // Vira a semana A/B e avança o ciclo de treino ao abrir, ao voltar ao app e na virada do dia.
+  useEffect(() => {
+    const roll = () => setState((prev) => rollCycle(rollRotationWeek(prev)));
+    roll();
+    const id = setInterval(roll, 60000);
+    document.addEventListener('visibilitychange', roll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', roll);
+    };
+  }, []);
 
   const keepScreenOn = Boolean(activeSession || state.activeCardioSession?.active || swRunning || cdRunning);
   useEffect(() => {
