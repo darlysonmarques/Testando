@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import { BellRing, Check, Volume2, VolumeX } from 'lucide-react';
 import { FINANCE_EXPENSE_TYPES } from '../../utils/financeHelpers.js';
 import { FinanceCategoryIcon, PriorityEmblemIcon } from '../../components/icons.jsx';
@@ -18,6 +19,13 @@ export default function AlarmRingingOverlay({ ctx }) {
     state,
     triggerToast
   } = ctx;
+
+  const [answer, setAnswer] = useState('');
+  const challengeAlarm = (state.alarms || []).find((a) => a.id === ringingAlarm?.id && a.dismissChallenge && !a.linkedTodoId);
+  // Uma conta nova a cada vez que o alarme toca.
+  const [sumA, sumB] = useMemo(() => [0, 0].map(() => 12 + Math.floor(Math.random() * 78)), [ringingAlarm?.id, ringingAlarm?.time]);
+  useEffect(() => setAnswer(''), [ringingAlarm?.id, ringingAlarm?.time]);
+  const locked = Boolean(challengeAlarm) && Number(answer) !== sumA + sumB;
 
   return (
     <>
@@ -193,7 +201,22 @@ export default function AlarmRingingOverlay({ ctx }) {
               )}
             </button>
 
+            {challengeAlarm && (
+              <label className="w-full max-w-xs mb-4 block space-y-2">
+                <span className="text-lg font-bold text-zinc-100 block">Quanto é {sumA} + {sumB}?</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder="Resposta"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-center text-lg text-zinc-100"
+                />
+              </label>
+            )}
+
             <button
+              disabled={locked}
               onClick={async () => {
                 const sig = `${ringingAlarm.id || 'native'}|${ringingAlarm.time || ''}|${ringingAlarm.label || ''}`;
                 setDismissedAlarmKey(sig);
@@ -219,7 +242,7 @@ export default function AlarmRingingOverlay({ ctx }) {
                 }
                 setRingingAlarm(null);
               }}
-              className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-base transition active:scale-95"
+              className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-base transition active:scale-95 disabled:opacity-40"
             >
               {isFinanceMode
                 ? 'PAGO'
