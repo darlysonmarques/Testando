@@ -144,3 +144,13 @@ console.log('cor-atalho: ok');
   ]) assert.ok(razao(texto, fundo) >= 4.5, `claro: ${texto} sobre ${fundo} = ${razao(texto, fundo).toFixed(2)}`);
   console.log('theme-claro: ok');
 }
+
+// Claro no Android: tela do alarme, widgets e barras do sistema.
+{
+  const android = fs.readFileSync('setup-android.cjs', 'utf8');
+  assert.ok(android.includes('claro = "claro".equals('));
+  assert.ok(android.includes('screen.setLayerType(View.LAYER_TYPE_HARDWARE, inverter)'));
+  assert.ok(android.includes('aplicarBarras("claro".equals(theme))'));
+  assert.ok(fs.readFileSync('setup-widgets.cjs', 'utf8').includes('static Bitmap clarear('));
+  console.log('theme-claro-android: ok');
+}
