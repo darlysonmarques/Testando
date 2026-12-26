@@ -4,7 +4,7 @@ import HealthImportCard from '../components/HealthImportCard.jsx';
 import { useState } from 'react';
 import { GamepadIcon } from '../components/icons.jsx';
 import EstiloPicker from '../theme/EstiloPicker.jsx';
-import { Activity, Calendar, Camera, Check, ChevronDown, Crop, Droplets, Eye, ImagePlus, Minus, Moon, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
+import { Activity, Calendar, Camera, Check, ChevronDown, Crop, Droplets, Eye, ImagePlus, Minus, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
 import HelpButton from '../components/HelpButton.jsx';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
@@ -23,9 +23,6 @@ export default function ProfileTab({ ctx }) {
   const [showAvatarActions, setShowAvatarActions] = useState(false);
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const {
-    applyThemeChoice,
-    autoResolvedMode,
-    autoSchedule,
     birthDateTextDraft,
     bmi,
     bmiGuidance,
@@ -43,12 +40,10 @@ export default function ProfileTab({ ctx }) {
     handleChangeLockTimeout,
     handleOpenPermissionTarget,
     handleSaveAvatarPhoto,
-    handleSaveSchedule,
     handleToggleSecurityLock,
     handleToggleWeightReminder7d,
     heightDraft,
     level,
-    nightMode,
     permStatus,
     recalcAutomaticPhaseTargets,
     recommendedWater,
@@ -62,20 +57,16 @@ export default function ProfileTab({ ctx }) {
     saveProfileGender,
     saveWaterGoalDraft,
     saveWeightDraft,
-    scheduleDraft,
     setActiveGame,
-    setAutoSchedule,
     setBirthDateTextDraft,
     setCalorieGoalDraft,
     setGamesOpen,
     setHeightDraft,
-    setScheduleDraft,
     setShowAppSettingsPanel,
     setShowAvatarViewer,
     setShowBiometricsSection,
     setShowMacrosHelp,
     setShowPermissionsDrawer,
-    setShowScheduleEditor,
     setState,
     setWaterGoalDraft,
     setWeightDraft,
@@ -83,11 +74,9 @@ export default function ProfileTab({ ctx }) {
     showAvatarViewer,
     showBiometricsSection,
     showMacrosHelp,
-    showScheduleEditor,
     state,
     storageInfo,
     storageJustUpdated,
-    themeMode,
     triggerToast,
     waterGoalDraft,
     weightDraft
@@ -101,9 +90,7 @@ export default function ProfileTab({ ctx }) {
 <>
             <section data-orn="perfil" className={
               'border rounded-3xl p-6 flex flex-col items-center text-center relative transition ' +
-              (nightMode
-                ? 'bg-zinc-900/60 border-zinc-800'
-                : 'bg-fundo-painel/85 border-slate-700/70')
+              'bg-zinc-900/60 border-zinc-800'
             }>
               <button
                 type="button"
@@ -344,7 +331,7 @@ export default function ProfileTab({ ctx }) {
 
 
 
-            <BottomSheet open={Boolean(showAppSettingsPanel)} onClose={() => { setShowAppSettingsPanel(false); setShowScheduleEditor(false); setShowPermissionsDrawer(false); }} title="Configurações do app" subtitle="Preferências gerais e visualização">
+            <BottomSheet open={Boolean(showAppSettingsPanel)} onClose={() => { setShowAppSettingsPanel(false); setShowPermissionsDrawer(false); }} title="Configurações do app" subtitle="Preferências gerais e visualização">
               <div className="space-y-4">
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -404,177 +391,9 @@ export default function ProfileTab({ ctx }) {
 
                 <EstiloPicker />
 
-                <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-indigo-500/15 border border-indigo-500/35 flex items-center justify-center shrink-0">
-                      <Moon className="w-5 h-5 text-indigo-300" />
-                    </div>
-                    <div>
-                      <span className="text-xs font-bold text-zinc-100 block">
-                        Estilo
-                      </span>
-                      <span className="text-[10px] text-zinc-400 block">
-                        {themeMode === 'auto'
-                          ? `Auto ativo (${autoResolvedMode === 'soft' ? 'Suave' : 'OLED'} • Suave ${autoSchedule.softStart}–${autoSchedule.softEnd} / OLED ${autoSchedule.oledStart}–${autoSchedule.oledEnd})`
-                          : nightMode
-                          ? 'OLED: escuro profundo (#09090B)'
-                          : 'Suave: grafite confortável (#12151C)'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'oled', label: 'OLED' },
-                      { id: 'soft', label: 'Suave' },
-                      { id: 'auto', label: 'Auto' }
-                    ].map((opt) => {
-                      const selected = themeMode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => applyThemeChoice(opt.id)}
-                          className={'py-2 px-2 rounded-xl text-xs font-bold border transition ' + (
-                            selected
-                              ? 'bg-emerald-400 text-zinc-950 border-emerald-300'
-                              : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-700'
-                          )}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-                    <div className="text-[11px] text-zinc-400 tabular-nums leading-relaxed">
-                      <div>Suave: <strong className="text-zinc-200">{autoSchedule.softStart}</strong> às <strong className="text-zinc-200">{autoSchedule.softEnd}</strong></div>
-                      <div>OLED: <strong className="text-zinc-200">{autoSchedule.oledStart}</strong> às <strong className="text-zinc-200">{autoSchedule.oledEnd}</strong></div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScheduleDraft({ ...autoSchedule });
-                        setShowScheduleEditor(true);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition shrink-0"
-                    >
-                      Editar horários
-                    </button>
-                  </div>
-
-                  <BottomSheet open={Boolean(showScheduleEditor)} onClose={() => setShowScheduleEditor(false)} title="Editar horários" subtitle="Modos automáticos do estilo" zIndexClass="z-[70]" maxWidthClass="max-w-sm">
-                    <form onSubmit={handleSaveSchedule} className="space-y-3">
-                      <div className="space-y-2.5">
-                        <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-2">
-                          <span className="text-[11px] font-bold text-teal-300 block">Suave (início / fim)</span>
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <label className="space-y-1 block">
-                              <span className="text-[10px] text-zinc-400 block">Início</span>
-                              <div className="relative w-full min-w-0">
-                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
-                                  <span>{scheduleDraft.softStart || '--:--'}</span>
-                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                </div>
-                                <input
-                                  type="time"
-                                  value={scheduleDraft.softStart}
-                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softStart: e.target.value }))}
-                                  style={{ colorScheme: 'dark' }}
-                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                  required
-                                />
-                              </div>
-                            </label>
-                            <label className="space-y-1 block">
-                              <span className="text-[10px] text-zinc-400 block">Fim</span>
-                              <div className="relative w-full min-w-0">
-                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
-                                  <span>{scheduleDraft.softEnd || '--:--'}</span>
-                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                </div>
-                                <input
-                                  type="time"
-                                  value={scheduleDraft.softEnd}
-                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, softEnd: e.target.value }))}
-                                  style={{ colorScheme: 'dark' }}
-                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                  required
-                                />
-                              </div>
-                            </label>
-                          </div>
-                        </div>
-
-                        <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-2">
-                          <span className="text-[11px] font-bold text-emerald-300 block">OLED (início / fim)</span>
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <label className="space-y-1 block">
-                              <span className="text-[10px] text-zinc-400 block">Início</span>
-                              <div className="relative w-full min-w-0">
-                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
-                                  <span>{scheduleDraft.oledStart || '--:--'}</span>
-                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                </div>
-                                <input
-                                  type="time"
-                                  value={scheduleDraft.oledStart}
-                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledStart: e.target.value }))}
-                                  style={{ colorScheme: 'dark' }}
-                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                  required
-                                />
-                              </div>
-                            </label>
-                            <label className="space-y-1 block">
-                              <span className="text-[10px] text-zinc-400 block">Fim</span>
-                              <div className="relative w-full min-w-0">
-                                <div className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-2.5 pr-3 py-2 text-xs text-zinc-100 tabular-nums flex items-center justify-between pointer-events-none">
-                                  <span>{scheduleDraft.oledEnd || '--:--'}</span>
-                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                </div>
-                                <input
-                                  type="time"
-                                  value={scheduleDraft.oledEnd}
-                                  onChange={(e) => setScheduleDraft((prev) => ({ ...prev, oledEnd: e.target.value }))}
-                                  style={{ colorScheme: 'dark' }}
-                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                  required
-                                />
-                              </div>
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const reset = { softStart: '06:00', softEnd: '18:00', oledStart: '18:00', oledEnd: '06:00' };
-                            setScheduleDraft(reset);
-                            setAutoSchedule(reset);
-                          }}
-                          className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 hover:text-zinc-100"
-                        >
-                          Padrão 06h/18h
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-3.5 py-1.5 rounded-xl bg-emerald-400 text-zinc-950 font-bold text-xs"
-                        >
-                          Salvar horários
-                        </button>
-                      </div>
-                    </form>
-                  </BottomSheet>
-                </div>
-
                 <PrivacyBlurToggle />
 
-                {/* Atalho de Permissões do App junto com o modo noturno na engrenagem */}
+                {/* Atalho de Permissões do App na engrenagem */}
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
@@ -1133,9 +952,9 @@ export default function ProfileTab({ ctx }) {
               </>
 </BottomSheet>
             </section>
-            <ProgressSection state={state} setState={setState} nightMode={nightMode} triggerToast={triggerToast} saveWeightDraft={saveWeightDraft} />
-            <HealthImportCard state={state} setState={setState} saveWeightDraft={saveWeightDraft} nightMode={nightMode} />
-            <BackupSection nightMode={nightMode} triggerToast={triggerToast} />
+            <ProgressSection state={state} setState={setState} triggerToast={triggerToast} saveWeightDraft={saveWeightDraft} />
+            <HealthImportCard state={state} setState={setState} saveWeightDraft={saveWeightDraft} />
+            <BackupSection triggerToast={triggerToast} />
           </>
   );
 }
