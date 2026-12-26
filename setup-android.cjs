@@ -375,6 +375,7 @@ public class AlarmActivity extends Activity {
     private String alarmTime = "";
     private boolean alarmRotative = false;
     private boolean isMuted = false;
+    private boolean hasChallenge = false;
     // Tema escolhido no app: "dourado" ou "crimson" trocam as cores de destaque desta tela.
     private boolean gold = false;
     private boolean crimson = false;
@@ -829,6 +830,30 @@ public class AlarmActivity extends Activity {
         });
         root.addView(muteBtn, muteLp);
 
+        // "Desafio para desligar": só alarmes da aba Alarmes entram nesta lista.
+        hasChallenge = getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
+            .getStringSet("challenge_ids", new java.util.HashSet<String>()).contains(alarmId);
+        final int sumA = 12 + (int) (Math.random() * 78);
+        final int sumB = 12 + (int) (Math.random() * 78);
+        final android.widget.EditText answer = new android.widget.EditText(this);
+        if (hasChallenge) {
+            TextView question = new TextView(this);
+            question.setText("Quanto é " + sumA + " + " + sumB + "?");
+            question.setTextColor(Color.parseColor("#F4F4F5"));
+            question.setTextSize(22f);
+            question.setTypeface(Typeface.DEFAULT_BOLD);
+            question.setGravity(Gravity.CENTER);
+            question.setPadding(0, dp(12), 0, 0);
+            root.addView(question);
+            answer.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            answer.setGravity(Gravity.CENTER);
+            answer.setTextColor(Color.parseColor("#F4F4F5"));
+            answer.setHintTextColor(Color.parseColor("#71717A"));
+            answer.setHint("Resposta");
+            answer.setTextSize(22f);
+            root.addView(answer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)));
+        }
+
         Button dismissBtn = new Button(this);
         int onAccent = crimson ? Color.WHITE : Color.parseColor(gold ? "#0B0905" : "#03110B");
         stylePlain(dismissBtn);
@@ -851,6 +876,11 @@ public class AlarmActivity extends Activity {
         dismissBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (hasChallenge && !String.valueOf(sumA + sumB).equals(answer.getText().toString().trim())) {
+                    answer.setText("");
+                    answer.setHint("Resposta errada, tente de novo");
+                    return;
+                }
                 if (isFinanceAlarm && alarmId != null && alarmId.startsWith("al_fin_")) {
                     String finId = alarmId.substring("al_fin_".length());
                     getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
@@ -1018,6 +1048,8 @@ public class AlarmActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        // Com desafio, o voltar não desliga o alarme.
+        if (hasChallenge) return;
         stopAlarmService();
         super.onBackPressed();
     }
@@ -2526,6 +2558,13 @@ public class NativeAlarmPlugin extends Plugin {
             String weekLabel = call.getString("weekLabel", "SEMANA A");
             ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
                .edit().putString("week_label", weekLabel).apply();
+            JSArray challengeIds = call.getArray("challengeIds");
+            java.util.HashSet<String> challengeSet = new java.util.HashSet<>();
+            if (challengeIds != null) {
+                for (int i = 0; i < challengeIds.length(); i++) challengeSet.add(challengeIds.getString(i));
+            }
+            ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE)
+               .edit().putStringSet("challenge_ids", challengeSet).apply();
 
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             SharedPreferences prefs = ctx.getSharedPreferences("axion_alarm_ids", Context.MODE_PRIVATE);
