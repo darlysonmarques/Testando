@@ -1,3 +1,4 @@
+import AvatarMedia from '../AvatarMedia.jsx';
 import { Bell, Calendar, Search } from 'lucide-react';
 import { getTodayKey } from '../../utils/dates.js';
 
@@ -31,11 +32,7 @@ export default function AppHeader({ ctx }) {
             >
               <div className="w-full h-full rounded-full bg-zinc-950 overflow-hidden flex items-center justify-center">
                 {state.profile.avatarUrl ? (
-                  <img
-                    src={state.profile.avatarUrl}
-                    alt="Perfil"
-                    className="w-full h-full object-cover"
-                  />
+                  <AvatarMedia profile={state.profile} alt="Perfil" className="w-full h-full object-cover" />
                 ) : (
                   <div
                     data-cores="originais"
