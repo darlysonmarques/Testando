@@ -766,6 +766,53 @@ export function useStudies({ setState, state, triggerToast }) {
     return list.filter((t) => t && t.area === 'estudos');
   }, [state?.todos]);
 
+  // Não passa por updateTimerConfig para não zerar um cronômetro em andamento.
+  const setDailyGoal = (value) => {
+    const n = Math.round(Number(value));
+    const { dailyGoalMinMinutes: min, dailyGoalMaxMinutes: max } = STUDY_TIME_LIMITS;
+    if (!(n >= min && n <= max)) return false;
+    mutateStudies((cur) => ({ ...cur, dailyGoalMinutes: n }));
+    return true;
+  };
+
+  // Tarefa com alarme mantém data e repetição, para não divergir do alarme ligado a ela.
+  const updateStudyTask = (todoId, { title, subjectId = '', dueDate, priority, repeat }) => {
+    const clean = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.taskTitle);
+    if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate || '')) return false;
+    const subj = studies.subjects.find((s) => s.id === subjectId);
+    setState((prev) => ({
+      ...prev,
+      todos: (prev.todos || []).map((t) => t.id !== todoId ? t : {
+        ...t,
+        title: clean,
+        studySubjectId: subj ? subj.id : '',
+        studySubjectName: subj ? subj.name : '',
+        priority,
+        ...(t.alarmEnabled ? {} : { dueDate, repeat, myDay: dueDate === getTodayKey() })
+      })
+    }));
+    return true;
+  };
+
+  const updateSession = (sessionId, { minutes, subjectId = '' }) => {
+    const n = Math.round(Number(minutes));
+    if (!(n >= 1 && n <= 720)) return false;
+    mutateStudies((cur) => {
+      const subj = cur.subjects.find((s) => s.id === subjectId);
+      return {
+        ...cur,
+        sessions: cur.sessions.map((s) => s.id !== sessionId ? s : {
+          ...s, minutes: n, subjectId: subj ? subj.id : '', subjectName: subj ? subj.name : 'Geral'
+        })
+      };
+    });
+    return true;
+  };
+
+  const deleteSession = (sessionId) => {
+    mutateStudies((cur) => ({ ...cur, sessions: cur.sessions.filter((s) => s.id !== sessionId) }));
+  };
+
   const addStudyTask = ({ title, subjectId = '', dueDate = '', priority = 'high', repeat = 'none' }) => {
     const clean = String(title || '').trim().slice(0, STUDY_TEXT_LIMITS.taskTitle);
     if (!clean) {
@@ -1212,6 +1259,10 @@ export function useStudies({ setState, state, triggerToast }) {
     finishAndSaveSession,
     addStudyTask,
     deleteStudyTask,
+    setDailyGoal,
+    updateStudyTask,
+    updateSession,
+    deleteSession,
     addExam,
     toggleExamCompleted,
     deleteExam,
