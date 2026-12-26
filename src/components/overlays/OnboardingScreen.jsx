@@ -135,7 +135,7 @@ export default function OnboardingScreen({ ctx }) {
                           Idade
                         </label>
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 tabular-nums">
-                          {onboardingBirthDate ? `${previewOnboardingAge} anos` : '0 anos'}
+                          {onboardingBirthDate ? `${previewOnboardingAge} anos` : 'Não informada'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">

@@ -495,7 +495,11 @@ export default function ActiveSessionScreen({ ctx }) {
                               target={Number(s.seconds ?? DEFAULT_HOLD_SEC)}
                               beep={playWorkoutSoundFx}
                               side={ex.perSide ? (s.secL ? 2 : 1) : 0}
-                              onTogglePerSide={s.id === ex.sets.find((x) => isIS(x) && !x.done)?.id ? () => setExerciseField(ex.id, 'perSide', !ex.perSide) : undefined}
+                              onTogglePerSide={s.id === ex.sets.find((x) => isIS(x) && !x.done)?.id ? () => {
+                                setExerciseField(ex.id, 'perSide', !ex.perSide);
+                                // Descarta o tempo do lado 1 guardado antes da troca.
+                                ex.sets.filter((x) => x.secL).forEach((x) => updateSessionSetField(ex.id, x.id, 'secL', 0));
+                              } : undefined}
                               onStart={(ts) => {
                                 updateSessionSetField(ex.id, s.id, 'holdAt', ts);
                                 scheduleHoldNotice(ts + Number(s.seconds ?? DEFAULT_HOLD_SEC) * 1000, ex.name);

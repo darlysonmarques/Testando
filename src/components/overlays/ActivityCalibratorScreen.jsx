@@ -140,7 +140,7 @@ export default function ActivityCalibratorScreen({ ctx }) {
 
           <div className="pt-1.5 border-t border-zinc-800/70 space-y-2">
             <span className="text-[10px] text-zinc-500 block">
-              {state.profile.weight}kg • {state.profile.height}cm • {state.profile.age} anos • Cárdio: {activeCardioFreqObj.label}
+              {state.profile.weight}kg • {state.profile.height}cm • {state.profile.age ? `${state.profile.age} anos` : 'Idade não informada (cálculo usa 21)'} • Cárdio: {activeCardioFreqObj.label}
             </span>
 
             <div className="flex items-center justify-start gap-2">
