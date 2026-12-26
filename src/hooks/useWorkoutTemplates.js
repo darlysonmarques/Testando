@@ -488,7 +488,7 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
       return;
     }
     const cleanFocus = (editTemplateFocus || '').trim() || 'Treino Completo';
-    const sanitizedExercises = (Array.isArray(editTemplateExercises) ? editTemplateExercises : []).map((ex) => ({
+    const sanitizedExercises = (Array.isArray(editTemplateExercises) ? editTemplateExercises : []).map((ex, exIndex, all) => ({
       id: ex.id || ('ex-' + Date.now() + '-' + randSuffix(6)),
       name: (ex.name || '').trim() || 'Exercício',
       muscle: (ex.muscle || '').trim() || 'Geral',
@@ -503,7 +503,9 @@ export function useWorkoutTemplates({ activeRoutine, setState, state, triggerToa
         ...(s.restSeconds ? { restSeconds: s.restSeconds } : {})
       })),
       ...holdConfig(ex),
-      ...(ex.restSeconds ? { restSeconds: ex.restSeconds } : {})
+      ...(ex.restSeconds ? { restSeconds: ex.restSeconds } : {}),
+      // Bi-set/superset: o último nunca fica ligado, para não unir um exercício novo sem querer.
+      ...(ex.linkNext && exIndex < all.length - 1 ? { linkNext: true } : {})
     }));
 
     setState((prev) => ({
