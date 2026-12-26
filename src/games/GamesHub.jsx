@@ -4,7 +4,7 @@ import HelpButton from '../components/HelpButton.jsx';
 import { Check, ChevronLeft, ChevronRight, Grid3x3, History, Info, Settings, Swords, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { CHECKERS_TURN_START, checkersChooseAIMove, checkersCloneBoard, checkersCrown, checkersHasShield, checkersHit, checkersNextTurn, checkersCountPieces, checkersCreateBoard, checkersGetAllLegalMoves, checkersIsKing, checkersOwner } from './checkers.js';
 import { CHK_FUN_DEFAULT, checkersCreateFunBoard, checkersFunActive, checkersFunLabels, checkersMaxExtra, checkersNormalizeFun, checkersRules } from './checkersModes.js';
-import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard, SheetConfirm } from './GameSettingsSheet.jsx';
+import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard } from './GameSettingsSheet.jsx';
 import ChessGame, { ChessLogo } from './ChessGame.jsx';
 import { TTT_DIFFICULTIES, TTT_SIZES, tttChooseAIMove, tttCreateCells, tttEvaluateResult, tttWinLength } from './tictactoe.js';
 import { CrownIcon, GamepadIcon } from '../components/icons.jsx';
@@ -128,7 +128,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     } catch {}
     return 'brazilian';
   });
-  const [chkVariantConfirm, setChkVariantConfirm] = React.useState(null); // variante aguardando confirmação
   // Modo maluco da partida atual (também é a preferência para a próxima)
   const [checkersFun, setCheckersFun] = React.useState(() => {
     try {
@@ -136,7 +135,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     } catch {}
     return { ...CHK_FUN_DEFAULT };
   });
-  const [chkFunConfirm, setChkFunConfirm] = React.useState(null); // modo aguardando confirmação
   const [board, setBoard] = React.useState(() => checkersCreateFunBoard(CHK_VARIANT_INFO[checkersVariant].size, checkersFun));
   const [turn, setTurn] = React.useState(() => checkersActualStarter);
   const [turnInfo, setTurnInfo] = React.useState(() => ({ ...CHECKERS_TURN_START }));
@@ -213,7 +211,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const tttWinLen = tttWinLength(tttSize);
   const [tttCells, setTttCells] = React.useState(() => tttCreateCells(tttSize));
   const [tttLastMove, setTttLastMove] = React.useState(null);
-  const [tttSizeConfirm, setTttSizeConfirm] = React.useState(null); // tamanho aguardando confirmação
   const [tttTurn, setTttTurn] = React.useState('X'); // X = Você / J1, O = IA / J2
   const [tttScore, setTttScore] = React.useState(() => {
     try {
@@ -628,29 +625,15 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     gameResult.status === 'playing' && (history.length > 0 || Boolean(chainState) || lastMove !== null);
 
   const requestCheckersVariant = (nextVariant) => {
-    if (nextVariant === checkersVariant) {
-      setChkVariantConfirm(null);
-      return;
-    }
-    if (checkersInProgress) {
-      setChkVariantConfirm(nextVariant);
-      return;
-    }
+    if (nextVariant === checkersVariant) return;
     resetGame(mode, difficulty, checkersStartMode, nextVariant);
   };
 
   const requestCheckersFun = (patch) => {
     const nextFun = checkersNormalizeFun({ ...checkersFun, ...patch });
-    if (JSON.stringify(nextFun) === JSON.stringify(checkersFun)) {
-      setChkFunConfirm(null);
-      return;
-    }
-    // Só o que muda o tabuleiro precisa de confirmação no meio da partida.
-    if (checkersInProgress && (checkersFunActive(checkersFun) || checkersFunActive(nextFun))) {
-      setChkFunConfirm(nextFun);
-      return;
-    }
-    if (checkersInProgress) {
+    if (JSON.stringify(nextFun) === JSON.stringify(checkersFun)) return;
+    // Sem modificadores, o tabuleiro não muda: a partida em andamento continua.
+    if (checkersInProgress && !checkersFunActive(checkersFun) && !checkersFunActive(nextFun)) {
       setCheckersFun(nextFun);
       try {
         localStorage.setItem('axion_checkers_fun', JSON.stringify(nextFun));
@@ -705,9 +688,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setCheckersStartMode(nextStartMode);
     setCheckersActualStarter(initialTurn);
     setCheckersVariant(nextVariant);
-    setChkVariantConfirm(null);
     setCheckersFun(nextFun);
-    setChkFunConfirm(null);
     setBoard(checkersCreateFunBoard(CHK_VARIANT_INFO[nextVariant].size, nextFun));
     setTurn(initialTurn);
     setTurnInfo({ ...CHECKERS_TURN_START });
@@ -972,7 +953,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
     setTttTurn(nextMode === 'ai' && nextStarter === 'ai' ? 'O' : 'X');
     setTttAiThinking(false);
     setTttLastMove(null);
-    setTttSizeConfirm(null);
     tttScoreRecordedRef.current = false;
     if (clearScores) {
       setTttScore({ x: 0, draws: 0, o: 0 });
@@ -981,17 +961,9 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
   // Troca de tamanho (3×3 / 9×9): reinicia a rodada e zera o placar; pede confirmação se há partida em andamento
   const requestTttSize = (nextSize) => {
-    if (nextSize === tttSize) {
-      setTttSizeConfirm(null);
-      return;
-    }
-    if (tttInProgress) {
-      setTttSizeConfirm(nextSize);
-      return;
-    }
+    if (nextSize === tttSize) return;
     resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, nextSize);
   };
-
 
   // Atualiza placar e som ao fim de uma rodada do Jogo da Velha
   React.useEffect(() => {
@@ -1643,10 +1615,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
               <GameSettingsSheet
                 open={tttConfigOpen}
-                onClose={() => {
-                  setTttConfigOpen(false);
-                  setTttSizeConfirm(null);
-                }}
+                onClose={() => setTttConfigOpen(false)}
               >
                 <SheetCard icon={Grid3x3} title="Tabuleiro" subtitle="Escolha o tamanho da grade.">
                   <MainChoice
@@ -1674,7 +1643,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                         ]}
                       />
                       <ChoiceRow
-                        label="Saída:"
+                        label="Saída"
+                        stacked
                         ariaLabel="Saída"
                         value={tttStarter}
                         onPick={(id) => resetTttRound('ai', tttDifficulty, id, false)}
@@ -1683,14 +1653,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                     </>
                   )}
                 </SheetCard>
-                {tttSizeConfirm && (
-                  <SheetConfirm
-                    text={`Trocar para ${tttSizeConfirm}×${tttSizeConfirm} reinicia a partida em andamento e zera o placar. Continuar?`}
-                    confirmLabel="Trocar e reiniciar"
-                    onCancel={() => setTttSizeConfirm(null)}
-                    onConfirm={() => resetTttRound(tttMode, tttDifficulty, tttMode === 'pvp' ? 'human' : tttStarter, true, tttSizeConfirm)}
-                  />
-                )}
               </GameSettingsSheet>
             </div>
 
@@ -1858,7 +1820,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const chkFunRows = [
     { key: 'side', label: 'Vantagem', value: checkersFun.side, options: chkSideOptions },
     { key: 'allKings', label: 'Exército de damas', value: checkersFun.allKings, options: chkOnOff },
-    { key: 'guard', label: 'Guarda real', value: checkersFun.guard, options: chkCounts([0, 2, 3]) },
+    { key: 'guard', label: 'Guarda real', value: checkersFun.guard, options: chkCounts([0, 1, 2, 3, 4]) },
     { key: 'extra', label: 'Reforços', value: Math.min(checkersFun.extra, chkFunMaxExtra), options: chkCounts([0, 1, 2, 3, 4].filter((v) => v <= chkFunMaxExtra)) },
     { key: 'minus', label: checkersFun.side === 'both' ? 'Desfalque' : 'Desfalque rival', value: checkersFun.minus, options: chkCounts([0, 1, 2, 3, 4]) },
     { key: 'chaos', label: 'Caos', value: checkersFun.chaos, options: chkOnOff },
@@ -2169,11 +2131,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
 
             <GameSettingsSheet
               open={checkersConfigOpen}
-              onClose={() => {
-                setCheckersConfigOpen(false);
-                setChkVariantConfirm(null);
-                setChkFunConfirm(null);
-              }}
+              onClose={() => setCheckersConfigOpen(false)}
             >
               <SheetCard icon={CrownIcon} title="Modo de jogo" subtitle="Escolha o tipo de partida.">
                 <MainChoice
@@ -2183,6 +2141,7 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 />
                 <ChoiceRow
                   label="Tabuleiro"
+                  stacked
                   value={checkersVariant}
                   onPick={requestCheckersVariant}
                   options={Object.keys(CHK_VARIANT_INFO).map((vk) => ({ id: vk, label: `${CHK_VARIANT_INFO[vk].label} ${CHK_VARIANT_INFO[vk].board}` }))}
@@ -2237,7 +2196,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                   />
                 )}
                 <ChoiceRow
-                  label="Saída:"
+                  label="Saída"
+                  stacked
                   ariaLabel="Saída"
                   value={checkersStartMode}
                   onPick={(id) => resetGame(mode, difficulty, id)}
@@ -2249,22 +2209,6 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
                 />
               </SheetCard>
 
-              {chkVariantConfirm && (
-                <SheetConfirm
-                  text={`Trocar para Damas ${CHK_VARIANT_INFO[chkVariantConfirm].label} (${CHK_VARIANT_INFO[chkVariantConfirm].board}) reinicia a partida em andamento. Continuar?`}
-                  confirmLabel="Trocar e reiniciar"
-                  onCancel={() => setChkVariantConfirm(null)}
-                  onConfirm={() => resetGame(mode, difficulty, checkersStartMode, chkVariantConfirm)}
-                />
-              )}
-              {chkFunConfirm && (
-                <SheetConfirm
-                  text="Mudar o modo reinicia a partida em andamento. Continuar?"
-                  confirmLabel="Mudar e reiniciar"
-                  onCancel={() => setChkFunConfirm(null)}
-                  onConfirm={() => resetGame(mode, difficulty, checkersStartMode, checkersVariant, chkFunConfirm)}
-                />
-              )}
             </GameSettingsSheet>
           </div>
 

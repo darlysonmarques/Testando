@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ChevronLeft, Flag, History, Settings, RotateCcw, SlidersHorizontal, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
-import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard, SheetConfirm } from './GameSettingsSheet.jsx';
+import GameSettingsSheet, { ChoiceRow, MainChoice, SheetCard } from './GameSettingsSheet.jsx';
 import HelpButton from '../components/HelpButton.jsx';
 import { useTheme } from '../theme/useTheme.js';
 import { randSuffix } from '../ids.js';
@@ -237,7 +237,6 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
       setOption({ resigned: vsAI ? config.side : turn });
       setSelected(null);
       setConfirm(null);
-      setConfigOpen(false); // mostra o resultado no tabuleiro
     }
   };
 
@@ -352,11 +351,11 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
                     <span>Ajustar</span>
                   </button>
                 </div>
-                <GameSettingsSheet open={configOpen} onClose={() => { setConfigOpen(false); setConfirm(null); }}>
+                <GameSettingsSheet open={configOpen} onClose={() => setConfigOpen(false)}>
                   <SheetCard>
                     <MainChoice
                       value={config.mode}
-                      onPick={(mode) => mode !== config.mode && change({ mode })}
+                      onPick={(mode) => mode !== config.mode && restart({ mode })}
                       options={[{ id: 'ai', label: 'Contra IA' }, { id: 'pvp', label: '2 Jogadores' }]}
                     />
                     {vsAI && (
@@ -368,10 +367,11 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
                       />
                     )}
                     <ChoiceRow
-                      label="Saída:"
+                      label="Saída"
+                      stacked
                       ariaLabel="Saída"
                       value={start}
-                      onPick={(id) => id !== start && change({ start: id })}
+                      onPick={(id) => id !== start && restart({ start: id })}
                       options={[{ id: 'random', label: 'Aleatória' }, { id: 'p1', label: vsAI ? 'Você' : `J1 ${p1Name}` }, { id: 'p2', label: vsAI ? 'IA' : `J2 ${p2Name}` }]}
                     />
                   </SheetCard>
@@ -384,21 +384,13 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
                       />
                     </SheetCard>
                   )}
-                  <button type="button" disabled={over || !history.length} onClick={() => setConfirm({ type: 'resign' })} className={footBtn + 'w-full text-rose-300'}>
+                  <button type="button" disabled={over || !history.length} onClick={() => { setConfigOpen(false); setConfirm({ type: 'resign' }); }} className={footBtn + 'w-full text-rose-300'}>
                     <Flag className="w-3.5 h-3.5" /> Desistir
                   </button>
-                  {confirm && (
-                    <SheetConfirm
-                      text={confirmText}
-                      confirmLabel="Confirmar"
-                      onCancel={() => setConfirm(null)}
-                      onConfirm={accept}
-                    />
-                  )}
                 </GameSettingsSheet>
               </div>
 
-              {confirm && !configOpen && (
+              {confirm && (
                 <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-2">
                   <p className="text-[11px] text-rose-200">{confirmText}</p>
                   <div className="grid grid-cols-2 gap-1.5">

@@ -5,7 +5,7 @@ export const CHK_FUN_DEFAULT = Object.freeze({
   on: false,
   side: 'p1', // 'p1' | 'p2' | 'both': quem leva a vantagem
   allKings: false,
-  guard: 0, // 0, 2 ou 3 damas
+  guard: 0, // 0 a 4 damas
   extra: 0, // 0 a 4 peças a mais
   minus: 0, // 0 a 4 peças a menos no adversário
   chaos: false,
@@ -24,7 +24,7 @@ export function checkersNormalizeFun(raw) {
     on: f.on === true,
     side,
     allKings,
-    guard: allKings ? 0 : pick(f.guard, [0, 2, 3]),
+    guard: allKings ? 0 : pick(f.guard, [0, 1, 2, 3, 4]),
     extra,
     // Para os dois, reforço e desfalque se anulam (e abririam captura na saída).
     minus: side === 'both' && extra ? 0 : pick(f.minus, [0, 1, 2, 3, 4]),

@@ -60,11 +60,11 @@ export function MainChoice({ options, value, onPick }) {
   );
 }
 
-/** Linha de opções, com rótulo à esquerda quando houver. */
-export function ChoiceRow({ label, ariaLabel, options, value, onPick }) {
+/** Linha de opções. O rótulo fica à esquerda, ou acima com `stacked`. */
+export function ChoiceRow({ label, ariaLabel, options, value, onPick, stacked = false }) {
   return (
-    <div role="group" aria-label={ariaLabel || label} className="flex items-center gap-2">
-      {label && <span className="w-[5.5rem] shrink-0 text-[11px] font-semibold text-zinc-300 leading-tight">{label}</span>}
+    <div role="group" aria-label={ariaLabel || label} className={stacked ? 'space-y-1' : 'flex items-center gap-2'}>
+      {label && <span className={(stacked ? 'block' : 'w-[5.5rem] shrink-0') + ' text-[11px] font-semibold text-zinc-300 leading-tight'}>{label}</span>}
       <div className="grid grid-flow-col auto-cols-fr gap-1 flex-1 min-w-0">
         {options.map((opt) => (
           <button
@@ -80,25 +80,6 @@ export function ChoiceRow({ label, ariaLabel, options, value, onPick }) {
             {opt.label}
           </button>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** Confirmação presa ao rodapé do Sheet, visível mesmo com a lista rolada. */
-export function SheetConfirm({ text, confirmLabel, onCancel, onConfirm }) {
-  return (
-    <div className="sticky bottom-0 z-10 rounded-2xl bg-zinc-950">
-      <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-2">
-        <p className="text-[11px] text-rose-200 leading-snug">{text}</p>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button type="button" onClick={onCancel} className="py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-zinc-200">
-            Cancelar
-          </button>
-          <button type="button" onClick={onConfirm} className="py-2 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-extrabold">
-            {confirmLabel}
-          </button>
-        </div>
       </div>
     </div>
   );
