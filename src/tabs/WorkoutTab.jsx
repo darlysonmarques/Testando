@@ -11,6 +11,7 @@ import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import { resolveCardioModalityId } from '../utils/cardioHelpers.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { getWorkoutLogDateKey, removeWorkoutLog } from '../utils/workoutDelete.js';
+import CyclePlanner from '../components/CyclePlanner.jsx';
 import WeekdayPicker, { ReminderEditor } from '../components/WeekdayPicker.jsx';
 
 export default function WorkoutTab({ ctx }) {
@@ -332,11 +333,15 @@ export default function WorkoutTab({ ctx }) {
 
               return (
                 <div className="space-y-4">
-                  <WeekdayPicker
-                    label="Dias do cárdio"
-                    days={state.cardioDays}
-                    onChange={(days) => setState((prev) => ({ ...prev, cardioDays: days }))}
-                  />
+                  {state.workoutPlan?.mode === 'cycle' ? (
+                    <p className="text-[11px] text-zinc-400">Os dias de cárdio seguem o ciclo, na aba de treino.</p>
+                  ) : (
+                    <WeekdayPicker
+                      label="Dias do cárdio"
+                      days={state.cardioDays}
+                      onChange={(days) => setState((prev) => ({ ...prev, cardioDays: days }))}
+                    />
+                  )}
                   <ReminderEditor
                     reminder={state.cardioReminder}
                     onChange={(cardioReminder) => setState((prev) => ({ ...prev, cardioReminder }))}
@@ -1808,7 +1813,9 @@ export default function WorkoutTab({ ctx }) {
                 </p>
               )}
 
-              {activeRoutine && (
+              <CyclePlanner state={state} setState={setState} />
+
+              {activeRoutine && state.workoutPlan?.mode !== 'cycle' && (
                 <WeekdayPicker
                   label={'Dias do treino: ' + activeRoutine.name}
                   days={activeRoutine.days}

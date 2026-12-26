@@ -1,3 +1,4 @@
+import { weekStartKey } from '../utils/rotation.js';
 import { useState } from 'react';
 import HelpButton from '../components/HelpButton.jsx';
 import { AlarmClock, Bookmark, Calendar, ChevronDown, Clock, Pause, Pencil, Play, Repeat, RotateCcw, Volume2, VolumeX } from 'lucide-react';
@@ -446,7 +447,7 @@ export default function AlarmsTab({ ctx }) {
                   <button
                     key={wk}
                     onClick={() =>
-                      setState((prev) => ({ ...prev, currentRotationWeek: wk }))
+                      setState((prev) => ({ ...prev, currentRotationWeek: wk, rotationAnchor: weekStartKey(new Date()) }))
                     }
                     className={'py-2.5 rounded-xl text-xs font-bold transition ' + (
                       state.currentRotationWeek === wk
