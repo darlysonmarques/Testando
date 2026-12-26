@@ -17,8 +17,15 @@ export function useProfilePhoto({ setState, state, triggerToast }) {
     const fileName = buildAvatarFileName(videoExtension(blob.type), getTodayKey());
     try {
       if (Capacitor.isNativePlatform()) {
-        const data = (await readFileAsDataUrl(blob)).split(',').pop();
-        const written = await Filesystem.writeFile({ path: fileName, data, directory: Directory.Cache });
+        // Grava em partes: um vídeo grande inteiro em base64 pode estourar a memória.
+        const PART = 3 * 1024 * 1024;
+        for (let from = 0; from < blob.size; from += PART) {
+          const data = (await readFileAsDataUrl(blob.slice(from, from + PART))).split(',').pop();
+          const args = { path: fileName, data, directory: Directory.Cache };
+          if (from === 0) await Filesystem.writeFile(args);
+          else await Filesystem.appendFile(args);
+        }
+        const written = await Filesystem.getUri({ path: fileName, directory: Directory.Cache });
         await Share.share({ title: 'Vídeo de perfil', url: written.uri, dialogTitle: 'Salvar vídeo' });
         return;
       }
