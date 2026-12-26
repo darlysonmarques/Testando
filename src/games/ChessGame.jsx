@@ -64,7 +64,7 @@ const sfx = (type, delay = 0) => {
   } catch { /* sem áudio */ }
 };
 
-export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBack, onClose, matches, onRecord, onClearHistory, clock }) {
+export default function ChessGame({ soundEnabled, onToggleSound, onBack, onClose, matches, onRecord, onClearHistory, clock }) {
   const tema = useTheme();
   const paint = PAINT[tema] || PAINT.padrao;
   const p2Name = PAINT[tema] ? 'Preto' : 'Âmbar';
@@ -227,7 +227,7 @@ export default function ChessGame({ nightMode, soundEnabled, onToggleSound, onBa
   const footBtn = 'flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold flex items-center justify-center gap-1.5 transition disabled:opacity-40 ';
   const badge = 'px-1.5 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-[10px] font-semibold text-zinc-400';
   const card = 'bg-zinc-900/60 border border-zinc-800/80 rounded-2xl ';
-  const background = nightMode ? 'bg-fundo-oled' : 'bg-fundo-suave';
+  const background = 'bg-fundo-oled';
 
   const confirmText = confirm?.type === 'resign' ? 'Desistir desta partida?' : 'Descartar a partida em andamento e começar outra?';
   const accept = () => {

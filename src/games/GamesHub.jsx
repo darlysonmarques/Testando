@@ -26,7 +26,7 @@ export class GamesErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div className="fixed inset-0 z-50 bg-fundo-oled flex items-center justify-center p-6">
-          <div className={"w-full max-w-xs " + (this.props.nightMode !== false ? "bg-zinc-900" : "bg-fundo-cartao") + " border border-zinc-800 rounded-3xl p-5 text-center space-y-3"}>
+          <div className={"w-full max-w-xs " + "bg-zinc-900" + " border border-zinc-800 rounded-3xl p-5 text-center space-y-3"}>
             <p className="text-sm font-bold text-zinc-100">Não foi possível abrir o jogo</p>
             <p className="text-xs text-zinc-400">O restante do aplicativo continua intacto.</p>
             <button
@@ -89,7 +89,7 @@ const tttDiffLabel = (difficulty) => {
   return 'Normal';
 };
 
-export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = true }) {
+export function GamesHubModal({ activeGame, onSelectGame, onClose }) {
   // Temas: as Damas trocam Verde/Âmbar por Dourado/Preto ou Crimson/Preto (nomes e visual).
   const tema = useTheme();
   const chkTema = tema === 'dourado' ? 'gold' : tema === 'crimson' ? 'crimson' : null;
@@ -1202,13 +1202,13 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   // TELA 1: MENU DA CENTRAL DE JOGOS OFFLINE
   // ==========================================================
   if (activeGame === 'chess') {
-    return <ChessGame nightMode={nightMode} soundEnabled={soundEnabled} onToggleSound={() => setSoundEnabled((prev) => !prev)} matches={gameMatchHistory} onRecord={appendGameMatchRecord} onClearHistory={() => clearGameHistoryByType('chess')} clock={formatMatchClock} onBack={() => onSelectGame(null)} onClose={handleRequestClose} />;
+    return <ChessGame soundEnabled={soundEnabled} onToggleSound={() => setSoundEnabled((prev) => !prev)} matches={gameMatchHistory} onRecord={appendGameMatchRecord} onClearHistory={() => clearGameHistoryByType('chess')} clock={formatMatchClock} onBack={() => onSelectGame(null)} onClose={handleRequestClose} />;
   }
 
   if (!activeGame) {
     return (
-      <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-        <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+      <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + "bg-fundo-oled"}>
+        <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + "bg-fundo-oled"}>
           <div data-chk="topo" className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
@@ -1379,8 +1379,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
         : `${tttSize}×${tttSize} • 2 Jogadores • Saída: J1 (X)`;
 
     return (
-      <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-        <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+      <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + "bg-fundo-oled"}>
+        <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + "bg-fundo-oled"}>
           <div data-chk="topo" className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -1853,8 +1853,8 @@ export function GamesHubModal({ activeGame, onSelectGame, onClose, nightMode = t
   const selStyle = chkTema ? CHK_SELECT_STYLE[chkTema] : CHK_SELECT_STYLE[selOwner === -1 ? 'amber' : 'emerald'];
 
   return (
-    <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
-      <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + (nightMode ? "bg-fundo-oled" : "bg-fundo-suave")}>
+    <div data-chk="tela" className={"fixed inset-0 z-50 flex flex-col transition-colors " + "bg-fundo-oled"}>
+      <div data-chk="fundo" className={"w-full max-w-md mx-auto h-full flex flex-col sm:border-x sm:border-zinc-900 overflow-hidden transition-colors " + "bg-fundo-oled"}>
         <div data-chk="topo" className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/60 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
