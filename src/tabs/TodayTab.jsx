@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { todayTraining } from '../utils/todayTraining.js';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
 import { clampRange, formatIsoDateKey, formatKcalLabel, formatShortDatePt, formatVolumeLabel, getTodayKey } from '../utils/dates.js';
 import ExternalBackupWarning from '../components/ExternalBackupWarning.jsx';
@@ -58,6 +59,10 @@ export default function TodayTab({ ctx }) {
     setShowGlobalTimelineCard(false);
     setShowWorkoutPeek(false);
   });
+
+  // O card de treino segue a agenda (ciclo ou dias fixos), não a ficha selecionada.
+  const training = todayTraining(state);
+  const todayRoutine = training.routine;
 
   const backToToday = () => {
     setTodaySubTab('overview');
@@ -1444,27 +1449,28 @@ export default function TodayTab({ ctx }) {
                 <span className="min-w-0 text-sm font-semibold text-zinc-100 apx-wrap">
                   {state.workoutCompletedToday
                     ? 'Treino concluído'
-                    : activeRoutine
-                    ? activeRoutine.name
-                    : 'Sem treino criado'}
+                    : training.label === 'Folga'
+                    ? 'Folga hoje'
+                    : training.label || 'Sem treino criado'}
                 </span>
               </button>
               <button data-abrir
                 type="button"
                 onClick={() => {
-                  if (activeRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
+                  if (todayRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
+                  // Folga ou só cárdio não têm lista de exercícios: o botão leva para a aba Treino.
                   else setActiveTab('workout');
                 }}
                 className="w-full px-2.5 py-1.5 min-h-[32px] rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
               >
-                {activeRoutine || state.workoutCompletedToday ? 'Abrir' : 'Criar'}
+                {training.label || state.workoutCompletedToday ? 'Abrir' : 'Criar'}
               </button>
 
               <BottomSheet
                 open={showWorkoutPeek}
                 onClose={() => setShowWorkoutPeek(false)}
-                title={activeRoutine ? activeRoutine.name : 'Treino de hoje'}
-                subtitle={activeRoutine && activeRoutine.focus ? activeRoutine.focus : undefined}
+                title={todayRoutine ? todayRoutine.name : 'Treino de hoje'}
+                subtitle={todayRoutine && todayRoutine.focus ? todayRoutine.focus : undefined}
               >
                 <div className="space-y-3">
                   {state.workoutCompletedToday && (
@@ -1472,9 +1478,9 @@ export default function TodayTab({ ctx }) {
                       Treino de hoje concluído.
                     </p>
                   )}
-                  {activeRoutine && (Array.isArray(activeRoutine.exercises) ? activeRoutine.exercises : []).length > 0 ? (
+                  {todayRoutine && (Array.isArray(todayRoutine.exercises) ? todayRoutine.exercises : []).length > 0 ? (
                     <div className="space-y-1.5">
-                      {activeRoutine.exercises.map((ex, exIdx) => {
+                      {todayRoutine.exercises.map((ex, exIdx) => {
                         const exSets = Array.isArray(ex.sets) ? ex.sets : [];
                         const firstReps = exSets[0]?.type === 'IS' ? (exSets[0]?.seconds ? `${exSets[0].seconds} s` : null) : exSets[0] && Number(exSets[0].reps) > 0 ? Number(exSets[0].reps) : null;
                         return (
