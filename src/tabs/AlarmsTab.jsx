@@ -97,6 +97,7 @@ export default function AlarmsTab({ ctx }) {
     triggerToast
   } = ctx;
   const [quickEdit, setQuickEdit] = useState(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState(null);
 
   return (
 <>
@@ -933,10 +934,18 @@ export default function AlarmsTab({ ctx }) {
                           Editar
                         </button>
                         <button
-                          onClick={() => deleteAlarm(al.id)}
+                          onClick={() => {
+                            if (confirmRemoveId !== al.id) {
+                              setConfirmRemoveId(al.id);
+                              window.setTimeout(() => setConfirmRemoveId((cur) => (cur === al.id ? null : cur)), 4000);
+                              return;
+                            }
+                            setConfirmRemoveId(null);
+                            deleteAlarm(al.id);
+                          }}
                           className="text-xs text-zinc-500 hover:text-rose-400"
                         >
-                          Remover
+                          {confirmRemoveId === al.id ? 'Confirmar remoção?' : 'Remover'}
                         </button>
                       </div>
                     </div>
