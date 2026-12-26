@@ -42,6 +42,9 @@ if (fs.existsSync(files.manifest)) {
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <queries><package android:name="com.google.android.apps.healthdata" /></queries>
     <application`);
+  edit(files.manifest, "health.WRITE_EXERCISE", "<application", `<uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
+    <application`);
   edit(files.manifest, "HealthRationaleActivity", "</application>", `    <activity android:name=".HealthRationaleActivity" android:exported="true">
             <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent-filter>
         </activity>

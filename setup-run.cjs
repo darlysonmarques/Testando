@@ -12,7 +12,9 @@ import android.location.*;
 import android.os.*;
 
 public class RunService extends Service implements LocationListener {
-    private Location ultimo;
+    private Location ultimo, naRota;
+    private long ultimoFix;
+    private boolean semSinal;
     private PowerManager.WakeLock trava;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("axion_run", Context.MODE_PRIVATE); }
@@ -45,7 +47,11 @@ public class RunService extends Service implements LocationListener {
 
     @Override public void onLocationChanged(Location l) {
         if (!l.hasAccuracy() || l.getAccuracy() > 20f) return;
-        if (ultimo == null) { ultimo = l; return; }
+        long agora = SystemClock.elapsedRealtime();
+        if (ultimoFix > 0 && agora - ultimoFix > 10000) semSinal = true;
+        ultimoFix = agora;
+        prefs(this).edit().putLong("fix", agora).apply();
+        if (ultimo == null) { ultimo = l; marcar(l, agora); return; }
         float metros = ultimo.distanceTo(l);
         double segundos = (l.getElapsedRealtimeNanos() - ultimo.getElapsedRealtimeNanos()) / 1e9;
         if (metros < 4f) return;
@@ -53,9 +59,24 @@ public class RunService extends Service implements LocationListener {
         if (segundos <= 0 || metros / segundos > 12) return;
         SharedPreferences p = prefs(this);
         SharedPreferences.Editor e = p.edit().putFloat("metros", p.getFloat("metros", 0f) + metros);
-        if (segundos > 30) e.putBoolean("estimado", true);
+        long parado = agora - p.getLong("mov", agora);
+        if (semSinal) e.putBoolean("estimado", true);
+        // Pausa automática: ficou mais de 10 s sem sair do lugar, com sinal bom.
+        else if (parado > 10000) e.putLong("pausa", p.getLong("pausa", 0L) + parado - 3000);
         e.apply();
+        semSinal = false;
         ultimo = l;
+        marcar(l, agora);
+    }
+
+    private void marcar(Location l, long agora) {
+        SharedPreferences p = prefs(this);
+        SharedPreferences.Editor e = p.edit().putLong("mov", agora);
+        if (naRota == null || naRota.distanceTo(l) >= 10f) {
+            e.putString("rota", p.getString("rota", "") + l.getLatitude() + "," + l.getLongitude() + ";");
+            naRota = l;
+        }
+        e.apply();
     }
     @Override public void onProviderEnabled(String p) {}
     @Override public void onProviderDisabled(String p) {}
@@ -118,6 +139,12 @@ public class AxionRunPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("metros", (double) p.getFloat("metros", 0f));
         r.put("estimado", p.getBoolean("estimado", false));
+        long agora = android.os.SystemClock.elapsedRealtime();
+        long mov = p.getLong("mov", 0L);
+        boolean parado = mov > 0 && agora - mov > 10000 && agora - p.getLong("fix", 0L) < 5000;
+        r.put("parado", parado);
+        r.put("pausa", (double) (p.getLong("pausa", 0L) + (parado ? agora - mov - 3000 : 0)) / 1000);
+        r.put("rota", p.getString("rota", ""));
         return r;
     }
 
