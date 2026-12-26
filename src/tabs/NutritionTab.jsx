@@ -582,7 +582,7 @@ export default function NutritionTab({ ctx }) {
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
-                    placeholder="Alimento (ex: Arroz, Frango, Banana)"
+                    placeholder="Alimento (ex: Arroz)"
                     maxLength={35} value={quickFoodName}
                     onChange={(e) => setQuickFoodName(e.target.value)}
                     className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800/80 rounded-full px-4 py-2 text-xs text-zinc-100 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)] focus:outline-none focus:border-orange-500/60"
@@ -2600,7 +2600,7 @@ export default function NutritionTab({ ctx }) {
                           cy="104"
                           r={ringRadius}
                           fill="none"
-                          stroke="rgb(var(--c-zinc-900, 24 24 27))"
+                          stroke="rgb(var(--c-anel-trilho, var(--c-zinc-900, 24 24 27)))"
                           strokeWidth="14"
                         />
 
