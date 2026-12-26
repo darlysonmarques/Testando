@@ -44,7 +44,7 @@ try {
     ]
   };
   w.localStorage.setItem(STATE_KEY, JSON.stringify(state));
-  w.localStorage.setItem('axion_theme_v24', 'dark');
+  w.localStorage.setItem('axion_theme', 'claro');
   const created = await ab.runAutoBackupIfDue({ now: day(14) });
   assert.equal(created.status, 'created');
   assert.deepEqual([...mem.keys()], ['backup-2026-12-14.json']);
@@ -54,7 +54,7 @@ try {
   assert.equal(saved.state.profile.weight, 70);
   assert.equal(saved.state.notes[0].audioDataUrl, '', 'áudio inline não deve entrar no backup automático');
   assert.equal(saved.state.notes[1].audioDataUrl, 'idb:abc123');
-  assert.equal(saved.settings.axion_theme_v24, 'dark');
+  assert.equal(saved.settings.axion_theme, 'claro');
 
   // 3) No mesmo dia não duplica
   assert.equal((await ab.runAutoBackupIfDue({ now: day(14) })).status, 'exists');

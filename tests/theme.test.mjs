@@ -154,3 +154,13 @@ console.log('cor-atalho: ok');
   assert.ok(fs.readFileSync('setup-widgets.cjs', 'utf8').includes('static Bitmap clarear('));
   console.log('theme-claro-android: ok');
 }
+
+// Automático por horário: vira no início de cada período e o último atravessa a meia-noite.
+{
+  const { temaNoHorario } = await import('../src/theme/theme.js');
+  const p = [{ inicio: '18:00', tema: 'padrao' }, { inicio: '06:00', tema: 'claro' }, { inicio: '22:00', tema: 'crimson' }];
+  for (const [min, tema] of [[0, 'crimson'], [359, 'crimson'], [360, 'claro'], [1079, 'claro'], [1080, 'padrao'], [1320, 'crimson']]) {
+    assert.equal(temaNoHorario(p, min), tema, `minuto ${min}`);
+  }
+  console.log('theme-automatico: ok');
+}
