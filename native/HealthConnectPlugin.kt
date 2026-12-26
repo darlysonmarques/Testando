@@ -7,7 +7,11 @@ import androidx.activity.result.ActivityResult
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.Length
+import java.time.ZoneId
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -199,7 +203,10 @@ class HealthConnectPlugin : Plugin() {
                 }
             }
             if (exercisePermission in granted) {
-                readAll(client, ExerciseSessionRecord::class, range).forEach { e ->
+                // As corridas que o próprio Axion enviou não voltam como importadas.
+                readAll(client, ExerciseSessionRecord::class, range)
+                    .filter { it.metadata.dataOrigin.packageName != context.packageName }
+                    .forEach { e ->
                     exercise.put(
                         JSObject()
                             .put("id", e.metadata.id)
@@ -212,6 +219,60 @@ class HealthConnectPlugin : Plugin() {
             }
             JSObject().put("sleep", sleep).put("weight", weight).put("steps", steps).put("exercise", exercise)
         }
+    }
+
+    private val writeWanted = setOf(
+        HealthPermission.getWritePermission(ExerciseSessionRecord::class),
+        HealthPermission.getWritePermission(DistanceRecord::class)
+    )
+
+    @PluginMethod
+    fun saveRun(call: PluginCall) {
+        run(call) { client ->
+            if (client.permissionController.getGrantedPermissions().containsAll(writeWanted)) {
+                insertRun(client, call)
+            } else {
+                val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, writeWanted)
+                activity.runOnUiThread { startActivityForResult(call, intent, "writeResult") }
+                pending
+            }
+        }
+    }
+
+    @ActivityCallback
+    private fun writeResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        run(call) { client ->
+            if (!client.permissionController.getGrantedPermissions().containsAll(writeWanted)) {
+                throw IllegalStateException("Permissão não concedida")
+            }
+            insertRun(client, call)
+        }
+    }
+
+    private suspend fun insertRun(client: HealthConnectClient, call: PluginCall): JSObject {
+        val start = Instant.ofEpochMilli(call.data.getLong("start"))
+        val end = Instant.ofEpochMilli(call.data.getLong("end"))
+        val meters = call.data.getDouble("meters")
+        val rules = ZoneId.systemDefault().rules
+        val id = "axion-run-${start.toEpochMilli()}"
+        val records = mutableListOf<Record>(
+            ExerciseSessionRecord(
+                startTime = start, startZoneOffset = rules.getOffset(start),
+                endTime = end, endZoneOffset = rules.getOffset(end),
+                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+                title = "Corrida (Axion)", metadata = Metadata(clientRecordId = id)
+            )
+        )
+        if (meters > 0) records.add(
+            DistanceRecord(
+                startTime = start, startZoneOffset = rules.getOffset(start),
+                endTime = end, endZoneOffset = rules.getOffset(end),
+                distance = Length.meters(meters), metadata = Metadata(clientRecordId = "$id-d")
+            )
+        )
+        client.insertRecords(records)
+        return JSObject().put("ok", true)
     }
 
     override fun handleOnDestroy() {
