@@ -1,4 +1,5 @@
 import { linkedInfo } from '../utils/superset.js';
+import RunCard from '../components/RunCard.jsx';
 import HealthWorkouts from '../components/HealthWorkouts.jsx';
 import MusclePicker from '../components/MusclePicker.jsx';
 import { useState } from 'react';
@@ -142,6 +143,7 @@ export default function WorkoutTab({ ctx }) {
 
   return (
 <div className="space-y-5">
+            <RunCard />
             {/* Seletor rápido no topo para alternar entre Treino, Cárdio e Histórico */}
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-3.5 space-y-3">
               <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/80">
