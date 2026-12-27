@@ -6,11 +6,12 @@
 
 import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
+import { cachedChars, getStateRaw, keepCopy, setStateRaw, usingIdb } from './stateStore.js';
 
 export const STATE_KEY = 'axion_v69_state';
 export const APP_KEYS_PREFIX = 'axion_';
 // Limite típico do localStorage em WebViews (~5 MB). Em UTF-16 ≈ 2,5 M caracteres.
-export const STORAGE_SOFT_LIMIT_BYTES = 5 * 1024 * 1024;
+export const STORAGE_SOFT_LIMIT_BYTES = 50 * 1024 * 1024;
 
 let pending = null;
 let timer = null;
@@ -46,6 +47,14 @@ export function flushSave() {
   const prevValues = {};
   try {
     entries = getEntries();
+    if (usingIdb() && STATE_KEY in entries) {
+      const report = (r) => { try { onResult?.(r); } catch (_) { /* a UI não quebra a gravação */ } };
+      setStateRaw(entries[STATE_KEY]).then(
+        () => report({ ok: true }),
+        (e) => { console.error('Erro ao salvar dados:', e); report({ ok: false, quota: isQuotaError(e), error: e }); }
+      );
+      return result;
+    }
     const keys = Object.keys(entries);
     // Guarda os valores anteriores para desfazer se a gravação falhar no meio (ex.: cota cheia).
     keys.forEach((k) => {
@@ -107,9 +116,9 @@ if (typeof window !== 'undefined') {
 // Copia o texto bruto para uma chave de quarentena para que o próximo save não o apague.
 export function quarantineCorruptState(key = STATE_KEY) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = key === STATE_KEY ? getStateRaw() : localStorage.getItem(key);
     if (!raw) return false;
-    localStorage.setItem(`axion_corrupt_${Date.now()}`, raw);
+    keepCopy(`axion_corrupt_${Date.now()}`, raw).catch((e) => console.error(e));
     // Mantém apenas as 2 quarentenas mais recentes
     const keys = [];
     for (let i = 0; i < localStorage.length; i += 1) {
@@ -126,7 +135,7 @@ export function quarantineCorruptState(key = STATE_KEY) {
 
 // Estimativa do espaço usado pelo app (UTF-16 → 2 bytes por caractere).
 export function getStorageUsageBytes() {
-  let chars = 0;
+  let chars = cachedChars();
   try {
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
@@ -496,7 +505,7 @@ export async function inspectNativeAudio() {
   if (!Capacitor.isNativePlatform()) return { count: 0, totalBytes: 0, missing: 0 };
   let stateObj = null;
   try {
-    stateObj = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+    stateObj = JSON.parse(getStateRaw() || 'null');
   } catch (_) {
     stateObj = null;
   }
@@ -539,7 +548,7 @@ export async function buildBackupWithReport({ includeNativeAudio = false } = {})
   });
   let stateObj = null;
   try {
-    stateObj = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+    stateObj = JSON.parse(getStateRaw() || 'null');
   } catch (_) {
     stateObj = null;
   }
@@ -593,7 +602,7 @@ export function buildLightBackupPayload() {
   flushSave();
   let stateObj = null;
   try {
-    stateObj = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+    stateObj = JSON.parse(getStateRaw() || 'null');
   } catch (_) {
     stateObj = null;
   }
@@ -657,19 +666,19 @@ export async function applyBackupPayload(payload) {
     }
     // Cópia de segurança do estado atual antes de sobrescrever (best-effort)
     try {
-      const current = localStorage.getItem(STATE_KEY);
-      if (current) localStorage.setItem('axion_pre_import_backup', current);
+      const current = getStateRaw();
+      if (current) await keepCopy('axion_pre_import_backup', current);
     } catch (_) {
       /* sem espaço: segue sem a cópia */
     }
     const serialized = JSON.stringify(stateToStore);
     try {
-      localStorage.setItem(STATE_KEY, serialized);
+      await setStateRaw(serialized);
     } catch (e) {
       // Sem espaço: libera a cópia de segurança e tenta de novo antes de desistir
       try {
         localStorage.removeItem('axion_pre_import_backup');
-        localStorage.setItem(STATE_KEY, serialized);
+        await setStateRaw(serialized);
       } catch (e2) {
         throw new Error('Sem espaço para restaurar o backup neste aparelho.');
       }

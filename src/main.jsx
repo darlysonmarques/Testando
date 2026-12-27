@@ -1,3 +1,4 @@
+import { initStateStore, removeStateRaw } from './stateStore.js'
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
@@ -89,11 +90,11 @@ class AppErrorBoundary extends React.Component {
           {this.state.retries >= 1 && (
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (!window.confirm('Isso reinicia o app com dados padrão. Seus dados atuais ficam guardados em uma cópia de segurança interna. Continuar?')) return;
                 try {
                   quarantineCorruptState(STATE_KEY);
-                  localStorage.removeItem(STATE_KEY);
+                  await removeStateRaw();
                 } catch (_) { /* segue para o reload */ }
                 window.location.reload();
               }}
@@ -114,12 +115,19 @@ applyTheme(loadTheme()); // antes da primeira renderização, para não piscar
 initNativeTheme(); // o alarme nativo usa o mesmo tema
 initAutoTheme();
 initPrivacyShield();
-initAutoBackup();
+const root = ReactDOM.createRoot(document.getElementById('root'))
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+// O estado precisa estar carregado antes da primeira tela e do backup automático.
+initStateStore().then(() => {
+initAutoBackup();
+root.render(
   <React.StrictMode>
     <AppErrorBoundary>
       <App />
     </AppErrorBoundary>
   </React.StrictMode>,
 )
+}).catch((e) => {
+  console.error(e)
+  root.render(<button type="button" onClick={() => window.location.reload()} style={{ margin: 32, padding: 16 }}>Não foi possível ler seus dados. Toque para tentar de novo.</button>)
+})

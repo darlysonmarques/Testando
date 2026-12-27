@@ -1,3 +1,4 @@
+import { getStateRaw } from './stateStore.js';
 import React, { useState, useRef, useEffect } from 'react';
 
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -128,7 +129,7 @@ import { cleanupInflatedSteps } from './utils/steps.js';
 export default function App() {
   const [state, setState] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = getStateRaw();
       if (saved) {
         const parsed = cleanupInflatedSteps(JSON.parse(saved));
         const todayKey = getTodayKey();
