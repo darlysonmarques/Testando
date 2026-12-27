@@ -3918,6 +3918,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeAlarmPlugin.class);
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         StepCounterForegroundService.ensureStarted(this);
         saveOpenTarget(getIntent());
         // Só na abertura nova: recriar a tela não reapresenta o mesmo arquivo.
@@ -4143,7 +4144,7 @@ public class IconeDoTema {
 
     public static void aplicar(Context ctx) {
         try {
-            String tema = ctx.getSharedPreferences("axion_prefs", Context.MODE_PRIVATE).getString("theme", "padrao");
+            String tema = TemaDoApp.ler(ctx);
             String alvo = "crimson".equals(tema) ? "IconeCrimson" : "dourado".equals(tema) ? "IconeDourado" : "claro".equals(tema) ? "IconeClaro" : "IconePadrao";
             PackageManager pm = ctx.getPackageManager();
             // Liga o novo antes de desligar os outros: o app nunca fica sem ícone.
