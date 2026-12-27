@@ -1,3 +1,4 @@
+import { getStateRaw } from '../stateStore.js';
 import { useState, useEffect, useRef } from 'react';
 import { NativeAlarm } from '../native.js';
 import { logSoft } from '../log.js';
@@ -22,7 +23,7 @@ export function useSystemSettings({ setState, state, triggerToast }) {
 
   const [appLocked, setAppLocked] = useState(() => {
     try {
-      const raw = localStorage.getItem('axion_v69_state');
+      const raw = getStateRaw();
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       const lockCfg = parsed && parsed.securityLock ? parsed.securityLock : { enabled: false, timeoutSeconds: 60 };

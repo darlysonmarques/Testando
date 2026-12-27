@@ -812,23 +812,34 @@ export function useStudies({ setState, state, triggerToast }) {
     return true;
   };
 
+  // Se o último dia da ofensiva deixa de bater a meta após uma correção, ele sai da contagem.
+  const recheckStreak = (cur) => {
+    const day = cur.lastQualifiedDateKey;
+    if (!day) return cur;
+    const total = cur.sessions.filter((s) => s.dateKey === day).reduce((a, s) => a + (s.minutes || 0), 0)
+      + (cur.dailyRollups?.[day]?.minutes || 0);
+    if (total >= cur.dailyGoalMinutes) return cur;
+    const streakCount = Math.max(0, (cur.streakCount || 0) - 1);
+    return { ...cur, streakCount, lastQualifiedDateKey: streakCount ? getYesterdayKey(day) : '' };
+  };
+
   const updateSession = (sessionId, { minutes, subjectId = '' }) => {
     const n = Math.round(Number(minutes));
     if (!(n >= 1 && n <= 720)) return false;
     mutateStudies((cur) => {
       const subj = cur.subjects.find((s) => s.id === subjectId);
-      return {
+      return recheckStreak({
         ...cur,
         sessions: cur.sessions.map((s) => s.id !== sessionId ? s : {
           ...s, minutes: n, subjectId: subj ? subj.id : '', subjectName: subj ? subj.name : 'Geral'
         })
-      };
+      });
     });
     return true;
   };
 
   const deleteSession = (sessionId) => {
-    mutateStudies((cur) => ({ ...cur, sessions: cur.sessions.filter((s) => s.id !== sessionId) }));
+    mutateStudies((cur) => recheckStreak({ ...cur, sessions: cur.sessions.filter((s) => s.id !== sessionId) }));
   };
 
   const addStudyTask = ({ title, subjectId = '', dueDate = '', priority = 'high', repeat = 'none' }) => {
@@ -1229,7 +1240,8 @@ export function useStudies({ setState, state, triggerToast }) {
       goalMinutes: goalMins,
       goalPercent,
       habitCompletedToday: todayMinutes >= goalMins,
-      streakCount: studies.streakCount || 0,
+      // Um dia inteiro sem cumprir a meta zera a ofensiva.
+      streakCount: [todayKey, getYesterdayKey(todayKey)].includes(studies.lastQualifiedDateKey) ? studies.streakCount || 0 : 0,
       weekMinutes,
       last7Days,
       subjectsCount: studies.subjects.length,
