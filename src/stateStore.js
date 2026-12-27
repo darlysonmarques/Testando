@@ -39,7 +39,7 @@ export async function initStateStore() {
     localStorage.setItem(FLAG, '1');
     localStorage.removeItem(KEY);
     cache = saved ?? null;
-    navigator.storage?.persist?.().catch(() => {});
+    globalThis.navigator?.storage?.persist?.().catch(() => {});
   } catch (e) {
     db = null;
     if (localStorage.getItem(FLAG)) throw e;
