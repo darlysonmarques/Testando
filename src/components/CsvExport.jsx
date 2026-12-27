@@ -1,3 +1,4 @@
+import { getStateRaw } from '../stateStore.js';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -24,7 +25,7 @@ export default function CsvExport({ triggerToast }) {
   const run = async (name, build) => {
     try {
       flushSave();
-      const text = build(JSON.parse(localStorage.getItem(STATE_KEY) || '{}'));
+      const text = build(JSON.parse(getStateRaw() || '{}'));
       if (!text) { triggerToast('Ainda não há registros para exportar'); return; }
       await shareCsv(`axion-${name}-${getTodayKey()}.csv`, text);
     } catch (e) {
