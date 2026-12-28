@@ -1192,7 +1192,7 @@ public class AlarmForegroundService extends Service {
 
         boolean notifCrimson = "crimson".equals(TemaDoApp.ler(this));
 
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+        NotificationCompat.Builder alarmBuilder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setColor(notifGold ? 0xFFE2A646 : notifCrimson ? 0xFFF5101F : NotificationCompat.COLOR_DEFAULT)
                 .setContentTitle(time.isEmpty() ? "Alarme" : time)
                 .setContentText(title.isEmpty() ? "Toque para abrir a tela do alarme" : title)
@@ -1203,8 +1203,11 @@ public class AlarmForegroundService extends Service {
                 .setFullScreenIntent(pendingIntent, true)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(false)
-                .setOngoing(true)
-                .build();
+                .setOngoing(true);
+        if (alarmId.startsWith("al_todo_")) {
+            alarmBuilder.addAction(0, "Concluir tarefa", NotifActionReceiver.todoDone(this, alarmId.substring(8)));
+        }
+        Notification notification = alarmBuilder.build();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -2999,6 +3002,23 @@ public class NativeAlarmPlugin extends Plugin {
 
 
     @PluginMethod
+    public void scheduleActionNotifications(PluginCall call) {
+        try {
+            NotifActionReceiver.replaceGroup(getContext(), call.getString("group", "geral"), call.getString("items", "[]"));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void consumeNotificationActions(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("actions", NotifActionReceiver.consume(getContext()));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void consumeOpenTarget(PluginCall call) {
         SharedPreferences p = getContext().getSharedPreferences("axion_prefs", Context.MODE_PRIVATE);
         JSObject ret = new JSObject();
@@ -4419,6 +4439,189 @@ public class VoiceRecorderService extends Service {
 `;
   fs.writeFileSync(path.join(javaDir, "VoiceRecorderService.java"), voiceRecorderServiceCode, "utf8");
 
+  const notifActionsCode = `package com.axion.app;
+
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.widget.Toast;
+import androidx.core.app.NotificationCompat;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+// Avisos com botoes: o toque no botao entra numa fila, sem abrir o app.
+public class NotifActionReceiver extends BroadcastReceiver {
+    static final String FIRE = "com.axion.app.NOTIF_FIRE";
+    static final String DONE = "com.axion.app.NOTIF_DONE";
+    static final String SNOOZE = "com.axion.app.NOTIF_SNOOZE";
+    private static final String PREFS = "axion_notif_actions";
+    private static final String SNOOZED = "g:snoozed";
+
+    private static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static JSONArray read(Context ctx, String key) {
+        try { return new JSONArray(prefs(ctx).getString(key, "[]")); }
+        catch (Exception e) { return new JSONArray(); }
+    }
+
+    private static PendingIntent broadcast(Context ctx, String action, String path, int id, String item, int key) {
+        Intent i = new Intent(ctx, NotifActionReceiver.class);
+        i.setAction(action);
+        i.setData(Uri.parse("axion://notif/" + path + "/" + id + "/" + key));
+        i.putExtra("item", item);
+        i.putExtra("key", key);
+        return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void arm(Context ctx, JSONObject item, String path) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        long at = item.optLong("at", 0);
+        if (am == null || at <= System.currentTimeMillis()) return;
+        PendingIntent pi = broadcast(ctx, FIRE, path, item.optInt("id"), item.toString(), 0);
+        boolean exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) am.set(AlarmManager.RTC_WAKEUP, at, pi);
+        else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+
+    static synchronized void replaceGroup(Context ctx, String group, String json) throws Exception {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        JSONArray old = read(ctx, "g:" + group);
+        for (int i = 0; i < old.length(); i++) {
+            PendingIntent pi = broadcast(ctx, FIRE, group, old.getJSONObject(i).optInt("id"), "", 0);
+            if (am != null) am.cancel(pi);
+        }
+        JSONArray items = new JSONArray(json);
+        prefs(ctx).edit().putString("g:" + group, items.toString()).apply();
+        for (int i = 0; i < items.length(); i++) arm(ctx, items.getJSONObject(i), group);
+    }
+
+    static synchronized void rearm(Context ctx) {
+        for (String key : prefs(ctx).getAll().keySet()) {
+            if (!key.startsWith("g:")) continue;
+            JSONArray items = read(ctx, key);
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item != null) arm(ctx, item, key.substring(2));
+            }
+        }
+    }
+
+    static synchronized void enqueue(Context ctx, JSONObject data) {
+        try {
+            JSONObject entry = new JSONObject();
+            entry.put("data", data);
+            entry.put("at", System.currentTimeMillis());
+            prefs(ctx).edit().putString("queue", read(ctx, "queue").put(entry).toString()).commit();
+        } catch (Exception ignored) {}
+    }
+
+    static synchronized String consume(Context ctx) {
+        String queue = read(ctx, "queue").toString();
+        prefs(ctx).edit().remove("queue").commit();
+        return queue;
+    }
+
+    private static synchronized void snooze(Context ctx, JSONObject item, int minutes) throws Exception {
+        item.put("at", System.currentTimeMillis() + minutes * 60000L);
+        JSONArray old = read(ctx, SNOOZED);
+        JSONArray next = new JSONArray();
+        for (int i = 0; i < old.length(); i++) {
+            JSONObject o = old.getJSONObject(i);
+            if (o.optInt("id") != item.optInt("id") && o.optLong("at") > System.currentTimeMillis()) next.put(o);
+        }
+        next.put(item);
+        prefs(ctx).edit().putString(SNOOZED, next.toString()).apply();
+        arm(ctx, item, "snoozed");
+    }
+
+    // Todo botao de "feito" de um despertador de tarefa usa esta chamada.
+    static PendingIntent todoDone(Context ctx, String todoId) {
+        try {
+            JSONObject data = new JSONObject().put("type", "todo").put("id", todoId);
+            JSONObject action = new JSONObject().put("key", "done").put("data", data);
+            JSONObject item = new JSONObject().put("id", 777).put("actions", new JSONArray().put(action));
+            return broadcast(ctx, DONE, "todo", 777, item.toString(), 0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static int smallIcon(Context ctx) {
+        int res = ctx.getResources().getIdentifier("ic_stat_icon_config_sample", "drawable", ctx.getPackageName());
+        return res != 0 ? res : android.R.drawable.ic_popup_reminder;
+    }
+
+    private static void show(Context ctx, JSONObject item) throws Exception {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String channel = item.optString("channel", "axion_selfcare");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(channel) == null) {
+            nm.createNotificationChannel(new NotificationChannel(channel, "Lembretes", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        int id = item.optInt("id");
+        Intent open = new Intent(ctx, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        open.putExtra("axion_open", item.optString("open", "today"));
+        open.setData(Uri.parse("axion://notif/open/" + id));
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channel)
+            .setSmallIcon(smallIcon(ctx))
+            .setContentTitle(item.optString("title"))
+            .setContentText(item.optString("body"))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(item.optString("body")))
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        try { b.setColor(android.graphics.Color.parseColor(item.optString("color", "#10B981"))); } catch (Exception ignored) {}
+        JSONArray actions = item.optJSONArray("actions");
+        for (int i = 0; actions != null && i < actions.length(); i++) {
+            JSONObject a = actions.getJSONObject(i);
+            String type = "snooze".equals(a.optString("key")) ? SNOOZE : DONE;
+            b.addAction(0, a.optString("label"), broadcast(ctx, type, "button", id, item.toString(), i));
+        }
+        nm.notify(id, b.build());
+    }
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        if (ctx == null || intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            rearm(ctx);
+            return;
+        }
+        try {
+            JSONObject item = new JSONObject(intent.getStringExtra("item"));
+            if (FIRE.equals(action)) {
+                show(ctx, item);
+                return;
+            }
+            JSONObject button = item.getJSONArray("actions").getJSONObject(intent.getIntExtra("key", 0));
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (SNOOZE.equals(action)) {
+                snooze(ctx, item, button.optInt("minutes", 15));
+                Toast.makeText(ctx, "Aviso adiado", Toast.LENGTH_SHORT).show();
+            } else {
+                JSONObject data = button.getJSONObject("data");
+                enqueue(ctx, data);
+                if ("todo".equals(data.optString("type"))) ctx.stopService(new Intent(ctx, AlarmForegroundService.class));
+                Toast.makeText(ctx, "Registrado no Axion", Toast.LENGTH_SHORT).show();
+            }
+            if (nm != null) nm.cancel(item.optInt("id"));
+        } catch (Exception ignored) {}
+    }
+}
+`;
+  fs.writeFileSync(path.join(javaDir, "NotifActionReceiver.java"), notifActionsCode, "utf8");
+
   fs.writeFileSync(path.join(javaDir, "NativeAlarmPlugin.java"), pluginCode, "utf8");
   fs.writeFileSync(path.join(javaDir, "MainActivity.java"), mainActivityCode, "utf8");
 
@@ -4441,6 +4644,13 @@ public class VoiceRecorderService extends Service {
     xml = xml.replace(
       "</application>",
       '    <receiver android:name=".HydrationFloatingReceiver" android:exported="false" />\n    </application>'
+    );
+  }
+
+  if (!xml.includes("NotifActionReceiver") && xml.includes("</application>")) {
+    xml = xml.replace(
+      "</application>",
+      '    <receiver android:name=".NotifActionReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>\n    </application>'
     );
   }
 
