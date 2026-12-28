@@ -6,6 +6,7 @@ import { getTodayKey } from '../utils/dates.js';
 import { getFinanceCategoriesList } from '../utils/financeHelpers.js';
 import { randSuffix } from '../ids.js';
 import {
+  applyDebtPayment,
   MAX_DEBT_INSTALLMENTS,
   MAX_DEBT_RATE,
   MAX_DEBTS,
@@ -186,51 +187,8 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
     if (!amount) { triggerToast('Valor do pagamento inválido'); return; }
     const date = /^\d{4}-\d{2}-\d{2}$/.test(payDateDrafts[debt.id] || '') ? payDateDrafts[debt.id] : getTodayKey();
     const paymentId = 'pay_' + Date.now() + '_' + randSuffix(6);
-    const entryId = 'fin_debt_' + paymentId;
-    const nth = summary.paidInstallments + 1;
 
-    setState((prev) => {
-      const fin = prev.finances && typeof prev.finances === 'object' ? prev.finances : { totalBalance: 0, entries: [] };
-      const list = Array.isArray(fin.debts) ? fin.debts : [];
-      const target = list.find((d) => d.id === debt.id);
-      if (!target) return prev;
-      const entries = Array.isArray(fin.entries) ? fin.entries : [];
-      const entry = {
-        id: entryId,
-        kind: 'expense',
-        amount,
-        title: `${debt.name} (parcela ${nth}/${debt.installments})`,
-        expenseType: validCategory(debt.categoryId),
-        priority: 'high',
-        recurring: false,
-        dueDate: '',
-        alarmEnabled: false,
-        alarmTime: '09:00',
-        alarmAdvance: 'same_day',
-        alarmLastFiredKey: '',
-        paid: true,
-        date,
-        time: '12:00',
-        createdAt: Date.now(),
-        monthKey: date.slice(0, 7),
-        debtId: debt.id,
-        debtPaymentId: paymentId
-      };
-      const nextDebts = list.map((d) =>
-        d.id === debt.id
-          ? { ...d, payments: [...(Array.isArray(d.payments) ? d.payments : []), { id: paymentId, amount, date, entryId }] }
-          : d
-      );
-      return {
-        ...prev,
-        finances: {
-          ...fin,
-          totalBalance: Number(((Number(fin.totalBalance) || 0) - amount).toFixed(2)),
-          entries: [entry, ...entries],
-          debts: nextDebts
-        }
-      };
-    });
+    setState((prev) => applyDebtPayment(prev, debt.id, { amount, date, paymentId }));
     setPayAmountDrafts((p) => ({ ...p, [debt.id]: '' }));
     setPayDateDrafts((p) => ({ ...p, [debt.id]: '' }));
     triggerToast('Pagamento registrado');
