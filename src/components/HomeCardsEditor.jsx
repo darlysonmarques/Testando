@@ -8,7 +8,7 @@ import { HOME_CARDS, normalizeHomeCards, reorderHomeCard, toggleHomeCard } from 
 const LONG_PRESS_MS = 350;
 const MOVE_TOLERANCE_PX = 8;
 
-/** "Deslize para personalizar" e o painel para ocultar e reordenar os cards. */
+/** "Puxe para personalizar" e o painel para ocultar e reordenar os cards. */
 export default function HomeCardsEditor({ state, setState }) {
   const [open, setOpen] = useState(false);
   const [draggedId, setDraggedId] = useState('');
@@ -69,8 +69,8 @@ export default function HomeCardsEditor({ state, setState }) {
   };
 
   return (
-    <div style={{ order: 99 }}>
-      <SwipeToOpen label="Deslize para personalizar" onOpen={() => setOpen(true)} />
+    <div style={{ order: 99 }} className="empty:hidden">
+      <SwipeToOpen label="Puxe para personalizar" onOpen={() => setOpen(true)} />
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Personalizar tela Hoje" subtitle="Segure os pontos e arraste para reordenar">
         <ul className="space-y-2">
           {ids.map((id) => {
