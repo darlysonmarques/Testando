@@ -2587,6 +2587,59 @@ import org.json.JSONObject;
 public class NativeAlarmPlugin extends Plugin {
     private SensorManager sensorManager;
 
+    // Abaixa a música de outros apps enquanto toca a contagem do descanso; o volume volta sozinho.
+    private final android.os.Handler duckHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final android.media.AudioManager.OnAudioFocusChangeListener duckListener = change -> {};
+    private android.media.AudioFocusRequest duckRequest;
+    private boolean ducking = false;
+    private final Runnable duckRelease = this::releaseDuck;
+
+    @PluginMethod
+    public void duckAudio(PluginCall call) {
+        final int ms = Math.max(200, Math.min(10000, call.getInt("ms", 1000)));
+        duckHandler.post(() -> {
+            duckHandler.removeCallbacks(duckRelease);
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am != null && !ducking) {
+                int result;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    duckRequest = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                            .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                    .build())
+                            .setOnAudioFocusChangeListener(duckListener)
+                            .build();
+                    result = am.requestAudioFocus(duckRequest);
+                } else {
+                    result = am.requestAudioFocus(duckListener, android.media.AudioManager.STREAM_MUSIC,
+                            android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+                }
+                ducking = result == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            }
+            if (ducking) duckHandler.postDelayed(duckRelease, ms);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void unduckAudio(PluginCall call) {
+        duckHandler.post(() -> {
+            duckHandler.removeCallbacks(duckRelease);
+            releaseDuck();
+            call.resolve();
+        });
+    }
+
+    private void releaseDuck() {
+        if (!ducking) return;
+        ducking = false;
+        android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) am.abandonAudioFocusRequest(duckRequest);
+        else am.abandonAudioFocus(duckListener);
+    }
+
     // Tela sempre ligada só durante treino, cárdio, cronômetro ou temporizador.
     @PluginMethod
     public void setKeepScreenOn(PluginCall call) {
