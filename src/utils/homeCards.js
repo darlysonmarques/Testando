@@ -18,13 +18,14 @@ export const normalizeHomeCards = (raw) => {
   };
 };
 
-/** Troca o card com o vizinho da lista exibida (`visibleIds` pula os que não aparecem, como o jejum desligado). */
-export const moveHomeCard = (raw, id, delta, visibleIds) => {
+/** Leva o card arrastado para a posição do card sob o dedo. */
+export const reorderHomeCard = (raw, id, targetId) => {
   const cfg = normalizeHomeCards(raw);
-  const list = visibleIds || cfg.order;
-  const other = list[list.indexOf(id) + delta];
-  if (list.indexOf(id) < 0 || !other) return cfg;
-  const order = cfg.order.map((x) => (x === id ? other : x === other ? id : x));
+  const from = cfg.order.indexOf(id);
+  const to = cfg.order.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return cfg;
+  const order = cfg.order.filter((x) => x !== id);
+  order.splice(to, 0, id);
   return { ...cfg, order };
 };
 
