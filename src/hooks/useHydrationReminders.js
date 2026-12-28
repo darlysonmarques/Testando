@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isNativeAndroid } from '../utils/device.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { agendarNotificacoes } from '../theme/notifColor.js';
+import { syncActionNotifications, hydrationMl } from '../utils/notifActions.js';
 import { logSoft } from '../log.js';
 import { getTodayKey } from '../utils/dates.js';
 import { NativeAlarm } from '../native.js';
@@ -40,18 +40,16 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
         const d = new Date(snoozeUntil);
         const tLabel = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
         await LocalNotifications.cancel({ notifications: [{ id: 5099 }] }).catch(() => {});
-        await agendarNotificacoes({
-          notifications: [
-            {
-              id: 5099,
-              title: 'Hidratação (adiado)',
-              body: 'Hora de beber água e manter a meta do dia.',
-              schedule: { at: d },
-              channelId: 'axion_hydration_v2',
-              extra: { type: 'hydration', time: tLabel, popup: true }
-            }
-          ]
-        });
+        await syncActionNotifications('hydration_snooze', [
+          {
+            id: 5099,
+            title: 'Hidratação (adiado)',
+            body: 'Hora de beber água e manter a meta do dia.',
+            schedule: { at: d },
+            channelId: 'axion_hydration_v2',
+            extra: { type: 'hydration', time: tLabel, popup: true }
+          }
+        ], hydrationMl(state));
       } catch (e) { logSoft('hydration-snooze', e); }
     }
   };
@@ -106,6 +104,8 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
         await LocalNotifications.cancel({ notifications: baseIds }).catch(() => {});
 
         if (!hr.enabled) {
+          await syncActionNotifications('hydration', []);
+          await syncActionNotifications('hydration_snooze', []);
           await NativeAlarm.syncHydrationAlarms({ triggers: [] }).catch(() => {});
           return;
         }
@@ -126,9 +126,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
           };
         });
 
-        if (notifications.length > 0) {
-          await agendarNotificacoes({ notifications });
-        }
+        await syncActionNotifications('hydration', notifications, hydrationMl(state));
 
         // Só o LocalNotifications avisa. A lista nativa vazia cancela alarmes antigos, que duplicavam o aviso.
         await NativeAlarm.syncHydrationAlarms({ triggers: [] }).catch(() => {});
@@ -138,7 +136,7 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
     };
 
     syncHydrationNotifications();
-  }, [state.hydrationReminder]);
+  }, [state.hydrationReminder, hydrationMl(state)]);
 
   return { hydrationPopup, setHydrationPopup, openHydrationPopup, snoozeHydrationReminder };
 }

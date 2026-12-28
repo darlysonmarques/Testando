@@ -3,10 +3,11 @@ import { holdLabel, isHoldPR, pastHolds, toHold, isIS, isoFields, changeSetType,
 import { holdConfig, syncHoldConfig } from '../utils/isometry.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { agendarNotificacoes } from '../theme/notifColor.js';
-import { requestNotificationPermissionOnDemand } from '../utils/permissionDemand.js';
+import { requestNotificationPermissionOnDemand, hasNotificationPermission } from '../utils/permissionDemand.js';
 import { logSoft } from '../log.js';
 import React, { useEffect, useRef, useState } from 'react';
-import { triggerHaptic } from '../utils/device.js';
+import { triggerHaptic, isNativeAndroid } from '../utils/device.js';
+import { loadSession, saveSession } from '../utils/sessionStore.js';
 import { clampRange, getTodayKey } from '../utils/dates.js';
 import { MAX_REST_SEC, MIN_REST_SEC } from '../data/constants.js';
 import { clampRirValue } from '../utils/sanitizers.js';
@@ -17,10 +18,13 @@ import { randSuffix } from '../ids.js';
  * Treino ativo (estilo Strong): sessão, séries, RIR, PRs, descanso entre séries, cancelar e concluir.
  */
 const HOLD_NOTIF_ID = 5720;
+const REST_NOTIF_ID = 5721;
+const REST_CHANNEL_ID = 'axion_rest';
 
 export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast }) {
   // 'all' | 'workout' | 'cardio'
-  const [activeSession, setActiveSession] = useState(null);
+  const [restored] = useState(() => loadSession());
+  const [activeSession, setActiveSession] = useState(() => restored?.session || null);
 
   const [swipedSessionSetId, setSwipedSessionSetId] = useState(null);
 
@@ -48,11 +52,15 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     return () => clearInterval(timer);
   }, [Boolean(activeSession)]);
 
-  const [restSeconds, setRestSeconds] = useState(() => state.restDefaultSeconds);
+  const [restSeconds, setRestSeconds] = useState(() => restored?.rest ? Math.ceil((restored.rest.endsAt - Date.now()) / 1000) : state.restDefaultSeconds);
 
-  const [restDuration, setRestDuration] = useState(() => state.restDefaultSeconds);
+  const [restDuration, setRestDuration] = useState(() => restored?.rest?.duration || state.restDefaultSeconds);
 
-  const [restActive, setRestActive] = useState(false);
+  const [restActive, setRestActive] = useState(() => Boolean(restored?.rest));
+
+  // O descanso é medido pelo horário de término: continua certo com o app em segundo plano.
+  const restClock = useRef({ endsAt: restored?.rest?.endsAt || 0, shown: restored?.rest ? Math.ceil((restored.rest.endsAt - Date.now()) / 1000) : 0 });
+  const [restRound, setRestRound] = useState(0);
 
   const [showRestEditor, setShowRestEditor] = useState(false);
 
@@ -66,34 +74,81 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       : 'Descanso concluído! Treino completo.';
   };
 
+  const cancelRestNotice = () => {
+    LocalNotifications.cancel({ notifications: [{ id: REST_NOTIF_ID }] }).catch(() => {});
+  };
+
+  const scheduleRestNotice = async (atTs) => {
+    if (!isNativeAndroid() || atTs <= Date.now() + 500) return;
+    try {
+      if (!(await hasNotificationPermission())) return;
+      await LocalNotifications.createChannel({ id: REST_CHANNEL_ID, name: 'Fim do descanso', importance: 5, visibility: 1, vibration: true });
+      await agendarNotificacoes({
+        notifications: [{ id: REST_NOTIF_ID, title: 'Descanso concluído', body: restEndMessage().replace('Descanso concluído! ', ''), channelId: REST_CHANNEL_ID, schedule: { at: new Date(atTs), allowWhileIdle: true } }]
+      });
+    } catch (e) { logSoft('rest-notif', e); }
+  };
+
+  // Aviso do sistema só quando o app sai da tela; com ele aberto, o som interno já avisa.
+  const restNoticeRef = useRef(null);
+  restNoticeRef.current = () => {
+    if (document.hidden && restActive) scheduleRestNotice(restClock.current.endsAt);
+    else cancelRestNotice();
+  };
   useEffect(() => {
-    if (!restActive) return;
-    if (restSeconds <= 0) {
-      setRestActive(false);
-      playWorkoutSoundFx('rest_end');
-      triggerHaptic([220, 120, 260]);
-      triggerToast(restEndMessage());
+    const onVisibility = () => restNoticeRef.current();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    const clock = restClock.current;
+    if (!restActive) {
+      // Só pausa ou pulo cancelam o aviso. No fim normal ele fica na barra (endsAt já zerado).
+      if (clock.endsAt) cancelRestNotice();
+      clock.endsAt = 0;
       return;
     }
-    const timer = setInterval(() => {
-      setRestSeconds((prev) => {
-        const nextVal = prev - 1;
-        if (nextVal <= 0) {
-          setRestActive(false);
-          playWorkoutSoundFx('rest_end');
-          triggerToast(restEndMessage());
-          return 0;
-        }
-        if (restDuration >= 4 && (nextVal === 3 || nextVal === 2)) {
-          playWorkoutSoundFx('rest_tick');
-        } else if (restDuration >= 4 && nextVal === 1) {
-          playWorkoutSoundFx('rest_tick_last');
-        }
-        return nextVal;
-      });
-    }, 1000);
+    // Início, retomada ou duração trocada pela tela: recalcula o término.
+    if (!clock.endsAt || clock.shown !== restSeconds) {
+      clock.endsAt = Date.now() + restSeconds * 1000;
+      clock.shown = restSeconds;
+      if (document.hidden) scheduleRestNotice(clock.endsAt);
+    }
+    const tick = () => {
+      if (!clock.endsAt) return;
+      const left = Math.max(0, Math.ceil((clock.endsAt - Date.now()) / 1000));
+      if (left === clock.shown && left > 0) return;
+      const previous = clock.shown;
+      clock.shown = left;
+      setRestSeconds(left);
+      if (left <= 0) {
+        clock.endsAt = 0;
+        setRestActive(false);
+        playWorkoutSoundFx('rest_end');
+        triggerHaptic([220, 120, 260]);
+        triggerToast(restEndMessage());
+        return;
+      }
+      if (restDuration >= 4 && left < previous) {
+        if (left === 3 || left === 2) playWorkoutSoundFx('rest_tick');
+        else if (left === 1) playWorkoutSoundFx('rest_tick_last');
+      }
+    };
+    const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
-  }, [restActive, restSeconds]);
+  }, [restActive, restSeconds, restRound]);
+
+  // Grava o treino em andamento a cada mudança.
+  useEffect(() => {
+    saveSession(activeSession, restActive && restClock.current.endsAt ? { endsAt: restClock.current.endsAt, duration: restDuration } : null);
+  }, [activeSession, restActive, restSeconds]);
+
+  useEffect(() => {
+    if (restored) triggerToast('Treino em andamento recuperado', {
+      action: { label: 'Continuar', onClick: () => setActiveSession((prev) => (prev ? { ...prev, minimized: false } : null)) }
+    });
+  }, []);
 
   const addRestPreset = (secValue) => {
     const clean = clampRange(Number(secValue), MIN_REST_SEC, MAX_REST_SEC, 60);
@@ -134,6 +189,8 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     setRestDuration(targetRest);
     setRestSeconds(targetRest);
     setRestActive(true);
+    restClock.current.endsAt = 0;
+    setRestRound((n) => n + 1);
   };
 
   const skipRestCountdown = (fallbackDuration = null) => {
@@ -437,6 +494,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
 
   const cancelActiveWorkoutSession = () => {
     cancelHoldNotice();
+    setRestActive(false);
     playWorkoutSoundFx('cancel');
     setShowSessionSetLegend(false);
     setActiveSession(null);

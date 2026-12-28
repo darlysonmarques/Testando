@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { formatIsoGenericDateToBr, parseBrGenericDateToIso, clampRange, getTodayKey } from '../utils/dates.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { agendarNotificacoes } from '../theme/notifColor.js';
+import { syncActionNotifications } from '../utils/notifActions.js';
 import { SELFCARE_CATEGORIES, SELFCARE_NOTIF_BASE_ID, BIRTHDAY_NOTIF_ID, SELFCARE_GROOM_MAX_ITEMS, SELFCARE_GROOM_NOTIF_BASE_ID, SELFCARE_GROOM_NOTIF_RANGE, getSelfCareProductType } from '../data/constants.js';
 import { logSoft } from '../log.js';
 import { playSelfCareStepSound, playSelfCareCompleteSound, normalizeSelfCarePeriod, evaluateSelfCareItemForDate, normalizeSelfCareSteps, getSelfCareRoutineNotifIds, normalizeSelfCareGroomItem, normalizeSelfCareGroomItems, normalizeSelfCareGroomLogs, getGroomStatus, buildSelfCareGroomReminderPlan } from '../utils/selfcare.js';
@@ -138,7 +139,10 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
           it.reminderEnabled &&
           /^([01]\d|2[0-3]):[0-5]\d$/.test(String(it.time || '').trim())
       );
-      if (activeWithReminder.length === 0) return;
+      if (activeWithReminder.length === 0) {
+        await syncActionNotifications('selfcare', []);
+        return;
+      }
 
       try {
         const perm = await LocalNotifications.checkPermissions();
@@ -187,11 +191,7 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
           }
         });
 
-        if (notificationsToSchedule.length > 0) {
-          await agendarNotificacoes({
-            notifications: notificationsToSchedule.slice(0, 48)
-          });
-        }
+        await syncActionNotifications('selfcare', notificationsToSchedule.slice(0, 48));
       } catch (e) { logSoft('selfcare-notif-schedule', e); }
     };
     syncSelfCareReminders();
@@ -773,8 +773,9 @@ export function useSelfCare({ setState, soundMuted, state, triggerToast }) {
     if (next) triggerToast(`Agora: ${next.title}`);
   };
 
-  const handleToggleSelfCareDoneToday = (itemId) => {
-    const todayKey = getTodayKey();
+  // `dateKey` só muda quando o toque veio de uma notificação de outro dia.
+  const handleToggleSelfCareDoneToday = (itemId, dateKey) => {
+    const todayKey = typeof dateKey === 'string' ? dateKey : getTodayKey();
     const curDoneList = Array.isArray(state.selfCareLogs?.[todayKey])
       ? state.selfCareLogs[todayKey]
       : [];

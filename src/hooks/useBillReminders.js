@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { agendarNotificacoes } from '../theme/notifColor.js';
+import { syncActionNotifications } from '../utils/notifActions.js';
 import { isNativeAndroid } from '../utils/device.js';
 import { BILL_REMINDER_NOTIF_BASE_ID } from '../data/constants.js';
 import { buildBillReminderPlan, BILL_REMINDER_MAX } from '../utils/billReminders.js';
@@ -36,21 +36,18 @@ export function useBillReminders({ state }) {
       } catch (e) { logSoft('bill-reminder-cancel', e); }
 
       const plan = buildBillReminderPlan(state, Date.now());
-      if (plan.length === 0) return;
 
       try {
         const perm = await LocalNotifications.checkPermissions();
-        if (perm?.display !== 'granted') return;
-        await agendarNotificacoes({
-          notifications: plan.map((item, idx) => ({
-            id: BILL_REMINDER_NOTIF_BASE_ID + idx,
-            title: item.title,
-            body: item.body,
-            schedule: { at: new Date(item.notifyAt), allowWhileIdle: true },
-            channelId: BILL_REMINDER_CHANNEL_ID,
-            extra: { type: 'bill_reminder', kind: item.kind, dueDate: item.dueDate }
-          }))
-        });
+        if (plan.length && perm?.display !== 'granted') return;
+        await syncActionNotifications('bills', plan.map((item, idx) => ({
+          id: BILL_REMINDER_NOTIF_BASE_ID + idx,
+          title: item.title,
+          body: item.body,
+          schedule: { at: new Date(item.notifyAt), allowWhileIdle: true },
+          channelId: BILL_REMINDER_CHANNEL_ID,
+          extra: { type: 'bill_reminder', kind: item.kind, dueDate: item.dueDate, ref: item.ref }
+        })));
       } catch (e) { logSoft('bill-reminder-schedule', e); }
     };
 
