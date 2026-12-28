@@ -42,15 +42,15 @@
   100% { opacity: 1; transform: translateX(0); }
 }
 
-/* Dica "Deslize para personalizar": brilho no texto e setas andando. */
+/* Dica "Puxe para personalizar": brilho no texto e setas subindo. */
 @keyframes apxSwipeShine {
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
 }
 
 @keyframes apxSwipeArrow {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(6px); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
 }
 
 .apx-swipe-text {
