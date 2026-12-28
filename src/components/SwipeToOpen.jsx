@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ChevronsUp } from 'lucide-react';
 
 // Sem o prefixo "axion_": é só a lembrança de que a dica já foi usada neste aparelho.
 const USED_KEY = 'axhint_swipe_personalizar';
-const OPEN_AT_PX = 80;
-const MAX_LIFT_PX = 40;
+const OPEN_AT_PX = 50;
+const MAX_LIFT_PX = 8;
 const START_PX = 8;
+// Folgas para o dedo torto e para a página "quase" no fim.
+const SLOP_PX = 24;
+const BOTTOM_SLACK_PX = 24;
 
 const readUsed = () => {
   try {
@@ -16,7 +18,7 @@ const readUsed = () => {
   }
 };
 
-const atPageBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+const atPageBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - BOTTOM_SLACK_PX;
 
 /**
  * Puxar para cima com a página já no fim abre o painel (tocar na dica também abre).
@@ -36,6 +38,12 @@ export default function SwipeToOpen({ label, onOpen }) {
     onOpenRef.current();
   };
 
+  // Já usada, a dica entra no fim da página durante a puxada: rola junto para ela ficar à vista.
+  const revealing = used && pull > 0;
+  useEffect(() => {
+    if (revealing) window.scrollTo(0, document.documentElement.scrollHeight);
+  }, [revealing]);
+
   useEffect(() => {
     let start = null;
     let distance = 0;
@@ -46,8 +54,11 @@ export default function SwipeToOpen({ label, onOpen }) {
     };
     const onStart = (e) => {
       reset();
-      // Só vale com um dedo, na tela principal (fora de painéis e da barra) e já no fim da página.
-      if (e.touches.length !== 1 || !e.target.closest?.('main') || e.target.closest('[role="dialog"]')) return;
+      // Só vale com um dedo, já no fim da página, no conteúdo ou no espaço em branco abaixo dele
+      // (painéis e a barra inferior ficam de fora).
+      const t = e.target;
+      const onPage = t.closest?.('main') || t.matches?.('[data-orn="app"], body, html');
+      if (e.touches.length !== 1 || !onPage || t.closest?.('[role="dialog"]')) return;
       if (!atPageBottom()) return;
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
@@ -57,7 +68,7 @@ export default function SwipeToOpen({ label, onOpen }) {
       const up = start.y - e.touches[0].clientY;
       const side = Math.abs(e.touches[0].clientX - start.x);
       // Movimento para o lado ou para baixo não é este gesto.
-      if (!distance && (side > Math.max(START_PX, up) || up < -START_PX)) return reset();
+      if (!distance && (side > Math.max(SLOP_PX, up) || up < -SLOP_PX)) return reset();
       distance = Math.max(0, up);
       setPull(distance > START_PX ? distance : 0);
     };
@@ -86,33 +97,19 @@ export default function SwipeToOpen({ label, onOpen }) {
     </>
   );
 
-  if (!used) {
-    return (
-      <div className="flex justify-center -mt-2 -mb-5">
-        <button
-          type="button"
-          onClick={() => openRef.current()}
-          style={{ transform: `translateY(${-lift}px)`, transition: pull ? 'none' : 'transform 180ms ease' }}
-          className="inline-flex flex-col items-center gap-0.5 px-5 py-1.5 select-none"
-        >
-          {content}
-        </button>
-      </div>
-    );
-  }
+  // Já usada: não ocupa espaço; só aparece, no mesmo lugar, enquanto a pessoa puxa.
+  if (used && !pull) return null;
 
-  if (!pull) return null;
-
-  // Já usada: não ocupa espaço na tela; surge acima da barra inferior acompanhando o dedo.
-  return createPortal(
-    <div
-      className="fixed inset-x-0 z-30 flex justify-center pointer-events-none"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)', transform: `translateY(${-lift}px)`, opacity: Math.min(1, pull / OPEN_AT_PX) }}
-    >
-      <div className="inline-flex flex-col items-center gap-0.5 px-5 py-2 rounded-2xl bg-zinc-900 border border-zinc-800 shadow-lg">
+  return (
+    <div className="flex justify-center -mt-2 -mb-5">
+      <button
+        type="button"
+        onClick={() => openRef.current()}
+        style={{ transform: `translateY(${-lift}px)`, transition: pull ? 'none' : 'transform 180ms ease' }}
+        className="inline-flex flex-col items-center gap-0.5 px-5 py-1.5 select-none"
+      >
         {content}
-      </div>
-    </div>,
-    document.body
+      </button>
+    </div>
   );
 }
