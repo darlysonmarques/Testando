@@ -93,6 +93,7 @@ import {
 } from './utils/nutritionCalc.js';
 import { getEntryAudioList, isNativeAndroid, triggerHaptic } from './utils/device.js';
 import { buildPending } from './utils/pending.js';
+import { applyNotificationActions, consumeNotificationActions } from './utils/notifActions.js';
 import { renderRedConflictCard } from './components/RedConflictCard.jsx';
 import PhaseTargetsAndActivityBlock from './components/PhaseTargetsAndActivityBlock.jsx';
 import AlarmsTab from './tabs/AlarmsTab.jsx';
@@ -1458,9 +1459,30 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   const pending = buildPending(state, { hasActiveSession: Boolean(activeSession) });
 
+  // Botões das notificações: aplica os toques feitos com o app fora da tela.
+  const notifActionsRef = useRef(null);
+  notifActionsRef.current = (actions) => {
+    const n = applyNotificationActions(actions, { state: latestStateRef.current, setState, handleMarkSubscriptionPaid, handleToggleSelfCareDoneToday, handleToggleTodo });
+    if (n) triggerToast(n === 1 ? '1 ação da notificação registrada' : `${n} ações das notificações registradas`);
+  };
+  useEffect(() => {
+    const pull = async () => {
+      if (document.hidden) return;
+      const actions = await consumeNotificationActions();
+      if (actions.length) notifActionsRef.current(actions);
+    };
+    pull();
+    document.addEventListener('visibilitychange', pull);
+    return () => document.removeEventListener('visibilitychange', pull);
+  }, []);
+
   // Toque no widget alternável: usa os mesmos destinos da central de notificações.
   const openTargetRef = useRef(null);
   openTargetRef.current = (target) => {
+    if (target === 'hydration_popup') {
+      openHydrationPopup('');
+      return;
+    }
     const key = workoutKeyFromTarget(target);
     if (key === null) {
       handleOpenNotificationItem({ targetRoute: target });
