@@ -1,6 +1,7 @@
 import { MAX_FINANCE_ENTRY_AMOUNT } from './sanitizers.js';
 import { clampDayToMonth } from './subscriptions.js';
 import { getTodayKey, parseLocalDateKey } from './dates.js';
+import { getFinanceCategoriesList } from './financeHelpers.js';
 
 export const MAX_DEBT_INSTALLMENTS = 480;
 export const MAX_DEBT_RATE = 99.99;
@@ -104,6 +105,54 @@ export const syncDebtPayment = (debts, entry, patch = null) =>
         : payments.filter((p) => p.id !== entry.debtPaymentId)
     };
   });
+
+/** Registra um pagamento de parcela: cria a saída, ajusta o saldo e anota na dívida. */
+export const applyDebtPayment = (state, debtId, { amount, date, paymentId }) => {
+  const fin = state.finances && typeof state.finances === 'object' ? state.finances : { totalBalance: 0, entries: [] };
+  const list = Array.isArray(fin.debts) ? fin.debts : [];
+  const debt = normalizeDebts(fin).find((d) => d.id === debtId);
+  if (!debt) return state;
+  const summary = getDebtSummary(debt);
+  const entries = Array.isArray(fin.entries) ? fin.entries : [];
+  if (summary.done || entries.some((e) => e.debtPaymentId === paymentId)) return state;
+  const value = amount || Math.min(debt.installmentAmount, summary.remaining);
+  const entryId = 'fin_debt_' + paymentId;
+  const known = getFinanceCategoriesList(fin).some((c) => c.id === debt.categoryId);
+  const entry = {
+    id: entryId,
+    kind: 'expense',
+    amount: value,
+    title: `${debt.name} (parcela ${summary.paidInstallments + 1}/${debt.installments})`,
+    expenseType: known ? debt.categoryId : 'essencial',
+    priority: 'high',
+    recurring: false,
+    dueDate: '',
+    alarmEnabled: false,
+    alarmTime: '09:00',
+    alarmAdvance: 'same_day',
+    alarmLastFiredKey: '',
+    paid: true,
+    date,
+    time: '12:00',
+    createdAt: Date.now(),
+    monthKey: date.slice(0, 7),
+    debtId,
+    debtPaymentId: paymentId
+  };
+  return {
+    ...state,
+    finances: {
+      ...fin,
+      totalBalance: Number(((Number(fin.totalBalance) || 0) - value).toFixed(2)),
+      entries: [entry, ...entries],
+      debts: list.map((d) =>
+        d.id === debtId
+          ? { ...d, payments: [...(Array.isArray(d.payments) ? d.payments : []), { id: paymentId, amount: value, date, entryId }] }
+          : d
+      )
+    }
+  };
+};
 
 // ---------- Cronograma, previsão e simulação (etapa 2) ----------
 

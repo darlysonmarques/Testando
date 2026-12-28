@@ -75,6 +75,7 @@ export const buildBillReminderPlan = (state, nowMs = Date.now(), hour = BILL_REM
         key: `sub:${sub.id}:${dueDate}`,
         kind: 'subscription',
         dueDate,
+        ref: { kind: 'subscription', id: sub.id, dueDate },
         notifyAt,
         title: `${name} vence amanhã`,
         body: `Assinatura de ${formatMoney(sub.amount)} • vencimento ${formatDueShort(dueDate)}`
@@ -98,6 +99,7 @@ export const buildBillReminderPlan = (state, nowMs = Date.now(), hour = BILL_REM
         key: `debt:${debt.id}:${dueDate}`,
         kind: 'debt',
         dueDate,
+        ref: { kind: 'debt', id: debt.id, installment: k },
         notifyAt,
         title: `${name} vence amanhã`,
         body: `Parcela ${k}/${debt.installments} de ${formatMoney(amount)} • vencimento ${formatDueShort(dueDate)}`
@@ -130,6 +132,8 @@ export const buildBillReminderPlan = (state, nowMs = Date.now(), hour = BILL_REM
       key: `fin:${entry.id}:${dueDate}`,
       kind: 'bill',
       dueDate,
+      // Mês futuro de conta recorrente não tem lançamento próprio: sem "Paguei".
+      ref: dueDate === entry.dueDate ? { kind: 'bill', id: entry.id } : null,
       notifyAt,
       title: `${name} vence amanhã`,
       body: `Conta de ${formatMoney(entry.amount)} • vencimento ${formatDueShort(dueDate)}`
