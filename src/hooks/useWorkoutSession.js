@@ -13,6 +13,7 @@ import { MAX_REST_SEC, MIN_REST_SEC } from '../data/constants.js';
 import { clampRirValue } from '../utils/sanitizers.js';
 import { computeSetVolumeKg, estimateOneRepMaxEpley, normalizeWorkoutRoutineCategory } from '../utils/workout.js';
 import { randSuffix } from '../ids.js';
+import { NativeAlarm } from '../native.js';
 
 /**
  * Treino ativo (estilo Strong): sessão, séries, RIR, PRs, descanso entre séries, cancelar e concluir.
@@ -20,6 +21,14 @@ import { randSuffix } from '../ids.js';
 const HOLD_NOTIF_ID = 5720;
 const REST_NOTIF_ID = 5721;
 const REST_CHANNEL_ID = 'axion_rest';
+
+// Música de outros apps mais baixa durante a contagem do descanso (só no APK).
+const duckMusic = (ms) => {
+  if (isNativeAndroid()) NativeAlarm.duckAudio({ ms }).catch(() => {});
+};
+const unduckMusic = () => {
+  if (isNativeAndroid()) NativeAlarm.unduckAudio().catch(() => {});
+};
 
 export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast }) {
   // 'all' | 'workout' | 'cardio'
@@ -105,7 +114,10 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     const clock = restClock.current;
     if (!restActive) {
       // Só pausa ou pulo cancelam o aviso. No fim normal ele fica na barra (endsAt já zerado).
-      if (clock.endsAt) cancelRestNotice();
+      if (clock.endsAt) {
+        cancelRestNotice();
+        unduckMusic();
+      }
       clock.endsAt = 0;
       return;
     }
@@ -125,12 +137,15 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       if (left <= 0) {
         clock.endsAt = 0;
         setRestActive(false);
+        duckMusic(900);
         playWorkoutSoundFx('rest_end');
         triggerHaptic([220, 120, 260]);
         triggerToast(restEndMessage());
         return;
       }
       if (restDuration >= 4 && left < previous) {
+        // Um bloco só, do 3 até o fim do som final, para o volume não subir e descer.
+        if (left <= 3) duckMusic(left * 1000 + 900);
         if (left === 3 || left === 2) playWorkoutSoundFx('rest_tick');
         else if (left === 1) playWorkoutSoundFx('rest_tick_last');
       }
