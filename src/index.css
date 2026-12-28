@@ -42,6 +42,34 @@
   100% { opacity: 1; transform: translateX(0); }
 }
 
+/* Dica "Deslize para personalizar": brilho no texto e setas andando. */
+@keyframes apxSwipeShine {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes apxSwipeArrow {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(6px); }
+}
+
+.apx-swipe-text {
+  background: linear-gradient(90deg, rgb(var(--c-zinc-500, 113 113 122)) 35%, rgb(var(--c-zinc-100, 244 244 245)) 50%, rgb(var(--c-zinc-500, 113 113 122)) 65%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: apxSwipeShine 2.2s linear infinite;
+}
+
+.apx-swipe-arrow {
+  animation: apxSwipeArrow 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apx-swipe-text, .apx-swipe-arrow { animation: none; }
+}
+
 /* Texto que NUNCA é cortado com reticências: quebra de linha, inclusive em palavras longas.
    Use no lugar de `truncate` em nomes e textos digitados pelo usuário (e em rótulos que possam não caber).
    Em itens de flex, o pai precisa de min-w-0 (já incluso aqui para o próprio elemento). */
