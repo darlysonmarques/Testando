@@ -1,3 +1,5 @@
+import HomeCard from '../components/HomeCard.jsx';
+import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
 import { useState } from 'react';
 import { todayTraining } from '../utils/todayTraining.js';
 import { evaluateSelfCareItemForDate, getBirthdayInfoForDate } from '../utils/selfcare.js';
@@ -153,6 +155,8 @@ export default function TodayTab({ ctx }) {
             {todaySubTab === 'overview' && (
               <>
             <ExternalBackupWarning onBackup={() => { requestOpenBackup(); setActiveTab('profile'); }} />
+            <div className="flex flex-col gap-5">
+            <HomeCard id="rings" cards={state.homeCards}>
             {(() => {
               const todayKey = getTodayKey();
               const allItems = Array.isArray(state.selfCareItems) ? state.selfCareItems : [];
@@ -348,16 +352,16 @@ export default function TodayTab({ ctx }) {
                 </div>
               );
             })()}
-
-
+            </HomeCard>
+            <HomeCard id="weekly" cards={state.homeCards}>
 {/* Resumo semanal (recolhível) */}
             <WeeklySummaryCard
               state={state}
               open={showWeeklySummaryCard}
               onToggle={() => setShowWeeklySummaryCard((prevOpen) => !prevOpen)}
             />
-
-
+            </HomeCard>
+            <HomeCard id="timeline" cards={state.homeCards}>
             {/* Linha do tempo global (recolhível) */}
             <GlobalTimelineCard
               state={state}
@@ -396,10 +400,8 @@ export default function TodayTab({ ctx }) {
                 }
               }}
             />
-
-
-
-
+            </HomeCard>
+            <HomeCard id="fasting" cards={state.homeCards} available={Boolean(state.intermittentFasting?.enabled)}>
             {state.intermittentFasting?.enabled && (() => {
               const jf = state.intermittentFasting;
               const fastHrs = jf.protocol === 'custom'
@@ -475,7 +477,8 @@ export default function TodayTab({ ctx }) {
                 </section>
               );
             })()}
-
+            </HomeCard>
+            <HomeCard id="sleep" cards={state.homeCards}>
             {/* Sono e Treino lado a lado */}
             <div className="grid grid-cols-2 gap-2 items-stretch">
             {/* Módulo de Sono recolhível (Visão Geral, Histórico, Estatísticas, Metas) */}
@@ -1515,6 +1518,8 @@ export default function TodayTab({ ctx }) {
               </BottomSheet>
             </section>
             </div>
+            </HomeCard>
+            <HomeCard id="ambient" cards={state.homeCards}>
             <section id="section-ambient" className="scroll-mt-20 min-w-0 bg-zinc-900/60 border border-dashed border-zinc-700/80 rounded-3xl px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1695,7 +1700,9 @@ export default function TodayTab({ ctx }) {
                 </div>
 </BottomSheet>
             </section>
-
+            </HomeCard>
+            <HomeCardsEditor state={state} setState={setState} />
+            </div>
               </>
             )}
 
