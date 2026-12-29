@@ -12,9 +12,9 @@ const BOTTOM_SLACK_PX = 24;
 // Afastou-se do fim além disso, a dica revelada volta a se esconder.
 const HIDE_AT_PX = 120;
 
-const readUsed = () => {
+const readUsed = (key) => {
   try {
-    return localStorage.getItem(USED_KEY) === '1';
+    return localStorage.getItem(key) === '1';
   } catch (_) {
     return false;
   }
@@ -26,8 +26,9 @@ const atPageBottom = () => window.innerHeight + window.scrollY >= document.docum
  * Deslizar para cima com a página já no fim abre o painel (tocar na dica também abre).
  * A dica fica visível até o primeiro uso; depois fica oculta: um deslize a revela e outro abre.
  */
-export default function SwipeToOpen({ label, onOpen }) {
-  const [used, setUsed] = useState(readUsed);
+export default function SwipeToOpen({ label, onOpen, usedKey }) {
+  const storageKey = usedKey || USED_KEY;
+  const [used, setUsed] = useState(() => readUsed(storageKey));
   const [pull, setPull] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const visibleRef = useRef(false);
@@ -39,7 +40,7 @@ export default function SwipeToOpen({ label, onOpen }) {
     setUsed(true);
     setRevealed(false);
     try {
-      localStorage.setItem(USED_KEY, '1');
+      localStorage.setItem(storageKey, '1');
     } catch (_) {}
     onOpenRef.current();
   };

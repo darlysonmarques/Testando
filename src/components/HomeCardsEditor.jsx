@@ -9,13 +9,18 @@ const LONG_PRESS_MS = 350;
 const MOVE_TOLERANCE_PX = 8;
 
 /** "Deslize para personalizar" e o painel para ocultar e reordenar os cards. */
-export default function HomeCardsEditor({ state, setState }) {
+export default function HomeCardsEditor({ state, setState, screen, title = 'tela Hoje', defs = HOME_CARDS }) {
   const [open, setOpen] = useState(false);
   const [draggedId, setDraggedId] = useState('');
   const press = useRef({ active: false, stop: null });
-  const cfg = normalizeHomeCards(state.homeCards);
+  const cfg = normalizeHomeCards(screen ? state.screenCards?.[screen] : state.homeCards, defs);
   const ids = cfg.order.filter((id) => id !== 'fasting' || state.intermittentFasting?.enabled);
-  const update = (fn) => setState((prev) => ({ ...prev, homeCards: fn(prev.homeCards) }));
+  const update = (fn) =>
+    setState((prev) =>
+      screen
+        ? { ...prev, screenCards: { ...prev.screenCards, [screen]: fn(prev.screenCards?.[screen]) } }
+        : { ...prev, homeCards: fn(prev.homeCards) }
+    );
 
   // Durante o arrasto, a lista não rola junto com o dedo.
   useEffect(() => {
@@ -53,7 +58,7 @@ export default function HomeCardsEditor({ state, setState }) {
       if (ev.cancelable) ev.preventDefault();
       const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('[data-home-card]');
       const target = row?.getAttribute('data-home-card');
-      if (target && target !== id) update((c) => reorderHomeCard(c, id, target));
+      if (target && target !== id) update((c) => reorderHomeCard(c, id, target, defs));
     };
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', stop);
@@ -70,11 +75,12 @@ export default function HomeCardsEditor({ state, setState }) {
 
   return (
     <div style={{ order: 99 }} className="empty:hidden">
-      <SwipeToOpen label="Deslize para personalizar" onOpen={() => setOpen(true)} />
-      <BottomSheet open={open} onClose={() => setOpen(false)} title="Personalizar tela Hoje" subtitle="Segure os pontos e arraste para reordenar">
+      <SwipeToOpen label="Deslize para personalizar" usedKey={screen && 'axhint_swipe_' + screen} onOpen={() => setOpen(true)} />
+      <BottomSheet open={open} onClose={() => setOpen(false)} title={'Personalizar ' + title} subtitle="Segure os pontos e arraste para reordenar">
         <ul className="space-y-2">
           {ids.map((id) => {
-            const label = HOME_CARDS.find((c) => c.id === id).label;
+            const label = defs.find((c) => c.id === id).label;
+            const fixed = defs.find((c) => c.id === id).fixed;
             const hidden = cfg.hidden.includes(id);
             return (
               <li
@@ -85,9 +91,10 @@ export default function HomeCardsEditor({ state, setState }) {
                 <button
                   type="button"
                   aria-pressed={!hidden}
-                  aria-label={(hidden ? 'Mostrar ' : 'Ocultar ') + label}
-                  onClick={() => update((c) => toggleHomeCard(c, id))}
-                  className="w-8 h-8 rounded-full bg-zinc-950 border border-zinc-800 inline-flex items-center justify-center shrink-0"
+                  disabled={fixed}
+                  aria-label={fixed ? label + ' (sempre visível)' : (hidden ? 'Mostrar ' : 'Ocultar ') + label}
+                  onClick={() => update((c) => toggleHomeCard(c, id, defs))}
+                  className="w-8 h-8 rounded-full bg-zinc-950 border border-zinc-800 inline-flex items-center justify-center shrink-0 disabled:opacity-40"
                 >
                   {hidden ? <EyeOff className="w-4 h-4 text-zinc-500" /> : <Eye className="w-4 h-4 text-emerald-400" />}
                 </button>
