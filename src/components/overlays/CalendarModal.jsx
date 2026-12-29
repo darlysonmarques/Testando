@@ -1,4 +1,4 @@
-import { requestOpen } from '../../utils/openRequest.js';
+import { flashAndScroll } from '../../utils/flash.js';
 import { weekLetterFor } from '../../utils/rotation.js';
 import { randSuffix } from '../../ids.js';
 import { Calendar, Check, X, ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
@@ -739,7 +739,7 @@ export default function CalendarModal({ ctx }) {
                           key={'cal-al-' + al.id}
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2.5"
                         >
-                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult({ targetTab: 'alarms', scrollTarget: 'item-alarm-' + al.id, onlyShow: true }); }}>
+                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult(al.linkedTodoId ? { targetTab: 'today', targetTodaySubTab: 'tasks', targetTasksSectionMode: 'tasks', scrollTarget: 'item-todo-' + al.linkedTodoId } : { targetTab: 'alarms', scrollTarget: 'item-alarm-' + al.id, onlyShow: true }); }}>
                             <p className="text-xs font-extrabold text-zinc-100 tabular-nums">
                               {al.time} <span className="font-semibold text-zinc-300">• {al.label || 'Alarme'}</span>
                             </p>
@@ -768,7 +768,7 @@ export default function CalendarModal({ ctx }) {
                           key={'cal-sub-' + s.id}
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
                         >
-                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); requestOpen('subscription'); ctx.handleOpenGlobalSearchResult({ targetTab: 'today', targetTodaySubTab: 'finance', scrollTarget: 'section-subscriptions' }); }}>
+                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult({ targetTab: 'today', targetTodaySubTab: 'finance', scrollTarget: 'section-subscriptions' }); flashAndScroll('section-subscriptions', { scroll: false, delayMs: 450 }); }}>
                             <p className="text-xs font-bold text-zinc-100 apx-wrap">{s.name}</p>
                             <p className="text-[10px] text-orange-300">Assinatura • vence dia {s.billingDay}</p>
                           </div>
@@ -783,7 +783,7 @@ export default function CalendarModal({ ctx }) {
                           key={'cal-fin-' + f.id}
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2"
                         >
-                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult({ targetTab: 'today', targetTodaySubTab: 'finance', scrollTarget: 'item-fin-' + f.id }); }}>
+                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult({ targetTab: 'today', targetTodaySubTab: 'finance', scrollTarget: 'item-fin-' + f.id, onlyShow: true }); }}>
                             <p className="text-xs font-bold text-zinc-100 apx-wrap">{f.title}</p>
                             <p className="text-[10px] text-orange-300">
                               {f.kind === 'income' ? 'Entrada financeira' : 'Despesa'}
