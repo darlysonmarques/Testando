@@ -33,6 +33,8 @@ const todayDayOfMonth = () => String(new Date().getDate());
  * Guarda tudo em state.finances.debts. Cada pagamento também vira uma despesa do mês
  * (e desconta do saldo), igual a um lançamento comum.
  */
+import { useOpenRequest, scrollInSheet } from '../utils/openRequest.js';
+
 export default function DebtsCard({ state, setState, formatBRL, triggerToast }) {
   const [open, setOpen] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -48,6 +50,11 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   const [rateDraft, setRateDraft] = useState('');
   const [dueDayDraft, setDueDayDraft] = useState(todayDayOfMonth);
   const [dueDayEdits, setDueDayEdits] = useState({});
+  useOpenRequest('debt', (id) => {
+    setOpen(true);
+    setExpandedId(id);
+    scrollInSheet('debt-' + id);
+  });
   const [extraDrafts, setExtraDrafts] = useState({});
 
   const [payAmountDrafts, setPayAmountDrafts] = useState({});
@@ -242,7 +249,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   };
 
   return (
-    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
+    <section id="section-debts" className="scroll-mt-20 bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -465,7 +472,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
               const sim = isOpen && extraValue ? simulateExtraPayment(debt, extraValue) : null;
               const simInvalid = isOpen && Boolean(extraValue) && !sim;
               return (
-                <div key={debt.id} className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-3 space-y-2 min-w-0">
+                <div key={debt.id} id={'debt-' + debt.id} className="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-3 space-y-2 min-w-0">
                   <button
                     type="button"
                     onClick={() => setExpandedId(isOpen ? null : debt.id)}

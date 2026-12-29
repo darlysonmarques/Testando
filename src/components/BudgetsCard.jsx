@@ -60,9 +60,15 @@ function BudgetRow({ row, formatBRL }) {
  * Guarda os limites em state.finances.budgets ({ [idDaCategoria]: valor }).
  * Os avisos em si saem do hook useBudgetAlerts.
  */
+import { useOpenRequest, scrollInSheet } from '../utils/openRequest.js';
+
 export default function BudgetsCard({ state, setState, monthKey, formatBRL, triggerToast }) {
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState({});
+  useOpenRequest('budget', (id) => {
+    setOpen(true);
+    scrollInSheet('budget-' + id);
+  });
 
   const entries = Array.isArray(state.finances?.entries) ? state.finances.entries : [];
   const budgets = normalizeBudgets(state.finances);
@@ -109,7 +115,7 @@ export default function BudgetsCard({ state, setState, monthKey, formatBRL, trig
   };
 
   return (
-    <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
+    <section id="section-budgets" className="scroll-mt-20 bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3 min-w-0">
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -156,7 +162,7 @@ export default function BudgetsCard({ state, setState, monthKey, formatBRL, trig
             {categories.map((cat) => {
               const spent = spentById.get(cat.id) || 0;
               return (
-                <div key={cat.id} className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 px-3 py-2.5 space-y-1.5 min-w-0">
+                <div key={cat.id} id={'budget-' + cat.id} className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 px-3 py-2.5 space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.dot }} />
