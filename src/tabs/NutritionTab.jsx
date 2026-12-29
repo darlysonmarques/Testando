@@ -2691,7 +2691,7 @@ export default function NutritionTab({ ctx }) {
 
             <WaterGoalEditor state={state} setState={setState} triggerToast={triggerToast} calorieGoalSafe={calorieGoalSafe} />
 
-            <QuickDrinksSection ctx={ctx} />
+            <div id="section-water-log" className="scroll-mt-20"><QuickDrinksSection ctx={ctx} /></div>
 
             <section className="bg-zinc-900/60 border border-zinc-800/80 rounded-3xl p-4 space-y-2.5">
               <div className="flex items-center justify-between">
