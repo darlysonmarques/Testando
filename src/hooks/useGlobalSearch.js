@@ -335,7 +335,7 @@ export function useGlobalSearch({ startEditingAlarm, handleOpenSleepDayInCalenda
     if (alarmId !== null) {
       setAlarmSubTab('alarms');
       const alarm = (state.alarms || []).find((al) => String(al.id) === alarmId);
-      if (alarm) setTimeout(() => startEditingAlarm(alarm), 650);
+      if (alarm && !item.onlyShow) setTimeout(() => startEditingAlarm(alarm), 650);
     }
     // Só fecha o Diário quando o destino é outro, para ele não cobrir o item.
     if (!item.openDiary) setShowDiaryPanel(false);
