@@ -1187,6 +1187,7 @@ export default function SelfCareModal({ ctx }) {
                             return (
                               <div
                                 key={'sc_rcard_' + item.id}
+                                id={'sc-routine-' + item.id}
                                 className={
                                   'p-3.5 rounded-2xl border space-y-3 transition ' +
                                   (isDone
@@ -1608,13 +1609,13 @@ export default function SelfCareModal({ ctx }) {
                     </section>
 
                     {/* Section: Cuidados pessoais (cabelo, barba, sobrancelha...) */}
-                    <SelfCareGroomCard
+                    <div id="section-groom"><SelfCareGroomCard
                       state={state}
                       triggerToast={triggerToast}
                       onSave={handleSaveSelfCareGroomItem}
                       onDelete={handleDeleteSelfCareGroomItem}
                       onToggleDone={handleToggleSelfCareGroomDoneToday}
-                    />
+                    /></div>
                   </>
                 )}
 

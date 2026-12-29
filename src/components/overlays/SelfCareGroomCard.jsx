@@ -1,3 +1,4 @@
+import { useOpenRequest, scrollInSheet } from '../../utils/openRequest.js';
 import React, { useMemo, useState } from 'react';
 import { Scissors, Smile, Eye, Hand, Sparkles, Star, Check, Clock, Bell, ChevronDown, Plus } from 'lucide-react';
 import BottomSheet from '../BottomSheet.jsx';
@@ -67,6 +68,13 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteArmed, setDeleteArmed] = useState(false);
+  useOpenRequest('groom', (id) => {
+    setTimeout(() => document.getElementById('section-groom')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    return () => {
+      setSheetOpen(true);
+      scrollInSheet('groom-' + id);
+    };
+  });
 
   const todayKey = getTodayKey();
   const items = Array.isArray(state?.selfCareGroomItems) ? state.selfCareGroomItems : [];
@@ -242,6 +250,7 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
                 return (
                   <div
                     key={'groom_' + item.id}
+                    id={'groom-' + item.id}
                     className="flex items-center gap-2.5 p-3 rounded-2xl bg-zinc-950/85 border border-zinc-800/80"
                   >
                     <button
