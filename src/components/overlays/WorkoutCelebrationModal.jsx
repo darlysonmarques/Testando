@@ -1,4 +1,4 @@
-import { Sparkles, X, Trophy, Clock, BookOpen, Scale, Star } from 'lucide-react';
+import { Sparkles, X, Trophy, Clock, BookOpen, Scale, Star, Share2 } from 'lucide-react';
 import { formatDurationSummary } from '../../utils/formatters.js';
 
 /** Tela de parabéns ao encerrar o treino. */
@@ -6,8 +6,11 @@ export default function WorkoutCelebrationModal({ ctx }) {
   const {
     handleSendWorkoutToDiary,
     setWorkoutCelebration,
-    workoutCelebration
+    workoutCelebration,
+    workoutLogs,
+    openWorkoutShareModal
   } = ctx;
+  const savedLog = (workoutLogs || []).find((l) => l.id === workoutCelebration?.logId);
 
   return (
     <>
@@ -112,6 +115,7 @@ export default function WorkoutCelebrationModal({ ctx }) {
               >
                 Concluir e voltar
               </button>
+              <div className={savedLog ? 'grid grid-cols-2 gap-2' : ''}>
               <button
                 type="button"
                 onClick={() => handleSendWorkoutToDiary(workoutCelebration)}
@@ -120,6 +124,17 @@ export default function WorkoutCelebrationModal({ ctx }) {
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Salvar no diário</span>
               </button>
+              {savedLog && (
+              <button
+                type="button"
+                onClick={() => openWorkoutShareModal(savedLog)}
+                className="w-full py-2.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Compartilhar</span>
+              </button>
+              )}
+              </div>
             </div>
           </div>
         </div>
