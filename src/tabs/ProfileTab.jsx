@@ -338,6 +338,21 @@ export default function ProfileTab({ ctx }) {
 
             <BottomSheet open={Boolean(showAppSettingsPanel)} onClose={() => { setShowAppSettingsPanel(false); setShowPermissionsDrawer(false); }} title="Configurações do app" subtitle="Preferências gerais e visualização">
               <div className="space-y-4">
+                <label className="flex items-center justify-between gap-2 bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5">
+                  <span>
+                    <span className="text-xs font-bold text-zinc-100 block">Botão de registro rápido</span>
+                    <span className="text-[11px] text-zinc-400 block">Botão “+” flutuante em todas as abas</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="w-5 h-5 accent-emerald-500"
+                    checked={state.quickAddEnabled !== false}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setState((prev) => ({ ...prev, quickAddEnabled: on }));
+                    }}
+                  />
+                </label>
                 <div className="bg-zinc-950/90 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>

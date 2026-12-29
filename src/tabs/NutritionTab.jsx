@@ -778,7 +778,7 @@ export default function NutritionTab({ ctx }) {
 </HomeCard>
 
 <HomeCard id="quick" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
-            <QuickMealsSection ctx={ctx} />
+            <div id="section-quick-meals" className="scroll-mt-20"><QuickMealsSection ctx={ctx} /></div>
 
             {(() => {
               const tdeeInfo = evaluateAdaptiveTdee(state);
