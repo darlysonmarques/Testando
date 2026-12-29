@@ -1,3 +1,4 @@
+import QuickAddButton from './components/overlays/QuickAddButton.jsx';
 import { getStateRaw } from './stateStore.js';
 import React, { useState, useRef, useEffect } from 'react';
 
@@ -1988,6 +1989,39 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       </main>
 
       <ActiveSessionMiniBar ctx={{ activeSession, setActiveSession, restActive, restSeconds }} />
+
+      <QuickAddButton
+        enabled={state.quickAddEnabled !== false && !(activeSession && !activeSession.minimized)}
+        workoutActive={Boolean(activeSession)}
+        onPick={(id) => {
+          // Primeiro muda de tela; o painel sobe depois.
+          const later = (fn) => setTimeout(fn, 650);
+          setSelfCareModuleOpen(false);
+          setStepsModuleOpen(false);
+          if (id === 'water') {
+            openTargetRef.current?.({ targetRoute: 'water' });
+            later(() => setPendingScrollTarget({ target: 'section-water-log', ts: Date.now() }));
+          } else if (id === 'meal') {
+            openTargetRef.current?.({ targetRoute: 'calories' });
+            later(() => setPendingScrollTarget({ target: 'section-quick-meals', fallback: 'section-meals-today', ts: Date.now() }));
+          } else if (id === 'weight') {
+            setActiveTab('profile');
+            later(() => setShowBiometricsSection(true));
+          } else if (id === 'alarm') {
+            setActiveTab('alarms');
+            setAlarmSubTab('alarms');
+            later(() => setShowAddAlarm(true));
+          } else {
+            setActiveTab('today');
+            setTodaySubTab(id === 'finance' ? 'finance' : 'tasks');
+            if (id === 'finance') later(() => setShowNewEntryCard(true));
+            else {
+              setTasksSectionMode(id === 'note' ? 'notes' : 'tasks');
+              later(() => (id === 'note' ? setShowNewNoteCard(true) : setShowNewTaskCard(true)));
+            }
+          }
+        }}
+      />
 
       <ActiveSessionScreen ctx={{ state, activeSession, addSetToSessionExercise, cancelActiveWorkoutSession, commitSessionRirDraft, completeActiveWorkoutSession, cycleSessionSetType, saveSessionRest, moveSessionExercise, handleRirDraftChange, inlineRestDraft, inlineRestEditingSetId, removeSetFromSessionExercise, restActive, restDuration, restSeconds, rirDrafts, sessionSetSwipeRef, setActiveSession, setInlineRestDraft, setInlineRestEditingSetId, setRestActive, setRestDuration, setRestSeconds, setShowSessionSetLegend, setState, setSwipedSessionSetId, showSessionSetLegend, skipRestCountdown, startRestCountdown, swipedSessionSetId, toggleSessionSetDone, updateSessionSetField, playWorkoutSoundFx, scheduleHoldNotice, cancelHoldNotice }} />
 
