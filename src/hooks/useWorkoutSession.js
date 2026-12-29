@@ -756,6 +756,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     setRestActive(false);
     playWorkoutSoundFx('complete');
     setWorkoutCelebration({
+      logId: logEntry.id,
       workoutNumber: nextWorkoutNumber,
       routineName: activeSession.routineName,
       dateLabel,
