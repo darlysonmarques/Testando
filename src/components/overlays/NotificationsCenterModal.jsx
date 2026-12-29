@@ -30,7 +30,7 @@ export default function NotificationsCenterModal({ ctx }) {
 
   const open = (item) => {
     if (item.type === 'weight') setShowBiometricsSection(true);
-    handleOpenNotificationItem({ targetRoute: item.route });
+    handleOpenNotificationItem({ targetRoute: item.route, type: item.type, refId: item.refId });
   };
 
   const snooze = (item) => setState((prev) => ({ ...prev, pendingSnoozes: addSnooze(prev.pendingSnoozes, item) }));
