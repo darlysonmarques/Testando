@@ -1,3 +1,4 @@
+import { requestOpen } from '../utils/openRequest.js';
 import React, { useState } from 'react';
 import { formatShortDatePt } from '../utils/dates.js';
 import { formatSleepMinutes, normalizeSearchText } from '../utils/formatters.js';
@@ -5,7 +6,7 @@ import { formatSleepMinutes, normalizeSearchText } from '../utils/formatters.js'
 /**
  * Busca global: indexa tarefas, notas, treinos, finanças etc., filtra por categoria e abre o resultado na tela certa.
  */
-export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state }) {
+export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state, setShowFastingPanel, setAlarmSubTab, setTodoViewFilter, setTodoAreaFilter, setTodoPriorityFilter, setTodoSearchQuery, setNoteAreaFilter, setNoteSearchQuery, setRecAreaFilter, setRecSearchQuery }) {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
@@ -154,7 +155,9 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
         subtitle: `Registro alimentar${timeStr}`,
         searchBlob: normalizeSearchText(`${name} ${kcal} kcal ${cl.time || ''} alimento refeicao nutricao`),
         targetTab: 'nutrition',
-        targetNutritionSubTab: 'calories'
+        targetNutritionSubTab: 'calories',
+        scrollTarget: cl.id ? 'item-meal-' + cl.id : 'section-meals-today',
+        scrollFallback: 'section-meals-today'
       });
     });
 
@@ -311,13 +314,37 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
         // ignore if subtab setter differs
       }
     }
-    if (item.editNoteObj && typeof startEditingNote === 'function') {
-      try {
-        startEditingNote(item.editNoteObj);
-      } catch (e) {
-        // ignore
-      }
+    // Destino pelo id da âncora: vale para a Busca e para a Linha do tempo.
+    let target = item.scrollTarget || 'TOP';
+    const idAfter = (prefix) => (target.startsWith(prefix) ? target.slice(prefix.length) : null);
+    if (idAfter('item-note-') !== null) {
+      setNoteAreaFilter('all');
+      setNoteSearchQuery('');
     }
+    if (idAfter('item-rec-') !== null) {
+      setRecAreaFilter('all');
+      setRecSearchQuery('');
+    }
+    if (idAfter('item-todo-') !== null) {
+      setTodoViewFilter('all');
+      setTodoAreaFilter('all');
+      setTodoPriorityFilter('all');
+      setTodoSearchQuery('');
+    }
+    if (idAfter('item-alarm-') !== null) setAlarmSubTab('alarms');
+    // Só fecha o Diário quando o destino é outro, para ele não cobrir o item.
+    if (!item.openDiary) setShowDiaryPanel(false);
+    const finId = idAfter('item-fin-');
+    if (finId !== null) requestOpen('bill', finId);
+    const diaryId = idAfter('item-diary-');
+    if (diaryId !== null) requestOpen('diary', diaryId);
+    if (item.category === 'fasting') {
+      setNutritionSubTab('calories');
+      setShowFastingPanel(true);
+      target = 'section-fasting';
+    } else if (item.category === 'hydration') target = 'section-water-log';
+    else if (item.category === 'nutrition') target = 'section-meals-today';
+    if (item.editNoteObj) setTimeout(() => startEditingNote(item.editNoteObj), 650);
     if (item.targetTasksSectionMode) {
       setTasksSectionMode(item.targetTasksSectionMode);
     }
@@ -334,17 +361,24 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
     }
     if (item.editTodoObj && typeof startEditingTodo === 'function') {
       try {
-        startEditingTodo(item.editTodoObj);
+        setTimeout(() => startEditingTodo(item.editTodoObj), 650);
       } catch (e) {
         // ignore
       }
     }
     setSelfCareModuleOpen(false);
     setStepsModuleOpen(false);
+    if (item.category === 'steps') {
+      setStepsModuleOpen(true);
+      target = 'overlay-steps';
+    } else if (item.category === 'selfcare') {
+      setSelfCareModuleOpen(true);
+      target = 'overlay-selfcare';
+    }
     setGlobalSearchQuery('');
     setGlobalSearchOpen(false);
     setPendingScrollTarget({
-      target: item.scrollTarget || 'TOP',
+      target,
       fallback: item.scrollFallback || '',
       ts: Date.now()
     });
