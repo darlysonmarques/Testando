@@ -563,6 +563,8 @@ export default function CalendarModal({ ctx }) {
                           if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
                           setCalendarEventFormOpen(false);
                           setCalendarOpen(false);
+                          ctx.setTasksSectionMode('tasks');
+                          setTimeout(() => ctx.setShowNewTaskCard(true), 650);
                         }}
                         className="px-2 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-[10px] font-bold text-emerald-300 whitespace-nowrap shrink-0 transition"
                       >
