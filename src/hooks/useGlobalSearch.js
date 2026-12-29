@@ -1,4 +1,4 @@
-import { requestOpen } from '../utils/openRequest.js';
+import { requestOpen, scrollInSheet } from '../utils/openRequest.js';
 import React, { useState } from 'react';
 import { formatShortDatePt } from '../utils/dates.js';
 import { formatSleepMinutes, normalizeSearchText } from '../utils/formatters.js';
@@ -6,7 +6,7 @@ import { formatSleepMinutes, normalizeSearchText } from '../utils/formatters.js'
 /**
  * Busca global: indexa tarefas, notas, treinos, finanças etc., filtra por categoria e abre o resultado na tela certa.
  */
-export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state, setShowFastingPanel, setAlarmSubTab, setTodoViewFilter, setTodoAreaFilter, setTodoPriorityFilter, setTodoSearchQuery, setNoteAreaFilter, setNoteSearchQuery, setRecAreaFilter, setRecSearchQuery }) {
+export function useGlobalSearch({ startEditingAlarm, handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state, setShowFastingPanel, setAlarmSubTab, setTodoViewFilter, setTodoAreaFilter, setTodoPriorityFilter, setTodoSearchQuery, setNoteAreaFilter, setNoteSearchQuery, setRecAreaFilter, setRecSearchQuery }) {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
@@ -331,7 +331,12 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
       setTodoPriorityFilter('all');
       setTodoSearchQuery('');
     }
-    if (idAfter('item-alarm-') !== null) setAlarmSubTab('alarms');
+    const alarmId = idAfter('item-alarm-');
+    if (alarmId !== null) {
+      setAlarmSubTab('alarms');
+      const alarm = (state.alarms || []).find((al) => String(al.id) === alarmId);
+      if (alarm) setTimeout(() => startEditingAlarm(alarm), 650);
+    }
     // Só fecha o Diário quando o destino é outro, para ele não cobrir o item.
     if (!item.openDiary) setShowDiaryPanel(false);
     const finId = idAfter('item-fin-');
@@ -353,11 +358,17 @@ export function useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineT
     }
     if (item.openDiary) {
       setDiarySubTab('today');
-      setShowDiaryPanel(true);
+      setTimeout(() => {
+        setShowDiaryPanel(true);
+        if (diaryId !== null) scrollInSheet('item-diary-' + diaryId);
+      }, 650);
+      target = 'section-diary';
     }
     if (item.openSleepDateKey) {
-      setShowSleepPanel(true);
-      handleOpenSleepDayInCalendar(item.openSleepDateKey);
+      setTimeout(() => {
+        setShowSleepPanel(true);
+        handleOpenSleepDayInCalendar(item.openSleepDateKey);
+      }, 650);
     }
     if (item.editTodoObj && typeof startEditingTodo === 'function') {
       try {
