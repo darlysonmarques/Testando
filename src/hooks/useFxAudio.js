@@ -69,19 +69,19 @@ export function useFxAudio() {
           scheduleTone(1046.5, 0.04, 0.07, 0.06, 'sine');
         } else if (type === 'rest_tick') {
           // Pulso curto de contagem regressiva (3, 2, 1) no fim do descanso
-          scheduleTone(740.0, 0.0, 0.09, 0.16, 'sine');
+          scheduleTone(740.0, 0.0, 0.12, 0.7, 'triangle');
         } else if (type === 'rest_tick_last') {
           // Pulso levemente mais firme no "1" antes de ir para a próxima série
-          scheduleTone(880.0, 0.0, 0.11, 0.19, 'triangle');
+          scheduleTone(880.0, 0.0, 0.14, 0.8, 'triangle');
         } else if (type === 'cancel') {
           // Tom curto descendente ao encerrar/descartar sessão
           scheduleTone(587.33, 0.0, 0.13, 0.14, 'triangle');
           scheduleTone(440.0, 0.11, 0.18, 0.14, 'triangle');
         } else if (type === 'rest_end') {
           // Som distinto estilo Strong para iniciar a próxima série/exercício
-          scheduleTone(1046.5, 0.0, 0.14, 0.2, 'triangle');
-          scheduleTone(1318.51, 0.13, 0.26, 0.23, 'triangle');
-          scheduleTone(1567.98, 0.13, 0.24, 0.09, 'sine');
+          scheduleTone(1046.5, 0.0, 0.14, 0.8, 'triangle');
+          scheduleTone(1318.51, 0.13, 0.32, 0.7, 'triangle');
+          scheduleTone(1567.98, 0.13, 0.3, 0.25, 'sine');
         } else if (type === 'timer_end') {
           // Toque digital rítmico de 3 pulsos duplos para o Temporizador
           [0.0, 0.36, 0.72].forEach((offset) => {
