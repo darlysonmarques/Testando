@@ -76,7 +76,7 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
     const sched = getDebtSchedule(debt);
     if (sched.done) return;
     addBill(
-      { key: 'debt_' + debt.id, type: 'debt', title: debt.name || 'Dívida', amount: debt.installmentAmount },
+      { key: 'debt_' + debt.id, type: 'debt', refId: debt.id, title: debt.name || 'Dívida', amount: debt.installmentAmount },
       getInstallmentDueDate(debt, sched.nextInstallment)
     );
   });
@@ -148,7 +148,7 @@ export const buildPending = (state, { now = new Date(), hasActiveSession = false
   getBudgetRows(state.finances?.entries, today.slice(0, 7), state.finances).forEach((row) => {
     if (row.level === 'ok') return;
     attention.push({
-      key: `budget_${row.id}_${row.level}`, type: 'budget', title: row.label,
+      key: `budget_${row.id}_${row.level}`, type: 'budget', refId: row.id, title: row.label,
       detail: (row.level === 'over' ? 'Orçamento estourado' : 'Orçamento quase no limite') + ` • ${row.pct}% usado`,
       route: 'finance'
     });
