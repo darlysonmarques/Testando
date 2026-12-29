@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { requestOpen } from '../utils/openRequest.js';
 
 /**
  * Central de pendências: abertura do item na tela correspondente.
  */
-export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab }) {
+export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setState, setWorkoutSubTab, setTodoViewFilter, setTodoAreaFilter, setTodoPriorityFilter, setTodoSearchQuery }) {
   const [notificationsCenterOpen, setNotificationsCenterOpen] = useState(false);
 
   const handleOpenNotificationItem = (item) => {
@@ -94,6 +95,26 @@ export function useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPe
         setTodaySubTab('overview');
         break;
     }
+    // Leva até o item da pendência (e abre o painel dele, quando houver).
+    const { type, refId } = item;
+    if (type === 'debt') scrollTarget = 'section-debts';
+    else if (type === 'budget') scrollTarget = 'section-budgets';
+    else if (type === 'subscription') scrollTarget = 'section-subscriptions';
+    else if (type === 'bill') scrollTarget = 'item-fin-' + refId;
+    else if (type === 'water') scrollTarget = 'section-water-log';
+    else if (type === 'todo') {
+      // Filtros ligados poderiam esconder a tarefa.
+      setTodoViewFilter('all');
+      setTodoAreaFilter('all');
+      setTodoPriorityFilter('all');
+      setTodoSearchQuery('');
+      scrollTarget = 'item-todo-' + refId;
+    } else if (type === 'workout') {
+      setWorkoutSubTab('workout');
+      setState((prev) => ({ ...prev, selectedRoutineId: refId }));
+    }
+    if (['debt', 'budget', 'subscription', 'bill'].includes(type)) requestOpen(type, refId);
+
     setNotificationsCenterOpen(false);
     setPendingScrollTarget({ target: scrollTarget, ts: Date.now() });
   };
