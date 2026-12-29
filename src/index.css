@@ -62,13 +62,16 @@
   animation: apxSwipeShine 2.2s linear infinite;
 }
 
-.apx-flash {
-  animation: apxFlash 0.9s ease-in-out 2;
-  border-radius: 1rem;
+.apx-sheet-up {
+  animation: apxSheetUp 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-@keyframes apxFlash {
-  50% { box-shadow: 0 0 0 3px rgb(var(--c-emerald-400, 52 211 153)); }
+@keyframes apxSheetUp {
+  from { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apx-sheet-up { animation: none; }
 }
 
 .apx-swipe-arrow {
