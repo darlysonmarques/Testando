@@ -1,3 +1,4 @@
+import { getFinanceCategoriesList } from '../utils/financeHelpers.js';
 import { requestOpen, scrollInSheet } from '../utils/openRequest.js';
 import React, { useState } from 'react';
 import { formatShortDatePt } from '../utils/dates.js';
@@ -82,20 +83,22 @@ export function useGlobalSearch({ startEditingAlarm, handleOpenSleepDayInCalenda
       if (!fe) return;
       const title = String(fe.title || (fe.kind === 'income' ? 'Entrada' : 'Despesa')).trim();
       const amt = Number(fe.amount) || 0;
-      const amtFmt = `R$ ${amt.toFixed(2).replace('.', ',')}`;
+      const amtFmt = amt.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       const kindLabel = fe.kind === 'income' ? 'Entrada' : 'Despesa';
       const linkedFinAlarm = fe.id && Array.isArray(state.alarms)
         ? state.alarms.find((al) => al && al.linkedFinanceId === fe.id)
         : null;
       const finTime = linkedFinAlarm && linkedFinAlarm.time ? String(linkedFinAlarm.time).trim() : '';
-      const extraMeta = [fe.expenseType, fe.dueDate, fe.dateKey, finTime].filter(Boolean).join(' • ');
+      const catLabel = fe.kind === 'income' ? '' : (getFinanceCategoriesList(state.finances).find((c) => c.id === fe.expenseType)?.label || '');
+      const brDate = (k) => (k ? String(k).split('-').reverse().join('/') : '');
+      const extraMeta = [catLabel, brDate(fe.dueDate || fe.dateKey), finTime].filter(Boolean).join(' • ');
       pushUnique({
         id: 'gs-fin-' + (fe.id || idx),
         category: 'expenses',
         categoryLabel: kindLabel,
         title: `${title} • ${amtFmt}`,
         subtitle: extraMeta ? `${kindLabel} • ${extraMeta}` : `${kindLabel} financeira`,
-        searchBlob: normalizeSearchText(`${title} ${amt} ${amtFmt} ${kindLabel} ${fe.expenseType || ''} ${fe.dueDate || ''} ${fe.dateKey || ''} despesa financa`),
+        searchBlob: normalizeSearchText(`${title} ${amt} ${amtFmt} ${amt.toFixed(2).replace('.', ',')} ${catLabel} ${brDate(fe.dueDate)} ${kindLabel} ${fe.expenseType || ''} ${fe.dueDate || ''} ${fe.dateKey || ''} despesa financa`),
         targetTab: 'today',
         targetTodaySubTab: 'finance',
         financeMonthKey: fe.monthKey || (fe.date ? String(fe.date).slice(0, 7) : ''),
@@ -119,7 +122,7 @@ export function useGlobalSearch({ startEditingAlarm, handleOpenSleepDayInCalenda
     todosList.forEach((td, idx) => {
       if (!td) return;
       const title = String(td.title || 'Tarefa').trim();
-      const statusTxt = td.done ? 'Concluída' : 'Pendente';
+      const statusTxt = td.completed ? 'Concluída' : 'Pendente';
       const rawPrio = String(td.priority || '').trim();
       const prioLabel = priorityMap[rawPrio.toLowerCase()] || rawPrio;
       const linkedAlarm = td.id ? alarmsList.find((al) => al && al.linkedTodoId === td.id) : null;
@@ -188,7 +191,7 @@ export function useGlobalSearch({ startEditingAlarm, handleOpenSleepDayInCalenda
       const label = String(al.label || 'Alarme').trim();
       const timeTxt = String(al.time || '').trim();
       const statusTxt = al.enabled ? 'Ativo' : 'Desativado';
-      const rotativeTxt = al.rotative ? 'Semana A/B' : 'Semanal';
+      const rotativeTxt = al.scheduleMode === 'calendar' ? 'Data específica' : al.rotative ? 'Semana A/B' : 'Semanal';
       const title = timeTxt ? `${label} • ${timeTxt}` : label;
       const subtitle = `Alarme • ${statusTxt} • ${rotativeTxt}`;
       pushUnique({
@@ -340,7 +343,7 @@ export function useGlobalSearch({ startEditingAlarm, handleOpenSleepDayInCalenda
     // Só fecha o Diário quando o destino é outro, para ele não cobrir o item.
     if (!item.openDiary) setShowDiaryPanel(false);
     const finId = idAfter('item-fin-');
-    if (finId !== null) requestOpen('bill', finId);
+    if (finId !== null) requestOpen(item.onlyShow ? 'bill-show' : 'bill', finId);
     const diaryId = idAfter('item-diary-');
     if (diaryId !== null) requestOpen('diary', diaryId);
     if (item.category === 'fasting') {
