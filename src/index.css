@@ -62,6 +62,15 @@
   animation: apxSwipeShine 2.2s linear infinite;
 }
 
+.apx-flash {
+  animation: apxFlash 0.9s ease-in-out 2;
+  border-radius: 1rem;
+}
+
+@keyframes apxFlash {
+  50% { box-shadow: 0 0 0 3px rgb(var(--c-emerald-400, 52 211 153)); }
+}
+
 .apx-swipe-arrow {
   animation: apxSwipeArrow 1.2s ease-in-out infinite;
 }
