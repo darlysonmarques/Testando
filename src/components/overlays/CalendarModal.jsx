@@ -739,7 +739,7 @@ export default function CalendarModal({ ctx }) {
                           key={'cal-al-' + al.id}
                           className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between gap-2.5"
                         >
-                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult({ targetTab: 'alarms', scrollTarget: 'item-alarm-' + al.id }); }}>
+                          <div className="min-w-0 flex-1" role="button" onClick={() => { setCalendarOpen(false); ctx.handleOpenGlobalSearchResult({ targetTab: 'alarms', scrollTarget: 'item-alarm-' + al.id, onlyShow: true }); }}>
                             <p className="text-xs font-extrabold text-zinc-100 tabular-nums">
                               {al.time} <span className="font-semibold text-zinc-300">• {al.label || 'Alarme'}</span>
                             </p>
