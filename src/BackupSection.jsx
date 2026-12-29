@@ -1,3 +1,4 @@
+import { flashAndScroll } from './utils/flash.js';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, Copy, HardDrive, Database, History, CalendarDays, Info, ShieldAlert, Clock, BarChart2, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -328,7 +329,9 @@ export default function BackupSection({ triggerToast = () => {} }) {
   };
 
   useEffect(() => {
-    if (takeOpenBackupRequest()) setOpen(true);
+    if (!takeOpenBackupRequest()) return;
+    flashAndScroll('section-backup', { flash: false });
+    setTimeout(() => setOpen(true), 650);
   }, []);
 
   const inputCls = 'w-full rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 p-2.5 outline-none focus:border-emerald-500/60';
@@ -370,7 +373,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
   };
 
   return (
-    <section className={cardCls}>
+    <section id="section-backup" className={cardCls}>
 
       <CollapsibleHeader
         icon={HardDrive}
