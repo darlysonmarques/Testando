@@ -136,7 +136,7 @@ export function buildGlobalTimelineEvents(state, options = {}) {
           : ev.targetSubTab === 'notes' || ev.targetSubTab === 'audio' || ev.targetSubTab === 'diary'
           ? 'tasks'
           : ev.category === 'sleep'
-          ? 'rest'
+          ? 'overview'
           : (ev.targetTodaySubTab || ''),
       targetTasksSectionMode:
         ev.targetSubTab === 'tasks'
@@ -150,6 +150,7 @@ export function buildGlobalTimelineEvents(state, options = {}) {
       openSleepDateKey: ev.category === 'sleep' ? (ev.dateKey || '') : (ev.openSleepDateKey || ''),
       scrollTarget: ev.scrollTarget || (ev.category === 'sleep' ? 'section-sleep' : 'TOP')
     });
+    nav.category = ev.category || '';
     events.push({
       ...ev,
       ...nav,
