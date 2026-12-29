@@ -1,3 +1,5 @@
+import { requestOpen } from '../utils/openRequest.js';
+import { flashAndScroll } from '../utils/flash.js';
 import AlarmSwitch from '../components/AlarmSwitch.jsx';
 import { weekStartKey } from '../utils/rotation.js';
 import { useState } from 'react';
@@ -977,10 +979,10 @@ export default function AlarmsTab({ ctx }) {
                       : (fe.date ? fe.date.split('-').reverse().join('/') : ''),
                     badgeClass: catObj ? catObj.badge : 'bg-amber-500/15 text-amber-300 border-amber-500/30',
                     onEdit: () => {
-                      if (fe.monthKey) setFinanceMonthFilter(fe.monthKey);
+                      requestOpen('bill', fe.id);
                       setActiveTab('today');
                       setTodaySubTab('finance');
-                      startEditingFinanceEntry(fe);
+                      flashAndScroll('item-fin-' + fe.id);
                     }
                   };
                 });

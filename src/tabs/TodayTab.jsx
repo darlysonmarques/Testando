@@ -69,6 +69,9 @@ export default function TodayTab({ ctx }) {
   const [showWorkoutPeek, setShowWorkoutPeek] = useState(false);
   const [activeDiaryEntryId, setActiveDiaryEntryId] = useState(null);
   const [diaryModalEditing, setDiaryModalEditing] = useState(false);
+  // Registro antigo vindo da Busca: entra na lista mesmo fora dos 12 primeiros.
+  const [foundDiaryId, setFoundDiaryId] = useState(null);
+  useOpenRequest('diary', (id) => { setFoundDiaryId(id); });
 
   useCollapseOnBackground(() => {
     setShowWeeklySummaryCard(false);
@@ -2972,7 +2975,7 @@ export default function TodayTab({ ctx }) {
                                 Nenhum registro salvo ainda. Comece registrando seu dia acima.
                               </p>
                             ) : (
-                              listDiary.slice(0, 12).map((entry) => renderDiaryCard(entry))
+                              listDiary.filter((e, i) => i < 12 || e.id === foundDiaryId).map((entry) => renderDiaryCard(entry))
                             )}
                           </div>
                         </div>
