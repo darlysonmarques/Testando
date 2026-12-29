@@ -1,3 +1,6 @@
+import { SCREEN_CARDS } from '../utils/homeCards.js';
+import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
+import HomeCard from '../components/HomeCard.jsx';
 import { linkedInfo } from '../utils/superset.js';
 import RunCard from '../components/RunCard.jsx';
 import HealthWorkouts from '../components/HealthWorkouts.jsx';
@@ -342,8 +345,11 @@ export default function WorkoutTab({ ctx }) {
               };
 
               return (
-                <div className="space-y-4">
+                <div className="flex flex-col gap-4">
+<HomeCard id="run" cards={state.screenCards?.cardio} defs={SCREEN_CARDS.cardio}>
                   <RunCard />
+</HomeCard>
+<HomeCard id="reminder" cards={state.screenCards?.cardio} defs={SCREEN_CARDS.cardio}>
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <div>
                       <h3 className="text-sm font-extrabold text-zinc-100">Lembrete de cárdio</h3>
@@ -363,7 +369,9 @@ export default function WorkoutTab({ ctx }) {
                       onChange={(cardioReminder) => setState((prev) => ({ ...prev, cardioReminder }))}
                     />
                   </section>
+</HomeCard>
                   {/* Resumo de hoje */}
+<HomeCard id="today" cards={state.screenCards?.cardio} defs={SCREEN_CARDS.cardio}>
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 flex items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold block">
@@ -378,8 +386,10 @@ export default function WorkoutTab({ ctx }) {
                       {todayCardioDistanceKm > 0 ? ` • ${todayCardioDistanceKm.toFixed(1)} km` : ''}
                     </span>
                   </section>
+</HomeCard>
 
                   {/* Card recolhível: Detalhes do template de cárdio */}
+<HomeCard id="form" cards={state.screenCards?.cardio} defs={SCREEN_CARDS.cardio}>
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <button
                       type="button"
@@ -552,8 +562,10 @@ export default function WorkoutTab({ ctx }) {
                       </div>
                     </BottomSheet>
                   </section>
+</HomeCard>
 
                   {/* Templates salvos com botão Iniciar direto no template */}
+<HomeCard id="templates" cards={state.screenCards?.cardio} defs={SCREEN_CARDS.cardio}>
                   {(() => {
                     const savedTemplates = Array.isArray(state.cardioTemplates) ? state.cardioTemplates : [];
                     const startTemplateSession = (tpl) => {
@@ -726,8 +738,10 @@ export default function WorkoutTab({ ctx }) {
                       </section>
                     );
                   })()}
+</HomeCard>
 
                                     {/* Card recolhível: Sessões recentes de cárdio */}
+<HomeCard id="sessions" cards={state.screenCards?.cardio} defs={SCREEN_CARDS.cardio}>
                   <section className="bg-zinc-900/75 border border-zinc-800/80 rounded-3xl p-4 space-y-3">
                     <button
                       type="button"
@@ -799,11 +813,16 @@ export default function WorkoutTab({ ctx }) {
                       )
                     )}
                   </section>
-                </div>
+</HomeCard>
+<HomeCardsEditor key="cardio" screen="cardio" title="Cárdio" defs={SCREEN_CARDS.cardio} state={state} setState={setState} />
+</div>
               );
             })() : workoutSubTab === 'history' ? (
-              <div className="space-y-4">
+              <div className="flex flex-col gap-4">
+<HomeCard id="muscle" cards={state.screenCards?.history} defs={SCREEN_CARDS.history}>
                 <MuscleVolumeCard state={state} />
+</HomeCard>
+<HomeCard id="calendar" cards={state.screenCards?.history} defs={SCREEN_CARDS.history}>
                 {(() => {
                   const allWLogs = Array.isArray(state.workoutLogs) ? state.workoutLogs : [];
                   const allCLogs = Array.isArray(state.cardioLogs) ? state.cardioLogs : [];
@@ -1028,6 +1047,8 @@ export default function WorkoutTab({ ctx }) {
                     </section>
                   );
                 })()}
+</HomeCard>
+<HomeCard id="compare" cards={state.screenCards?.history} defs={SCREEN_CARDS.history}>
                 {(state.workoutLogs || []).length >= 2 && (() => {
                   const logs = state.workoutLogs || [];
                   const targetLog = logs.find((l) => l.id === compareTargetLogId) || logs[0];
@@ -1233,7 +1254,9 @@ export default function WorkoutTab({ ctx }) {
                     </div>
                   );
                 })()}
+</HomeCard>
 
+<HomeCard id="records" cards={state.screenCards?.history} defs={SCREEN_CARDS.history}>
                 {(() => {
                   const histMap = state.exerciseHistory && typeof state.exerciseHistory === 'object'
                     ? state.exerciseHistory
@@ -1447,7 +1470,9 @@ export default function WorkoutTab({ ctx }) {
                     </section>
                   );
                 })()}
+</HomeCard>
 
+<HomeCard id="list" cards={state.screenCards?.history} defs={SCREEN_CARDS.history}>
                 {(state.workoutLogs || []).length > 0 ? (
                   (state.workoutLogs || []).map((log) => (
                     <div
@@ -1561,8 +1586,11 @@ export default function WorkoutTab({ ctx }) {
                     </p>
                   </div>
                 )}
+</HomeCard>
 
+<HomeCard id="health" cards={state.screenCards?.history} defs={SCREEN_CARDS.history}>
                 <HealthWorkouts workouts={state.healthWorkouts} setState={setState} />
+</HomeCard>
 
                 <BottomSheet
                   open={Boolean(logToDelete)}
@@ -1597,7 +1625,8 @@ export default function WorkoutTab({ ctx }) {
                     </div>
                   </div>
                 </BottomSheet>
-              </div>
+<HomeCardsEditor key="history" screen="history" title="Histórico" defs={SCREEN_CARDS.history} state={state} setState={setState} />
+</div>
             ) : (
               <>
             <section className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-3">

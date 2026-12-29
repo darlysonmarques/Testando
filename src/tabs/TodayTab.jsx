@@ -1,3 +1,4 @@
+import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCard from '../components/HomeCard.jsx';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
 import { useState } from 'react';
@@ -4011,8 +4012,9 @@ export default function TodayTab({ ctx }) {
               });
 
               return (
-                <div className="space-y-4">
+                <div className="flex flex-col gap-4">
                   {/* Resumo geral: Saldo total, seletor de mês limpo e privacidade */}
+<HomeCard id="summary" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
                     <div className="flex items-center justify-between gap-2 flex-nowrap">
                       <div className="min-w-0 flex-1">
@@ -4268,8 +4270,10 @@ export default function TodayTab({ ctx }) {
                       </BottomSheet>
                     );
                   })()}
+</HomeCard>
 
                   {/* Assinaturas recorrentes (card recolhível) */}
+<HomeCard id="subs" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   {(() => {
                     const subsOverview = buildSubscriptionsOverview(state, todayKeyNow, 5);
                     return (
@@ -4638,8 +4642,10 @@ export default function TodayTab({ ctx }) {
                       </section>
                     );
                   })()}
+</HomeCard>
 
                   {/* Novo lançamento (recolhível) */}
+<HomeCard id="new" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -5090,14 +5096,20 @@ export default function TodayTab({ ctx }) {
 </form>
 </BottomSheet>
                   </div>
+</HomeCard>
 
                   {/* Dívidas */}
+<HomeCard id="debts" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <DebtsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
+</HomeCard>
 
                   {/* Cartão de crédito */}
+<HomeCard id="credit" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <CreditCardsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
+</HomeCard>
 
                   {/* Orçamento por categoria */}
+<HomeCard id="budgets" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <BudgetsCard
                     state={state}
                     setState={setState}
@@ -5105,11 +5117,15 @@ export default function TodayTab({ ctx }) {
                     formatBRL={formatBRL}
                     triggerToast={triggerToast}
                   />
+</HomeCard>
 
                   {/* Metas financeiras */}
+<HomeCard id="goals" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <GoalsCard state={state} setState={setState} formatBRL={formatBRL} triggerToast={triggerToast} />
+</HomeCard>
 
                   {/* Previsão Financeira (Próximos 3 meses) */}
+<HomeCard id="forecast" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   {(() => {
                     const baseParts = String(financeMonthFilter || '').split('-');
                     const baseYear = Number(baseParts[0]) || new Date().getFullYear();
@@ -5272,16 +5288,20 @@ export default function TodayTab({ ctx }) {
                       </section>
                     );
                   })()}
+</HomeCard>
 
                   {/* Relatórios comparativos (mês atual x anterior, categorias, últimos 6 meses) */}
+<HomeCard id="reports" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <FinanceReportsCard
                     entries={allEntries}
                     monthKey={financeMonthFilter}
                     finObj={state.finances}
                     formatBRL={formatBRL}
                   />
+</HomeCard>
 
                   {/* Resumo por Categoria e Prioridade */}
+<HomeCard id="categories" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <section className="grid grid-cols-1 gap-3">
                     <div className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
@@ -5323,8 +5343,10 @@ export default function TodayTab({ ctx }) {
                       </div>
                     </div>
                   </section>
+</HomeCard>
 
                   {/* Filtros e histórico do mês */}
+<HomeCard id="history" cards={state.screenCards?.finance} defs={SCREEN_CARDS.finance}>
                   <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
                     <div className="space-y-2.5">
                       <h3 className="text-sm font-bold text-zinc-100">Histórico do mês</h3>
@@ -5683,7 +5705,9 @@ export default function TodayTab({ ctx }) {
                       </p>
                     )}
                   </section>
-                </div>
+</HomeCard>
+<HomeCardsEditor key="finance" screen="finance" title="Finanças" defs={SCREEN_CARDS.finance} state={state} setState={setState} />
+</div>
               );
             })()}          </div>
   );

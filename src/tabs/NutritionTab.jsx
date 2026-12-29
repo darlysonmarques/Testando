@@ -1,3 +1,6 @@
+import { SCREEN_CARDS } from '../utils/homeCards.js';
+import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
+import HomeCard from '../components/HomeCard.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useCollapseOnBackground } from '../utils/backgroundCollapse.js';
 import HelpButton from '../components/HelpButton.jsx';
@@ -688,7 +691,8 @@ export default function NutritionTab({ ctx }) {
               </div>
             </section>
 
-<>
+<div className="flex flex-col gap-5">
+<HomeCard id="summary" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
             <section className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
@@ -771,7 +775,9 @@ export default function NutritionTab({ ctx }) {
               </div>
 </BottomSheet>
             </section>
+</HomeCard>
 
+<HomeCard id="quick" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
             <QuickMealsSection ctx={ctx} />
 
             {(() => {
@@ -831,9 +837,11 @@ export default function NutritionTab({ ctx }) {
                 </section>
               );
             })()}
+</HomeCard>
 
 
             {/* Balão recolhível de Suplementação (padrão estilo Assinaturas) */}
+<HomeCard id="supps" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
             <section className="bg-zinc-900/75 border border-zinc-800 rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1159,9 +1167,11 @@ export default function NutritionTab({ ctx }) {
                 </div>
 </BottomSheet>
             </section>
+</HomeCard>
 
 
             {/* Jejum Intermitente (16:8 ou Personalizado) - recolhível */}
+<HomeCard id="fasting" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
             {(() => {
               const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
               const isEnabled = Boolean(jf.enabled);
@@ -1694,7 +1704,9 @@ export default function NutritionTab({ ctx }) {
                 </section>
               );
             })()}
+</HomeCard>
 
+<HomeCard id="free" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
             {(() => {
               const fm = state.freeMeal || DEFAULT_STATE.freeMeal;
               const fmDays = Array.isArray(fm.days) ? fm.days : [];
@@ -1964,7 +1976,9 @@ export default function NutritionTab({ ctx }) {
                 </section>
               );
             })()}
+</HomeCard>
 
+<HomeCard id="today" cards={state.screenCards?.calories} defs={SCREEN_CARDS.calories}>
             {(() => {
               const jf = state.intermittentFasting || DEFAULT_STATE.intermittentFasting;
               const isFastingActive = Boolean(jf.isFasting && jf.startedAt && jf.targetEndAt);
@@ -2204,8 +2218,10 @@ export default function NutritionTab({ ctx }) {
                 </section>
               );
             })()}
+</HomeCard>
 
-          </>
+<HomeCardsEditor key="calories" screen="calories" title="Alimentação" defs={SCREEN_CARDS.calories} state={state} setState={setState} />
+</div>
               </div>
             ) : (
               <div className="space-y-5">
