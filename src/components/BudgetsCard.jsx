@@ -65,7 +65,7 @@ import { useOpenRequest, scrollInSheet } from '../utils/openRequest.js';
 export default function BudgetsCard({ state, setState, monthKey, formatBRL, triggerToast }) {
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState({});
-  useOpenRequest('budget', (id) => {
+  useOpenRequest('budget', (id) => () => {
     setOpen(true);
     scrollInSheet('budget-' + id);
   });

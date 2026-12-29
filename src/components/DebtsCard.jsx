@@ -50,7 +50,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
   const [rateDraft, setRateDraft] = useState('');
   const [dueDayDraft, setDueDayDraft] = useState(todayDayOfMonth);
   const [dueDayEdits, setDueDayEdits] = useState({});
-  useOpenRequest('debt', (id) => {
+  useOpenRequest('debt', (id) => () => {
     setOpen(true);
     setExpandedId(id);
     scrollInSheet('debt-' + id);

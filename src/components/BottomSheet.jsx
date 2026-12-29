@@ -176,7 +176,7 @@ export default function BottomSheet({
           transform: dragY ? `translateY(${dragY}px)` : undefined,
           transition: dragging ? 'none' : 'transform 180ms ease'
         }}
-        className={`w-full ${maxWidthClass} max-h-[92vh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2rem] bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 shadow-[0_-10px_40px_rgba(0,0,0,0.65)]`}
+        className={`apx-sheet-up w-full ${maxWidthClass} max-h-[92vh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2rem] bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 shadow-[0_-10px_40px_rgba(0,0,0,0.65)]`}
       >
         {!hideHandle && (
           <div
