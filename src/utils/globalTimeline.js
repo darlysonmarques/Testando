@@ -179,6 +179,7 @@ export function buildGlobalTimelineEvents(state, options = {}) {
     if (vol > 0) parts.push(`${vol.toLocaleString('pt-BR')} kg volume`);
     pushEvent({
       id: 'tl-wlog-' + (w.id || idx),
+      scrollTarget: w.id ? 'item-log-' + w.id : '',
       dateKey,
       time: w.time || '',
       timestamp: ts,
