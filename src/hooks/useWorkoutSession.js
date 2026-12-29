@@ -77,10 +77,12 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
   const restEndMessage = () => {
     const list = activeSession?.exercises || [];
     const current = list.find((ex) => ex.sets.some((s) => s.id === activeSession.activeRestSetId));
-    if (!current || current.sets.some((s) => !s.done)) return 'Descanso concluído! Próxima série.';
+    // Sem série ligada ao descanso: é o cronômetro de fora da ficha.
+    if (!current) return 'Acabou o descanso!';
+    if (current.sets.some((s) => !s.done)) return 'Acabou o descanso! Próxima série.';
     return list.some((ex) => ex.sets.some((s) => !s.done))
-      ? 'Descanso concluído! Próximo exercício.'
-      : 'Descanso concluído! Treino completo.';
+      ? 'Acabou o descanso! Próximo exercício.'
+      : 'Treino completo!';
   };
 
   const cancelRestNotice = () => {
@@ -93,7 +95,7 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       if (!(await hasNotificationPermission())) return;
       await LocalNotifications.createChannel({ id: REST_CHANNEL_ID, name: 'Fim do descanso', importance: 5, visibility: 1, vibration: true });
       await agendarNotificacoes({
-        notifications: [{ id: REST_NOTIF_ID, title: 'Descanso concluído', body: restEndMessage().replace('Descanso concluído! ', ''), channelId: REST_CHANNEL_ID, schedule: { at: new Date(atTs), allowWhileIdle: true } }]
+        notifications: [{ id: REST_NOTIF_ID, title: 'Acabou o descanso!', body: restEndMessage().replace('Acabou o descanso!', '').trim() || 'Toque para voltar ao app', channelId: REST_CHANNEL_ID, schedule: { at: new Date(atTs), allowWhileIdle: true } }]
       });
     } catch (e) { logSoft('rest-notif', e); }
   };
@@ -164,6 +166,11 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
       action: { label: 'Continuar', onClick: () => setActiveSession((prev) => (prev ? { ...prev, minimized: false } : null)) }
     });
   }, []);
+
+  // O cronômetro de fora da ficha começou um descanso novo: não pertence a nenhuma série.
+  const detachRestFromSet = () => {
+    setActiveSession((prev) => (prev?.activeRestSetId ? { ...prev, activeRestSetId: null } : prev));
+  };
 
   const addRestPreset = (secValue) => {
     const clean = clampRange(Number(secValue), MIN_REST_SEC, MAX_REST_SEC, 60);
@@ -763,5 +770,5 @@ export function useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts,
     setActiveSession(null);
   };
 
-  return { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, saveSessionRest, moveSessionExercise, scheduleHoldNotice, cancelHoldNotice };
+  return { detachRestFromSet, activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, saveSessionRest, moveSessionExercise, scheduleHoldNotice, cancelHoldNotice };
 }
