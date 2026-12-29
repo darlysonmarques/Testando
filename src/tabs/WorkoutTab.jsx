@@ -97,6 +97,7 @@ export default function WorkoutTab({ ctx }) {
     setNewRoutineName,
     setNewRoutineVisibleBankIds,
     setRestActive,
+    detachRestFromSet,
     setRestDuration,
     setRestSeconds,
     setSelectedUserExerciseIds,
@@ -1627,6 +1628,7 @@ export default function WorkoutTab({ ctx }) {
                     onClick={() => {
                       if (restSeconds === 0) {
                         triggerHaptic(28);
+                        detachRestFromSet();
                         setRestSeconds(restDuration);
                         setRestActive(true);
                       } else {
@@ -1661,6 +1663,7 @@ export default function WorkoutTab({ ctx }) {
                     type="button"
                     onClick={() => {
                       triggerHaptic([24, 40, 24]);
+                      detachRestFromSet();
                       setRestActive(false);
                       setRestSeconds(restDuration);
                     }}
@@ -1678,6 +1681,7 @@ export default function WorkoutTab({ ctx }) {
                     key={sec}
                     type="button"
                     onClick={() => {
+                      detachRestFromSet();
                       setRestDuration(sec);
                       setRestSeconds(sec);
                       setRestActive(true);

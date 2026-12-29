@@ -81,6 +81,11 @@ export default function ProfileTab({ ctx }) {
     waterGoalDraft,
     weightDraft
   } = ctx;
+
+  // Aviso de que o botão salvou (o painel continua aberto: há outros campos nele).
+  const confirmSaved = (value, message) => {
+    if (String(value ?? '').trim()) triggerToast(message, { notify: false });
+  };
   // "vídeo" só quando o arquivo está neste aparelho; sem ele, o que aparece é a capa (uma foto).
   const hasVideo = Boolean(useAvatarVideoUrl(state.profile.avatarVideo?.id));
   const media = hasVideo ? 'vídeo' : 'foto';
@@ -645,6 +650,7 @@ export default function ProfileTab({ ctx }) {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             saveWeightDraft(e.currentTarget.value);
+                            confirmSaved(e.currentTarget.value, 'Peso salvo');
                             e.currentTarget.blur();
                           }
                         }}
@@ -652,7 +658,7 @@ export default function ProfileTab({ ctx }) {
                       />
                       <button
                         type="button"
-                        onClick={() => saveWeightDraft(weightDraft)}
+                        onClick={() => { saveWeightDraft(weightDraft); confirmSaved(weightDraft, 'Peso salvo'); }}
                         className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300"
                       >
                         Salvar
@@ -764,6 +770,7 @@ export default function ProfileTab({ ctx }) {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         saveWaterGoalDraft(e.currentTarget.value);
+                        confirmSaved(e.currentTarget.value, 'Meta de água salva');
                         e.currentTarget.blur();
                       }
                     }}
@@ -771,7 +778,7 @@ export default function ProfileTab({ ctx }) {
                   />
                   <button
                     type="button"
-                    onClick={() => saveWaterGoalDraft(waterGoalDraft)}
+                    onClick={() => { saveWaterGoalDraft(waterGoalDraft); confirmSaved(waterGoalDraft, 'Meta de água salva'); }}
                     className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-[11px] font-bold text-sky-300"
                   >
                     Salvar
@@ -835,6 +842,7 @@ export default function ProfileTab({ ctx }) {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         saveCalorieGoalDraft(e.currentTarget.value);
+                        confirmSaved(e.currentTarget.value, 'Meta de calorias salva');
                         e.currentTarget.blur();
                       }
                     }}
@@ -842,7 +850,7 @@ export default function ProfileTab({ ctx }) {
                   />
                   <button
                     type="button"
-                    onClick={() => saveCalorieGoalDraft(calorieGoalDraft)}
+                    onClick={() => { saveCalorieGoalDraft(calorieGoalDraft); confirmSaved(calorieGoalDraft, 'Meta de calorias salva'); }}
                     className="px-2.5 py-1.5 rounded-xl bg-orange-500/15 border border-orange-500/30 text-[11px] font-bold text-orange-300"
                   >
                     Salvar
