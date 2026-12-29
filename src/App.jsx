@@ -2025,7 +2025,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <ActiveSessionScreen ctx={{ state, activeSession, addSetToSessionExercise, cancelActiveWorkoutSession, commitSessionRirDraft, completeActiveWorkoutSession, cycleSessionSetType, saveSessionRest, moveSessionExercise, handleRirDraftChange, inlineRestDraft, inlineRestEditingSetId, removeSetFromSessionExercise, restActive, restDuration, restSeconds, rirDrafts, sessionSetSwipeRef, setActiveSession, setInlineRestDraft, setInlineRestEditingSetId, setRestActive, setRestDuration, setRestSeconds, setShowSessionSetLegend, setState, setSwipedSessionSetId, showSessionSetLegend, skipRestCountdown, startRestCountdown, swipedSessionSetId, toggleSessionSetDone, updateSessionSetField, playWorkoutSoundFx, scheduleHoldNotice, cancelHoldNotice }} />
 
-      <WorkoutCelebrationModal ctx={{ handleSendWorkoutToDiary, setWorkoutCelebration, workoutCelebration }} />
+      <WorkoutCelebrationModal ctx={{ openWorkoutShareModal, workoutLogs: state.workoutLogs, handleSendWorkoutToDiary, setWorkoutCelebration, workoutCelebration }} />
 
       <BottomNav ctx={{ activeTab, setActiveTab, setPendingScrollTarget, setSelfCareModuleOpen, setStepsModuleOpen, setTodaySubTab }} />
     </div>
