@@ -1243,7 +1243,15 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       if (notif?.extra?.type === 'hydration') {
         openHydrationPopup(notif.extra?.time || '');
       } else if (notif?.extra?.type === 'bill_reminder') {
+        const ref = notif.extra.ref;
+        openTargetRef.current?.({ type: ref?.kind, refId: ref?.id });
+      } else if (notif?.extra?.type === 'selfcare_reminder' || notif?.extra?.type === 'birthday_reminder') {
         setActiveTab('today');
+        setSelfCareSubTab('routines');
+        setSelfCareModuleOpen(true);
+      } else if (['timer_active', 'timer_done', 'stopwatch_active'].includes(notif?.extra?.type)) {
+        setActiveTab('alarms');
+        setAlarmSubTab(notif.extra.type === 'stopwatch_active' ? 'stopwatch' : 'timer');
       } else if (notif?.extra?.type === 'free_meal') {
         setActiveTab('nutrition');
         setNutritionSubTab('calories');
@@ -1448,7 +1456,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
   const { activeSession, setActiveSession, swipedSessionSetId, setSwipedSessionSetId, showSessionSetLegend, setShowSessionSetLegend, sessionSetSwipeRef, inlineRestEditingSetId, setInlineRestEditingSetId, inlineRestDraft, setInlineRestDraft, restSeconds, setRestSeconds, restDuration, setRestDuration, restActive, setRestActive, showRestEditor, setShowRestEditor, addRestPreset, removeRestPreset, detachRestFromSet, startRestCountdown, skipRestCountdown, commitSessionRirDraft, startActiveWorkoutSession, updateSessionSetField, toggleSessionSetDone, addSetToSessionExercise, cycleSessionSetType, saveSessionRest, moveSessionExercise, removeSetFromSessionExercise, cancelActiveWorkoutSession, completeActiveWorkoutSession, scheduleHoldNotice, cancelHoldNotice } = useWorkoutSession({ playWorkoutSoundFx, rirDrafts, setRirDrafts, setState, setWorkoutCelebration, state, triggerToast });
 
-  const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
+  const { globalSearchOpen, setGlobalSearchOpen, globalSearchQuery, setGlobalSearchQuery, globalSearchCategory, setGlobalSearchCategory, filteredGlobalSearch, handleOpenGlobalSearchResult, handleStartRoutineFromSearch, handleEditRoutineFromSearch } = useGlobalSearch({ setShowFastingPanel, setAlarmSubTab, setTodoViewFilter, setTodoAreaFilter, setTodoPriorityFilter, setTodoSearchQuery, setNoteAreaFilter, setNoteSearchQuery, setRecAreaFilter, setRecSearchQuery, handleOpenSleepDayInCalendar, openEditRoutineTemplate, setActiveTab, setDiarySubTab, setFinanceMonthFilter, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowDiaryPanel, setShowSleepPanel, setState, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setWorkoutSubTab, startActiveWorkoutSession, startEditingNote, startEditingTodo, state });
   const { notificationsCenterOpen, setNotificationsCenterOpen, handleOpenNotificationItem } = useNotificationsCenter({ setActiveTab, setNutritionSubTab, setPendingScrollTarget, setSelfCareModuleOpen, setShowAmbientPanel, setShowDiaryPanel, setShowFastingPanel, setShowSleepPanel, setStepsModuleOpen, setTasksSectionMode, setTodaySubTab, setState, setWorkoutSubTab, setTodoViewFilter, setTodoAreaFilter, setTodoPriorityFilter, setTodoSearchQuery });
 
   const hydrationBlocked = Boolean(
@@ -1483,6 +1491,10 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
   // Toque no widget alternável: usa os mesmos destinos da central de notificações.
   const openTargetRef = useRef(null);
   openTargetRef.current = (target) => {
+    if (typeof target === 'object' && target) {
+      handleOpenNotificationItem({ targetRoute: 'finance', ...target });
+      return;
+    }
     if (target === 'hydration_popup') {
       openHydrationPopup('');
       return;
@@ -1929,7 +1941,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <GamesModal ctx={{ activeGame, gamesOpen, setActiveGame, setGamesOpen }} />
 
-      <CalendarModal ctx={{ calendarEventFormOpen, calendarEventNote, calendarEventTime, calendarEventTitle, calendarFilter, calendarMonthYearPickerOpen, calendarOpen, calendarPickerDraft, calendarSelectedDate, calendarViewMonth, calendarYearGridRef, handleToggleTodo, setActiveTab, setAlarmSubTab, setCalendarEventFormOpen, setCalendarEventNote, setCalendarEventTime, setCalendarEventTitle, setCalendarFilter, setCalendarMonthYearPickerOpen, setCalendarOpen, setCalendarPickerDraft, setCalendarSelectedDate, setCalendarViewMonth, setNewAlarmDates, setNewAlarmMode, setShowAddAlarm, setState, setTodaySubTab, setTodoCustomDate, setTodoDueMode, state, toggleAlarm, triggerToast }} />
+      <CalendarModal ctx={{ calendarEventFormOpen, calendarEventNote, calendarEventTime, calendarEventTitle, calendarFilter, calendarMonthYearPickerOpen, calendarOpen, calendarPickerDraft, calendarSelectedDate, calendarViewMonth, calendarYearGridRef, handleToggleTodo, setActiveTab, setAlarmSubTab, setCalendarEventFormOpen, setCalendarEventNote, setCalendarEventTime, setCalendarEventTitle, setCalendarFilter, setCalendarMonthYearPickerOpen, setCalendarOpen, setCalendarPickerDraft, setCalendarSelectedDate, setCalendarViewMonth, setNewAlarmDates, setNewAlarmMode, setShowAddAlarm, setState, setTodaySubTab, setTodoCustomDate, setTodoDueMode, setTasksSectionMode, setShowNewTaskCard, state, toggleAlarm, triggerToast }} />
 
       <StepsModal ctx={{ awardDailyXp, setState, setStepsGoalDraft, setStepsHistoryMonth, setStepsManualAddDraft, setStepsManualKmDraft, setStepsManualMode, setStepsModuleOpen, setStepsPerKmAvgDraft, setStepsSelectedDayKey, setStepsSubTab, state, stepsGoalDraft, stepsHistoryMonth, stepsManualAddDraft, stepsManualKmDraft, stepsManualMode, stepsModuleOpen, stepsPerKmAvgDraft, stepsSelectedDayKey, stepsSubTab, triggerToast }} />
 
