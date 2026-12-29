@@ -956,7 +956,8 @@ export default function AlarmsTab({ ctx }) {
                     setActiveTab('today');
                     setTodaySubTab('tasks');
                     setTasksSectionMode('tasks');
-                    startEditingTodo(td);
+                    flashAndScroll('item-todo-' + td.id);
+                    setTimeout(() => startEditingTodo(td), 650);
                   }
                 }));
 

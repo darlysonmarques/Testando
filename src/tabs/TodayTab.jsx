@@ -83,6 +83,13 @@ export default function TodayTab({ ctx }) {
   const training = todayTraining(state);
   const todayRoutine = training.routine;
 
+  // Abre o Treino já na ficha do dia.
+  const goToWorkout = () => {
+    setWorkoutSubTab('workout');
+    if (todayRoutine) setState((prev) => ({ ...prev, selectedRoutineId: todayRoutine.id }));
+    setActiveTab('workout');
+  };
+
   const backToToday = () => {
     setTodaySubTab('overview');
     window.scrollTo({ top: 0 });
@@ -387,7 +394,7 @@ export default function TodayTab({ ctx }) {
                 if (typeof setTodaySubTab === 'function') setTodaySubTab('tasks');
                 if (typeof setTasksSectionMode === 'function') setTasksSectionMode('notes');
                 if (typeof setDiarySubTab === 'function') setDiarySubTab('timeline');
-                if (typeof setShowDiaryPanel === 'function') setShowDiaryPanel(true);
+                if (typeof setShowDiaryPanel === 'function') setTimeout(() => setShowDiaryPanel(true), 650);
                 if (typeof setPendingScrollTarget === 'function') {
                   setPendingScrollTarget({ target: 'section-diary', ts: Date.now() });
                 }
@@ -477,13 +484,9 @@ export default function TodayTab({ ctx }) {
                     type="button"
                     onClick={() => {
                       setNutritionSubTab('calories');
-                      setShowFastingPanel(true);
                       setActiveTab('nutrition');
-                      setTimeout(() => {
-                        try {
-                          fastingCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        } catch {}
-                      }, 80);
+                      setPendingScrollTarget({ target: 'section-fasting', ts: Date.now() });
+                      setTimeout(() => setShowFastingPanel(true), 650);
                     }}
                     className="px-3 py-1.5 min-h-[32px] rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
                   >
@@ -1460,7 +1463,7 @@ export default function TodayTab({ ctx }) {
             <section className="min-w-0 bg-zinc-900/60 border border-dashed border-zinc-700/80 rounded-3xl p-2.5 flex flex-col justify-between gap-2.5">
               <button
                 type="button"
-                onClick={() => setActiveTab('workout')}
+                onClick={() => goToWorkout()}
                 className="flex items-center gap-2 min-w-0 text-left"
               >
                 <span className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/35 text-violet-300 flex items-center justify-center shrink-0">
@@ -1479,7 +1482,7 @@ export default function TodayTab({ ctx }) {
                 onClick={() => {
                   if (todayRoutine || state.workoutCompletedToday) setShowWorkoutPeek(true);
                   // Folga ou só cárdio não têm lista de exercícios: o botão leva para a aba Treino.
-                  else setActiveTab('workout');
+                  else goToWorkout();
                 }}
                 className="w-full px-2.5 py-1.5 min-h-[32px] rounded-full bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 text-xs font-semibold text-zinc-200 whitespace-nowrap shrink-0 transition inline-flex items-center justify-center"
               >
@@ -1523,7 +1526,7 @@ export default function TodayTab({ ctx }) {
                     type="button"
                     onClick={() => {
                       setShowWorkoutPeek(false);
-                      setActiveTab('workout');
+                      goToWorkout();
                     }}
                     className="w-full py-2.5 rounded-xl bg-violet-500 text-zinc-950 font-bold text-xs"
                   >

@@ -1452,6 +1452,7 @@ export default function WorkoutTab({ ctx }) {
                   (state.workoutLogs || []).map((log) => (
                     <div
                       key={log.id}
+                      id={'item-log-' + log.id}
                       className="bg-zinc-900/70 border border-zinc-800 rounded-3xl p-4 space-y-3"
                     >
                       <div>
