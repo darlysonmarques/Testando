@@ -1734,15 +1734,20 @@ export default function WorkoutTab({ ctx }) {
                       onChange={(e) => setCustomRestSecDraft(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
-                          saveCustomRestDraft(e.currentTarget.value);
+                          const value = e.currentTarget.value;
                           e.currentTarget.blur();
+                          saveCustomRestDraft(value);
+                          if (value.trim()) setShowRestEditor(false);
                         }
                       }}
                       className="w-24 bg-zinc-900 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums text-zinc-100 focus:outline-none"
                     />
                     <button
                       type="button"
-                      onClick={() => saveCustomRestDraft(customRestSecDraft)}
+                      onClick={() => {
+                        saveCustomRestDraft(customRestSecDraft);
+                        if (String(customRestSecDraft).trim()) setShowRestEditor(false);
+                      }}
                       className="px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs"
                     >
                       Salvar tempo
