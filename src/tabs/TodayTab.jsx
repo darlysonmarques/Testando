@@ -1,3 +1,4 @@
+import SwipeRow from '../components/SwipeRow.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCard from '../components/HomeCard.jsx';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
@@ -2325,8 +2326,9 @@ export default function TodayTab({ ctx }) {
                               const areaObj = TODO_AREAS.find((a) => a.id === n.area);
                               const dateLabel = formatNoteDate(n.updatedAt || n.createdAt);
                               return (
-                                <div
-                                  key={n.id}
+                                <SwipeRow key={n.id} onDelete={() => handleDeleteNote(n.id)}>
+<div
+                                  
                                   id={'item-note-' + n.id}
                                   onClick={() => {
                                     setActiveNoteId(n.id);
@@ -2400,6 +2402,7 @@ export default function TodayTab({ ctx }) {
                                     </div>
                                   </div>
                                 </div>
+</SwipeRow>
                               );
                             })}
                           </div>
@@ -3566,8 +3569,9 @@ export default function TodayTab({ ctx }) {
                           const overdue = isTodoOverdue(item);
 
                           return (
-                            <div
-                              key={item.id}
+                            <SwipeRow key={item.id} onDelete={() => handleDeleteTodo(item.id)} onRight={() => handleToggleTodo(item.id)}>
+<div
+                              
                               id={'item-todo-' + item.id} data-ouro={overdue || undefined}
                               className={'scroll-mt-24 rounded-2xl p-3 space-y-2 border overflow-hidden transition ' + (
                                 overdue
@@ -3947,6 +3951,7 @@ export default function TodayTab({ ctx }) {
                                 </div>
                               )}
                             </div>
+</SwipeRow>
                           );
                         })}
                       </div>
@@ -5408,7 +5413,8 @@ export default function TodayTab({ ctx }) {
                           const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
                           const isInc = item.kind === 'income';
                           return (
-                            <div key={item.id} id={'item-fin-' + item.id} className="scroll-mt-24 space-y-1.5">
+                            <SwipeRow key={item.id} onDelete={() => handleDeleteFinanceEntry(item.id)} onRight={() => handleToggleFinancePaid(item.id)}>
+<div  id={'item-fin-' + item.id} className="scroll-mt-24 space-y-1.5">
                               <div className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2 overflow-hidden">
                                 <div className="flex items-start justify-between gap-2 min-w-0">
                                   <span className={'text-xs font-bold leading-snug min-w-0 max-w-full [overflow-wrap:anywhere] break-words flex-1 ' + (item.paid ? 'text-zinc-100' : 'text-zinc-200')}>
@@ -5696,6 +5702,7 @@ export default function TodayTab({ ctx }) {
                               </div>
                             </BottomSheet>
                           </div>
+</SwipeRow>
                         );
                       })}
                       </div>

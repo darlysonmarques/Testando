@@ -1,3 +1,4 @@
+import SwipeRow from '../components/SwipeRow.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
 import HomeCard from '../components/HomeCard.jsx';
@@ -2156,8 +2157,9 @@ export default function NutritionTab({ ctx }) {
                           log.fastingWindowStatus === 'eating_window' ||
                           log.fastingWindowStatus === 'goal_reached';
                         return (
-                          <div
-                            key={log.id}
+                          <SwipeRow key={log.id} onDelete={() => removeCalorieLog(log.id)}>
+<div
+                            
                             id={'item-meal-' + log.id}
                             className="bg-zinc-950/80 border border-zinc-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
                           >
@@ -2207,6 +2209,7 @@ export default function NutritionTab({ ctx }) {
                               </button>
                             </div>
                           </div>
+</SwipeRow>
                         );
                       })}
                     </div>
