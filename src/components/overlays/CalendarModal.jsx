@@ -356,22 +356,20 @@ export default function CalendarModal({ ctx }) {
                     return (
                       <div className="space-y-3 pt-1">
                         <div>
-                          {calendarPickerDraft.year !== currentYear && (
-                            <div className="flex justify-end mb-1">
-                              <button
-                                type="button"
-                                onClick={() => setCalendarPickerDraft((prev) => ({ ...prev, year: currentYear }))}
-                                className="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-emerald-300 hover:border-emerald-500/40 transition"
-                              >
-                                Ano atual ({currentYear})
-                              </button>
-                            </div>
-                          )}
                           <MonthYearWheels
                             year={calendarPickerDraft.year}
                             month={calendarPickerDraft.month}
                             onChange={setCalendarPickerDraft}
                           />
+                          <div className="grid grid-cols-2 gap-2 mt-1">
+                            <button
+                              type="button"
+                              onClick={() => setCalendarPickerDraft((prev) => ({ ...prev, year: currentYear }))}
+                              className={'col-start-2 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-bold text-emerald-300 hover:border-emerald-500/40 transition ' + (calendarPickerDraft.year === currentYear ? 'invisible' : '')}
+                            >
+                              Ano atual ({currentYear})
+                            </button>
+                          </div>
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70">
