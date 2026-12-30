@@ -401,7 +401,7 @@ export default function ActiveSessionScreen({ ctx }) {
                           >
                             <div
                               className={
-                                'absolute inset-y-0 right-0 w-14 flex items-center justify-center bg-rose-500/20 border border-rose-500/40 rounded-r-xl transition-opacity duration-200 ' +
+                                'absolute inset-y-0 right-0 w-14 flex items-center justify-center transition-opacity duration-200 ' +
                                 (isSwiped ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none')
                               }
                             >
