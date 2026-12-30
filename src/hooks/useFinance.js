@@ -139,10 +139,30 @@ export function useFinance({ findAlarmSlotConflict, newCategoryColor, newCategor
   };
 
   const handleDeleteSubscription = (subId) => {
+    const list = Array.isArray(state.subscriptions) ? state.subscriptions : [];
+    const idx = list.findIndex((s) => s.id === subId);
+    const removed = list[idx];
     setState((prev) => ({
       ...prev,
       subscriptions: (Array.isArray(prev.subscriptions) ? prev.subscriptions : []).filter((s) => s.id !== subId)
     }));
+    if (removed) {
+      triggerToast('Assinatura removida', {
+        action: {
+          label: 'Desfazer',
+          onClick: () => {
+            setState((prev) => {
+              const cur = Array.isArray(prev.subscriptions) ? prev.subscriptions : [];
+              if (cur.some((s) => s.id === removed.id)) return prev;
+              const next = [...cur];
+              next.splice(Math.min(idx, next.length), 0, removed);
+              return { ...prev, subscriptions: next };
+            });
+            triggerToast('Assinatura restaurada');
+          }
+        }
+      });
+    }
   };
 
   const [editingSubId, setEditingSubId] = useState(null);
