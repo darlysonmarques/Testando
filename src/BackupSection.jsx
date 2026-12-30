@@ -170,10 +170,13 @@ export default function BackupSection({ triggerToast = () => {} }) {
     await saveNow();
   };
 
-  const check = (on, onClick, label, Icon) => (
+  const check = (on, onClick, label, Icon, hint) => (
     <button type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-3 text-left text-sm font-semibold text-zinc-100">
       <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Icon className="w-5 h-5 text-zinc-300" /></span>
-      <span className="min-w-0 flex-1">{label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block">{label}</span>
+        {hint && <span className="block text-xs font-normal text-zinc-400">{hint}</span>}
+      </span>
       <span className="w-[86px] shrink-0 flex justify-center"><SwitchTrack on={on} /></span>
     </button>
   );
@@ -460,15 +463,6 @@ export default function BackupSection({ triggerToast = () => {} }) {
 
       <CsvExport triggerToast={triggerToast} />
 
-      {check(protect, () => { setProtect(!protect); setPassword(''); setPassword2(''); }, 'Proteger a exportação com senha', Lock)}
-      {protect && (
-        <div className="space-y-2">
-          <input type="password" autoComplete="new-password" aria-label="Senha do backup" placeholder={`Senha (mínimo ${BACKUP_PASSWORD_MIN} caracteres)`} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
-          <input type="password" autoComplete="new-password" aria-label="Repetir senha" placeholder="Repetir senha" value={password2} onChange={(e) => setPassword2(e.target.value)} className={inputCls} />
-          <p className="text-[11px] text-amber-300 leading-relaxed">Guarde a senha. Sem ela não é possível restaurar este arquivo.</p>
-        </div>
-      )}
-
       {lockedBackup && (
         <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-2">
           <p className="text-xs text-zinc-100">Este backup é protegido. Digite a senha.</p>
@@ -595,23 +589,33 @@ export default function BackupSection({ triggerToast = () => {} }) {
               {!withAudio && extra?.audioCount > 0 && (
                 <p className="pl-[52px] text-[11px] text-amber-300">{extra.audioCount} gravação(ões) de voz ficam fora do backup automático.</p>
               )}
-              {check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion', FolderDown)}
+              {check(publicCopy, togglePublic, 'Cópia em Documentos', FolderDown, 'Salva na pasta Axion.')}
               <p className="flex gap-3 text-[11px] text-zinc-400">
                 <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Info className="w-5 h-5 text-zinc-300" /></span>
                 Os arquivos de áudio podem aumentar consideravelmente o tamanho do backup.
               </p>
             </div>
         </fieldset>
+        <div className="border-t border-zinc-800 mt-3 pt-3 space-y-3">
+          {check(protect, () => { setProtect(!protect); setPassword(''); setPassword2(''); }, 'Senha na exportação', Lock, 'Protege o arquivo exportado.')}
+          {protect && (
+            <div className="space-y-2">
+              <input type="password" autoComplete="new-password" aria-label="Senha do backup" placeholder={`Senha (mínimo ${BACKUP_PASSWORD_MIN} caracteres)`} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
+              <input type="password" autoComplete="new-password" aria-label="Repetir senha" placeholder="Repetir senha" value={password2} onChange={(e) => setPassword2(e.target.value)} className={inputCls} />
+              <p className="text-[11px] text-amber-300 leading-relaxed">Guarde a senha. Sem ela não é possível restaurar este arquivo.</p>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className={box + ' flex gap-4'}>
+      <div className={box + ' flex gap-3'}>
         <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Info className="w-5 h-5 text-zinc-300" /></span>
         <div>
           <p className="text-sm font-semibold text-zinc-100">Onde os backups ficam</p>
           <p className="text-xs text-zinc-400 leading-relaxed">Na pasta interna do app (files/auto-backups), apagada ao desinstalar. A cópia opcional fica em Documentos/Axion.</p>
         </div>
       </div>
-      <div className={box + ' flex gap-4'}>
+      <div className={box + ' flex gap-3'}>
         <span className="w-10 h-10 shrink-0 rounded-2xl border bg-amber-500/15 border-amber-500/35 flex items-center justify-center"><ShieldAlert className="w-5 h-5 text-amber-400" /></span>
         <div>
           <p className="text-sm font-semibold text-zinc-100">Atenção à segurança</p>
