@@ -1,3 +1,4 @@
+import { SwitchTrack } from './components/Switch.jsx';
 import { PickerInput } from './components/Themed.jsx';
 import { flashAndScroll } from './utils/flash.js';
 import { useEffect, useRef, useState } from 'react';
@@ -147,11 +148,9 @@ export default function BackupSection({ triggerToast = () => {} }) {
   };
 
   const check = (on, onClick, label) => (
-    <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-4 pl-3 text-left text-sm text-zinc-100">
-      <span className={'w-6 h-6 shrink-0 rounded-md border-2 flex items-center justify-center text-sm font-black ' + (on ? 'bg-emerald-400 border-emerald-300 text-zinc-950' : 'border-zinc-600')}>
-        {on ? '✓' : ''}
-      </span>
-      {label}
+    <button type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center justify-between gap-3 pl-3 text-left text-sm text-zinc-100">
+      <span>{label}</span>
+      <SwitchTrack on={on} />
     </button>
   );
 
