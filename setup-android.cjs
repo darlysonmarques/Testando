@@ -2842,6 +2842,33 @@ public class NativeAlarmPlugin extends Plugin {
         call.resolve();
     }
 
+    // Economia de energia: baixa o brilho só na janela do app, sem permissão e sem mexer no ajuste do celular.
+    @PluginMethod
+    public void setEcoBrightness(PluginCall call) {
+        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        final android.app.Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            android.view.WindowManager.LayoutParams lp = activity.getWindow().getAttributes();
+            float target = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            if (enabled) {
+                float system = 1f;
+                try {
+                    int raw = android.provider.Settings.System.getInt(activity.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS);
+                    system = Math.min(1f, raw / 255f); // alguns aparelhos usam escala maior: vale o teto
+                } catch (Exception ignored) {}
+                // 70% do brilho do celular, com teto de 30% e piso legível
+                target = Math.max(0.03f, Math.min(0.3f, system * 0.7f));
+            }
+            lp.screenBrightness = target;
+            activity.getWindow().setAttributes(lp);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void setMuted(PluginCall call) {
         boolean muted = Boolean.TRUE.equals(call.getBoolean("muted", false));
