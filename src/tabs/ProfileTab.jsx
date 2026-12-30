@@ -1,3 +1,4 @@
+import { SwitchTrack } from '../components/Switch.jsx';
 import { PickerInput } from '../components/Themed.jsx';
 import AvatarMedia, { useAvatarVideoUrl } from '../components/AvatarMedia.jsx';
 import { deleteAvatarVideo } from '../utils/avatarVideo.js';
@@ -5,7 +6,7 @@ import HealthImportCard from '../components/HealthImportCard.jsx';
 import { useState } from 'react';
 import { GamepadIcon } from '../components/icons.jsx';
 import EstiloPicker from '../theme/EstiloPicker.jsx';
-import { Activity, Calendar, Camera, Check, ChevronDown, Crop, Droplets, Eye, ImagePlus, Minus, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
+import { Activity, Calendar, Camera, ChevronDown, Crop, Droplets, Eye, ImagePlus, Minus, Plus, Ruler, Scale, Settings, ShieldCheck, Trash2, Utensils } from 'lucide-react';
 import HelpButton from '../components/HelpButton.jsx';
 import CollapsibleHeader from '../components/CollapsibleHeader.jsx';
 import { AVATAR_GRADIENTS } from '../data/constants.js';
@@ -705,6 +706,8 @@ export default function ProfileTab({ ctx }) {
                     return (
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={Boolean(wrEnabled)}
                         onClick={() => {
                           if (typeof handleToggleWeightReminder7d === 'function') {
                             handleToggleWeightReminder7d(!wrEnabled);
@@ -724,16 +727,7 @@ export default function ProfileTab({ ctx }) {
                               : 'Envia uma notificação para atualizar o peso'}
                           </span>
                         </div>
-                        <span
-                          className={
-                            'w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ' +
-                            (wrEnabled
-                              ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                              : 'bg-zinc-900 border-zinc-700 text-transparent')
-                          }
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </span>
+                        <SwitchTrack on={wrEnabled} />
                       </button>
                     );
                   })()}
