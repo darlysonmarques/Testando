@@ -87,7 +87,15 @@ try {
   w.localStorage.setItem(STATE_KEY, JSON.stringify({ profile: { name: 'Outro', weight: 99 } }));
   await ab.restoreAutoBackup(latest.payload);
   assert.equal(JSON.parse(w.localStorage.getItem(STATE_KEY)).profile.weight, 70);
-  assert.equal(JSON.parse(w.localStorage.getItem('axion_pre_import_backup')).profile.weight, 99);
+  assert.equal(JSON.parse(w.localStorage.getItem('axion_pre_import_backup')).state.profile.weight, 99);
+
+  // 9) Restaurar um backup específico e atualizar o de hoje quando algo mudou
+  assert.equal((await ab.getAutoBackup('backup-2026-12-16.json')).state.profile.weight, 70);
+  assert.equal((await ab.runAutoBackupIfDue({ now: day(20), refresh: true })).status, 'created');
+  assert.equal((await ab.runAutoBackupIfDue({ now: day(20), refresh: true })).status, 'exists');
+  w.localStorage.setItem(STATE_KEY, JSON.stringify({ profile: { name: 'Novo', weight: 81 } }));
+  assert.equal((await ab.runAutoBackupIfDue({ now: day(20), refresh: true })).status, 'created');
+  assert.equal(JSON.parse(mem.get('backup-2026-12-20.json')).state.profile.weight, 81);
 
   assert.deepEqual(errors, []);
   console.log('auto-backup: ok');
