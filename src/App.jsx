@@ -525,20 +525,7 @@ export default function App() {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
-  const calendarYearGridRef = useRef(null);
 
-  useEffect(() => {
-    if (!calendarMonthYearPickerOpen) return;
-    const id = requestAnimationFrame(() => {
-      const container = calendarYearGridRef.current;
-      if (!container) return;
-      const activeEl = container.querySelector('[data-active-year="true"]');
-      if (activeEl && typeof activeEl.scrollIntoView === 'function') {
-        activeEl.scrollIntoView({ block: 'center', behavior: 'auto' });
-      }
-    });
-    return () => cancelAnimationFrame(id);
-  }, [calendarMonthYearPickerOpen]);
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => getTodayKey());
   const [calendarFilter, setCalendarFilter] = useState('all');
   const [calendarEventFormOpen, setCalendarEventFormOpen] = useState(false);
@@ -1944,7 +1931,7 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
 
       <GamesModal ctx={{ activeGame, gamesOpen, setActiveGame, setGamesOpen }} />
 
-      <CalendarModal ctx={{ calendarEventFormOpen, calendarEventNote, calendarEventTime, calendarEventTitle, calendarFilter, calendarMonthYearPickerOpen, calendarOpen, calendarPickerDraft, calendarSelectedDate, calendarViewMonth, calendarYearGridRef, handleToggleTodo, setActiveTab, setAlarmSubTab, setCalendarEventFormOpen, setCalendarEventNote, setCalendarEventTime, setCalendarEventTitle, setCalendarFilter, setCalendarMonthYearPickerOpen, setCalendarOpen, setCalendarPickerDraft, setCalendarSelectedDate, setCalendarViewMonth, setNewAlarmDates, setNewAlarmMode, setShowAddAlarm, setState, setTodaySubTab, setTodoCustomDate, setTodoDueMode, setTasksSectionMode, setShowNewTaskCard, handleOpenGlobalSearchResult, state, toggleAlarm, triggerToast }} />
+      <CalendarModal ctx={{ calendarEventFormOpen, calendarEventNote, calendarEventTime, calendarEventTitle, calendarFilter, calendarMonthYearPickerOpen, calendarOpen, calendarPickerDraft, calendarSelectedDate, calendarViewMonth, handleToggleTodo, setActiveTab, setAlarmSubTab, setCalendarEventFormOpen, setCalendarEventNote, setCalendarEventTime, setCalendarEventTitle, setCalendarFilter, setCalendarMonthYearPickerOpen, setCalendarOpen, setCalendarPickerDraft, setCalendarSelectedDate, setCalendarViewMonth, setNewAlarmDates, setNewAlarmMode, setShowAddAlarm, setState, setTodaySubTab, setTodoCustomDate, setTodoDueMode, setTasksSectionMode, setShowNewTaskCard, handleOpenGlobalSearchResult, state, toggleAlarm, triggerToast }} />
 
       <StepsModal ctx={{ awardDailyXp, setState, setStepsGoalDraft, setStepsHistoryMonth, setStepsManualAddDraft, setStepsManualKmDraft, setStepsManualMode, setStepsModuleOpen, setStepsPerKmAvgDraft, setStepsSelectedDayKey, setStepsSubTab, state, stepsGoalDraft, stepsHistoryMonth, stepsManualAddDraft, stepsManualKmDraft, stepsManualMode, stepsModuleOpen, stepsPerKmAvgDraft, stepsSelectedDayKey, stepsSubTab, triggerToast }} />
 
