@@ -16,6 +16,7 @@ import BackupSection from '../BackupSection.jsx';
 import AvatarCropSheet from '../components/AvatarCropSheet.jsx';
 import QuickAddToggle from '../components/QuickAddToggle.jsx';
 import PrivacyBlurToggle from '../components/PrivacyBlurToggle.jsx';
+import EcoModeToggle from '../components/EcoModeToggle.jsx';
 import MacroTargetsEditor from '../components/MacroTargetsEditor.jsx';
 import ProgressSection from '../components/ProgressSection.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
@@ -398,6 +399,7 @@ export default function ProfileTab({ ctx }) {
 
                 <EstiloPicker />
 
+                <EcoModeToggle />
                 <PrivacyBlurToggle />
                 <QuickAddToggle
                   enabled={state.quickAddEnabled !== false}
