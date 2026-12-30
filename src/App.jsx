@@ -1,3 +1,4 @@
+import SharedTextSheet from './components/SharedTextSheet.jsx';
 import QuickAddButton from './components/overlays/QuickAddButton.jsx';
 import { getStateRaw } from './stateStore.js';
 import React, { useState, useRef, useEffect } from 'react';
@@ -1989,6 +1990,27 @@ const { financePrivacy, setFinancePrivacy, editingFinanceBalance, setEditingFina
       </main>
 
       <ActiveSessionMiniBar ctx={{ activeSession, setActiveSession, restActive, restSeconds }} />
+
+      <SharedTextSheet
+        onPick={(kind, text) => {
+          const title = text.split('\n')[0].slice(0, 80);
+          setSelfCareModuleOpen(false);
+          setStepsModuleOpen(false);
+          setActiveTab('today');
+          setTodaySubTab('tasks');
+          setTasksSectionMode(kind === 'note' ? 'notes' : 'tasks');
+          setTimeout(() => {
+            if (kind === 'note') {
+              setNoteTitle(title);
+              setNoteContent(text);
+              setShowNewNoteCard(true);
+            } else {
+              setTodoTitle(title);
+              setShowNewTaskCard(true);
+            }
+          }, 650);
+        }}
+      />
 
       <QuickAddButton
         enabled={state.quickAddEnabled !== false && !(activeSession && !activeSession.minimized)}
