@@ -2,7 +2,7 @@ import { SwitchTrack } from './components/Switch.jsx';
 import { PickerInput } from './components/Themed.jsx';
 import { flashAndScroll } from './utils/flash.js';
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload, Copy, HardDrive, Database, History, CalendarDays, Info, ShieldAlert, Clock, BarChart2, ChevronRight } from 'lucide-react';
+import { Download, Upload, Copy, HardDrive, Database, History, CalendarDays, Info, ShieldAlert, Clock, BarChart2, ChevronRight, Mic, FolderDown, Lock } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -170,10 +170,11 @@ export default function BackupSection({ triggerToast = () => {} }) {
     await saveNow();
   };
 
-  const check = (on, onClick, label) => (
-    <button type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center justify-between gap-3 pl-3 text-left text-sm text-zinc-100">
-      <span>{label}</span>
-      <SwitchTrack on={on} />
+  const check = (on, onClick, label, Icon) => (
+    <button type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-3 text-left text-sm font-semibold text-zinc-100">
+      <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Icon className="w-5 h-5 text-zinc-300" /></span>
+      <span className="min-w-0 flex-1">{label}</span>
+      <span className="w-[86px] shrink-0 flex justify-center"><SwitchTrack on={on} /></span>
     </button>
   );
 
@@ -459,7 +460,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
 
       <CsvExport triggerToast={triggerToast} />
 
-      {check(protect, () => { setProtect(!protect); setPassword(''); setPassword2(''); }, 'Proteger a exportação com senha')}
+      {check(protect, () => { setProtect(!protect); setPassword(''); setPassword2(''); }, 'Proteger a exportação com senha', Lock)}
       {protect && (
         <div className="space-y-2">
           <input type="password" autoComplete="new-password" aria-label="Senha do backup" placeholder={`Senha (mínimo ${BACKUP_PASSWORD_MIN} caracteres)`} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
@@ -564,7 +565,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
             type="button"
             data-testid="auto-backup-toggle"
             onClick={() => toggleAutoBackup()}
-            className={'px-4 py-2 rounded-full text-xs font-extrabold border shrink-0 ' + (autoOn ? 'bg-emerald-400 text-zinc-950 border-emerald-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700')}
+            className={'w-[86px] py-2 rounded-full text-xs font-extrabold border shrink-0 ' + (autoOn ? 'bg-emerald-400 text-zinc-950 border-emerald-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700')}
           >
             {autoOn ? 'Ativado' : 'Desativado'}
           </button>
@@ -586,15 +587,15 @@ export default function BackupSection({ triggerToast = () => {} }) {
                   setTime(v);
                   setPref(TIME_KEY, v);
                 }}
-                className="shrink-0 rounded-2xl bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm font-bold text-zinc-100 [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden"
+                className="w-[86px] shrink-0 text-center rounded-2xl bg-zinc-900 border border-zinc-700 px-2 py-2 text-sm font-bold text-zinc-100 [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden"
               />
             </div>
             <div className="space-y-3">
-              {check(withAudio, toggleAudio, 'Incluir áudios')}
+              {check(withAudio, toggleAudio, 'Incluir áudios', Mic)}
               {!withAudio && extra?.audioCount > 0 && (
-                <p className="pl-3 text-[11px] text-amber-300">{extra.audioCount} gravação(ões) de voz ficam fora do backup automático.</p>
+                <p className="pl-[52px] text-[11px] text-amber-300">{extra.audioCount} gravação(ões) de voz ficam fora do backup automático.</p>
               )}
-              {check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
+              {check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion', FolderDown)}
               <p className="flex gap-3 text-[11px] text-zinc-400">
                 <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Info className="w-5 h-5 text-zinc-300" /></span>
                 Os arquivos de áudio podem aumentar consideravelmente o tamanho do backup.
