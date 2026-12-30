@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Calendar, Clock } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 
@@ -108,24 +108,70 @@ function DateBody({ value, min, max, pick }) {
   );
 }
 
-function TimeBody({ value, pick }) {
-  const [h, setH] = useState(Number(String(value || '').split(':')[0]) || 0);
-  const [min, setMin] = useState(Number(String(value || '').split(':')[1]) || 0);
-  const column = (label, total, sel, set) => (
+const ROW = 44;
+
+/** Roda que gira sob uma faixa central fixa. Três cópias da lista dão a volta (59 → 00). */
+function Wheel({ label, total, initial, onPick }) {
+  const [sel, setSel] = useState(initial);
+  const box = useRef(null);
+  const idle = useRef(null);
+  useLayoutEffect(() => {
+    box.current.scrollTop = (total + initial) * ROW;
+    return () => clearTimeout(idle.current);
+  }, []);
+  const onScroll = () => {
+    const i = Math.round(box.current.scrollTop / ROW);
+    const v = ((i % total) + total) % total;
+    if (v !== sel) {
+      setSel(v);
+      onPick(v);
+    }
+    clearTimeout(idle.current);
+    idle.current = setTimeout(() => {
+      const el = box.current;
+      if (el && (i < total || i >= total * 2)) el.scrollTop = (total + v) * ROW;
+    }, 140);
+  };
+  return (
     <div>
       <span className="text-[10px] text-zinc-500 block mb-1 text-center">{label}</span>
-      <div className="h-48 overflow-y-auto space-y-1">
-        {Array.from({ length: total }, (_, i) => (
-          <button key={i} type="button" ref={i === sel ? (el) => el && !el.dataset.seen && ((el.dataset.seen = 1), (el.parentNode.scrollTop = el.offsetTop - el.parentNode.offsetTop - 76)) : undefined} className={opt(i === sel) + ' w-full py-2'} onClick={() => set(i)}>{pad(i)}</button>
-        ))}
+      <div className="relative">
+        <span className="pointer-events-none absolute inset-x-0 rounded-xl bg-emerald-500/15 border border-emerald-500/40" style={{ top: ROW * 2, height: ROW }} />
+        <div
+          ref={box}
+          onScroll={onScroll}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          className="relative overflow-y-auto"
+          style={{ height: ROW * 5, scrollSnapType: 'y mandatory', overscrollBehavior: 'contain' }}
+        >
+          <div style={{ padding: `${ROW * 2}px 0` }}>
+            {Array.from({ length: total * 3 }, (_, i) => (
+              <div
+                key={i}
+                onClick={() => box.current.scrollTo({ top: i * ROW, behavior: 'smooth' })}
+                className={'flex items-center justify-center font-bold ' + (i % total === sel ? 'text-xl text-zinc-100' : 'text-sm text-zinc-500')}
+                style={{ height: ROW, scrollSnapAlign: 'center' }}
+              >
+                {pad(i % total)}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
+}
+
+function TimeBody({ value, pick }) {
+  const [first] = useState(() => String(value || '00:00').split(':').map((n) => Number(n) || 0));
+  const [h, setH] = useState(first[0]);
+  const [min, setMin] = useState(first[1] || 0);
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        {column('Hora', 24, h, setH)}
-        {column('Minuto', 60, min, setMin)}
+        <Wheel label="Hora" total={24} initial={first[0]} onPick={setH} />
+        <Wheel label="Minuto" total={60} initial={first[1] || 0} onPick={setMin} />
       </div>
       <button type="button" className={opt(true) + ' w-full p-3'} onClick={() => pick(`${pad(h)}:${pad(min)}`)}>Definir {pad(h)}:{pad(min)}</button>
     </div>
