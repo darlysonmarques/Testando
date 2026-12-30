@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Trash2, Check } from 'lucide-react';
 
-const TRIGGER = 90;
-const LIMIT = 130;
+const TRIGGER = 70;
+const LIMIT = 96;
 
 /** Arrastar e soltar: esquerda exclui; direita (se houver) conclui ou paga. O item fica preso no próprio espaço. */
 export default function SwipeRow({ onDelete, onRight, rightLabel = 'Concluir', children }) {
@@ -47,8 +47,8 @@ export default function SwipeRow({ onDelete, onRight, rightLabel = 'Concluir', c
               : armed ? 'bg-rose-500 text-white' : 'bg-rose-500/20 text-rose-300')
           }
         >
-          {/* Ícone sobre a palavra, no centro da faixa que dispara a ação */}
-          <span className="flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold" style={{ width: TRIGGER }}>
+          {/* Ícone sobre a palavra, no centro da faixa aberta */}
+          <span className="flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold" style={{ width: Math.max(TRIGGER, Math.abs(x)) }}>
             {right ? <Check className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
             {right ? rightLabel : 'Excluir'}
           </span>
