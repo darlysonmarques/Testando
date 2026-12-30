@@ -177,7 +177,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
         <span className="block">{label}</span>
         {hint && <span className="block text-xs font-normal text-zinc-400">{hint}</span>}
       </span>
-      <span className="w-[86px] shrink-0 flex justify-center"><SwitchTrack on={on} /></span>
+      <SwitchTrack on={on} />
     </button>
   );
 
