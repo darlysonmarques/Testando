@@ -1,3 +1,4 @@
+import { PickerInput } from './Themed.jsx';
 import { useState } from 'react';
 import { Bell } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
@@ -131,7 +132,7 @@ export default function AlarmQuickEditSheet({
 
         <label className="block space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Horário</span>
-          <input
+          <PickerInput
             type="time"
             value={time}
             onChange={(e) => {
@@ -149,7 +150,7 @@ export default function AlarmQuickEditSheet({
               Data (vazio = sem data)
             </span>
             <div className="flex items-center gap-2">
-              <input
+              <PickerInput
                 type="date"
                 value={date}
                 onChange={(e) => {

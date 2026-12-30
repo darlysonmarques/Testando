@@ -1,3 +1,4 @@
+import { PickerInput } from './Themed.jsx';
 import { useState } from 'react';
 import { Landmark, Trash2, CheckCircle2, Check } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
@@ -563,7 +564,7 @@ export default function DebtsCard({ state, setState, formatBRL, triggerToast }) 
                               placeholder={`Parcela: ${String(Math.min(debt.installmentAmount, s.remaining).toFixed(2)).replace('.', ',')}`}
                               className={INPUT_CLASS}
                             />
-                            <input
+                            <PickerInput
                               type="date"
                               value={payDateDrafts[debt.id] || getTodayKey()}
                               onChange={(e) => setPayDateDrafts((p) => ({ ...p, [debt.id]: e.target.value }))}

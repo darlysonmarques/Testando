@@ -1,3 +1,4 @@
+import { PickerInput } from './Themed.jsx';
 import { useEffect, useState } from 'react';
 import { Clock, Minus, Plus } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
@@ -33,7 +34,7 @@ function TimeField({ value, onChange, accent = 'focus:border-sky-500' }) {
         {custom ? 'Horário personalizado' : 'Agora'}
       </button>
       {custom && (
-        <input
+        <PickerInput
           type="time"
           value={value}
           max={nowHm()}

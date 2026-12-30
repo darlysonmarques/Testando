@@ -30,22 +30,24 @@ export default function SwipeRow({ onDelete, onRight, children }) {
   return (
     <div className="relative" style={{ touchAction: 'pan-y' }} onTouchStart={down} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
       {x > 0 && (
-        <span className="absolute inset-y-0 left-1 flex items-center">
-          <span className="w-9 h-9 rounded-lg bg-emerald-500 text-zinc-950 flex items-center justify-center"><Check className="w-4 h-4" /></span>
+        <span className="absolute inset-y-0 left-0 flex items-center justify-center overflow-hidden" style={{ width: x }}>
+          <span className="w-9 h-9 shrink-0 rounded-lg bg-emerald-500 text-zinc-950 flex items-center justify-center"><Check className="w-4 h-4" /></span>
         </span>
       )}
       {x < 0 && (
-        <button
-          type="button"
-          aria-label="Excluir"
-          onClick={() => {
-            setX(0);
-            onDelete();
-          }}
-          className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-rose-500 text-white flex items-center justify-center"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <span className="absolute inset-y-0 right-0 flex items-center justify-center overflow-hidden" style={{ width: -x }}>
+          <button
+            type="button"
+            aria-label="Excluir"
+            onClick={() => {
+              setX(0);
+              onDelete();
+            }}
+            className="w-9 h-9 shrink-0 rounded-lg bg-rose-500 text-white flex items-center justify-center"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </span>
       )}
       <div style={x ? { transform: `translate3d(${x}px,0,0)` } : undefined}>{children}</div>
     </div>

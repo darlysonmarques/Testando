@@ -1,3 +1,4 @@
+import { PickerInput } from './Themed.jsx';
 import { useState } from 'react';
 import { celebrar } from '../theme/conquista.js';
 import { Target, Trash2, CheckCircle2, Check } from 'lucide-react';
@@ -267,7 +268,7 @@ export default function GoalsCard({ state, setState, formatBRL, triggerToast }) 
                 </div>
                 <div className="min-w-0">
                   <label className="text-[10px] text-zinc-400 block mb-1 apx-wrap">Prazo (opcional)</label>
-                  <input
+                  <PickerInput
                     type="date"
                     value={deadlineDraft}
                     min={editingId ? undefined : todayKey}

@@ -1,3 +1,4 @@
+import { PickerInput } from './Themed.jsx';
 const LETTERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const NAMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
@@ -46,7 +47,7 @@ export function ReminderEditor({ reminder, onChange }) {
       </button>
       {r.enabled && (
         <div className="grid grid-cols-2 gap-2">
-          <input
+          <PickerInput
             type="time"
             value={r.time}
             onChange={(e) => set({ time: e.target.value })}

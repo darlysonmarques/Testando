@@ -1,3 +1,4 @@
+import { PickerInput } from './Themed.jsx';
 import { useState } from 'react';
 import { CreditCard, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
@@ -236,7 +237,7 @@ export default function CreditCardsCard({ state, setState, formatBRL, triggerToa
                         </Field>
                       </div>
                       <Field label="Data da compra">
-                        <input type="date" value={buy.date || getTodayKey()} onChange={(e) => setBuy({ ...buy, date: e.target.value })} className={INPUT_CLASS} />
+                        <PickerInput type="date" value={buy.date || getTodayKey()} onChange={(e) => setBuy({ ...buy, date: e.target.value })} className={INPUT_CLASS} />
                       </Field>
                       <button type="button" onClick={() => addPurchase(card)} className={PRIMARY}>Adicionar compra</button>
                     </div>

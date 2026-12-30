@@ -1,3 +1,4 @@
+import { ThemedSelect } from './Themed.jsx';
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
@@ -243,7 +244,7 @@ export default function TodoMatrix({
         <EisenhowerHelp label="Como funciona" />
         <label className="flex items-center gap-2">
         <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Ordenar por</span>
-        <select
+        <ThemedSelect
           value={sortMode}
           onChange={(e) => onSortChange && onSortChange(e.target.value)}
           className="apx-select bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1 text-[11px] text-zinc-200"
@@ -251,7 +252,7 @@ export default function TodoMatrix({
           {MATRIX_SORT_OPTIONS.map((o) => (
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}
-        </select>
+        </ThemedSelect>
         </label>
       </div>
 

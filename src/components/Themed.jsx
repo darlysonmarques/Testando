@@ -1,0 +1,160 @@
+import React, { useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Calendar, Clock } from 'lucide-react';
+import BottomSheet from './BottomSheet.jsx';
+
+const pad = (n) => String(n).padStart(2, '0');
+const opt = (on) =>
+  'rounded-xl border text-xs font-bold ' +
+  (on ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'bg-zinc-900 text-zinc-200 border-zinc-800');
+
+// O painel só é montado quando abre (fica por cima dos outros) e não repassa toques ao que está atrás.
+const Sheet = ({ title, onClose, children }) => (
+  <span onClick={(e) => e.stopPropagation()}>
+    <BottomSheet open onClose={onClose} title={title}>{children}</BottomSheet>
+  </span>
+);
+
+function Trigger({ className = '', text, Icon, onOpen, ...rest }) {
+  return (
+    <button
+      {...rest}
+      type="button"
+      className={className + ' flex items-center justify-between gap-1 text-left disabled:opacity-50'}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      <span className="apx-wrap">{text}</span>
+      <Icon className="w-3.5 h-3.5 shrink-0 opacity-70" />
+    </button>
+  );
+}
+
+const flatten = (children, out = []) => {
+  React.Children.forEach(children, (c) => {
+    if (!c) return;
+    if (c.type === 'option') {
+      const label = React.Children.toArray(c.props.children).join('');
+      out.push({ value: String(c.props.value ?? label), label, disabled: c.props.disabled });
+    } else flatten(c.props?.children, out);
+  });
+  return out;
+};
+
+/** Substitui o <select> nativo, que ignora o tema do app. Mesmas props. */
+export function ThemedSelect({ value, defaultValue, onChange, children, className, title, ...rest }) {
+  const [open, setOpen] = useState(false);
+  const options = flatten(children);
+  const current = String(value ?? defaultValue ?? '');
+  const selected = options.find((o) => o.value === current) || options[0];
+  return (
+    <>
+      <Trigger {...rest} className={className} text={selected?.label || ''} Icon={ChevronDown} onOpen={() => setOpen(true)} />
+      {open && (
+        <Sheet title={title || rest['aria-label'] || 'Escolher'} onClose={() => setOpen(false)}>
+          <div className="space-y-1.5">
+            {options.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                disabled={o.disabled}
+                className={opt(o.value === selected?.value) + ' w-full p-3 text-left disabled:opacity-40'}
+                onClick={() => {
+                  setOpen(false);
+                  onChange?.({ target: { value: o.value } });
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function DateBody({ value, min, max, pick }) {
+  const base = value ? new Date(value + 'T12:00:00') : new Date();
+  const [month, setMonth] = useState(new Date(base.getFullYear(), base.getMonth(), 1));
+  const y = month.getFullYear();
+  const m = month.getMonth();
+  const key = (d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+  const nav = (delta, label, content) => (
+    <button type="button" aria-label={label} className={opt(false) + ' p-2 min-w-9 flex justify-center'} onClick={() => setMonth(new Date(y, m + delta, 1))}>{content}</button>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-1">
+        {nav(-12, 'Ano anterior', '«')}
+        {nav(-1, 'Mês anterior', <ChevronLeft className="w-4 h-4" />)}
+        <span className="flex-1 text-center text-sm font-bold text-zinc-100 capitalize">{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</span>
+        {nav(1, 'Próximo mês', <ChevronRight className="w-4 h-4" />)}
+        {nav(12, 'Próximo ano', '»')}
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <span key={i} className="text-[10px] text-zinc-500">{d}</span>)}
+        {Array.from({ length: month.getDay() }, (_, i) => <span key={'v' + i} />)}
+        {Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => {
+          const k = key(i + 1);
+          return (
+            <button key={k} type="button" disabled={(min && k < min) || (max && k > max)} className={opt(k === value) + ' h-9 disabled:opacity-30'} onClick={() => pick(k)}>{i + 1}</button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TimeBody({ value, pick }) {
+  const [h, setH] = useState(Number(String(value || '').split(':')[0]) || 0);
+  const [min, setMin] = useState(Number(String(value || '').split(':')[1]) || 0);
+  const column = (label, total, sel, set) => (
+    <div>
+      <span className="text-[10px] text-zinc-500 block mb-1 text-center">{label}</span>
+      <div className="h-48 overflow-y-auto space-y-1">
+        {Array.from({ length: total }, (_, i) => (
+          <button key={i} type="button" ref={i === sel ? (el) => el && !el.dataset.seen && ((el.dataset.seen = 1), (el.parentNode.scrollTop = el.offsetTop - el.parentNode.offsetTop - 76)) : undefined} className={opt(i === sel) + ' w-full py-2'} onClick={() => set(i)}>{pad(i)}</button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        {column('Hora', 24, h, setH)}
+        {column('Minuto', 60, min, setMin)}
+      </div>
+      <button type="button" className={opt(true) + ' w-full p-3'} onClick={() => pick(`${pad(h)}:${pad(min)}`)}>Definir {pad(h)}:{pad(min)}</button>
+    </div>
+  );
+}
+
+/** Substitui <input type="date" | "time">. Mantém o formato do valor (AAAA-MM-DD / HH:MM). */
+export function PickerInput({ type, value, defaultValue, onChange, className, min, max, required, ...rest }) {
+  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(defaultValue || '');
+  const current = value ?? own;
+  const isDate = type === 'date';
+  const text = current ? (isDate ? current.split('-').reverse().join('/') : current) : isDate ? 'dd/mm/aaaa' : '--:--';
+  const pick = (v) => {
+    setOpen(false);
+    setOwn(v);
+    onChange?.({ target: { value: v } });
+  };
+  return (
+    <>
+      <Trigger {...rest} className={className} text={text} Icon={isDate ? Calendar : Clock} onOpen={() => setOpen(true)} />
+      {open && (
+        <Sheet title={isDate ? 'Escolher data' : 'Escolher horário'} onClose={() => setOpen(false)}>
+          {isDate ? <DateBody value={current} min={min} max={max} pick={pick} /> : <TimeBody value={current} pick={pick} />}
+          {!required && current && (
+            <button type="button" className={opt(false) + ' w-full p-2.5 mt-2'} onClick={() => pick('')}>Limpar</button>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
