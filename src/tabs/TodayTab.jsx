@@ -3570,7 +3570,7 @@ export default function TodayTab({ ctx }) {
                           const overdue = isTodoOverdue(item);
 
                           return (
-                            <SwipeRow key={item.id} onDelete={() => handleDeleteTodo(item.id)} onRight={() => handleToggleTodo(item.id)}>
+                            <SwipeRow key={item.id} onDelete={() => handleDeleteTodo(item.id)} onRight={() => handleToggleTodo(item.id)} rightLabel={item.completed ? 'Reabrir' : 'Concluir'}>
 <div
                               
                               id={'item-todo-' + item.id} data-ouro={overdue || undefined}
@@ -5414,7 +5414,7 @@ export default function TodayTab({ ctx }) {
                           const pObj = FINANCE_PRIORITIES.find((p) => p.id === item.priority);
                           const isInc = item.kind === 'income';
                           return (
-                            <SwipeRow key={item.id} onDelete={() => handleDeleteFinanceEntry(item.id)} onRight={() => handleToggleFinancePaid(item.id)}>
+                            <SwipeRow key={item.id} onDelete={() => handleDeleteFinanceEntry(item.id)} onRight={() => handleToggleFinancePaid(item.id)} rightLabel={item.paid ? 'Desmarcar' : item.kind === 'income' ? 'Recebido' : 'Pagar'}>
 <div  id={'item-fin-' + item.id} className="scroll-mt-24 space-y-1.5">
                               <div className="bg-zinc-950/75 border border-zinc-800/80 rounded-2xl p-3 space-y-2 overflow-hidden">
                                 <div className="flex items-start justify-between gap-2 min-w-0">
