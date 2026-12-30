@@ -9,6 +9,7 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { applyBackupPayload, buildBackupWithReport, buildLightBackupPayload, inlineBackupPhotos, isValidBackupApp } from './storage.js';
 import { logSoft } from './log.js';
+import { getStateRaw } from './stateStore.js';
 
 export const AUTO_BACKUP_KEEP = 3;
 export const AUTO_BACKUP_ENABLED_KEY = 'axion_auto_backup_enabled_v1';
@@ -33,6 +34,9 @@ function nativeAdapter() {
     async read(name) {
       const r = await Filesystem.readFile({ path: `${DIR}/${name}`, directory: Directory.Data, encoding: Encoding.UTF8 });
       return typeof r.data === 'string' ? r.data : '';
+    },
+    async size(name) {
+      return (await Filesystem.stat({ path: `${DIR}/${name}`, directory: Directory.Data })).size || 0;
     },
     async write(name, text) {
       // Grava em arquivo temporário e renomeia: um backup pela metade nunca vira "o último backup".
@@ -226,11 +230,40 @@ export async function restoreAutoBackup(payload) {
   await applyBackupPayload(payload);
 }
 
+// Um backup específico da lista (null se estiver ilegível).
+export async function getAutoBackup(name) {
+  try {
+    const payload = JSON.parse(await getAdapter().read(name));
+    return isRestorablePayload(payload) ? payload : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function getAutoBackupsBytes() {
+  const adapter = getAdapter();
+  let total = 0;
+  for (const item of await listAutoBackups()) {
+    try {
+      total += adapter.size ? await adapter.size(item.name) : (await adapter.read(item.name)).length;
+    } catch (_) {
+      /* ignora o que não der para medir */
+    }
+  }
+  return total;
+}
+
+// O que mudaria o conteúdo do backup: evita regravar sem necessidade ao minimizar.
+const signature = () =>
+  [getStateRaw(), ...['axion_runs_v1', 'axion_chess_v1', 'axion_theme', AUDIO_KEY, PUBLIC_KEY].map((k) => getPref(k))].join('|');
+let savedSignature = null;
+
 let running = null;
 
 // Cria o backup de hoje, se ainda não existir, e mantém só os AUTO_BACKUP_KEEP mais recentes.
 // status: 'created' | 'exists' | 'disabled' | 'nodata' | 'error'
-export function runAutoBackupIfDue({ now = new Date(), force = false } = {}) {
+// refresh: atualiza o backup de hoje com o que mudou desde a última gravação.
+export function runAutoBackupIfDue({ now = new Date(), force = false, refresh = false } = {}) {
   if (running) return running;
   running = (async () => {
     try {
@@ -252,7 +285,8 @@ export function runAutoBackupIfDue({ now = new Date(), force = false } = {}) {
           }
         }
       }
-      if (!force && names.includes(name)) return { status: 'exists', name };
+      const current = signature();
+      if (!force && names.includes(name) && (!refresh || current === savedSignature)) return { status: 'exists', name };
       let payload = buildLightBackupPayload();
       if (!payload) return { status: 'nodata' };
       await inlineBackupPhotos(payload);
@@ -261,6 +295,7 @@ export function runAutoBackupIfDue({ now = new Date(), force = false } = {}) {
       }
       const text = JSON.stringify(payload);
       await adapter.write(name, text);
+      savedSignature = current;
       // Só apaga os antigos depois de confirmar que o novo está na lista.
       const after = await listAutoBackups();
       if (!after.some((b) => b.name === name)) throw new Error('Backup não apareceu na lista após gravar');
@@ -312,5 +347,6 @@ export function initAutoBackup() {
   }, 60000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') check();
+    else runAutoBackupIfDue({ refresh: true });
   });
 }

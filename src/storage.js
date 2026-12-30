@@ -6,7 +6,9 @@
 
 import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
-import { cachedChars, getStateRaw, keepCopy, setStateRaw, usingIdb } from './stateStore.js';
+import { setPrivacyBlurEnabled } from './utils/privacyShield.js';
+import { loadAvatarVideo, saveAvatarVideo } from './utils/avatarVideo.js';
+import { cachedChars, getStateRaw, keepCopy, readCopy, setStateRaw, usingIdb } from './stateStore.js';
 
 export const STATE_KEY = 'axion_v69_state';
 export const APP_KEYS_PREFIX = 'axion_';
@@ -328,6 +330,8 @@ export async function loadAudioMap(root) {
   if (allOk) {
     try {
       const keep = new Set(refs);
+      // A cópia de antes da última restauração também precisa das suas mídias
+      findRefs(await readCopy(PRE_IMPORT_KEY)).forEach((r) => keep.add(r));
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
         if (k && k.startsWith(APP_KEYS_PREFIX) && k !== STATE_KEY) {
@@ -405,8 +409,83 @@ export const BACKUP_SETTING_KEYS = [
   'axion_theme_auto',
   'axion_steps_per_km_v1',
   'axion_cd_duration_sec',
-  'axion_cd_sound_enabled'
+  'axion_cd_sound_enabled',
+  'axion_chess_v1',
+  'axion_conquistas',
+  'axion_eco_v1',
+  'axion_privacy_blur_v1'
 ];
+
+export const PRE_IMPORT_KEY = 'axion_pre_import_backup';
+export const MAX_BACKUP_VIDEO_BYTES = 30 * 1024 * 1024;
+
+function readSettings() {
+  const settings = {};
+  BACKUP_SETTING_KEYS.forEach((k) => {
+    const v = localStorage.getItem(k);
+    if (v !== null) settings[k] = v;
+  });
+  return settings;
+}
+
+// O vídeo do avatar fica em um banco próprio: vai no backup como data URL (até 30 MB).
+async function attachAvatarVideo(payload) {
+  const id = payload?.state?.profile?.avatarVideo?.id;
+  if (!id) return '';
+  try {
+    const blob = await loadAvatarVideo(id);
+    if (!blob) return 'missing';
+    if (blob.size > MAX_BACKUP_VIDEO_BYTES) return 'big';
+    const dataUrl = await blobToDataUrl(blob);
+    payload.avatarVideo = { id, type: blob.type || 'video/mp4', dataUrl };
+    return '';
+  } catch (_) {
+    return 'missing';
+  }
+}
+
+async function restoreAvatarVideo(video) {
+  if (!video || typeof video.id !== 'string' || !String(video.dataUrl).startsWith('data:')) return;
+  try {
+    const bin = atob(video.dataUrl.slice(video.dataUrl.indexOf(',') + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    await saveAvatarVideo(video.id, new Blob([bytes], { type: video.type || 'video/mp4' }));
+  } catch (e) {
+    console.error('Vídeo do avatar não restaurado:', e);
+  }
+}
+
+// Cópia do estado que existia antes da última restauração (para desfazer).
+export async function getPreImportBackup() {
+  try {
+    const data = JSON.parse((await readCopy(PRE_IMPORT_KEY)) || 'null');
+    if (!data) return null;
+    // formato antigo: só o estado
+    const payload = data.state ? data : { app: 'axion', state: data, settings: {} };
+    return payload.state?.profile ? payload : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Espaço ocupado por fotos/áudios no IndexedDB e pelo vídeo do avatar.
+export async function getMediaUsage() {
+  let media = 0;
+  let video = 0;
+  try {
+    for (const k of await idbKeys()) media += String((await idbGet(k)) || '').length;
+  } catch (_) {
+    /* sem IndexedDB */
+  }
+  try {
+    const id = JSON.parse(getStateRaw() || 'null')?.profile?.avatarVideo?.id;
+    if (id) video = (await loadAvatarVideo(id))?.size || 0;
+  } catch (_) {
+    /* sem vídeo */
+  }
+  return { media, video };
+}
 
 // Compatibilidade: backups gerados pelo app com o nome antigo continuam podendo ser restaurados.
 // É o único ponto do projeto que ainda cita o nome antigo; pode ser removido quando não houver mais backups antigos.
@@ -541,11 +620,7 @@ function inlineNativeAudio(node, audioMap) {
 
 export async function buildBackupWithReport({ includeNativeAudio = false } = {}) {
   flushSave(); // garante que o backup contém o estado mais recente
-  const settings = {};
-  BACKUP_SETTING_KEYS.forEach((k) => {
-    const v = localStorage.getItem(k);
-    if (v !== null) settings[k] = v;
-  });
+  const settings = readSettings();
   let stateObj = null;
   try {
     stateObj = JSON.parse(getStateRaw() || 'null');
@@ -588,6 +663,7 @@ export async function buildBackupWithReport({ includeNativeAudio = false } = {})
     settings
   };
   if (nativeAudio) payload.nativeAudio = nativeAudio;
+  report.video = await attachAvatarVideo(payload);
   return { payload, report };
 }
 
@@ -610,25 +686,24 @@ export function buildLightBackupPayload() {
   walkObjects(stateObj, (o) => {
     if (typeof o.audioDataUrl === 'string' && o.audioDataUrl.startsWith('data:')) o.audioDataUrl = '';
   });
-  const settings = {};
-  BACKUP_SETTING_KEYS.forEach((k) => {
-    const v = localStorage.getItem(k);
-    if (v !== null) settings[k] = v;
-  });
+  const settings = readSettings();
   return { app: 'axion', backupVersion: 2, auto: true, exportedAt: new Date().toISOString(), state: stateObj, settings };
 }
 
 // As fotos do diário entram no backup automático (os áudios não): troca "idb:..." pela imagem.
 // Sem isso, a cópia em Documentos perderia as fotos ao reinstalar o app.
 export async function inlineBackupPhotos(payload) {
+  await attachAvatarVideo(payload);
   const found = [];
   walkObjects(payload && payload.state, (o) => {
-    if (typeof o.photoDataUrl === 'string' && o.photoDataUrl.startsWith('idb:')) found.push(o);
+    for (const k of ['photoDataUrl', 'avatarOriginalUrl']) {
+      if (typeof o[k] === 'string' && o[k].startsWith('idb:')) found.push([o, k]);
+    }
   });
-  for (const o of found) {
+  for (const [o, k] of found) {
     try {
-      const data = await idbGet(o.photoDataUrl);
-      if (typeof data === 'string' && data) o.photoDataUrl = data;
+      const data = await idbGet(o[k]);
+      if (typeof data === 'string' && data) o[k] = data;
     } catch (_) {
       /* mantém a referência: ainda vale neste aparelho */
     }
@@ -667,10 +742,15 @@ export async function applyBackupPayload(payload) {
     // Cópia de segurança do estado atual antes de sobrescrever (best-effort)
     try {
       const current = getStateRaw();
-      if (current) await keepCopy('axion_pre_import_backup', current);
+      if (current) {
+        const copy = { app: 'axion', exportedAt: new Date().toISOString(), state: JSON.parse(current), settings: readSettings() };
+        await attachAvatarVideo(copy);
+        await keepCopy(PRE_IMPORT_KEY, JSON.stringify(copy));
+      }
     } catch (_) {
       /* sem espaço: segue sem a cópia */
     }
+    await restoreAvatarVideo(payload.avatarVideo);
     const serialized = JSON.stringify(stateToStore);
     try {
       await setStateRaw(serialized);
@@ -688,6 +768,9 @@ export async function applyBackupPayload(payload) {
       const v = readBackupSetting(settings, k);
       if (v !== null) localStorage.setItem(k, v);
     });
+    // o desfoque de privacidade também precisa chegar ao lado nativo
+    const blur = readBackupSetting(settings, 'axion_privacy_blur_v1');
+    if (blur !== null) setPrivacyBlurEnabled(blur !== '0');
   } catch (err) {
     savesLocked = false; // nada foi restaurado: o app continua salvando normalmente
     throw err;

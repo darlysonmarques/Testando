@@ -12,7 +12,9 @@ import {
   buildBackupWithReport,
   inspectNativeAudio,
   applyBackupPayload,
-  isValidBackupApp
+  isValidBackupApp,
+  getPreImportBackup,
+  getMediaUsage
 } from './storage.js';
 import { BACKUP_PASSWORD_MIN, decryptBackup, encryptBackup, isEncryptedBackup } from './utils/backupCrypto.js';
 import { markExternalBackup, takeOpenBackupRequest } from './utils/backupStatus.js';
@@ -27,6 +29,8 @@ import {
   keepEnabledForExistingUsers,
   formatBackupDay,
   getLatestAutoBackup,
+  getAutoBackup,
+  getAutoBackupsBytes,
   isAutoBackupEnabled,
   listAutoBackups,
   runAutoBackupIfDue,
@@ -66,6 +70,8 @@ export default function BackupSection({ triggerToast = () => {} }) {
   const [password2, setPassword2] = useState('');
   const [lockedBackup, setLockedBackup] = useState(null); // arquivo protegido aguardando a senha
   const [unlockPassword, setUnlockPassword] = useState('');
+  const [undoCopy, setUndoCopy] = useState(null);
+  const [extra, setExtra] = useState(null); // espaço fora dos dados: mídia, vídeo, gravações, backups
   const busyRef = useRef(false);
   busyRef.current = busy;
   // Decisões em andamento (restaurar? incluir áudios? texto colado) não podem ser recolhidas pelo app em segundo plano
@@ -107,6 +113,23 @@ export default function BackupSection({ triggerToast = () => {} }) {
       alive = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    getPreImportBackup().then((c) => alive && setUndoCopy(c));
+    Promise.all([getMediaUsage(), inspectNativeAudio().catch(() => ({ count: 0, totalBytes: 0 })), getAutoBackupsBytes().catch(() => 0)])
+      .then(([m, a, backups]) => alive && setExtra({ ...m, audio: a.totalBytes, audioCount: a.count, backups }));
+    return () => {
+      alive = false;
+    };
+  }, [open, autoList]);
+
+  const stageAutoBackup = async (name) => {
+    const payload = await getAutoBackup(name);
+    if (!payload) return triggerToast('Este backup não pôde ser lido');
+    setPendingImport(payload);
+  };
 
   const toggleAutoBackup = async (next = !autoOn) => {
     setAutoOn(next);
@@ -193,6 +216,8 @@ export default function BackupSection({ triggerToast = () => {} }) {
       if (report.nativeEmbedded) notes.push(report.nativeEmbedded + ' áudio(s) do Android incluído(s)');
       if (report.nativeMissing) notes.push(report.nativeMissing + ' áudio(s) não encontrado(s) no aparelho');
       if (report.nativeSkipped) notes.push('sem os áudios do Android');
+      if (report.video === 'big') notes.push('sem o vídeo do avatar (maior que 30 MB)');
+      if (report.video === 'missing') notes.push('vídeo do avatar não encontrado');
       if (report.unresolvedAudio) notes.push(report.unresolvedAudio + ' áudio(s) não puderam ser lidos');
       const doneMsg = 'Backup exportado' + (protect ? ' com senha' : '') + (notes.length ? ' — ' + notes.join(', ') : '');
       const stamp = getTodayKey();
@@ -398,7 +423,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
       >
 <div className="space-y-3">
       <div className="space-y-1.5">
-        <p className="text-base font-bold text-zinc-100">Armazenamento utilizado</p>
+        <p className="text-base font-bold text-zinc-100">Dados do app</p>
         <div className="flex justify-between items-baseline tabular-nums">
           <span className="text-xl font-bold text-zinc-100">{formatBytes(usage)}</span>
           <span className="text-sm text-zinc-400">de {formatBytes(STORAGE_SOFT_LIMIT_BYTES).replace('.00', '')} ({pct}%)</span>
@@ -406,6 +431,15 @@ export default function BackupSection({ triggerToast = () => {} }) {
         <div className="h-2.5 rounded-full bg-zinc-800 overflow-hidden">
           <div className={'h-full rounded-full transition-all ' + barColor} style={{ width: Math.max(2, pct) + '%' }} />
         </div>
+        {extra && (
+          <div data-testid="usage-extra" className="text-xs text-zinc-400 tabular-nums">
+            {[['Gravações de voz', extra.audio], ['Fotos e mídia', extra.media], ['Vídeo do avatar', extra.video], ['Backups automáticos', extra.backups]]
+              .filter(([, v]) => v > 0)
+              .map(([label, v]) => (
+                <p key={label} className="flex justify-between"><span>{label}</span><span>{formatBytes(v)}</span></p>
+              ))}
+          </div>
+        )}
         {pct >= 70 && (
           <p className="text-[11px] text-amber-300">O armazenamento está ficando cheio. Exporte um backup e remova itens antigos.</p>
         )}
@@ -498,7 +532,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
       )}
 
       {pendingImport && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
+        <div ref={(el) => el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })} className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
           <p className="text-[11px] text-amber-200 leading-relaxed">
             Restaurar o backup de{' '}
             <strong>{pendingImport.exportedAt ? new Date(pendingImport.exportedAt).toLocaleString('pt-BR') : 'data desconhecida'}</strong>
@@ -557,6 +591,9 @@ export default function BackupSection({ triggerToast = () => {} }) {
             </div>
             <div className="space-y-3">
               {check(withAudio, toggleAudio, 'Incluir áudios')}
+              {!withAudio && extra?.audioCount > 0 && (
+                <p className="pl-3 text-[11px] text-amber-300">{extra.audioCount} gravação(ões) de voz ficam fora do backup automático.</p>
+              )}
               {check(publicCopy, togglePublic, 'Salvar cópia em Documentos/Axion')}
               <p className="flex gap-3 text-[11px] text-zinc-400">
                 <span className="w-10 h-10 shrink-0 rounded-2xl border bg-zinc-500/15 border-zinc-500/35 flex items-center justify-center"><Info className="w-5 h-5 text-zinc-300" /></span>
@@ -594,6 +631,21 @@ export default function BackupSection({ triggerToast = () => {} }) {
       >
         <History className="w-5 h-5" /> Restaurar o último backup
       </button>
+      {autoList.length > 1 && (
+        <div className="space-y-2">
+          <p className="px-2 text-xs text-zinc-400">Backups anteriores</p>
+          {autoList.slice(1).map((b) => (
+            <button key={b.name} type="button" data-testid="restore-older-backup" onClick={() => stageAutoBackup(b.name)} className="w-full py-3 rounded-full border border-zinc-700 text-zinc-200 text-xs font-semibold active:scale-95 transition">
+              Restaurar o de {formatBackupDay(b.day)}
+            </button>
+          ))}
+        </div>
+      )}
+      {undoCopy && (
+        <button type="button" data-testid="undo-restore" onClick={() => setPendingImport(undoCopy)} className="w-full py-3 rounded-full border border-amber-500/70 text-zinc-100 text-xs font-bold active:scale-95 transition">
+          Desfazer a última restauração
+        </button>
+      )}
       <button
         type="button"
         onClick={async () => {

@@ -69,6 +69,11 @@ export function removeStateRaw() {
   return run('readwrite', (s) => s.delete(KEY));
 }
 
+export function readCopy(name) {
+  if (db) return run('readonly', (s) => s.get(name)).then((v) => v ?? null);
+  return Promise.resolve(localStorage.getItem(name));
+}
+
 // Cópias grandes (pré-importação e quarentena) também vão para o IndexedDB.
 export function keepCopy(name, value) {
   if (db) return run('readwrite', (s) => s.put(value, name));
