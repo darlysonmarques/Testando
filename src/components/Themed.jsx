@@ -131,15 +131,15 @@ function ListWheel({ label, total, index, text, onPick }) {
   );
 }
 
-const monthText = (i) => MONTHS[i % 12];
+const monthText = (i) => MONTHS[i];
 const yearText = (i) => String(MIN_YEAR + i);
 
-/** Rodas de mês e ano. A de mês percorre todos os meses em sequência, então Dez → Jan já avança o ano. */
+/** Rodas de mês e ano, independentes: a de mês vai de Janeiro a Dezembro e não mexe no ano. */
 export function MonthYearWheels({ year, month, onChange }) {
   const y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, year)) - MIN_YEAR;
   return (
     <div className="grid grid-cols-2 gap-2">
-      <ListWheel label="Mês" total={(MAX_YEAR - MIN_YEAR + 1) * 12} index={y * 12 + month} text={monthText} onPick={(i) => onChange({ year: MIN_YEAR + Math.floor(i / 12), month: i % 12 })} />
+      <ListWheel label="Mês" total={12} index={month} text={monthText} onPick={(i) => onChange({ year: MIN_YEAR + y, month: i })} />
       <ListWheel label="Ano" total={MAX_YEAR - MIN_YEAR + 1} index={y} text={yearText} onPick={(i) => onChange({ year: MIN_YEAR + i, month })} />
     </div>
   );
