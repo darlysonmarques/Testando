@@ -40,15 +40,18 @@ export default function SwipeRow({ onDelete, onRight, rightLabel = 'Concluir', c
       {x !== 0 && (
         <span
           className={
-            'absolute inset-0 flex items-center gap-1.5 px-4 text-xs font-extrabold ' +
+            'absolute inset-0 flex ' +
             (right ? 'justify-start ' : 'justify-end ') +
             (right
               ? armed ? 'bg-emerald-500 text-zinc-950' : 'bg-emerald-500/20 text-emerald-300'
               : armed ? 'bg-rose-500 text-white' : 'bg-rose-500/20 text-rose-300')
           }
         >
-          {right ? <Check className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
-          {right ? rightLabel : 'Excluir'}
+          {/* Ícone sobre a palavra, no centro da faixa que dispara a ação */}
+          <span className="flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold" style={{ width: TRIGGER }}>
+            {right ? <Check className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
+            {right ? rightLabel : 'Excluir'}
+          </span>
         </span>
       )}
       <div className="relative" style={{ transform: x ? `translate3d(${x}px,0,0)` : undefined, transition: x ? 'none' : 'transform 180ms ease' }}>
