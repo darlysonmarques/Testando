@@ -2327,8 +2327,7 @@ export default function TodayTab({ ctx }) {
                               const areaObj = TODO_AREAS.find((a) => a.id === n.area);
                               const dateLabel = formatNoteDate(n.updatedAt || n.createdAt);
                               return (
-                                <SwipeRow key={n.id} onDelete={() => handleDeleteNote(n.id)}>
-<div
+<div key={n.id}
                                   
                                   id={'item-note-' + n.id}
                                   onClick={() => {
@@ -2403,7 +2402,6 @@ export default function TodayTab({ ctx }) {
                                     </div>
                                   </div>
                                 </div>
-</SwipeRow>
                               );
                             })}
                           </div>
