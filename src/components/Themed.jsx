@@ -84,7 +84,7 @@ const Item = React.memo(({ text, onTap, index }) => (
   <div
     onClick={() => onTap(index)}
     className={wheelItem}
-    style={{ height: ROW, scrollSnapAlign: 'center' }}
+    style={{ height: ROW }}
   >
     {text}
   </div>
@@ -94,9 +94,11 @@ const Item = React.memo(({ text, onTap, index }) => (
 function ListWheel({ label, total, index, text, onPick }) {
   const box = useRef(null);
   const at = useRef(null); // posição que a roda já mostra
+  const drag = useWheelDrag(box);
   useLayoutEffect(() => {
     if (at.current === index) return;
     at.current = index;
+    drag.stop();
     box.current.scrollTop = index * ROW;
   }, [index]);
   const onScroll = () => {
@@ -115,6 +117,7 @@ function ListWheel({ label, total, index, text, onPick }) {
           ref={box}
           data-wheel={label}
           onScroll={onScroll}
+          {...drag.handlers}
           onTouchStart={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
           className="relative overflow-y-auto"
@@ -192,14 +195,84 @@ function DateBody({ value, min, max, pick }) {
 const ROW = 44;
 // Todos os itens têm o mesmo tamanho; o destaque vem deste esmaecimento, que acompanha a rolagem pixel a pixel.
 const FADE = 'linear-gradient(to bottom, rgba(0,0,0,.15), rgba(0,0,0,.5) 38%, #000 42%, #000 58%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.15))';
-const wheelBox = { height: ROW * 5, scrollSnapType: 'y mandatory', overscrollBehavior: 'contain', maskImage: FADE, WebkitMaskImage: FADE };
-const wheelItem = 'flex items-center justify-center font-bold text-lg text-zinc-100';
+const wheelBox = { height: ROW * 5, touchAction: 'none', overscrollBehavior: 'contain', maskImage: FADE, WebkitMaskImage: FADE };
+const wheelItem = 'flex items-center justify-center font-bold text-lg text-zinc-100 select-none';
+
+// Embalo próprio: o da WebView joga longe demais. O teto segue o NumberPicker do Android (8000 dp/s ÷ 8).
+const MAX_FLING = 1000; // px/s
+const MIN_FLING = 50; // abaixo disso é só ajuste, sem embalo
+const GLIDE = 0.25; // segundos: quanto maior, mais longe o deslize leva
+
+/** Arrasto que acompanha o dedo, deslize freado e parada sempre em cima de um item. */
+function useWheelDrag(box) {
+  const g = useRef({ frame: 0, id: null, moved: false }).current;
+  const stop = useCallback(() => {
+    cancelAnimationFrame(g.frame);
+    g.frame = 0;
+  }, []);
+  useLayoutEffect(() => stop, []);
+  const glide = (velocity) => {
+    const el = box.current;
+    const from = el.scrollTop;
+    const v = Math.abs(velocity) < MIN_FLING ? 0 : Math.max(-MAX_FLING, Math.min(MAX_FLING, velocity));
+    const last = el.scrollHeight - el.clientHeight;
+    const to = Math.max(0, Math.min(last, Math.round((from + v * GLIDE) / ROW) * ROW));
+    const time = Math.max(150, v ? Math.min(900, ((3 * Math.abs(to - from)) / Math.abs(v)) * 1000) : 200);
+    let start;
+    const step = (now) => {
+      start ??= now;
+      const t = Math.min(1, (now - start) / time);
+      el.scrollTop = from + (to - from) * (1 - (1 - t) ** 3);
+      g.frame = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    g.frame = requestAnimationFrame(step);
+  };
+  const release = (e, velocity) => {
+    if (e.pointerId !== g.id) return;
+    g.id = null;
+    // toque simples numa roda parada: quem move é o clique no item
+    if (!g.moved && box.current.scrollTop % ROW === 0) return;
+    glide(velocity);
+  };
+  return {
+    stop,
+    handlers: {
+      onPointerDown: (e) => {
+        // tocar numa roda em movimento só a segura, sem escolher o item
+        g.moved = !!g.frame;
+        stop();
+        Object.assign(g, { id: e.pointerId, y: e.clientY, from: e.clientY, trail: [[e.timeStamp, e.clientY]] });
+      },
+      onPointerMove: (e) => {
+        if (e.pointerId !== g.id) return;
+        if (!g.moved && Math.abs(e.clientY - g.from) < 5) return;
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
+        g.moved = true;
+        box.current.scrollTop -= e.clientY - g.y;
+        g.y = e.clientY;
+        g.trail = [...g.trail.filter(([t]) => e.timeStamp - t < 100), [e.timeStamp, e.clientY]];
+      },
+      onPointerUp: (e) => {
+        if (e.pointerId !== g.id) return;
+        // velocidade dos últimos 100 ms; dedo parado antes de soltar não dá embalo
+        const [t, y] = g.trail.find(([at]) => e.timeStamp - at < 100) || [e.timeStamp, e.clientY];
+        release(e, e.timeStamp > t ? ((y - e.clientY) / (e.timeStamp - t)) * 1000 : 0);
+      },
+      onPointerCancel: (e) => release(e, 0),
+      onClickCapture: (e) => {
+        if (g.moved) e.stopPropagation();
+        g.moved = false;
+      }
+    }
+  };
+}
 
 /** Roda que gira sob uma faixa central fixa. Três cópias da lista dão a volta (59 → 00). */
 function Wheel({ label, total, initial, onPick }) {
   const sel = useRef(initial);
   const box = useRef(null);
   const idle = useRef(null);
+  const drag = useWheelDrag(box);
   useLayoutEffect(() => {
     box.current.scrollTop = (total + initial) * ROW;
     return () => clearTimeout(idle.current);
@@ -225,6 +298,7 @@ function Wheel({ label, total, initial, onPick }) {
         <div
           ref={box}
           onScroll={onScroll}
+          {...drag.handlers}
           onTouchStart={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
           className="relative overflow-y-auto"
@@ -236,7 +310,7 @@ function Wheel({ label, total, initial, onPick }) {
                 key={i}
                 onClick={() => box.current.scrollTo({ top: i * ROW, behavior: 'smooth' })}
                 className={wheelItem}
-                style={{ height: ROW, scrollSnapAlign: 'center' }}
+                style={{ height: ROW }}
               >
                 {pad(i % total)}
               </div>
