@@ -1,3 +1,4 @@
+import { PickerInput, ThemedSelect } from '../components/Themed.jsx';
 import { useState } from 'react';
 import { completos, loadAuto, saveAuto, saveTheme } from './theme.js';
 import { useTheme } from './useTheme.js';
@@ -62,12 +63,12 @@ export default function EstiloPicker() {
             <div key={i} className="flex items-center gap-2">
               <div className="relative w-20 shrink-0">
                 <div className={CAMPO + ' tabular-nums text-center pointer-events-none'}>{p.inicio || '--:--'}</div>
-                <input type="time" aria-label="Início" value={p.inicio} onChange={(e) => mudar(i, 'inicio', e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                <PickerInput type="time" aria-label="Início" value={p.inicio} onChange={(e) => mudar(i, 'inicio', e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
               </div>
-              <select aria-label="Tema do período" value={p.tema} onChange={(e) => mudar(i, 'tema', e.target.value)} className={CAMPO + ' flex-1 min-w-0'}>
+              <ThemedSelect aria-label="Tema do período" value={p.tema} onChange={(e) => mudar(i, 'tema', e.target.value)} className={CAMPO + ' flex-1 min-w-0'}>
                 <option value="" disabled>Escolha o tema</option>
                 {OPCOES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
+              </ThemedSelect>
               <button type="button" aria-label="Remover horário" onClick={() => gravar(auto.periodos.filter((_, n) => n !== i))} className="px-2.5 py-2 rounded-lg border border-zinc-800 text-xs text-zinc-400">✕</button>
             </div>
           ))}
