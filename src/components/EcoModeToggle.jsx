@@ -35,10 +35,12 @@ export default function EcoModeToggle() {
         </button>
       </div>
 
-      <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-3">
-        <span className="text-[11px] text-zinc-300">Ligar sozinho com 20% de bateria</span>
-        <button type="button" data-testid="eco-auto" aria-pressed={eco.auto} onClick={() => setEcoAuto(!eco.auto)} className={botao(eco.auto)}>
-          {eco.auto ? 'Ativado' : 'Desativado'}
+      <div className="pt-3 border-t border-zinc-800/80">
+        <button type="button" role="checkbox" data-testid="eco-auto" aria-checked={eco.auto} onClick={() => setEcoAuto(!eco.auto)} className="w-full flex items-center gap-4 pl-2 text-left">
+          <span className={'w-6 h-6 shrink-0 rounded-md border-2 flex items-center justify-center text-sm font-black ' + (eco.auto ? 'bg-emerald-400 border-emerald-300 text-zinc-950' : 'border-zinc-600')}>
+            {eco.auto ? '✓' : ''}
+          </span>
+          <span className="text-[11px] text-zinc-300">Ligar sozinho com 20% de bateria</span>
         </button>
       </div>
     </div>
