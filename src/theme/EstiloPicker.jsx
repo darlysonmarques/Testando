@@ -1,6 +1,6 @@
 import { PickerInput, ThemedSelect } from '../components/Themed.jsx';
 import { useState } from 'react';
-import { completos, loadAuto, saveAuto, saveTheme } from './theme.js';
+import { completos, loadAuto, loadTheme, saveAuto, saveTheme } from './theme.js';
 import { useTheme } from './useTheme.js';
 
 const OPCOES = [{ id: 'padrao', label: 'Padrão' }, { id: 'dourado', label: 'Dourado' }, { id: 'crimson', label: 'Crimson' }, { id: 'claro', label: 'Claro' }];
@@ -11,7 +11,8 @@ const botao = (ativo) => 'rounded-xl text-xs font-bold border transition ' + (
 );
 
 export default function EstiloPicker() {
-  const atual = useTheme();
+  useTheme(); // re-renderiza quando o tema muda
+  const atual = loadTheme();
   const [auto, setAuto] = useState(loadAuto);
 
   const [erro, setErro] = useState('');

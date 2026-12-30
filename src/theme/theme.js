@@ -1,3 +1,5 @@
+import { ECO_EVENT, isEcoActive } from '../utils/ecoMode.js';
+
 // Tema ativo: chave própria no localStorage, separada dos dados do app.
 export const THEME_KEY = 'axion_theme';
 export const THEME_EVENT = 'axion-theme';
@@ -61,7 +63,7 @@ function freezeTransitions() {
   });
 }
 
-// Tema que deve estar na tela agora.
+// Tema escolhido para agora (o que os Temas mostram marcado).
 export function loadTheme() {
   const auto = loadAuto();
   const periodos = completos(auto.periodos);
@@ -69,6 +71,9 @@ export function loadTheme() {
   const d = new Date();
   return temaNoHorario(periodos, d.getHours() * 60 + d.getMinutes());
 }
+
+// O que vai para a tela: a economia usa a base escura sem apagar a escolha.
+export const temaNaTela = (id = loadTheme()) => (isEcoActive() ? DEFAULT_THEME : resolveTheme(id));
 
 const avisar = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(THEME_EVENT)); };
 
@@ -85,16 +90,18 @@ export function saveAuto(cfg) {
 export function initAutoTheme() {
   const conferir = () => {
     const tema = loadTheme();
-    if (document.documentElement.getAttribute('data-theme') === tema) return;
+    if (document.documentElement.getAttribute('data-theme') === temaNaTela(tema)) return;
     applyTheme(tema);
     avisar();
   };
   setInterval(conferir, 15000);
+  // Entrar ou sair da economia troca o tema na hora, mesmo que o nome não mude.
+  window.addEventListener(ECO_EVENT, () => { applyTheme(loadTheme()); avisar(); });
   document.addEventListener('visibilitychange', conferir);
 }
 
 export function applyTheme(id) {
-  const theme = resolveTheme(id);
+  const theme = temaNaTela(id);
   const root = document.documentElement;
   if (root.getAttribute('data-theme') !== theme) freezeTransitions();
   root.setAttribute('data-theme', theme);
@@ -102,7 +109,8 @@ export function applyTheme(id) {
 }
 
 export function saveTheme(id) {
-  const theme = applyTheme(id);
+  const theme = resolveTheme(id);
+  applyTheme(theme);
   try {
     // Escolha manual desliga o automático.
     const auto = loadAuto();
