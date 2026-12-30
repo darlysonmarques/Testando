@@ -1,3 +1,4 @@
+import { PickerInput } from './components/Themed.jsx';
 import { flashAndScroll } from './utils/flash.js';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, Copy, HardDrive, Database, History, CalendarDays, Info, ShieldAlert, Clock, BarChart2, ChevronRight } from 'lucide-react';
@@ -542,7 +543,7 @@ export default function BackupSection({ triggerToast = () => {} }) {
                 <p className="text-sm font-semibold text-zinc-100">Executar após</p>
                 <p className="text-xs text-zinc-400">O backup será realizado quando você abrir o app após esse horário.</p>
               </div>
-              <input
+              <PickerInput
                 type="time"
                 disabled={!autoOn}
                 aria-label="Executar após"
