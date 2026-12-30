@@ -1,4 +1,5 @@
 import { ThemedSelect, PickerInput } from '../Themed.jsx';
+import ConfirmButton from '../ConfirmButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
@@ -1428,15 +1429,16 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                         >
                         <Pencil className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteSubject(subj.id)}
+                        <ConfirmButton
+                          question="Excluir matéria?"
+                          detail="A matéria sai junto com os capítulos e tópicos dela. Não dá para desfazer."
+                          onConfirm={() => deleteSubject(subj.id)}
                           title="Excluir matéria"
                           className="px-3.5 py-1.5 rounded-full bg-zinc-950/90 hover:bg-rose-500/15 border border-zinc-800 text-zinc-300 hover:text-rose-400 transition inline-flex items-center gap-1.5 text-xs font-bold leading-none shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Excluir</span>
-                        </button>
+                        </ConfirmButton>
                       </div>
                     </div>
 
