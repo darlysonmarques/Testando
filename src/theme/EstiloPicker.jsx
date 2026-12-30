@@ -2,6 +2,7 @@ import { PickerInput, ThemedSelect } from '../components/Themed.jsx';
 import { useState } from 'react';
 import { completos, loadAuto, loadTheme, saveAuto, saveTheme } from './theme.js';
 import { useTheme } from './useTheme.js';
+import { isEcoActive, setEcoEnabled } from '../utils/ecoMode.js';
 
 const OPCOES = [{ id: 'padrao', label: 'Padrão' }, { id: 'dourado', label: 'Dourado' }, { id: 'crimson', label: 'Crimson' }, { id: 'claro', label: 'Claro' }];
 const MAXIMO = 8;
@@ -11,8 +12,8 @@ const botao = (ativo) => 'rounded-xl text-xs font-bold border transition ' + (
 );
 
 export default function EstiloPicker() {
-  useTheme(); // re-renderiza quando o tema muda
-  const atual = loadTheme();
+  const naTela = useTheme(); // o marcado: na economia é o Padrão
+  const atual = loadTheme(); // a escolha guardada, que volta ao desligar a economia
   const [auto, setAuto] = useState(loadAuto);
 
   const [erro, setErro] = useState('');
@@ -32,6 +33,13 @@ export default function EstiloPicker() {
     saveTheme(id);
     setAuto(loadAuto());
   };
+  // Na economia, escolher outro tema desliga a economia; tocar no Padrão não apaga a escolha guardada.
+  const tocar = (id) => {
+    if (!isEcoActive()) return escolher(id);
+    if (id === naTela) return;
+    escolher(id);
+    setEcoEnabled(false);
+  };
   // Ao desligar, fica o tema que está na tela.
   const alternar = () => (auto.ativo ? escolher(atual) : gravar(auto.periodos));
   const adicionar = () => gravar([...auto.periodos, { inicio: '', tema: '' }]);
@@ -42,11 +50,16 @@ export default function EstiloPicker() {
       <span className="text-xs font-bold text-zinc-100 block">Temas</span>
       <div className="grid grid-cols-2 gap-2">
         {OPCOES.map((o) => (
-          <button key={o.id} type="button" aria-pressed={atual === o.id} onClick={() => escolher(o.id)} className={'py-2 px-2 ' + botao(atual === o.id)}>
+          <button key={o.id} type="button" aria-pressed={naTela === o.id} onClick={() => tocar(o.id)} className={'py-2 px-2 ' + botao(naTela === o.id)}>
             {o.label}
           </button>
         ))}
       </div>
+      {naTela !== atual && (
+        <span className="text-[10px] text-zinc-400 block">
+          A economia de energia usa o Padrão. Ao desligar, volta o {OPCOES.find((o) => o.id === atual).label}.
+        </span>
+      )}
 
       <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-3">
         <div>
