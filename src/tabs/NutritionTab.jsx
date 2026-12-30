@@ -1,3 +1,4 @@
+import { PickerInput } from '../components/Themed.jsx';
 import SwipeRow from '../components/SwipeRow.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
@@ -1543,7 +1544,7 @@ export default function NutritionTab({ ctx }) {
                                 <span className="text-[10px] font-bold text-zinc-400 block">
                                   Iniciar às
                                 </span>
-                                <input
+                                <PickerInput
                                   type="time"
                                   value={autoStartVal}
                                   onChange={(e) => {
@@ -1564,7 +1565,7 @@ export default function NutritionTab({ ctx }) {
                                 <span className="text-[10px] font-bold text-zinc-400 block">
                                   Finalizar às
                                 </span>
-                                <input
+                                <PickerInput
                                   type="time"
                                   value={autoEndVal}
                                   onChange={(e) => {
@@ -1843,7 +1844,7 @@ export default function NutritionTab({ ctx }) {
                               <span className="text-[10px] font-bold text-zinc-400 block">
                                 Horário do lembrete
                               </span>
-                              <input
+                              <PickerInput
                                 type="time"
                                 value={fm.time || '19:00'}
                                 onChange={(e) => fmUpdate({ time: e.target.value || '19:00' })}
@@ -2317,7 +2318,7 @@ export default function NutritionTab({ ctx }) {
                               <span>{state.hydrationReminder.startTime || '07:00'}</span>
                               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                             </div>
-                            <input
+                            <PickerInput
                               type="time"
                               value={state.hydrationReminder.startTime}
                               onChange={(e) =>
@@ -2341,7 +2342,7 @@ export default function NutritionTab({ ctx }) {
                               <span>{state.hydrationReminder.endTime || '21:50'}</span>
                               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                             </div>
-                            <input
+                            <PickerInput
                               type="time"
                               value={state.hydrationReminder.endTime}
                               onChange={(e) =>
@@ -2424,7 +2425,7 @@ export default function NutritionTab({ ctx }) {
                             <span>{newReminderTime || '--:--'}</span>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           </div>
-                          <input
+                          <PickerInput
                             type="time"
                             value={newReminderTime}
                             onChange={(e) => setNewReminderTime(e.target.value)}

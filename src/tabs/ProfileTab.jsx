@@ -1,3 +1,4 @@
+import { PickerInput } from '../components/Themed.jsx';
 import AvatarMedia, { useAvatarVideoUrl } from '../components/AvatarMedia.jsx';
 import { deleteAvatarVideo } from '../utils/avatarVideo.js';
 import HealthImportCard from '../components/HealthImportCard.jsx';
@@ -590,7 +591,7 @@ export default function ProfileTab({ ctx }) {
                     />
                     <div className="relative w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 transition">
                       <Calendar className="w-4 h-4 pointer-events-none" />
-                      <input
+                      <PickerInput
                         id="profile-birthdate-input"
                         type="date"
                         aria-label="Selecionar data de nascimento no calendário"

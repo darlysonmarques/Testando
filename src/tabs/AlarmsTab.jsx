@@ -1,3 +1,4 @@
+import { PickerInput } from '../components/Themed.jsx';
 import { requestOpen } from '../utils/openRequest.js';
 import { flashAndScroll } from '../utils/flash.js';
 import AlarmSwitch from '../components/AlarmSwitch.jsx';
@@ -504,7 +505,7 @@ export default function AlarmsTab({ ctx }) {
                       <span>{newAlarmTime || '07:00'}</span>
                       <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
                     </div>
-                    <input
+                    <PickerInput
                       type="time"
                       value={newAlarmTime}
                       onChange={(e) => setNewAlarmTime(e.target.value)}
@@ -699,7 +700,7 @@ export default function AlarmsTab({ ctx }) {
                               <span>{editAlarmTime || '07:00'}</span>
                               <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
                             </div>
-                            <input
+                            <PickerInput
                               type="time"
                               value={editAlarmTime}
                               onChange={(e) => setEditAlarmTime(e.target.value)}

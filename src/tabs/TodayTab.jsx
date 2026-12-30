@@ -1,3 +1,4 @@
+import { PickerInput, ThemedSelect } from '../components/Themed.jsx';
 import SwipeRow from '../components/SwipeRow.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCard from '../components/HomeCard.jsx';
@@ -895,7 +896,7 @@ export default function TodayTab({ ctx }) {
                                 <span className="text-[10px] font-bold text-zinc-400 whitespace-nowrap">
                                   Desligar às
                                 </span>
-                                <input
+                                <PickerInput
                                   type="time"
                                   value={state.ambientSound?.stopTime || ''}
                                   onChange={(e) => handleSetAmbientStopTime(e.target.value)}
@@ -921,7 +922,7 @@ export default function TodayTab({ ctx }) {
                             <div className="grid grid-cols-2 gap-2">
                               <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
                                 <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
-                                <input
+                                <PickerInput
                                   type="date"
                                   value={sleepDateDraft}
                                   onChange={(e) => setSleepDateDraft(e.target.value || getTodayKey())}
@@ -930,7 +931,7 @@ export default function TodayTab({ ctx }) {
                               </label>
                               <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
                                 <span className="text-[10px] font-bold text-zinc-400 block">Qualidade</span>
-                                <select
+                                <ThemedSelect
                                   value={sleepQualityDraft}
                                   onChange={(e) => setSleepQualityDraft(e.target.value)}
                                   className="apx-select w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
@@ -939,14 +940,14 @@ export default function TodayTab({ ctx }) {
                                   <option value="boa" className="bg-zinc-900 text-zinc-100">Boa</option>
                                   <option value="regular" className="bg-zinc-900 text-zinc-100">Regular</option>
                                   <option value="ruim" className="bg-zinc-900 text-zinc-100">Baixa</option>
-                                </select>
+                                </ThemedSelect>
                               </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-2">
                               <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
                                 <span className="text-[10px] font-bold text-zinc-400 block">Dormiu às</span>
-                                <input
+                                <PickerInput
                                   type="time"
                                   value={sleepBedTimeDraft}
                                   onChange={(e) => setSleepBedTimeDraft(e.target.value || '23:00')}
@@ -964,7 +965,7 @@ export default function TodayTab({ ctx }) {
                                     Usar alarme
                                   </button>
                                 </div>
-                                <input
+                                <PickerInput
                                   type="time"
                                   value={sleepWakeTimeDraft}
                                   onChange={(e) => setSleepWakeTimeDraft(e.target.value || '07:00')}
@@ -1403,7 +1404,7 @@ export default function TodayTab({ ctx }) {
                           <div className="grid grid-cols-2 gap-2">
                             <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
                               <span className="text-[10px] font-bold text-zinc-400 block">Dormir ideal</span>
-                              <input
+                              <PickerInput
                                 type="time"
                                 value={targetBedtime}
                                 onChange={(e) => setSleepTargets({ targetBedtime: e.target.value || '23:00' })}
@@ -1412,7 +1413,7 @@ export default function TodayTab({ ctx }) {
                             </label>
                             <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
                               <span className="text-[10px] font-bold text-zinc-400 block">Acordar ideal</span>
-                              <input
+                              <PickerInput
                                 type="time"
                                 value={targetWakeTime}
                                 onChange={(e) => setSleepTargets({ targetWakeTime: e.target.value || '07:00' })}
@@ -1706,7 +1707,7 @@ export default function TodayTab({ ctx }) {
                           {state.ambientSound?.stopTime || formatClockFromMillis(Date.now())}
                         </span>
                         <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                        <input
+                        <PickerInput
                           type="time"
                           value={state.ambientSound?.stopTime || ''}
                           onChange={(e) => handleSetAmbientStopTime(e.target.value)}
@@ -1973,7 +1974,7 @@ export default function TodayTab({ ctx }) {
                             </div>
 
                             <div className="relative">
-                              <select
+                              <ThemedSelect
                                 value={recAreaFilter}
                                 onChange={(e) => setRecAreaFilter(e.target.value)}
                                 className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -1982,7 +1983,7 @@ export default function TodayTab({ ctx }) {
                                 {TODO_AREAS.map((a) => (
                                   <option key={a.id} value={a.id}>{a.label}</option>
                                 ))}
-                              </select>
+                              </ThemedSelect>
                               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                             </div>
                           </div>
@@ -2305,7 +2306,7 @@ export default function TodayTab({ ctx }) {
                           <div className="min-w-0">
                             <span className="block px-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Área</span>
                             <div className="relative">
-                              <select
+                              <ThemedSelect
                                 value={noteAreaFilter}
                                 onChange={(e) => setNoteAreaFilter(e.target.value)}
                                 className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -2314,7 +2315,7 @@ export default function TodayTab({ ctx }) {
                                 {TODO_AREAS.map((a) => (
                                   <option key={a.id} value={a.id}>{a.label}</option>
                                 ))}
-                              </select>
+                              </ThemedSelect>
                               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                             </div>
                           </div>
@@ -2708,7 +2709,7 @@ export default function TodayTab({ ctx }) {
                             <div className="grid grid-cols-2 gap-2">
                               <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
                                 <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
-                                <input
+                                <PickerInput
                                   type="date"
                                   value={diaryDateDraft}
                                   onChange={(e) => setDiaryDateDraft(e.target.value || getTodayKey())}
@@ -2718,7 +2719,7 @@ export default function TodayTab({ ctx }) {
 
                               <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
                                 <span className="text-[10px] font-bold text-zinc-400 block">Estado</span>
-                                <select
+                                <ThemedSelect
                                   value={diaryMoodDraft}
                                   onChange={(e) => setDiaryMoodDraft(e.target.value)}
                                   className="apx-select w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
@@ -2728,7 +2729,7 @@ export default function TodayTab({ ctx }) {
                                       {m.label}
                                     </option>
                                   ))}
-                                </select>
+                                </ThemedSelect>
                               </div>
                             </div>
 
@@ -3287,7 +3288,7 @@ export default function TodayTab({ ctx }) {
                           Prazo
                         </span>
                         <div className="relative">
-                          <select
+                          <ThemedSelect
                             value={todoDueMode}
                             onChange={(e) => setTodoDueMode(e.target.value)}
                             className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -3296,7 +3297,7 @@ export default function TodayTab({ ctx }) {
                             <option value="tomorrow">Amanhã</option>
                             <option value="custom">Data</option>
                             <option value="none">Sem data</option>
-                          </select>
+                          </ThemedSelect>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
                       </div>
@@ -3310,7 +3311,7 @@ export default function TodayTab({ ctx }) {
                             <span>{todoDueTime || '00:00'}</span>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           </div>
-                          <input
+                          <PickerInput
                             type="time"
                             value={todoDueTime}
                             onChange={(e) => {
@@ -3329,7 +3330,7 @@ export default function TodayTab({ ctx }) {
                           Repetir
                         </span>
                         <div className="relative">
-                          <select
+                          <ThemedSelect
                             value={todoRepeat}
                             onChange={(e) => setTodoRepeat(e.target.value)}
                             className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -3337,14 +3338,14 @@ export default function TodayTab({ ctx }) {
                             {TODO_REPEAT_OPTIONS.map((r) => (
                               <option key={r.id} value={r.id}>{r.label}</option>
                             ))}
-                          </select>
+                          </ThemedSelect>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
                       </div>
                     </div>
 
                     {todoDueMode === 'custom' && (
-                      <input
+                      <PickerInput
                         type="date"
                         value={todoCustomDate}
                         onChange={(e) => setTodoCustomDate(e.target.value)}
@@ -3513,7 +3514,7 @@ export default function TodayTab({ ctx }) {
                         <div className="min-w-0">
                           <span className="block px-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Área</span>
                           <div className="relative">
-                          <select
+                          <ThemedSelect
                             value={todoAreaFilter}
                             onChange={(e) => setTodoAreaFilter(e.target.value)}
                             className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -3522,14 +3523,14 @@ export default function TodayTab({ ctx }) {
                             {TODO_AREAS.map((a) => (
                               <option key={a.id} value={a.id}>{a.label}</option>
                             ))}
-                          </select>
+                          </ThemedSelect>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
                         <div className="min-w-0">
                           <span className="block px-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">Prioridade</span>
                           <div className="relative">
-                          <select
+                          <ThemedSelect
                             value={todoPriorityFilter}
                             onChange={(e) => setTodoPriorityFilter(e.target.value)}
                             className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -3538,7 +3539,7 @@ export default function TodayTab({ ctx }) {
                             <option value="high">Alta</option>
                             <option value="medium">Média</option>
                             <option value="low">Baixa</option>
-                          </select>
+                          </ThemedSelect>
                           <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
@@ -3707,7 +3708,7 @@ export default function TodayTab({ ctx }) {
                                   />
 
                                   <div className="grid grid-cols-3 gap-1.5">
-                                    <select
+                                    <ThemedSelect
                                       value={editTodoArea}
                                       onChange={(e) => setEditTodoArea(e.target.value)}
                                       className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
@@ -3715,9 +3716,9 @@ export default function TodayTab({ ctx }) {
                                       {TODO_AREAS.map((a) => (
                                         <option key={a.id} value={a.id}>{a.label}</option>
                                       ))}
-                                    </select>
+                                    </ThemedSelect>
 
-                                    <select
+                                    <ThemedSelect
                                       value={editTodoPriority}
                                       onChange={(e) => setEditTodoPriority(e.target.value)}
                                       className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
@@ -3725,9 +3726,9 @@ export default function TodayTab({ ctx }) {
                                       {TODO_PRIORITIES.map((p) => (
                                         <option key={p.id} value={p.id}>{p.label}</option>
                                       ))}
-                                    </select>
+                                    </ThemedSelect>
 
-                                    <select
+                                    <ThemedSelect
                                       value={editTodoRepeat}
                                       onChange={(e) => setEditTodoRepeat(e.target.value)}
                                       className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
@@ -3735,7 +3736,7 @@ export default function TodayTab({ ctx }) {
                                       {TODO_REPEAT_OPTIONS.map((r) => (
                                         <option key={r.id} value={r.id}>{r.label}</option>
                                       ))}
-                                    </select>
+                                    </ThemedSelect>
                                   </div>
 
                                   <div className="space-y-1">
@@ -3754,7 +3755,7 @@ export default function TodayTab({ ctx }) {
                                   </div>
 
                                   <div className="grid grid-cols-2 gap-1.5">
-                                    <select
+                                    <ThemedSelect
                                       value={editTodoDueMode}
                                       onChange={(e) => setEditTodoDueMode(e.target.value)}
                                       className="apx-select bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1.5 text-[11px] text-zinc-200"
@@ -3763,14 +3764,14 @@ export default function TodayTab({ ctx }) {
                                       <option value="tomorrow">Amanhã</option>
                                       <option value="custom">Data</option>
                                       <option value="none">Sem data</option>
-                                    </select>
+                                    </ThemedSelect>
 
                                     <div className="relative w-24 shrink-0">
                                       <div className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-3 py-1.5 text-[11px] text-zinc-200 tabular-nums flex items-center justify-between pointer-events-none">
                                         <span>{editTodoDueTime || '--:--'}</span>
                                         <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                       </div>
-                                      <input
+                                      <PickerInput
                                         type="time"
                                         value={editTodoDueTime}
                                         onChange={(e) => {
@@ -3785,7 +3786,7 @@ export default function TodayTab({ ctx }) {
                                   </div>
 
                                   {editTodoDueMode === 'custom' && (
-                                    <input
+                                    <PickerInput
                                       type="date"
                                       value={editTodoCustomDate}
                                       onChange={(e) => setEditTodoCustomDate(e.target.value)}
@@ -4748,7 +4749,7 @@ export default function TodayTab({ ctx }) {
                                 {financeIncomeDate ? financeIncomeDate.split('-').reverse().join('/') : 'Selecionar'}
                               </span>
                               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                              <input
+                              <PickerInput
                                 type="date"
                                 value={financeIncomeDate}
                                 onChange={(e) => setFinanceIncomeDate(e.target.value)}
@@ -4766,7 +4767,7 @@ export default function TodayTab({ ctx }) {
                                 {financeIncomeTime || '00:00'}
                               </span>
                               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                              <input
+                              <PickerInput
                                 type="time"
                                 value={financeIncomeTime}
                                 onChange={(e) => setFinanceIncomeTime(e.target.value)}
@@ -4997,7 +4998,7 @@ export default function TodayTab({ ctx }) {
                             {financeDueDate ? financeDueDate.split('-').reverse().join('/') : 'Selecionar data (opcional)'}
                           </span>
                           <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                          <input
+                          <PickerInput
                             type="date"
                             value={financeDueDate}
                             onChange={(e) => setFinanceDueDate(e.target.value)}
@@ -5039,7 +5040,7 @@ export default function TodayTab({ ctx }) {
                                     <span>{financeAlarmTime || '09:00'}</span>
                                     <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                   </div>
-                                  <input
+                                  <PickerInput
                                     type="time"
                                     value={financeAlarmTime}
                                     onChange={(e) => setFinanceAlarmTime(e.target.value)}
@@ -5052,14 +5053,14 @@ export default function TodayTab({ ctx }) {
                               <div>
                                 <span className="text-[10px] text-zinc-400 block mb-1">Aviso</span>
                                 <div className="relative">
-                                  <select
+                                  <ThemedSelect
                                     value={financeAlarmAdvance}
                                     onChange={(e) => setFinanceAlarmAdvance(e.target.value)}
                                     className="w-full appearance-none bg-zinc-900 border border-zinc-800 rounded-xl pl-2.5 pr-8 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
                                   >
                                     <option value="same_day">No dia</option>
                                     <option value="1_day_before">1 dia antes</option>
-                                  </select>
+                                  </ThemedSelect>
                                   <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                                 </div>
                               </div>
@@ -5359,7 +5360,7 @@ export default function TodayTab({ ctx }) {
                         <div className="min-w-0 space-y-1">
                           <span className="block font-bold text-zinc-300 pl-0.5">Tipo</span>
                           <div className="relative min-w-0">
-                            <select
+                            <ThemedSelect
                               value={financeTypeFilter}
                               onChange={(e) => setFinanceTypeFilter(e.target.value)}
                               className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -5367,14 +5368,14 @@ export default function TodayTab({ ctx }) {
                               <option value="all">Todos</option>
                               <option value="expense">Despesas</option>
                               <option value="income">Entradas</option>
-                            </select>
+                            </ThemedSelect>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
                         <div className="min-w-0 space-y-1">
                           <span className="block font-bold text-zinc-300 pl-0.5">Prioridade</span>
                           <div className="relative min-w-0">
-                            <select
+                            <ThemedSelect
                               value={financePriorityFilter}
                               onChange={(e) => setFinancePriorityFilter(e.target.value)}
                               className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -5383,14 +5384,14 @@ export default function TodayTab({ ctx }) {
                               <option value="high">Alta</option>
                               <option value="medium">Média</option>
                               <option value="low">Baixa</option>
-                            </select>
+                            </ThemedSelect>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
                         <div className="min-w-0 space-y-1">
                           <span className="block font-bold text-zinc-300 pl-0.5">Status</span>
                           <div className="relative min-w-0">
-                            <select
+                            <ThemedSelect
                               value={financeStatusFilter}
                               onChange={(e) => setFinanceStatusFilter(e.target.value)}
                               className="w-full appearance-none bg-zinc-950 border border-zinc-800 rounded-xl pl-2.5 pr-7 py-1.5 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
@@ -5399,7 +5400,7 @@ export default function TodayTab({ ctx }) {
                               <option value="pending">Pendentes</option>
                               <option value="paid">Pagos</option>
                               <option value="overdue">Vencidos</option>
-                            </select>
+                            </ThemedSelect>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                           </div>
                         </div>
@@ -5610,7 +5611,7 @@ export default function TodayTab({ ctx }) {
                                           {editFinanceDueDate ? editFinanceDueDate.split('-').reverse().join('/') : 'Sem vencimento'}
                                         </span>
                                         <Calendar className="w-3.5 h-3.5 text-sky-400" />
-                                        <input
+                                        <PickerInput
                                           type="date"
                                           value={editFinanceDueDate}
                                           onChange={(e) => setEditFinanceDueDate(e.target.value)}
@@ -5651,7 +5652,7 @@ export default function TodayTab({ ctx }) {
                                                 <span>{editFinanceAlarmTime || '09:00'}</span>
                                                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                               </div>
-                                              <input
+                                              <PickerInput
                                                 type="time"
                                                 value={editFinanceAlarmTime}
                                                 onChange={(e) => setEditFinanceAlarmTime(e.target.value)}
@@ -5662,14 +5663,14 @@ export default function TodayTab({ ctx }) {
                                           </div>
                                           <div>
                                             <span className="text-[10px] text-zinc-400 block mb-0.5">Aviso</span>
-                                            <select
+                                            <ThemedSelect
                                               value={editFinanceAlarmAdvance}
                                               onChange={(e) => setEditFinanceAlarmAdvance(e.target.value)}
                                               className="apx-select w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-xs text-zinc-100"
                                             >
                                               <option value="same_day">No dia</option>
                                               <option value="1_day_before">1 dia antes</option>
-                                            </select>
+                                            </ThemedSelect>
                                           </div>
                                         </div>
                                       )}

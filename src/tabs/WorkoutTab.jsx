@@ -1,3 +1,4 @@
+import { ThemedSelect } from '../components/Themed.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
 import HomeCard from '../components/HomeCard.jsx';
@@ -1121,7 +1122,7 @@ export default function WorkoutTab({ ctx }) {
                                   #{baseLog.workoutNumber} • {baseLog.routineName}
                                 </span>
                                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                <select
+                                <ThemedSelect
                                   aria-label="Selecionar treino base"
                                   value={baseLog.id}
                                   onChange={(e) => setCompareBaseLogId(e.target.value)}
@@ -1134,7 +1135,7 @@ export default function WorkoutTab({ ctx }) {
                                         #{l.workoutNumber} - {l.routineName} ({l.totalVolumeKg} kg)
                                       </option>
                                     ))}
-                                </select>
+                                </ThemedSelect>
                               </div>
                             </div>
 
@@ -1147,7 +1148,7 @@ export default function WorkoutTab({ ctx }) {
                                   #{targetLog.workoutNumber} • {targetLog.routineName}
                                 </span>
                                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                                <select
+                                <ThemedSelect
                                   aria-label="Selecionar treino comparado"
                                   value={targetLog.id}
                                   onChange={(e) => setCompareTargetLogId(e.target.value)}
@@ -1160,7 +1161,7 @@ export default function WorkoutTab({ ctx }) {
                                         #{l.workoutNumber} - {l.routineName} ({l.totalVolumeKg} kg)
                                       </option>
                                     ))}
-                                </select>
+                                </ThemedSelect>
                               </div>
                             </div>
                           </div>
