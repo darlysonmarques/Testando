@@ -1,3 +1,4 @@
+import { ecoThrottle } from './utils/ecoMode.js';
 import SharedTextSheet from './components/SharedTextSheet.jsx';
 import QuickAddButton from './components/overlays/QuickAddButton.jsx';
 import { getStateRaw } from './stateStore.js';
@@ -597,7 +598,8 @@ export default function App() {
       } catch {}
     };
 
-    const interval = setInterval(pullNativeAmbient, 2000);
+    const skip = ecoThrottle(10000);
+    const interval = setInterval(() => { if (!skip()) pullNativeAmbient(); }, 2000);
     document.addEventListener('visibilitychange', pullNativeAmbient);
     return () => {
       clearInterval(interval);

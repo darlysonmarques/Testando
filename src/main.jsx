@@ -16,6 +16,7 @@ import { initNativeTheme } from './theme/nativeTheme.js'
 import { STATE_KEY, quarantineCorruptState } from './storage.js'
 import { formatBackupDay, getLatestAutoBackup, initAutoBackup, restoreAutoBackup } from './autoBackup.js'
 import { initPrivacyShield } from './utils/privacyShield.js'
+import { initEcoMode } from './utils/ecoMode.js'
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
@@ -111,6 +112,7 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
+initEcoMode(); // antes do tema: a economia muda o tema que vai para a tela
 applyTheme(loadTheme()); // antes da primeira renderização, para não piscar
 initNativeTheme(); // o alarme nativo usa o mesmo tema
 initAutoTheme();
