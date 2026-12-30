@@ -1,4 +1,5 @@
 import { ThemedSelect } from '../components/Themed.jsx';
+import ConfirmButton from '../components/ConfirmButton.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
 import HomeCard from '../components/HomeCard.jsx';
@@ -2106,13 +2107,15 @@ export default function WorkoutTab({ ctx }) {
                     >
                       <span>Exercícios</span>
                     </button>
-                    <button
-                      onClick={() => deleteRoutine(activeRoutine.id)}
+                    <ConfirmButton
+                      question="Excluir treino?"
+                      detail="A ficha e os exercícios configurados nela serão apagados. Não dá para desfazer."
+                      onConfirm={() => deleteRoutine(activeRoutine.id)}
                       title="Excluir treino"
                       className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-rose-400"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </ConfirmButton>
                   </div>
                 </div>
 

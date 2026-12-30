@@ -1,4 +1,5 @@
 import { PickerInput, ThemedSelect } from '../components/Themed.jsx';
+import ConfirmButton from '../components/ConfirmButton.jsx';
 import SwipeRow from '../components/SwipeRow.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCard from '../components/HomeCard.jsx';
@@ -2119,13 +2120,14 @@ export default function TodayTab({ ctx }) {
                                         >
                                           Virar diário
                                         </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteRecording(rec.id)}
+                                        <ConfirmButton
+                                          question="Excluir gravação?"
+                                          detail="O áudio será apagado. Não dá para desfazer."
+                                          onConfirm={() => handleDeleteRecording(rec.id)}
                                           className="px-2 py-1.5 rounded-lg text-[10px] text-zinc-400 hover:text-rose-300 transition"
                                         >
                                           ✕
-                                        </button>
+                                        </ConfirmButton>
                                       </div>
                                     </div>
 

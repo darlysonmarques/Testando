@@ -258,10 +258,30 @@ export default function NutritionTab({ ctx }) {
   };
 
   const handleDeleteSupplement = (suppId) => {
+    const list = Array.isArray(state.supplements) ? state.supplements : [];
+    const idx = list.findIndex((s) => s.id === suppId);
+    const removed = list[idx];
     setState((prev) => ({
       ...prev,
       supplements: (Array.isArray(prev.supplements) ? prev.supplements : []).filter((s) => s.id !== suppId)
     }));
+    if (removed) {
+      triggerToast('Suplemento removido', {
+        action: {
+          label: 'Desfazer',
+          onClick: () => {
+            setState((prev) => {
+              const cur = Array.isArray(prev.supplements) ? prev.supplements : [];
+              if (cur.some((s) => s.id === removed.id)) return prev;
+              const next = [...cur];
+              next.splice(Math.min(idx, next.length), 0, removed);
+              return { ...prev, supplements: next };
+            });
+            triggerToast('Suplemento restaurado');
+          }
+        }
+      });
+    }
     if (editingSuppId === suppId) setEditingSuppId(null);
   };
 
