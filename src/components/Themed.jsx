@@ -80,10 +80,10 @@ const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Jul
 export const MIN_YEAR = 1950;
 export const MAX_YEAR = 2100;
 
-const Item = React.memo(({ text, on, onTap, index }) => (
+const Item = React.memo(({ text, onTap, index }) => (
   <div
     onClick={() => onTap(index)}
-    className={'flex items-center justify-center font-bold ' + (on ? 'text-xl text-zinc-100' : 'text-sm text-zinc-500')}
+    className={wheelItem}
     style={{ height: ROW, scrollSnapAlign: 'center' }}
   >
     {text}
@@ -118,11 +118,11 @@ function ListWheel({ label, total, index, text, onPick }) {
           onTouchStart={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
           className="relative overflow-y-auto"
-          style={{ height: ROW * 5, scrollSnapType: 'y mandatory', overscrollBehavior: 'contain' }}
+          style={wheelBox}
         >
           <div style={{ padding: `${ROW * 2}px 0` }}>
             {Array.from({ length: total }, (_, i) => (
-              <Item key={i} index={i} text={text(i)} on={i === index} onTap={tap} />
+              <Item key={i} index={i} text={text(i)} onTap={tap} />
             ))}
           </div>
         </div>
@@ -190,10 +190,14 @@ function DateBody({ value, min, max, pick }) {
 }
 
 const ROW = 44;
+// Todos os itens têm o mesmo tamanho; o destaque vem deste esmaecimento, que acompanha a rolagem pixel a pixel.
+const FADE = 'linear-gradient(to bottom, rgba(0,0,0,.15), rgba(0,0,0,.5) 38%, #000 42%, #000 58%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.15))';
+const wheelBox = { height: ROW * 5, scrollSnapType: 'y mandatory', overscrollBehavior: 'contain', maskImage: FADE, WebkitMaskImage: FADE };
+const wheelItem = 'flex items-center justify-center font-bold text-lg text-zinc-100';
 
 /** Roda que gira sob uma faixa central fixa. Três cópias da lista dão a volta (59 → 00). */
 function Wheel({ label, total, initial, onPick }) {
-  const [sel, setSel] = useState(initial);
+  const sel = useRef(initial);
   const box = useRef(null);
   const idle = useRef(null);
   useLayoutEffect(() => {
@@ -203,8 +207,8 @@ function Wheel({ label, total, initial, onPick }) {
   const onScroll = () => {
     const i = Math.round(box.current.scrollTop / ROW);
     const v = ((i % total) + total) % total;
-    if (v !== sel) {
-      setSel(v);
+    if (v !== sel.current) {
+      sel.current = v;
       onPick(v);
     }
     clearTimeout(idle.current);
@@ -224,14 +228,14 @@ function Wheel({ label, total, initial, onPick }) {
           onTouchStart={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
           className="relative overflow-y-auto"
-          style={{ height: ROW * 5, scrollSnapType: 'y mandatory', overscrollBehavior: 'contain' }}
+          style={wheelBox}
         >
           <div style={{ padding: `${ROW * 2}px 0` }}>
             {Array.from({ length: total * 3 }, (_, i) => (
               <div
                 key={i}
                 onClick={() => box.current.scrollTo({ top: i * ROW, behavior: 'smooth' })}
-                className={'flex items-center justify-center font-bold ' + (i % total === sel ? 'text-xl text-zinc-100' : 'text-sm text-zinc-500')}
+                className={wheelItem}
                 style={{ height: ROW, scrollSnapAlign: 'center' }}
               >
                 {pad(i % total)}
