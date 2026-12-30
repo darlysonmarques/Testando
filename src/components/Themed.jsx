@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Calendar, Clock } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 
@@ -76,24 +76,104 @@ export function ThemedSelect({ value, defaultValue, onChange, children, classNam
   );
 }
 
+const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+export const MIN_YEAR = 1950;
+export const MAX_YEAR = 2100;
+
+const Item = React.memo(({ text, on, onTap, index }) => (
+  <div
+    onClick={() => onTap(index)}
+    className={'flex items-center justify-center font-bold ' + (on ? 'text-xl text-zinc-100' : 'text-sm text-zinc-500')}
+    style={{ height: ROW, scrollSnapAlign: 'center' }}
+  >
+    {text}
+  </div>
+));
+
+/** Roda controlada, sem voltas: acompanha `index` quando ele muda por fora. */
+function ListWheel({ label, total, index, text, onPick }) {
+  const box = useRef(null);
+  const at = useRef(null); // posição que a roda já mostra
+  useLayoutEffect(() => {
+    if (at.current === index) return;
+    at.current = index;
+    box.current.scrollTop = index * ROW;
+  }, [index]);
+  const onScroll = () => {
+    const i = Math.max(0, Math.min(total - 1, Math.round(box.current.scrollTop / ROW)));
+    if (i === at.current) return;
+    at.current = i;
+    onPick(i);
+  };
+  const tap = useCallback((i) => box.current.scrollTo({ top: i * ROW, behavior: 'smooth' }), []);
+  return (
+    <div>
+      <span className="text-[10px] text-zinc-500 block mb-1 text-center">{label}</span>
+      <div className="relative">
+        <span className="pointer-events-none absolute inset-x-0 rounded-xl bg-emerald-500/15 border border-emerald-500/40" style={{ top: ROW * 2, height: ROW }} />
+        <div
+          ref={box}
+          data-wheel={label}
+          onScroll={onScroll}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          className="relative overflow-y-auto"
+          style={{ height: ROW * 5, scrollSnapType: 'y mandatory', overscrollBehavior: 'contain' }}
+        >
+          <div style={{ padding: `${ROW * 2}px 0` }}>
+            {Array.from({ length: total }, (_, i) => (
+              <Item key={i} index={i} text={text(i)} on={i === index} onTap={tap} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const monthText = (i) => MONTHS[i % 12];
+const yearText = (i) => String(MIN_YEAR + i);
+
+/** Rodas de mês e ano. A de mês percorre todos os meses em sequência, então Dez → Jan já avança o ano. */
+export function MonthYearWheels({ year, month, onChange }) {
+  const y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, year)) - MIN_YEAR;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <ListWheel label="Mês" total={(MAX_YEAR - MIN_YEAR + 1) * 12} index={y * 12 + month} text={monthText} onPick={(i) => onChange({ year: MIN_YEAR + Math.floor(i / 12), month: i % 12 })} />
+      <ListWheel label="Ano" total={MAX_YEAR - MIN_YEAR + 1} index={y} text={yearText} onPick={(i) => onChange({ year: MIN_YEAR + i, month })} />
+    </div>
+  );
+}
+
 function DateBody({ value, min, max, pick }) {
   const base = value ? new Date(value + 'T12:00:00') : new Date();
   const [month, setMonth] = useState(new Date(base.getFullYear(), base.getMonth(), 1));
+  const [draft, setDraft] = useState(null); // { year, month } enquanto as rodas estão abertas
   const y = month.getFullYear();
   const m = month.getMonth();
   const key = (d) => `${y}-${pad(m + 1)}-${pad(d)}`;
   const nav = (delta, label, content) => (
-    <button type="button" aria-label={label} className={opt(false) + ' p-2 min-w-9 flex justify-center'} onClick={() => setMonth(new Date(y, m + delta, 1))}>{content}</button>
+    <button type="button" aria-label={label} className={opt(false) + ' p-2 min-w-9 flex justify-center'} onClick={() => { setDraft(null); setMonth(new Date(y, m + delta, 1)); }}>{content}</button>
   );
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-1">
-        {nav(-12, 'Ano anterior', '«')}
         {nav(-1, 'Mês anterior', <ChevronLeft className="w-4 h-4" />)}
-        <span className="flex-1 text-center text-sm font-bold text-zinc-100 capitalize">{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</span>
+        <button type="button" aria-label="Escolher mês e ano" aria-expanded={!!draft} className={opt(false) + ' flex-1 p-2 flex items-center justify-center gap-1'} onClick={() => setDraft(draft ? null : { year: y, month: m })}>
+          {MONTHS[draft ? draft.month : m]} {draft ? draft.year : y}
+          <ChevronDown className={'w-3.5 h-3.5 opacity-70' + (draft ? ' rotate-180' : '')} />
+        </button>
         {nav(1, 'Próximo mês', <ChevronRight className="w-4 h-4" />)}
-        {nav(12, 'Próximo ano', '»')}
       </div>
+      {draft ? (
+        <>
+          <MonthYearWheels year={draft.year} month={draft.month} onChange={setDraft} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={opt(false) + ' p-3'} onClick={() => setDraft(null)}>Cancelar</button>
+            <button type="button" className={opt(true) + ' p-3'} onClick={() => { setMonth(new Date(draft.year, draft.month, 1)); setDraft(null); }}>Confirmar</button>
+          </div>
+        </>
+      ) : (
       <div className="grid grid-cols-7 gap-1 text-center">
         {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <span key={i} className="text-[10px] text-zinc-500">{d}</span>)}
         {Array.from({ length: month.getDay() }, (_, i) => <span key={'v' + i} />)}
@@ -104,6 +184,7 @@ function DateBody({ value, min, max, pick }) {
           );
         })}
       </div>
+      )}
     </div>
   );
 }
