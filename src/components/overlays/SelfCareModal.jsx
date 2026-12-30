@@ -1,3 +1,4 @@
+import { PickerInput } from '../Themed.jsx';
 import React from 'react';
 import BottomSheet from '../BottomSheet.jsx';
 import SelfCareGroomCard from './SelfCareGroomCard.jsx';
@@ -643,7 +644,7 @@ export default function SelfCareModal({ ctx }) {
                                       </div>
                                       <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                     </div>
-                                    <input
+                                    <PickerInput
                                       type="time"
                                       value={selfCareTimeDraft}
                                       onChange={(e) => {
@@ -1032,7 +1033,7 @@ export default function SelfCareModal({ ctx }) {
                                     {selfCareCycleStartDraft ? selfCareCycleStartDraft.split('-').reverse().join('/') : 'Selecionar data'}
                                   </span>
                                   <Calendar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                  <input
+                                  <PickerInput
                                     type="date"
                                     value={selfCareCycleStartDraft}
                                     onChange={(e) => setSelfCareCycleStartDraft(e.target.value)}

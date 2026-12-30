@@ -1,3 +1,4 @@
+import { PickerInput } from '../Themed.jsx';
 import { computeCalculatedPhaseTargets } from '../../utils/nutrition.js';
 import { CARDIO_FREQUENCY_OPTIONS, METABOLISM_RATE_OPTIONS, WORKOUT_FREQUENCY_OPTIONS } from '../../data/constants.js';
 import { Calendar } from 'lucide-react';
@@ -181,7 +182,7 @@ export default function OnboardingScreen({ ctx }) {
                         />
                         <div className="relative w-12 h-12 rounded-2xl bg-zinc-950 border border-zinc-800 hover:border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 transition">
                           <Calendar className="w-4 h-4 pointer-events-none" />
-                          <input
+                          <PickerInput
                             id="onb-birthdate-input"
                             type="date"
                             aria-label="Selecionar data de nascimento no calendário"

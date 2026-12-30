@@ -1,3 +1,4 @@
+import { PickerInput, ThemedSelect } from '../Themed.jsx';
 import { useBackClose } from '../BottomSheet.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -125,7 +126,7 @@ function DiaryEntryEditForm({
         <div className="grid grid-cols-2 gap-2">
           <label className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 block">
             <span className="text-[10px] font-bold text-zinc-400 block">Data</span>
-            <input
+            <PickerInput
               type="date"
               value={dateKey}
               onChange={(e) => setDateKey(e.target.value || entry.dateKey || '')}
@@ -134,7 +135,7 @@ function DiaryEntryEditForm({
           </label>
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
             <span className="text-[10px] font-bold text-zinc-400 block">Estado</span>
-            <select
+            <ThemedSelect
               value={mood}
               onChange={(e) => setMood(e.target.value)}
               className="apx-select w-full bg-transparent text-xs font-bold text-zinc-100 focus:outline-none mt-0.5"
@@ -144,7 +145,7 @@ function DiaryEntryEditForm({
                   {m.label}
                 </option>
               ))}
-            </select>
+            </ThemedSelect>
           </div>
         </div>
 

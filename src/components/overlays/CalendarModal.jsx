@@ -1,3 +1,4 @@
+import { PickerInput } from '../Themed.jsx';
 import { flashAndScroll } from '../../utils/flash.js';
 import { weekLetterFor } from '../../utils/rotation.js';
 import { randSuffix } from '../../ids.js';
@@ -617,7 +618,7 @@ export default function CalendarModal({ ctx }) {
                             <span>{calendarEventTime || '--:--'}</span>
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           </div>
-                          <input
+                          <PickerInput
                             type="time"
                             value={calendarEventTime}
                             onChange={(e) => setCalendarEventTime(e.target.value)}

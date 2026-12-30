@@ -1,3 +1,4 @@
+import { ThemedSelect } from '../Themed.jsx';
 import { X, ChevronDown } from 'lucide-react';
 import { formatNoteDate } from '../../utils/formatters.js';
 import { TODO_AREAS } from '../../utils/todoHelpers.js';
@@ -99,7 +100,7 @@ export default function NoteDetailModal({ ctx }) {
                   />
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <div className="relative">
-                      <select
+                      <ThemedSelect
                         value={editNoteArea}
                         onChange={(e) => setEditNoteArea(e.target.value)}
                         className="appearance-none bg-zinc-900 border border-zinc-800 focus:border-emerald-500/50 rounded-xl pl-3 pr-8 py-2 text-[11px] font-medium text-zinc-200 focus:outline-none"
@@ -107,7 +108,7 @@ export default function NoteDetailModal({ ctx }) {
                         {TODO_AREAS.map((a) => (
                           <option key={a.id} value={a.id}>{a.label}</option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                       <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                     </div>
                     <div className="flex items-center gap-2">

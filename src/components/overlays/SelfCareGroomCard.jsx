@@ -1,3 +1,4 @@
+import { PickerInput } from '../Themed.jsx';
 import { useOpenRequest, scrollInSheet } from '../../utils/openRequest.js';
 import React, { useMemo, useState } from 'react';
 import { Scissors, Smile, Eye, Hand, Sparkles, Star, Check, Clock, Bell, ChevronDown, Plus } from 'lucide-react';
@@ -404,7 +405,7 @@ export default function SelfCareGroomCard({ state, triggerToast, onSave, onDelet
                 </div>
                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               </div>
-              <input
+              <PickerInput
                 type="time"
                 value={form.time}
                 onChange={(e) => setField({ time: e.target.value, reminder: Boolean(e.target.value) })}
