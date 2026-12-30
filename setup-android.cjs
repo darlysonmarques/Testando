@@ -4089,6 +4089,18 @@ public class MainActivity extends BridgeActivity {
         if (intent == null) return;
         if ((intent.getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         String action = intent.getAction();
+        CharSequence shared = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT);
+        if (android.content.Intent.ACTION_SEND.equals(action) && shared != null && !intent.hasExtra(android.content.Intent.EXTRA_STREAM)) {
+            intent.setAction(android.content.Intent.ACTION_MAIN);
+            try (java.io.OutputStream out = new java.io.FileOutputStream(new java.io.File(getCacheDir(), "texto-compartilhado.txt"))) {
+                String value = shared.toString();
+                out.write(value.substring(0, Math.min(value.length(), 5000)).getBytes("UTF-8"));
+            } catch (Exception ignored) {}
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event('axionSharedText'))", null);
+            }
+            return;
+        }
         android.net.Uri uri = null;
         if (android.content.Intent.ACTION_VIEW.equals(action)) uri = intent.getData();
         else if (android.content.Intent.ACTION_SEND.equals(action)) uri = intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
@@ -4860,3 +4872,20 @@ require("./setup-health.cjs");
 
 // ---- Corrida com GPS ----
 require("./setup-run.cjs");
+
+// "Compartilhar > AXION" para texto e links.
+(() => {
+  const manifest = "android/app/src/main/AndroidManifest.xml";
+  if (!fs.existsSync(manifest)) return;
+  let xml = fs.readFileSync(manifest, "utf8");
+  if (xml.includes('android:mimeType="text/plain"')) return;
+  const filtro = `    <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        `;
+  if (!xml.includes("</activity>")) throw new Error("MainActivity não encontrada no AndroidManifest.");
+  xml = xml.replace("</activity>", () => filtro + "</activity>");
+  fs.writeFileSync(manifest, xml, "utf8");
+})();
