@@ -1,3 +1,4 @@
+import { ThemedSelect, PickerInput } from '../Themed.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
@@ -79,7 +80,7 @@ function StudySelect({ value, onChange, children, ariaLabel, label, compact = fa
         </span>
       ) : null}
       <div className="relative w-full min-w-0">
-        <select
+        <ThemedSelect
           aria-label={ariaLabel}
           value={value}
           onChange={onChange}
@@ -89,7 +90,7 @@ function StudySelect({ value, onChange, children, ariaLabel, label, compact = fa
           }
         >
           {children}
-        </select>
+        </ThemedSelect>
         <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 shrink-0" />
       </div>
     </div>
@@ -1382,7 +1383,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 flex-wrap min-w-0">
                           <div className="relative inline-flex items-center shrink-0">
-                            <select
+                            <ThemedSelect
                               aria-label={`Status de ${subj.name}`}
                               value={subj.status}
                               onChange={(e) => updateSubject(subj.id, { status: e.target.value })}
@@ -1400,7 +1401,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                               <option value="completed" className="bg-zinc-900 text-zinc-100">
                                 Concluída
                               </option>
-                            </select>
+                            </ThemedSelect>
                             <ChevronDown className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-80" />
                           </div>
 
@@ -1675,7 +1676,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                     <option value="">Sem matéria</option>
                     {renderSubjectOptions()}
                   </StudySelect>
-                  <input
+                  <PickerInput
                     type="date"
                     value={taskDateDraft}
                     onChange={(e) => setTaskDateDraft(e.target.value)}
@@ -1826,13 +1827,13 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                     {renderSubjectOptions()}
                   </StudySelect>
                   <div className="grid grid-cols-2 gap-2">
-                    <input
+                    <PickerInput
                       type="date"
                       value={examDateDraft}
                       onChange={(e) => setExamDateDraft(e.target.value)}
                       className="w-full min-w-0 appearance-none [color-scheme:dark] apx-date-full [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden bg-zinc-950 border border-zinc-800  rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-zinc-100 focus:outline-none"
                     />
-                    <input
+                    <PickerInput
                       type="time"
                       value={examTimeDraft}
                       onChange={(e) => setExamTimeDraft(e.target.value)}
@@ -1958,7 +1959,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                     ))}
                   </StudySelect>
                   <div className="grid grid-cols-2 gap-2">
-                    <input
+                    <PickerInput
                       type="time"
                       value={blockStartDraft}
                       onChange={(e) => setBlockStartDraft(e.target.value)}
@@ -2920,9 +2921,9 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
               value={editing[key]} onChange={(e) => set(key, e.target.value)} />
           );
           const select = (key, label, options) => (
-            <select className={field} aria-label={label} value={editing[key]} onChange={(e) => set(key, e.target.value)}>
+            <ThemedSelect className={field} aria-label={label} value={editing[key]} onChange={(e) => set(key, e.target.value)}>
               {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-            </select>
+            </ThemedSelect>
           );
           const subjectSelect = () => select('subjectId', 'Matéria', [['', 'Sem matéria'], ...studies.subjects.map((s) => [s.id, s.name])]);
           const { kind } = editing;
@@ -2960,7 +2961,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                   {text('title', 'Título da tarefa', STUDY_TEXT_LIMITS.taskTitle)}
                   {subjectSelect()}
                   {select('priority', 'Prioridade', Object.entries(STUDY_PRIORITY_META).map(([k, m]) => [k, m.label]))}
-                  <input type="date" className={field} aria-label="Data" value={editing.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
+                  <PickerInput type="date" className={field} aria-label="Data" value={editing.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
                       {select('repeat', 'Repetição', [['none', 'Não repete'], ['daily', 'Todo dia'], ['weekdays', 'Dias úteis'], ['weekly', 'Toda semana']])}
                 </>
               )}
@@ -2983,8 +2984,8 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                 <>
                   {text('title', 'Nome da prova', STUDY_TEXT_LIMITS.examTitle)}
                   {subjectSelect()}
-                  <input type="date" className={field} aria-label="Data" value={editing.dateKey} onChange={(e) => set('dateKey', e.target.value)} />
-                  <input type="time" className={field} aria-label="Horário" value={editing.time} onChange={(e) => set('time', e.target.value)} />
+                  <PickerInput type="date" className={field} aria-label="Data" value={editing.dateKey} onChange={(e) => set('dateKey', e.target.value)} />
+                  <PickerInput type="time" className={field} aria-label="Horário" value={editing.time} onChange={(e) => set('time', e.target.value)} />
                   {text('note', 'Observação', STUDY_TEXT_LIMITS.examNote)}
                 </>
               )}
@@ -2992,7 +2993,7 @@ export default function StudiesTab({ studiesApi, onToggleTodo, onOpenCalendar, r
                 <>
                   {select('dayOfWeek', 'Dia', STUDY_WEEKDAYS.map((d) => [d.id, d.full]))}
                   {subjectSelect()}
-                  <input type="time" className={field} aria-label="Início" value={editing.startTime} onChange={(e) => set('startTime', e.target.value)} />
+                  <PickerInput type="time" className={field} aria-label="Início" value={editing.startTime} onChange={(e) => set('startTime', e.target.value)} />
                   <input type="number" inputMode="numeric" min="10" max="360" className={field} aria-label="Duração em minutos"
                     placeholder="Duração (min)" value={editing.durationMinutes} onChange={(e) => set('durationMinutes', e.target.value)} />
                   {text('label', 'Descrição (opcional)', STUDY_TEXT_LIMITS.chapterOrTopic)}
