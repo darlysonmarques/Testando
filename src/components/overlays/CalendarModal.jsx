@@ -1,4 +1,4 @@
-import { PickerInput } from '../Themed.jsx';
+import { MonthYearWheels, PickerInput } from '../Themed.jsx';
 import { flashAndScroll } from '../../utils/flash.js';
 import { weekLetterFor } from '../../utils/rotation.js';
 import { randSuffix } from '../../ids.js';
@@ -19,7 +19,6 @@ export default function CalendarModal({ ctx }) {
     calendarPickerDraft,
     calendarSelectedDate,
     calendarViewMonth,
-    calendarYearGridRef,
     handleToggleTodo,
     setActiveTab,
     setAlarmSubTab,
@@ -350,12 +349,6 @@ export default function CalendarModal({ ctx }) {
 
                   {calendarMonthYearPickerOpen ? (() => {
                     const currentYear = new Date().getFullYear();
-                    const maxYear = currentYear + 74;
-                    const minYear = currentYear - 76;
-                    const yearsList = [];
-                    for (let y = maxYear; y >= minYear; y--) {
-                      yearsList.push(y);
-                    }
                     const SHORT_MONTHS = [
                       'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
                       'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
@@ -363,89 +356,22 @@ export default function CalendarModal({ ctx }) {
                     return (
                       <div className="space-y-3 pt-1">
                         <div>
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                              Ano ({minYear}–{maxYear})
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              {calendarPickerDraft.year !== currentYear && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setCalendarPickerDraft((prev) => ({ ...prev, year: currentYear }));
-                                    requestAnimationFrame(() => {
-                                      const container = calendarYearGridRef.current;
-                                      const targetBtn = container?.querySelector(`[data-year-val="${currentYear}"]`);
-                                      if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
-                                        targetBtn.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                                      }
-                                    });
-                                  }}
-                                  className="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-emerald-300 hover:border-emerald-500/40 transition"
-                                >
-                                  Ano atual ({currentYear})
-                                </button>
-                              )}
-                              <span className="text-[11px] font-extrabold text-emerald-300 tabular-nums">
-                                {calendarPickerDraft.year}
-                              </span>
+                          {calendarPickerDraft.year !== currentYear && (
+                            <div className="flex justify-end mb-1">
+                              <button
+                                type="button"
+                                onClick={() => setCalendarPickerDraft((prev) => ({ ...prev, year: currentYear }))}
+                                className="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-emerald-300 hover:border-emerald-500/40 transition"
+                              >
+                                Ano atual ({currentYear})
+                              </button>
                             </div>
-                          </div>
-                          <div
-                            ref={calendarYearGridRef}
-                            className="max-h-36 overflow-y-auto grid grid-cols-4 gap-1.5 pr-0.5"
-                          >
-                            {yearsList.map((yr) => {
-                              const activeYr = yr === calendarPickerDraft.year;
-                              return (
-                                <button
-                                  key={'cal_yr_' + yr}
-                                  type="button"
-                                  data-year-val={yr}
-                                  data-active-year={activeYr ? 'true' : undefined}
-                                  onClick={() =>
-                                    setCalendarPickerDraft((prev) => ({ ...prev, year: yr }))
-                                  }
-                                  className={
-                                    'py-2 rounded-xl text-xs font-bold tabular-nums border transition ' +
-                                    (activeYr
-                                      ? 'bg-emerald-500 text-zinc-950 border-emerald-400 font-extrabold'
-                                      : 'bg-zinc-950/70 border-zinc-800/80 text-zinc-300 hover:border-zinc-700')
-                                  }
-                                >
-                                  {yr}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div className="pt-2 border-t border-zinc-800/70">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                            Mês
-                          </span>
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {SHORT_MONTHS.map((mLabel, mIdx) => {
-                              const activeM = mIdx === calendarPickerDraft.month;
-                              return (
-                                <button
-                                  key={'cal_mo_' + mIdx}
-                                  type="button"
-                                  onClick={() =>
-                                    setCalendarPickerDraft((prev) => ({ ...prev, month: mIdx }))
-                                  }
-                                  className={
-                                    'py-2 rounded-xl text-xs font-bold border transition ' +
-                                    (activeM
-                                      ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-extrabold'
-                                      : 'bg-zinc-950/70 border-zinc-800/80 text-zinc-300 hover:border-zinc-700')
-                                  }
-                                >
-                                  {mLabel}
-                                </button>
-                              );
-                            })}
-                          </div>
+                          )}
+                          <MonthYearWheels
+                            year={calendarPickerDraft.year}
+                            month={calendarPickerDraft.month}
+                            onChange={setCalendarPickerDraft}
+                          />
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70">
