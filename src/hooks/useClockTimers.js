@@ -1,3 +1,4 @@
+import { ecoThrottle } from '../utils/ecoMode.js';
 import { useEffect, useState } from 'react';
 import { NativeAlarm } from '../native.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -195,8 +196,9 @@ export function useClockTimers({ playWorkoutSoundFx, triggerToast }) {
 
   useEffect(() => {
     if (!swRunning || !swStartedAt) return;
+    const skip = ecoThrottle(200);
     const id = setInterval(() => {
-      setSwElapsedMs(Date.now() - swStartedAt);
+      if (!skip()) setSwElapsedMs(Date.now() - swStartedAt);
     }, 45);
     return () => clearInterval(id);
   }, [swRunning, swStartedAt]);

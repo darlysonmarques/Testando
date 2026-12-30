@@ -1,3 +1,4 @@
+import { ecoThrottle } from '../utils/ecoMode.js';
 import { useEffect, useRef, useState } from 'react';
 import { isNativeAndroid } from '../utils/device.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -91,7 +92,9 @@ export function useHydrationReminders({ setState, state, triggerToast }) {
       }
     };
 
-    const timer = setInterval(checkHydrationPopupTrigger, 1000);
+    // 20 s ainda passa por todos os minutos do relógio
+    const skip = ecoThrottle(20000);
+    const timer = setInterval(() => { if (!skip()) checkHydrationPopupTrigger(); }, 1000);
     return () => clearInterval(timer);
   }, [state.hydrationReminder]);
 

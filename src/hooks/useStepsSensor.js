@@ -1,3 +1,4 @@
+import { ecoThrottle } from '../utils/ecoMode.js';
 import { useState, useRef, useEffect } from 'react';
 import { logSoft } from '../log.js';
 import { getTodayKey } from '../utils/dates.js';
@@ -96,7 +97,8 @@ export function useStepsSensor({ awardDailyXp, latestStateRef, setState, state }
         if (!status || !status.available || active) return;
         active = true;
         applySnapshot(status);
-        pollTimer = setInterval(poll, 2000);
+        const skip = ecoThrottle(15000);
+        pollTimer = setInterval(() => { if (!skip()) poll(); }, 2000);
       } catch (e) { logSoft('sensor-status', e); }
     };
 
