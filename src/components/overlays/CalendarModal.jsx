@@ -185,11 +185,30 @@ export default function CalendarModal({ ctx }) {
         };
 
         const handleDeleteCalendarEvent = (evId) => {
+          const list = Array.isArray(state.calendarEvents) ? state.calendarEvents : [];
+          const idx = list.findIndex((s) => s.id === evId);
+          const removed = list[idx];
           setState((prev) => ({
             ...prev,
-            calendarEvents: (Array.isArray(prev.calendarEvents) ? prev.calendarEvents : []).filter((x) => x.id !== evId)
+            calendarEvents: (Array.isArray(prev.calendarEvents) ? prev.calendarEvents : []).filter((s) => s.id !== evId)
           }));
-          triggerToast('Evento removido');
+          if (removed) {
+            triggerToast('Evento removido', {
+              action: {
+                label: 'Desfazer',
+                onClick: () => {
+                  setState((prev) => {
+                    const cur = Array.isArray(prev.calendarEvents) ? prev.calendarEvents : [];
+                    if (cur.some((s) => s.id === removed.id)) return prev;
+                    const next = [...cur];
+                    next.splice(Math.min(idx, next.length), 0, removed);
+                    return { ...prev, calendarEvents: next };
+                  });
+                  triggerToast('Evento restaurado');
+                }
+              }
+            });
+          }
         };
 
         const selectedData = getDayData(calendarSelectedDate);
