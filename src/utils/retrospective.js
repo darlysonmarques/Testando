@@ -84,8 +84,7 @@ const FINAL_MS = 3500;
 // Mesmo relógio da animação de treino (11 unidades em 14 s).
 const UNIT_MS = 14000 / 11;
 const sceneMs = (b) => (b.cal ? CAL_MS : SCENE_MS);
-const scenesEnd = (blocks) => blocks.reduce((a, b) => a + sceneMs(b), INTRO_MS);
-export const retrospectiveDuration = (blocks) => scenesEnd(blocks) + FINAL_MS;
+export const retrospectiveDuration = (blocks) => blocks.reduce((a, b) => a + sceneMs(b), INTRO_MS + FINAL_MS);
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
@@ -291,70 +290,108 @@ export async function createRetrospectivePainter(title, blocks, example) {
   return { canvas, draw, duration: retrospectiveDuration(blocks) };
 }
 
-// Trilha alegre: batida leve, arpejos maiores, palmas nas comemorações e fanfarra no final.
+// Só efeitos, sem música: cada som usa o mesmo relógio do desenho.
 export async function renderRetrospectiveAudio(blocks) {
   const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!Ctx) return null;
   const rate = 48000;
+  const U = UNIT_MS / 1000;
+  // Os elementos surgem em fade: o som entra quando já dá para ver.
+  const LAG = 0.18;
   const total = retrospectiveDuration(blocks) / 1000;
   const ctx = new Ctx(1, Math.round(total * rate), rate);
-  const master = ctx.createDynamicsCompressor();
-  master.connect(ctx.destination);
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.8, 0);
+  master.gain.setValueAtTime(0.8, total - 0.6);
+  master.gain.linearRampToValueAtTime(0, total);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -8;
+  master.connect(limiter).connect(ctx.destination);
 
-  const tone = (at, freq, dur, peak, type = 'triangle', slideTo = 0) => {
-    if (at >= total) return;
-    const o = ctx.createOscillator();
+  const envelope = (at, peak, attack, decay) => {
     const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, at);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + dur);
     g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.001, at + dur);
-    o.connect(g).connect(master);
+    g.gain.linearRampToValueAtTime(peak, at + attack);
+    g.gain.setTargetAtTime(0, at + attack, 1 / decay);
+    g.connect(master);
+    return g;
+  };
+  const tone = (at, freq, dur, decay, peak, attack = 0.005) => {
+    const o = ctx.createOscillator();
+    o.frequency.value = freq;
+    o.connect(envelope(at, peak, attack, decay));
     o.start(at);
     o.stop(at + dur);
   };
-  const noise = ctx.createBuffer(1, rate / 10, rate);
+  const boom = (at, peak) => {
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(120, at);
+    o.frequency.setTargetAtTime(45, at, 1 / 14);
+    o.connect(envelope(at, peak, 0.004, 4));
+    o.start(at);
+    o.stop(at + 1.1);
+  };
+  const noise = ctx.createBuffer(1, rate, rate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
-  const hit = (at, peak, freq) => {
-    if (at >= total) return;
+  const whoosh = (at, dur, peak) => {
     const src = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
-    const g = ctx.createGain();
     src.buffer = noise;
-    filter.type = 'highpass';
-    filter.frequency.value = freq;
-    g.gain.setValueAtTime(peak, at);
-    g.gain.exponentialRampToValueAtTime(0.001, at + 0.09);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(300, at);
+    filter.frequency.exponentialRampToValueAtTime(4000, at + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(peak, at + dur / 2);
+    g.gain.linearRampToValueAtTime(0, at + dur);
     src.connect(filter).connect(g).connect(master);
     src.start(at);
+    src.stop(at + dur);
   };
-  const clap = (at) => [0, 0.018, 0.036].forEach((d) => hit(at + d, 0.28, 1200));
+  const plim = (at) => [[1318.5, 0.2], [1975.5, 0.12], [2637, 0.06]].forEach(([f, g]) => tone(at, f, 1.2, 4, g));
 
-  const beat = 0.44;
-  const chords = [[523.25, 659.25, 783.99], [392, 493.88, 587.33], [440, 523.25, 659.25], [349.23, 440, 523.25]];
-  const end = scenesEnd(blocks) / 1000;
-  for (let n = 0; n * beat < end; n += 1) {
-    const at = n * beat;
-    const chord = chords[Math.floor(n / 4) % chords.length];
-    tone(at, 140, 0.18, 0.4, 'sine', 50);
-    hit(at + beat / 2, 0.08, 6000);
-    tone(at, chord[0] / 4, 0.3, 0.2);
-    [0, 1, 2, 1].forEach((k, j) => tone(at + (j * beat) / 4, chord[k] * (j === 3 ? 2 : 1), 0.16, 0.09));
-  }
-  // "Plim" de conquista quando o número de cada cena se completa.
-  let sceneStart = INTRO_MS / 1000;
+  // Abertura
+  whoosh(0.1, 0.65, 0.35);
+  boom(0.45 * U + LAG, 0.6);
+  tone(0.8 * U + LAG, 880, 0.5, 8, 0.08);
+  tone(1.0 * U + LAG, 1320, 0.4, 10, 0.06);
+
+  const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  let start = INTRO_MS / 1000;
   blocks.forEach((b) => {
-    const at = sceneStart + (b.cal ? 3.7 : 2);
-    sceneStart += sceneMs(b) / 1000;
-    clap(at);
-    [783.99, 1046.5, 1318.51].forEach((f, j) => tone(at + j * 0.07, f, 0.35, 0.18));
+    const length = sceneMs(b) / 1000;
+    whoosh(start - 0.3, 0.6, 0.28);
+    if (b.cal) {
+      // Mesma conta do desenho: quando o calendário chega ao dia `d`.
+      const when = (d) => start + (0.5 + (d / b.cal.days) * (length / U - 1.8)) * U;
+      const days = Object.keys(b.cal.trained).map(Number).sort((x, y) => x - y);
+      days.forEach((d, i) => {
+        const f = scale[i % scale.length] * (1 + Math.floor(i / scale.length));
+        tone(when(d - 0.5), f, 0.25, 18, 0.22, 0.002);
+      });
+      if (b.cal.best) [1567.98, 2093, 2637].forEach((f, i) => tone(when(b.cal.best) + i * 0.06, f, 0.7, 6, 0.1));
+      if (days.length) plim(when(days[days.length - 1]) + 0.12);
+    } else {
+      // Tiques que desaceleram junto com o número.
+      for (let j = 0; j < 24; j += 1) {
+        const p = j / 24;
+        tone(start + (0.25 + 1.6 * (1 - Math.cbrt(1 - p))) * U, 1500 + 700 * p, 0.05, 90, 0.14, 0.001);
+      }
+      plim(start + 1.85 * U);
+      tone(start + 0.6 * U + LAG, 659.25, 0.3, 16, 0.18, 0.002);
+    }
+    start += length;
   });
-  clap(0.8);
-  [523.25, 523.25, 523.25, 783.99].forEach((f, i) => tone(end + 0.2 + [0, 0.14, 0.28, 0.46][i], f, i === 3 ? 1.4 : 0.13, 0.28, 'square'));
-  [523.25, 659.25, 783.99, 1046.5].forEach((f) => tone(end + 0.66, f, 2.6, 0.12));
-  [0.66, 1.1, 1.54, 1.76].forEach((d) => clap(end + d));
+
+  // Resumo: um toque por caixa e o acorde final.
+  whoosh(start - 0.3, 0.6, 0.28);
+  blocks.forEach((_, i) => tone(start + (0.3 + i * 0.1) * U + LAG, scale[i], 0.3, 16, 0.22, 0.002));
+  const end = start + 0.9 * U + LAG;
+  boom(end, 0.4);
+  [261.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+    tone(end + i * 0.06, f, total - end - i * 0.06, 1.1, 0.11, 0.02);
+  });
+
   return ctx.startRendering();
 }
