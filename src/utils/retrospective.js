@@ -69,7 +69,7 @@ const num = (n) => n.toLocaleString('pt-BR');
 export const retrospectiveBlocks = (d, show) => [
   show.workouts && d.workouts > 0 && {
     label: 'TREINOS', cal: d.cal, n: d.workouts, fmt: String,
-    hint: hm(d.trainMinutes) + (d.diff === null ? '' : ' • ' + (d.diff > 0 ? '+' : '') + d.diff + ' que no mês anterior')
+    hint: hm(d.trainMinutes) + ' de treino' + (d.diff === null ? '' : ' • ' + (d.diff > 0 ? '+' : '') + d.diff + ' que no mês anterior')
   },
   show.workouts && d.volumeKg > 0 && { label: 'VOLUME TOTAL', n: d.volumeKg, fmt: (v) => num(v) + ' kg', hint: 'Soma de todos os treinos' },
   show.prs && d.prs > 0 && { label: 'RECORDES', n: d.prs, fmt: (v) => v + (v === 1 ? ' PR' : ' PRs'), hint: 'Marcas superadas no mês' },
@@ -78,12 +78,22 @@ export const retrospectiveBlocks = (d, show) => [
 ].filter(Boolean);
 
 const INTRO_MS = 2800;
-const CAL_MS = 5000;
+// Tempos em segundos dentro da cena. Calendário: só os dias treinados, um a cada 0,4 s.
+const DAY_FIRST = 0.8;
+const DAY_STEP = 0.4;
+const DAY_HOLD = 2.2;
+const dayAt = (i) => DAY_FIRST + i * DAY_STEP;
+const trainedDays = (cal) => Object.keys(cal.trained).map(Number).sort((a, b) => a - b);
+// Contagem: números pequenos sobem em passos iguais; grandes, em desaceleração.
+const COUNT_FIRST = 0.25;
+const isSmall = (n) => n <= 30;
+const countDur = (n) => (isSmall(n) ? 1.2 : 1.4);
+const stepDur = (n) => countDur(n) / Math.max(1, n - 1);
 const SCENE_MS = 3500;
 const FINAL_MS = 3500;
 // Mesmo relógio da animação de treino (11 unidades em 14 s).
 const UNIT_MS = 14000 / 11;
-const sceneMs = (b) => (b.cal ? CAL_MS : SCENE_MS);
+const sceneMs = (b) => (b.cal ? (dayAt(trainedDays(b.cal).length - 1) + DAY_HOLD) * 1000 : SCENE_MS);
 export const retrospectiveDuration = (blocks) => blocks.reduce((a, b) => a + sceneMs(b), INTRO_MS + FINAL_MS);
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
@@ -104,26 +114,6 @@ export async function createRetrospectivePainter(title, blocks, example) {
     ctx.textAlign = align;
     ctx.fillStyle = color;
     fitText(ctx, value, x, y, maxW, size, weight);
-  };
-  // Algarismos em colunas fixas, para o número contar sem tremer.
-  const writeNumber = (value, y, size, color) => {
-    ctx.font = `900 ${size}px ${FONT}`;
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    const digit = Math.max(...'0123456789'.split('').map((d) => ctx.measureText(d).width));
-    const chars = value.split('');
-    const widths = chars.map((ch) => (/\d/.test(ch) ? digit : ctx.measureText(ch).width));
-    const full = widths.reduce((a, b) => a + b, 0);
-    const k = Math.min(1, 840 / full);
-    ctx.save();
-    ctx.translate(540, y);
-    ctx.scale(k, k);
-    let x = -full / 2;
-    chars.forEach((ch, i) => {
-      ctx.fillText(ch, x + widths[i] / 2, 0);
-      x += widths[i];
-    });
-    ctx.restore();
   };
   const box = (x, y, w, h) => {
     drawRoundedRectCanvas(ctx, x, y, w, h, 36);
@@ -147,7 +137,7 @@ export async function createRetrospectivePainter(title, blocks, example) {
   };
 
   // Calendário do mês: `lit` é até que dia já acendeu (fracionário para o acender suave).
-  const calendar = (cal, top, rowH, lit) => {
+  const calendar = (cal, top, rowH, litOf) => {
     const colW = 128;
     const left = 540 - colW * 3.5;
     const size = rowH - 12;
@@ -158,7 +148,7 @@ export async function createRetrospectivePainter(title, blocks, example) {
       const pos = cal.first + d - 1;
       const x = left + colW * ((pos % 7) + 0.5);
       const y = top + 80 + Math.floor(pos / 7) * rowH;
-      const p = cal.trained[d] ? ease(lit - d + 1) : 0;
+      const p = cal.trained[d] ? litOf(d) : 0;
       const best = d === cal.best && p > 0;
       drawRoundedRectCanvas(ctx, x - 52, y, 104, size, 22);
       ctx.fillStyle = c.line();
@@ -184,25 +174,51 @@ export async function createRetrospectivePainter(title, blocks, example) {
     return top + rows * rowH + 90;
   };
 
-  const calendarScene = (b, l, length) => {
-    const lit = clamp((l - 0.5) / (length - 1.8)) * b.cal.days;
-    const count = Object.entries(b.cal.trained).reduce((a, [d, t]) => a + (Number(d) <= lit ? t.n : 0), 0);
+  const calendarScene = (b, l) => {
+    const sec = (l * UNIT_MS) / 1000;
+    const days = trainedDays(b.cal);
+    const litOf = (d) => ease((sec - dayAt(days.indexOf(d))) / 0.3);
+    const count = days.reduce((a, d, i) => a + (sec >= dayAt(i) ? b.cal.trained[d].n : 0), 0);
     enter(l, 0, () => write('Seu mês acendendo', 540, 330, 64, 900, c.text()));
-    enter(l, 0.1, () => writeNumber(String(count), 590, 210, c.accent()));
-    enter(l, 0.2, () => write(b.n === 1 ? 'treino' : 'treinos', 540, 670, 44, 700, c.muted()));
-    enter(l, 0.3, () => {
-      const bottom = calendar(b.cal, 740, 112, lit);
+    enter(l, 0.05, () => write(String(count), 540, 590, 210, 900, c.accent()));
+    enter(l, 0.1, () => write(b.n === 1 ? 'treino' : 'treinos', 540, 670, 44, 700, c.muted()));
+    enter(l, 0.1, () => {
+      const bottom = calendar(b.cal, 740, 112, litOf);
       write(b.hint, 540, bottom + 75, 36, 600, c.text());
-      if (b.cal.best && lit >= b.cal.best) write('✦ Melhor dia: ' + b.cal.best + ' • ' + num(Math.round(b.cal.trained[b.cal.best].vol)) + ' kg', 540, bottom + 145, 38, 800, c.accent());
+      if (b.cal.best && litOf(b.cal.best) > 0) write('✦ Melhor dia: ' + b.cal.best + ' • ' + num(Math.round(b.cal.trained[b.cal.best].vol)) + ' kg', 540, bottom + 145, 38, 800, c.accent());
     });
   };
 
   const numberScene = (b, l) => {
-    const count = ease((l - 0.25) / 1.6);
-    const from = b.n >= 1 ? 10 ** (String(Math.floor(b.n)).length - 1) : 0;
-    const shown = count >= 1 ? b.n : Math.floor(from + (b.n - from) * count);
+    const sec = (l * UNIT_MS) / 1000 - COUNT_FIRST;
+    let shown;
+    let pulse = 1;
+    if (isSmall(b.n)) {
+      const step = Math.max(0, Math.min(b.n - 1, Math.floor(sec / stepDur(b.n))));
+      shown = Math.min(b.n, 1 + step);
+      const since = sec - step * stepDur(b.n);
+      if (sec >= 0 && since < 0.16) pulse = 1 + 0.07 * Math.sin((Math.PI * since) / 0.16);
+    } else {
+      const from = 10 ** (String(Math.floor(b.n)).length - 1);
+      shown = Math.round(from + (b.n - from) * ease(sec / countDur(b.n)));
+    }
     enter(l, 0, () => write(b.label, 540, 700, 44, 600, c.muted()));
-    enter(l, 0.15, () => writeNumber(b.fmt(shown), 950, 210, c.accent()));
+    enter(l, 0.1, () => {
+      // Ancorado pela largura do valor final, para o texto não dançar enquanto conta.
+      let size = 190;
+      ctx.font = `900 ${size}px ${FONT}`;
+      let w = ctx.measureText(b.fmt(b.n)).width;
+      if (w > 860) {
+        size = Math.floor((size * 860) / w);
+        ctx.font = `900 ${size}px ${FONT}`;
+        w = ctx.measureText(b.fmt(b.n)).width;
+      }
+      ctx.translate(540, 950);
+      ctx.scale(pulse, pulse);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = c.accent();
+      ctx.fillText(b.fmt(shown), -w / 2, 0);
+    });
     enter(l, 0.3, (p) => rule(1040, p));
     enter(l, 0.6, () => {
       box(80, 1130, 920, 180);
@@ -222,7 +238,7 @@ export async function createRetrospectivePainter(title, blocks, example) {
     });
     y += 200;
     if (cal) {
-      enter(l, 0.15, () => calendar(cal, y, 76, cal.days));
+      enter(l, 0.15, () => calendar(cal, y, 76, () => 1));
       y += calH + 30;
     }
     blocks.forEach((b, i) => {
@@ -279,7 +295,7 @@ export async function createRetrospectivePainter(title, blocks, example) {
     let start = INTRO_MS;
     for (const b of blocks) {
       if (ms < start + sceneMs(b)) {
-        scene(start, sceneMs(b), (l, length) => (b.cal ? calendarScene(b, l, length) : numberScene(b, l)));
+        scene(start, sceneMs(b), (l) => (b.cal ? calendarScene(b, l) : numberScene(b, l)));
         return;
       }
       start += sceneMs(b);
@@ -363,22 +379,25 @@ export async function renderRetrospectiveAudio(blocks) {
     const length = sceneMs(b) / 1000;
     whoosh(start - 0.3, 0.6, 0.28);
     if (b.cal) {
-      // Mesma conta do desenho: quando o calendário chega ao dia `d`.
-      const when = (d) => start + (0.5 + (d / b.cal.days) * (length / U - 1.8)) * U;
-      const days = Object.keys(b.cal.trained).map(Number).sort((x, y) => x - y);
+      const days = trainedDays(b.cal);
       days.forEach((d, i) => {
-        const f = scale[i % scale.length] * (1 + Math.floor(i / scale.length));
-        tone(when(d - 0.5), f, 0.25, 18, 0.22, 0.002);
+        const f = scale[i % scale.length] * (i % 16 < 8 ? 1 : 2);
+        tone(start + dayAt(i), f, 0.25, 18, 0.22, 0.002);
+        if (d === b.cal.best) [1567.98, 2093, 2637].forEach((h, j) => tone(start + dayAt(i) + 0.05 + j * 0.06, h, 0.7, 6, 0.1));
       });
-      if (b.cal.best) [1567.98, 2093, 2637].forEach((f, i) => tone(when(b.cal.best) + i * 0.06, f, 0.7, 6, 0.1));
-      if (days.length) plim(when(days[days.length - 1]) + 0.12);
+      plim(start + dayAt(days.length - 1) + 0.3);
     } else {
-      // Tiques que desaceleram junto com o número.
-      for (let j = 0; j < 24; j += 1) {
-        const p = j / 24;
-        tone(start + (0.25 + 1.6 * (1 - Math.cbrt(1 - p))) * U, 1500 + 700 * p, 0.05, 90, 0.14, 0.001);
+      const first = start + COUNT_FIRST;
+      if (isSmall(b.n)) {
+        // Um toque por número mostrado.
+        for (let j = 0; j < b.n; j += 1) tone(first + j * stepDur(b.n), 1200 + j * 30, 0.08, 60, 0.16, 0.001);
+      } else {
+        for (let j = 0; j < 24; j += 1) {
+          const p = j / 24;
+          tone(first + countDur(b.n) * (1 - Math.cbrt(1 - p)), 1500 + 700 * p, 0.05, 90, 0.14, 0.001);
+        }
       }
-      plim(start + 1.85 * U);
+      plim(first + countDur(b.n) + 0.05);
       tone(start + 0.6 * U + LAG, 659.25, 0.3, 16, 0.18, 0.002);
     }
     start += length;
