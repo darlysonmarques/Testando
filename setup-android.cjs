@@ -3214,6 +3214,28 @@ public class NativeAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void writeShareChunk(PluginCall call) {
+        try {
+            String filename = new java.io.File(call.getString("filename", "axion-video.mp4")).getName();
+            byte[] bytes = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+            java.io.File sharedDir = new java.io.File(getContext().getCacheDir(), "shared_workouts");
+            if (!sharedDir.exists()) {
+                sharedDir.mkdirs();
+            }
+            boolean first = Boolean.TRUE.equals(call.getBoolean("first", false));
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(new java.io.File(sharedDir, filename), !first);
+            try {
+                fos.write(bytes);
+            } finally {
+                fos.close();
+            }
+            call.resolve();
+        } catch (Exception | OutOfMemoryError e) {
+            call.reject("Falha ao gravar o arquivo: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void shareWorkoutImage(PluginCall call) {
         try {
             Context ctx = getContext();
@@ -3221,7 +3243,8 @@ public class NativeAlarmPlugin extends Plugin {
             String filename = call.getString("filename", "axion-treino.png");
             String shareText = call.getString("text", "Treino concluído no Axion");
 
-            if (base64Data == null || base64Data.isEmpty()) {
+            boolean fromFile = Boolean.TRUE.equals(call.getBoolean("fromFile", false));
+            if (!fromFile && (base64Data == null || base64Data.isEmpty())) {
                 call.reject("Imagem vazia");
                 return;
             }
@@ -3235,10 +3258,12 @@ public class NativeAlarmPlugin extends Plugin {
                 sharedDir.mkdirs();
             }
             java.io.File outFile = new java.io.File(sharedDir, filename);
-            java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile);
-            fos.write(bytes);
-            fos.flush();
-            fos.close();
+            if (!fromFile) {
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile);
+                fos.write(bytes);
+                fos.flush();
+                fos.close();
+            }
 
             Uri contentUri = androidx.core.content.FileProvider.getUriForFile(
                 ctx,
