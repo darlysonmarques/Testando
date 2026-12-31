@@ -1,5 +1,5 @@
 // Retrospectiva mensal: cálculos e desenho do cartão em imagem.
-import { drawRoundedRectCanvas, readPalette } from './workoutShareCanvas.js';
+import { drawRoundedRectCanvas, fitText, readPalette } from './workoutShareCanvas.js';
 
 const FONT = 'Inter, system-ui, sans-serif';
 
@@ -49,13 +49,13 @@ const num = (n) => n.toLocaleString('pt-BR');
 // Blocos sem dados ficam de fora.
 export const retrospectiveBlocks = (d, show) => [
   show.workouts && d.workouts > 0 && {
-    label: 'TREINOS', n: d.workouts, fmt: String,
+    label: 'TREINOS', cheer: 'Mandou bem!', n: d.workouts, fmt: String,
     hint: hm(d.trainMinutes) + (d.diff === null ? '' : ' • ' + (d.diff > 0 ? '+' : '') + d.diff + ' que no mês anterior')
   },
-  show.workouts && d.volumeKg > 0 && { label: 'VOLUME TOTAL', n: d.volumeKg, fmt: (v) => num(v) + ' kg', hint: 'Soma de todos os treinos' },
-  show.prs && d.prs > 0 && { label: 'RECORDES', n: d.prs, fmt: (v) => v + (v === 1 ? ' PR' : ' PRs'), hint: 'Marcas superadas no mês' },
-  show.sleep && d.sleepNights > 0 && { label: 'SONO MÉDIO', n: d.sleepMinutes, fmt: hm, hint: d.sleepNights + (d.sleepNights === 1 ? ' noite registrada' : ' noites registradas') },
-  show.study && d.studyMinutes > 0 && { label: 'ESTUDOS', n: d.studyMinutes, fmt: hm, hint: 'Tempo de foco no mês' }
+  show.workouts && d.volumeKg > 0 && { label: 'VOLUME TOTAL', cheer: 'Que força!', n: d.volumeKg, fmt: (v) => num(v) + ' kg', hint: 'Soma de todos os treinos' },
+  show.prs && d.prs > 0 && { label: 'RECORDES', cheer: 'Você se superou!', n: d.prs, fmt: (v) => v + (v === 1 ? ' PR' : ' PRs'), hint: 'Marcas superadas no mês' },
+  show.sleep && d.sleepNights > 0 && { label: 'SONO MÉDIO', cheer: 'Descanso em dia', n: d.sleepMinutes, fmt: hm, hint: d.sleepNights + (d.sleepNights === 1 ? ' noite registrada' : ' noites registradas') },
+  show.study && d.studyMinutes > 0 && { label: 'ESTUDOS', cheer: 'Foco total!', n: d.studyMinutes, fmt: hm, hint: 'Tempo de foco no mês' }
 ].filter(Boolean);
 
 // Usa o mesmo fundo por tema definido no CSS (.apx-fundo-treino).
@@ -94,10 +94,41 @@ export async function createRetrospectivePainter(title, blocks, example) {
   const c = readPalette();
   const header = example ? 'RETROSPECTIVA • EXEMPLO' : 'RETROSPECTIVA';
 
+  // Mesmo ajuste de texto da animação de treino: reduz a fonte em vez de achatar.
   const text = (value, x, y, size, weight, color, maxW = 920) => {
-    ctx.font = `${weight} ${size}px ${FONT}`;
     ctx.fillStyle = color;
-    ctx.fillText(value, x, y, maxW);
+    fitText(ctx, value, x, y, maxW, size, weight);
+  };
+  // Clarões e partículas como no treino, para o fundo ter vida.
+  const sparkles = (s) => {
+    for (let i = 0; i < 60; i += 1) {
+      const x = (i * 397) % 1080;
+      const y = 1920 - ((i * 571 + s * (60 + (i % 5) * 40)) % 1920);
+      ctx.fillStyle = c.accent(0.15 + (i % 4) * 0.1);
+      ctx.beginPath();
+      ctx.arc(x + Math.sin(s + i) * 18, y, 2 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  // Confete estourando do ponto (x, y) e caindo: a marca própria da retrospectiva.
+  const confetti = (s, x, y, amount) => {
+    if (s < 0 || s > 2.2) return;
+    const colors = [c.accent(1), c.text(1), c.accent(0.6), c.muted(1)];
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (2.2 - s) * 1.6);
+    for (let i = 0; i < amount; i += 1) {
+      const angle = ((i * i * 73 + i * 41) % 628) / 100;
+      const speed = 250 + ((i * i * 31 + i * 137) % 650);
+      const px = x + Math.cos(angle) * speed * s;
+      const py = y + Math.sin(angle) * speed * s - 260 * s + 620 * s * s;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(angle + s * (3 + (i % 5)));
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(-9, -5, 18, 10 * Math.abs(Math.cos(s * 6 + i)) + 2);
+      ctx.restore();
+    }
+    ctx.restore();
   };
   const panel = (x, y, w, h) => {
     ctx.fillStyle = c.card(0.92);
@@ -144,13 +175,31 @@ export async function createRetrospectivePainter(title, blocks, example) {
       const k = Math.max(1080 / bg.width, 1920 / bg.height) * (ms >= retrospectiveDuration(blocks) ? 1 : zoom);
       ctx.drawImage(bg, (1080 - bg.width * k) / 2, (1920 - bg.height * k) / 2, bg.width * k, bg.height * k);
     }
+    sparkles(ms / 1000);
+    // Cada linha entra em sequência, como no treino, com um leve salto.
+    const pop = (local, delay, y, render) => {
+      const p = ease((local - delay) / 450);
+      const bounce = 1 + Math.sin(Math.PI * Math.min(1, Math.max(0, (local - delay) / 450))) * 0.12;
+      ctx.save();
+      ctx.globalAlpha *= p;
+      ctx.translate(540, y);
+      ctx.scale((0.7 + 0.3 * p) * bounce, (0.7 + 0.3 * p) * bounce);
+      ctx.textAlign = 'center';
+      render();
+      ctx.restore();
+    };
+    const rule = (y, p) => {
+      ctx.fillStyle = c.accent(0.9);
+      ctx.fillRect(540 - 220 * p, y, 440 * p, 6);
+    };
     if (ms < INTRO_MS) {
       scene(ms, INTRO_MS, () => {
-        ctx.textAlign = 'center';
-        text(header, 540, 830, 40, 800, c.accent());
-        text(title, 540, 950, 92, 900, c.text());
-        text('Seu mês em números', 540, 1040, 42, 600, c.muted());
+        pop(ms, 100, 760, () => text(header, 0, 0, 40, 800, c.accent(1)));
+        pop(ms, 350, 920, () => text(title, 0, 0, 92, 900, c.text(1)));
+        rule(970, ease((ms - 600) / 600));
+        pop(ms, 800, 1080, () => text('Bora comemorar!', 0, 0, 56, 800, c.text(1)));
       });
+      confetti((ms - 800) / 1000, 540, 900, 90);
       return;
     }
     const i = Math.floor((ms - INTRO_MS) / SCENE_MS);
@@ -160,43 +209,85 @@ export async function createRetrospectivePainter(title, blocks, example) {
       scene(local, SCENE_MS, () => {
         ctx.textAlign = 'center';
         panel(80, 700, 920, 520);
-        text(b.label, 540, 820, 40, 800, c.muted(), 840);
-        text(b.fmt(Math.round(b.n * ease(local / 1300))), 540, 1010, 150, 900, c.accent(), 840);
-        text(b.hint, 540, 1120, 38, 600, c.text(), 840);
+        pop(local, 0, 820, () => text(b.label, 0, 0, 40, 800, c.muted(1), 840));
+        pop(local, 150, 1010, () => text(b.fmt(Math.round(b.n * ease(local / 1200))), 0, 0, 150, 900, c.accent(1), 840));
+        rule(1050, ease((local - 500) / 500));
+        pop(local, 500, 1140, () => text(b.hint, 0, 0, 38, 600, c.text(1), 840));
+        pop(local, 1200, 580, () => text(b.cheer, 0, 0, 76, 900, c.text(1)));
       });
+      confetti((local - 1200) / 1000, 540, 640, b.label === 'RECORDES' ? 130 : 60);
       return;
     }
-    scene(ms - INTRO_MS - blocks.length * SCENE_MS, 0, summary);
+    const local = ms - INTRO_MS - blocks.length * SCENE_MS;
+    scene(local, 0, summary);
+    confetti(local / 1000 - 0.2, 540, 500, 150);
   };
 
   return { canvas, draw, duration: retrospectiveDuration(blocks) };
 }
 
-// Um sopro de notas a cada troca de cena e um acorde no resumo.
+// Trilha alegre: batida leve, arpejos maiores, palmas nas comemorações e fanfarra no final.
 export async function renderRetrospectiveAudio(blocks) {
   const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!Ctx) return null;
   const rate = 48000;
-  const ctx = new Ctx(1, Math.round((retrospectiveDuration(blocks) / 1000) * rate), rate);
-  const tone = (at, freq, dur, peak) => {
+  const total = retrospectiveDuration(blocks) / 1000;
+  const ctx = new Ctx(1, Math.round(total * rate), rate);
+  const master = ctx.createDynamicsCompressor();
+  master.connect(ctx.destination);
+
+  const tone = (at, freq, dur, peak, type = 'triangle', slideTo = 0) => {
+    if (at >= total) return;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o.frequency.value = freq;
+    o.type = type;
+    o.frequency.setValueAtTime(freq, at);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + dur);
     g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.02);
+    g.gain.linearRampToValueAtTime(peak, at + 0.008);
     g.gain.exponentialRampToValueAtTime(0.001, at + dur);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(master);
     o.start(at);
     o.stop(at + dur);
   };
-  const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
-  tone(0.15, 392, 1.2, 0.25);
+  const noise = ctx.createBuffer(1, rate / 10, rate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+  const hit = (at, peak, freq) => {
+    if (at >= total) return;
+    const src = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    src.buffer = noise;
+    filter.type = 'highpass';
+    filter.frequency.value = freq;
+    g.gain.setValueAtTime(peak, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.09);
+    src.connect(filter).connect(g).connect(master);
+    src.start(at);
+  };
+  const clap = (at) => [0, 0.018, 0.036].forEach((d) => hit(at + d, 0.28, 1200));
+
+  const beat = 0.44;
+  const chords = [[523.25, 659.25, 783.99], [392, 493.88, 587.33], [440, 523.25, 659.25], [349.23, 440, 523.25]];
+  const end = (INTRO_MS + blocks.length * SCENE_MS) / 1000;
+  for (let n = 0; n * beat < end; n += 1) {
+    const at = n * beat;
+    const chord = chords[Math.floor(n / 4) % chords.length];
+    tone(at, 140, 0.18, 0.4, 'sine', 50);
+    hit(at + beat / 2, 0.08, 6000);
+    tone(at, chord[0] / 4, 0.3, 0.2);
+    [0, 1, 2, 1].forEach((k, j) => tone(at + (j * beat) / 4, chord[k] * (j === 3 ? 2 : 1), 0.16, 0.09));
+  }
+  // "Plim" de conquista junto com o confete de cada cena.
   blocks.forEach((_, i) => {
-    const at = (INTRO_MS + i * SCENE_MS) / 1000 + 0.1;
-    tone(at, scale[i], 0.7, 0.25);
-    tone(at + 0.12, scale[i] * 2, 0.5, 0.1);
+    const at = (INTRO_MS + i * SCENE_MS) / 1000 + 1.2;
+    clap(at);
+    [783.99, 1046.5, 1318.51].forEach((f, j) => tone(at + j * 0.07, f, 0.35, 0.18));
   });
-  const end = (INTRO_MS + blocks.length * SCENE_MS) / 1000 + 0.1;
-  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(end + i * 0.08, f, 2.6, 0.14));
+  clap(0.8);
+  [523.25, 523.25, 523.25, 783.99].forEach((f, i) => tone(end + 0.2 + [0, 0.14, 0.28, 0.46][i], f, i === 3 ? 1.4 : 0.13, 0.28, 'square'));
+  [523.25, 659.25, 783.99, 1046.5].forEach((f) => tone(end + 0.66, f, 2.6, 0.12));
+  [0.66, 1.1, 1.54, 1.76].forEach((d) => clap(end + d));
   return ctx.startRendering();
 }

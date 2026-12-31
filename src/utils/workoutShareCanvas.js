@@ -41,7 +41,7 @@ export const readPalette = () => {
 };
 
 // Escreve sem cortar o texto: quebra em até maxLines e reduz a fonte até caber.
-const fitText = (ctx, text, x, y, maxW, size, weight, maxLines = 1) => {
+export const fitText = (ctx, text, x, y, maxW, size, weight, maxLines = 1) => {
   let lines;
   let px = size;
   for (;;) {
