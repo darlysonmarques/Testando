@@ -24,7 +24,7 @@ export default function WorkoutSharePreviewModal({ ctx }) {
         const extraCount = Math.max(0, doneExercises.length - visibleRows.length);
 
         return (
-          <div className="fixed inset-0 z-[60] bg-[rgb(0_0_0/0.7)] backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto">
+          <div className="fixed inset-0 z-[60] apx-fundo-treino flex flex-col items-center justify-center p-4 overflow-y-auto">
             <div
               key={workoutShareAnimTick}
               className="w-full max-w-sm bg-gradient-to-br from-zinc-950 via-fundo-compartilhar to-zinc-950 border border-zinc-700/80 rounded-3xl p-5 shadow-2xl space-y-4 relative overflow-hidden"
