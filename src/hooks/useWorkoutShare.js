@@ -3,6 +3,7 @@ import { NativeAlarm } from '../native.js';
 import { formatDurationSummary } from '../utils/formatters.js';
 import { drawWorkoutShareFrame, SHARE_ANIM_MS, SHARE_HOLD_MS } from '../utils/workoutShareCanvas.js';
 import { encodeMp4 } from '../utils/encodeMp4.js';
+import { shareNativeFile } from '../utils/shareFile.js';
 import { renderWorkoutShareAudio } from '../utils/workoutShareAudio.js';
 import { isNativeAndroid } from '../utils/device.js';
 
@@ -202,18 +203,7 @@ export function useWorkoutShare({ triggerToast }) {
       const shareText = `Treino #${log.workoutNumber || ''} • ${log.routineName || 'Treino'} (${formatDurationSummary(log.elapsedSeconds)} • ${log.totalVolumeKg || 0} kg)`;
 
       if (isNativeAndroid()) {
-        const base64DataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(String(reader.result || ''));
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        await NativeAlarm.shareWorkoutImage({
-          base64: base64DataUrl,
-          filename,
-          mimeType: cleanMime,
-          text: shareText
-        });
+        await shareNativeFile(NativeAlarm, blob, { filename, text: shareText });
       } else {
         const file = new File([blob], filename, { type: cleanMime });
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
