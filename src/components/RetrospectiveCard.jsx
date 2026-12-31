@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { BarChart2, Play, Share2 } from 'lucide-react';
-import { useBackClose } from './BottomSheet.jsx';
+import BottomSheet, { useBackClose } from './BottomSheet.jsx';
 import { NativeAlarm } from '../native.js';
 import { encodeMp4 } from '../utils/encodeMp4.js';
+import { SwitchTrack } from './Switch.jsx';
 import { isNativeAndroid } from '../utils/device.js';
 import { EXAMPLE, buildRetrospective, monthKey, monthLabel, createRetrospectivePainter, renderRetrospectiveAudio, retrospectiveBlocks } from '../utils/retrospective.js';
-
-const OPCOES = [['workouts', 'Treinos'], ['prs', 'Recordes'], ['sleep', 'Sono'], ['study', 'Estudos']];
 
 export default function RetrospectiveCard({ state }) {
   const [open, setOpen] = useState(false);
@@ -17,11 +16,15 @@ export default function RetrospectiveCard({ state }) {
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [picking, setPicking] = useState(false);
   const stage = useRef(null);
-  useBackClose(open, () => setOpen(false));
+  useBackClose(open && !picking, () => setOpen(false));
 
   const key = monthKey(offset);
-  const blocks = retrospectiveBlocks(example ? EXAMPLE : buildRetrospective(state, key), show);
+  const data = example ? EXAMPLE : buildRetrospective(state, key);
+  const blocks = retrospectiveBlocks(data, show);
+  // Todos os dados do período, mesmo os desligados, para listar no sheet.
+  const available = retrospectiveBlocks(data, { workouts: true, prs: true, sleep: true, study: true });
   const signature = JSON.stringify([key, example, blocks]);
 
   useEffect(() => {
@@ -44,9 +47,21 @@ export default function RetrospectiveCard({ state }) {
     if (!playing) return undefined;
     let frame = 0;
     let alive = true;
-    createRetrospectivePainter(monthLabel(key), blocks, example).then((p) => {
+    // Criado já no toque, para o aparelho liberar o som.
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const sound = Ctx ? new Ctx() : null;
+    Promise.all([
+      createRetrospectivePainter(monthLabel(key), blocks, example),
+      renderRetrospectiveAudio(blocks).catch(() => null)
+    ]).then(([p, audio]) => {
       if (!alive || !stage.current) return;
-      p.canvas.className = 'w-full rounded-3xl border border-zinc-700';
+      if (sound && audio) {
+        const source = sound.createBufferSource();
+        source.buffer = audio;
+        source.connect(sound.destination);
+        source.start();
+      }
+      p.canvas.className = 'mx-auto max-h-[60vh] max-w-full rounded-3xl border border-zinc-700';
       stage.current.replaceChildren(p.canvas);
       const start = performance.now();
       const tick = () => {
@@ -56,7 +71,7 @@ export default function RetrospectiveCard({ state }) {
       };
       tick();
     });
-    return () => { alive = false; cancelAnimationFrame(frame); };
+    return () => { alive = false; cancelAnimationFrame(frame); sound?.close(); };
   }, [playing, signature]);
 
   const send = async (blob, ext) => {
@@ -130,21 +145,32 @@ export default function RetrospectiveCard({ state }) {
 
   const action = (label, Icon, onClick) => (
     <button type="button" disabled={!image || busy} onClick={onClick}
-      className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border border-zinc-700 bg-zinc-900 text-sm font-extrabold text-emerald-300 disabled:opacity-40">
+      className="w-full flex items-center justify-center gap-2 py-3 px-2 rounded-2xl border border-zinc-700 bg-zinc-900 text-xs font-extrabold text-emerald-300 disabled:opacity-40">
       <Icon className="w-4 h-4" />{label}
     </button>
   );
 
-  const chip = (on, label, onClick) => (
-    <button key={label} type="button" aria-pressed={on} onClick={onClick}
-      className={'w-full px-1 py-2 rounded-full border text-xs font-bold ' + (on ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-zinc-900 border-zinc-700 text-zinc-400')}>
+  const LINHAS = [['workouts', 'Treinos e volume', ['TREINOS', 'VOLUME TOTAL']], ['prs', 'Recordes', ['RECORDES']], ['sleep', 'Sono', ['SONO MÉDIO']], ['study', 'Estudos', ['ESTUDOS']]];
+  const resumo = (labels) => available.filter((b) => labels.includes(b.label)).map((b) => b.fmt(b.n)).join(' • ') || 'Sem dados neste período';
+  const row = (label, hint, on, onClick) => (
+    <button key={label} type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-3 py-2 text-left">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-zinc-100">{label}</span>
+        <span className="block text-xs text-zinc-400">{hint}</span>
+      </span>
+      <SwitchTrack on={on} />
+    </button>
+  );
+  const month = (value, label) => (
+    <button type="button" aria-pressed={offset === value} onClick={() => setOffset(value)}
+      className={'py-2.5 rounded-xl border text-xs font-bold ' + (offset === value ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-zinc-900 border-zinc-700 text-zinc-400')}>
       {label}
     </button>
   );
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}
+      <button type="button" onClick={() => { setOpen(true); setPicking(true); }}
         className="w-full flex items-center gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/80 p-4 text-left">
         <span className="w-10 h-10 shrink-0 rounded-2xl border bg-emerald-500/15 border-emerald-500/30 flex items-center justify-center"><BarChart2 className="w-5 h-5 text-emerald-400" /></span>
         <span className="flex-1">
@@ -154,28 +180,35 @@ export default function RetrospectiveCard({ state }) {
       </button>
       {open && (
         <div className="fixed inset-0 z-[60] apx-fundo-treino overflow-y-auto p-4">
-          <div className="max-w-sm mx-auto space-y-3">
-            <div className="grid grid-cols-3 gap-2">
-              {chip(offset === 0, 'Este mês', () => setOffset(0))}
-              {chip(offset === -1, 'Mês anterior', () => setOffset(-1))}
-              {chip(example, 'Ver exemplo', () => setExample(!example))}
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              {OPCOES.map(([id, label]) => chip(show[id], label, () => setShow({ ...show, [id]: !show[id] })))}
-            </div>
+          <div className="min-h-full max-w-sm mx-auto flex flex-col justify-center gap-3">
             {playing ? <div ref={stage} /> : image ? (
-              <img src={image} alt={'Retrospectiva de ' + monthLabel(key)} className="w-full rounded-3xl border border-zinc-700" />
+              <img src={image} alt={'Retrospectiva de ' + monthLabel(key)} className="mx-auto max-h-[60vh] max-w-full rounded-3xl border border-zinc-700" />
             ) : (
               <p className="rounded-3xl border border-zinc-800 bg-zinc-900 p-6 text-center text-sm text-zinc-400">
-                {blocks.length ? 'Gerando a imagem' : 'Sem dados neste período. Toque em "Ver exemplo".'}
+                {blocks.length ? 'Gerando a imagem' : 'Nada para mostrar. Abra "Escolher dados" ou ligue o exemplo.'}
               </p>
             )}
-            {action(playing ? 'Parar animação' : 'Ver animação', Play, () => setPlaying(!playing))}
-            {action(busy ? 'Preparando' : 'Compartilhar vídeo', Share2, () => share(true))}
-            {action('Compartilhar imagem', Share2, () => share(false))}
+            <div className="grid grid-cols-2 gap-2">
+              {action(busy ? 'Preparando' : 'Compartilhar vídeo', Play, () => share(true))}
+              {action('Compartilhar imagem', Share2, () => share(false))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {action(playing ? 'Parar animação' : 'Ver animação', Play, () => setPlaying(!playing))}
+              <button type="button" onClick={() => { setPlaying(false); setPicking(true); }} className="py-3 rounded-2xl border border-zinc-700 bg-zinc-900 text-xs font-extrabold text-emerald-300">Escolher dados</button>
+            </div>
             {message && <p className="text-center text-xs text-amber-300">{message}</p>}
             <button type="button" onClick={() => setOpen(false)} className="w-full py-3 rounded-2xl border border-zinc-800 bg-zinc-900 text-sm font-bold text-zinc-200">Fechar</button>
           </div>
+          <BottomSheet open={picking} onClose={() => setPicking(false)} zIndexClass="z-[70]" title="O que vai na animação" subtitle={monthLabel(key)}>
+            <div className="grid grid-cols-2 gap-2 pb-2">
+              {month(0, 'Este mês')}
+              {month(-1, 'Mês anterior')}
+            </div>
+            {LINHAS.map(([id, label, labels]) => row(label, resumo(labels), show[id], () => setShow({ ...show, [id]: !show[id] })))}
+            <div className="border-t border-zinc-800 my-2" />
+            {row('Usar dados de exemplo', 'Números fictícios para testar', example, () => setExample(!example))}
+            <button type="button" onClick={() => setPicking(false)} className="w-full mt-3 py-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 text-sm font-extrabold text-emerald-300">Pronto</button>
+          </BottomSheet>
         </div>
       )}
     </>
