@@ -50,22 +50,27 @@ export default function RetrospectiveCard({ state }) {
     // Criado já no toque, para o aparelho liberar o som.
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const sound = Ctx ? new Ctx() : null;
+    sound?.resume().catch(() => {});
     Promise.all([
       createRetrospectivePainter(monthLabel(key), blocks, example),
       renderRetrospectiveAudio(blocks).catch(() => null)
     ]).then(([p, audio]) => {
       if (!alive || !stage.current) return;
+      let soundStart = null;
       if (sound && audio) {
         const source = sound.createBufferSource();
         source.buffer = audio;
         source.connect(sound.destination);
-        source.start();
+        // A animação segue o relógio do som, descontando o atraso da saída.
+        const at = sound.currentTime + 0.05;
+        source.start(at);
+        if (sound.state === 'running') soundStart = at + (sound.outputLatency || sound.baseLatency || 0);
       }
       p.canvas.className = 'mx-auto max-h-[60vh] max-w-full rounded-3xl border border-zinc-700';
       stage.current.replaceChildren(p.canvas);
       const start = performance.now();
       const tick = () => {
-        const ms = performance.now() - start;
+        const ms = soundStart === null ? performance.now() - start : Math.max(0, (sound.currentTime - soundStart) * 1000);
         p.draw(Math.min(ms, p.duration));
         if (ms < p.duration) frame = requestAnimationFrame(tick);
       };
