@@ -3,6 +3,7 @@ import { BarChart2, Play, Share2 } from 'lucide-react';
 import BottomSheet, { useBackClose } from './BottomSheet.jsx';
 import { NativeAlarm } from '../native.js';
 import { encodeMp4 } from '../utils/encodeMp4.js';
+import { shareNativeFile } from '../utils/shareFile.js';
 import { SwitchTrack } from './Switch.jsx';
 import { isNativeAndroid } from '../utils/device.js';
 import { exampleData, buildRetrospective, monthKey, monthLabel, createRetrospectivePainter, renderRetrospectiveAudio, retrospectiveBlocks } from '../utils/retrospective.js';
@@ -82,13 +83,7 @@ export default function RetrospectiveCard({ state }) {
   const send = async (blob, ext) => {
     const filename = 'axion-retrospectiva-' + key + '.' + ext;
     if (isNativeAndroid()) {
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(String(reader.result || ''));
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-      await NativeAlarm.shareWorkoutImage({ base64, filename, mimeType: blob.type, text: 'Minha retrospectiva • ' + monthLabel(key) });
+      await shareNativeFile(NativeAlarm, blob, { filename, text: 'Minha retrospectiva • ' + monthLabel(key) });
       return;
     }
     const file = new File([blob], filename, { type: blob.type });
@@ -107,7 +102,7 @@ export default function RetrospectiveCard({ state }) {
   // Para aparelhos sem o codificador quadro a quadro: grava em tempo real.
   const record = (p) => new Promise((resolve, reject) => {
     const stream = p.canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 3500000 });
+    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 12000000 });
     const chunks = [];
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onerror = reject;
@@ -136,7 +131,8 @@ export default function RetrospectiveCard({ state }) {
       } else {
         const p = await createRetrospectivePainter(monthLabel(key), blocks, example);
         const audio = await renderRetrospectiveAudio(blocks).catch(() => null);
-        const blob = await encodeMp4(p.canvas, p.draw, { durationMs: p.duration, audio, bitrate: 3500000 }).catch(() => null) || await record(p);
+        const blob = await encodeMp4(p.canvas, p.draw, { durationMs: p.duration, audio, bitrate: 12000000 }).catch(() => null) || await record(p);
+        p.canvas.width = 0; // libera a memória do quadro antes do envio
         if (!blob.size) throw new Error('Vídeo vazio');
         await send(blob, blob.type === 'video/mp4' ? 'mp4' : 'webm');
       }
@@ -199,10 +195,10 @@ export default function RetrospectiveCard({ state }) {
             </div>
             <div className="grid grid-cols-2 gap-2">
               {action(playing ? 'Parar animação' : 'Ver animação', Play, () => setPlaying(!playing))}
-              <button type="button" onClick={() => { setPlaying(false); setPicking(true); }} className="py-3 rounded-2xl border border-zinc-700 bg-zinc-900 text-xs font-extrabold text-emerald-300">Escolher dados</button>
+              <button type="button" disabled={busy} onClick={() => { setPlaying(false); setPicking(true); }} className="disabled:opacity-40 py-3 rounded-2xl border border-zinc-700 bg-zinc-900 text-xs font-extrabold text-emerald-300">Escolher dados</button>
             </div>
             {message && <p className="text-center text-xs text-amber-300">{message}</p>}
-            <button type="button" onClick={() => setOpen(false)} className="w-full py-3 rounded-2xl border border-zinc-800 bg-zinc-900 text-sm font-bold text-zinc-200">Fechar</button>
+            <button type="button" disabled={busy} onClick={() => setOpen(false)} className="disabled:opacity-40 w-full py-3 rounded-2xl border border-zinc-800 bg-zinc-900 text-sm font-bold text-zinc-200">Fechar</button>
           </div>
           <BottomSheet open={picking} onClose={() => setPicking(false)} zIndexClass="z-[70]" title="O que vai na animação" subtitle={monthLabel(key)}>
             <div className="grid grid-cols-2 gap-2 pb-2">
