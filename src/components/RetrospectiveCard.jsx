@@ -25,7 +25,8 @@ export default function RetrospectiveCard({ state }) {
   const data = example ? exampleData(key) : buildRetrospective(state, key);
   const blocks = retrospectiveBlocks(data, show);
   // Todos os dados do período, mesmo os desligados, para listar no sheet.
-  const available = retrospectiveBlocks(data, { workouts: true, prs: true, sleep: true, study: true, weight: true, compare: true, rhythm: true, top: true, podium: true, routine: true, closing: true });
+  const available = retrospectiveBlocks(data, { workouts: true, prs: true, sleep: true, study: true, weight: true, compare: true, rhythm: true, top: true, podium: true, routine: true, closing: true })
+    .concat(retrospectiveBlocks(data, { top: true }));
   const signature = JSON.stringify([key, example, blocks]);
 
   useEffect(() => {
@@ -151,7 +152,7 @@ export default function RetrospectiveCard({ state }) {
     </button>
   );
 
-  const LINHAS = [['workouts', 'Treinos e volume', ['TREINOS', 'VOLUME TOTAL']], ['prs', 'Recordes', ['RECORDES']], ['sleep', 'Sono', ['SONO MÉDIO']], ['study', 'Estudos', ['ESTUDOS']], ['weight', 'Peso em perspectiva', ['PESO EM PERSPECTIVA']], ['compare', 'Comparação com o mês anterior', ['MÊS A MÊS']], ['rhythm', 'Seu ritmo', ['SEU RITMO']], ['top', 'Exercício do mês', ['EXERCÍCIO DO MÊS']], ['podium', 'Pódio', ['SEU PÓDIO']], ['routine', 'Treino favorito', ['TREINO FAVORITO']], ['closing', 'Encerramento', ['ATÉ O PRÓXIMO MÊS']]];
+  const LINHAS = [['workouts', 'Treinos e volume', ['TREINOS', 'VOLUME TOTAL']], ['prs', 'Recordes', ['RECORDES']], ['sleep', 'Sono', ['SONO MÉDIO']], ['study', 'Estudos', ['ESTUDOS']], ['weight', 'Peso em perspectiva', ['PESO EM PERSPECTIVA']], ['compare', 'Comparação com o mês anterior', ['MÊS A MÊS']], ['rhythm', 'Seu ritmo', ['SEU RITMO']], ['top', 'Exercício do mês (sem o pódio)', ['EXERCÍCIO DO MÊS']], ['podium', 'Pódio', ['SEU PÓDIO']], ['routine', 'Treino favorito', ['TREINO FAVORITO']], ['closing', 'Encerramento', ['ATÉ O PRÓXIMO MÊS']]];
   const resumo = (labels) => available.filter((b) => labels.includes(b.label)).map((b) => b.fmt(b.n)).join(' • ') || 'Sem dados neste período';
   const row = (label, hint, on, onClick) => (
     <button key={label} type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-3 py-2 text-left">
