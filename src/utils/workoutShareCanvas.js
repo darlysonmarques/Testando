@@ -22,7 +22,7 @@ const clamp = (t) => Math.max(0, Math.min(1, t));
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
 
 // Cores do tema selecionado no app (variáveis --c-* em "R G B"); sem tema, as originais.
-const readPalette = () => {
+export const readPalette = () => {
   const css = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
   // O Crimson pinta fundos por seletor no CSS, não por variável: repete aqui as cores dele.
   const crimson = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'crimson';
