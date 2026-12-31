@@ -3259,11 +3259,11 @@ public class NativeAlarmPlugin extends Plugin {
             sendIntent.putExtra(Intent.EXTRA_TEXT, shareText);
             sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-            Intent chooser = Intent.createChooser(sendIntent, "Compartilhar treino");
+            Intent chooser = Intent.createChooser(sendIntent, filename.startsWith("axion-retrospectiva") ? "Compartilhar retrospectiva" : "Compartilhar treino");
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(chooser);
             call.resolve();
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
             call.reject("Falha ao compartilhar imagem: " + e.getMessage());
         }
     }
