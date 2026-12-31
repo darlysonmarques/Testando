@@ -11,7 +11,7 @@ export default function RetrospectiveCard({ state }) {
   const [open, setOpen] = useState(false);
   const [offset, setOffset] = useState(0);
   const [example, setExample] = useState(false);
-  const [show, setShow] = useState({ workouts: true, prs: true, sleep: true, study: true });
+  const [show, setShow] = useState({ workouts: true, prs: true, sleep: true, study: true, weight: true, compare: true, rhythm: true, top: true, podium: true, routine: true, closing: true });
   const [image, setImage] = useState('');
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export default function RetrospectiveCard({ state }) {
   const data = example ? exampleData(key) : buildRetrospective(state, key);
   const blocks = retrospectiveBlocks(data, show);
   // Todos os dados do período, mesmo os desligados, para listar no sheet.
-  const available = retrospectiveBlocks(data, { workouts: true, prs: true, sleep: true, study: true });
+  const available = retrospectiveBlocks(data, { workouts: true, prs: true, sleep: true, study: true, weight: true, compare: true, rhythm: true, top: true, podium: true, routine: true, closing: true });
   const signature = JSON.stringify([key, example, blocks]);
 
   useEffect(() => {
@@ -107,7 +107,7 @@ export default function RetrospectiveCard({ state }) {
   // Para aparelhos sem o codificador quadro a quadro: grava em tempo real.
   const record = (p) => new Promise((resolve, reject) => {
     const stream = p.canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 5000000 });
+    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 3500000 });
     const chunks = [];
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onerror = reject;
@@ -136,7 +136,7 @@ export default function RetrospectiveCard({ state }) {
       } else {
         const p = await createRetrospectivePainter(monthLabel(key), blocks, example);
         const audio = await renderRetrospectiveAudio(blocks).catch(() => null);
-        const blob = await encodeMp4(p.canvas, p.draw, { durationMs: p.duration, audio, bitrate: 5000000 }).catch(() => null) || await record(p);
+        const blob = await encodeMp4(p.canvas, p.draw, { durationMs: p.duration, audio, bitrate: 3500000 }).catch(() => null) || await record(p);
         if (!blob.size) throw new Error('Vídeo vazio');
         await send(blob, blob.type === 'video/mp4' ? 'mp4' : 'webm');
       }
@@ -155,7 +155,7 @@ export default function RetrospectiveCard({ state }) {
     </button>
   );
 
-  const LINHAS = [['workouts', 'Treinos e volume', ['TREINOS', 'VOLUME TOTAL']], ['prs', 'Recordes', ['RECORDES']], ['sleep', 'Sono', ['SONO MÉDIO']], ['study', 'Estudos', ['ESTUDOS']]];
+  const LINHAS = [['workouts', 'Treinos e volume', ['TREINOS', 'VOLUME TOTAL']], ['prs', 'Recordes', ['RECORDES']], ['sleep', 'Sono', ['SONO MÉDIO']], ['study', 'Estudos', ['ESTUDOS']], ['weight', 'Peso em perspectiva', ['PESO EM PERSPECTIVA']], ['compare', 'Comparação com o mês anterior', ['MÊS A MÊS']], ['rhythm', 'Seu ritmo', ['SEU RITMO']], ['top', 'Exercício do mês', ['EXERCÍCIO DO MÊS']], ['podium', 'Pódio', ['SEU PÓDIO']], ['routine', 'Treino favorito', ['TREINO FAVORITO']], ['closing', 'Encerramento', ['ATÉ O PRÓXIMO MÊS']]];
   const resumo = (labels) => available.filter((b) => labels.includes(b.label)).map((b) => b.fmt(b.n)).join(' • ') || 'Sem dados neste período';
   const row = (label, hint, on, onClick) => (
     <button key={label} type="button" role="switch" aria-checked={on} onClick={onClick} className="w-full flex items-center gap-3 py-2 text-left">
