@@ -3,6 +3,7 @@ import ConfirmButton from '../components/ConfirmButton.jsx';
 import SwipeRow from '../components/SwipeRow.jsx';
 import { SCREEN_CARDS } from '../utils/homeCards.js';
 import HomeCard from '../components/HomeCard.jsx';
+import RetrospectiveCard from '../components/RetrospectiveCard.jsx';
 import HomeCardsEditor from '../components/HomeCardsEditor.jsx';
 import { useState } from 'react';
 import { todayTraining } from '../utils/todayTraining.js';
@@ -191,6 +192,9 @@ export default function TodayTab({ ctx }) {
               <>
             <ExternalBackupWarning onBackup={() => { requestOpenBackup(); setActiveTab('profile'); }} />
             <div className="flex flex-col gap-5">
+            <HomeCard id="retro" cards={state.homeCards}>
+              <RetrospectiveCard state={state} />
+            </HomeCard>
             <HomeCard id="rings" cards={state.homeCards}>
             {(() => {
               const todayKey = getTodayKey();
