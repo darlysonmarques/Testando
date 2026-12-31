@@ -262,3 +262,10 @@ html.axion-bg-blur body::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* Compartilhar treino: um fundo por tema. */
+.apx-fundo-treino { background: rgb(var(--c-fundo-oled, 0 0 0)) url("./theme/fundo-treino-padrao.webp") center / cover no-repeat; }
+:root[data-theme="dourado"] .apx-fundo-treino { background-image: url("./theme/fundo-treino-dourado.webp"); }
+:root[data-theme="crimson"] .apx-fundo-treino { background-image: url("./theme/fundo-treino-crimson.webp"); }
+:root[data-theme="claro"] .apx-fundo-treino { background-image: url("./theme/fundo-treino-claro.webp"); }
+:root[data-eco] .apx-fundo-treino { background-image: none; }
