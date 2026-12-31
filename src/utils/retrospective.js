@@ -39,7 +39,19 @@ export function buildRetrospective(state, key) {
     t.n += 1;
     t.vol += Number(l.totalVolumeKg) || 0;
   });
+  const tally = (list) => list.reduce((map, [name, sets]) => {
+    const t = map.get(name) || { name, times: 0, sets: 0 };
+    t.times += 1;
+    t.sets += sets;
+    return map.set(name, t);
+  }, new Map());
+  const rank = (map) => [...map.values()].sort((a, b) => b.times - a.times || b.sets - a.sets);
+  const exercises = rank(tally(logs.flatMap((l) => (l.exerciseSummaries || []).filter((e) => e?.wasDone && e.name).map((e) => [e.name, Number(e.setsCount) || 1]))));
+  const routines = rank(tally(logs.filter((l) => l.routineName).map((l) => [l.routineName, 0])));
   return {
+    exercises: exercises.slice(0, 3),
+    routine: routines[0] || null,
+    previous: before.length ? { workouts: before.length, volumeKg: Math.round(sum(before, 'totalVolumeKg')) } : null,
     cal: calendarOf(key, trained),
     workouts: logs.length,
     diff: before.length ? logs.length - before.length : null,
@@ -59,11 +71,41 @@ export const EXAMPLE = {
 
 export const exampleData = (key) => ({
   ...EXAMPLE,
+  exercises: [{ name: 'Supino reto', times: 8, sets: 24 }, { name: 'Agachamento livre', times: 7, sets: 21 }, { name: 'Puxada alta', times: 6, sets: 18 }],
+  routine: { name: 'Peito e tríceps', times: 6 },
+  previous: { workouts: 13, volumeKg: 59200 },
   cal: calendarOf(key, Object.fromEntries([1, 2, 4, 6, 8, 9, 11, 13, 15, 16, 18, 20, 22, 23, 25, 27].map((d) => [d, { n: 1, vol: d === 18 ? 6200 : 4000 }])))
 });
 
 const hm = (min) => Math.floor(min / 60) + 'h ' + String(min % 60).padStart(2, '0') + 'min';
 const num = (n) => n.toLocaleString('pt-BR');
+
+const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+// Cena extra: não entra na grade do resumo final.
+const extra = (label, text, data) => ({ label, extra: true, n: 0, fmt: () => text, ms: 3500, ...data });
+
+const rhythm = (cal) => {
+  const days = Object.keys(cal.trained).map(Number).sort((a, b) => a - b);
+  if (!days.length) return null;
+  const week = [0, 0, 0, 0, 0, 0, 0];
+  let best = 0;
+  let run = 0;
+  days.forEach((d, i) => {
+    week[(cal.first + d - 1) % 7] += cal.trained[d].n;
+    run = i && days[i - 1] === d - 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  const day = WEEKDAYS[week.indexOf(Math.max(...week))];
+  return extra('SEU RITMO', day, { big: day, sub: 'foi o dia em que você mais treinou', note: 'Maior sequência: ' + plural(best, 'dia', 'dias') + ' seguidos' });
+};
+
+const weight = (kg) => {
+  if (kg < 1000) return null;
+  const [unit, one, many] = kg >= 6000 ? [6000, 'elefante', 'elefantes'] : [1000, 'carro popular', 'carros populares'];
+  const text = plural(Math.round(kg / unit), one, many);
+  return extra('PESO EM PERSPECTIVA', text, { big: text, sub: 'é quanto você levantou, somando ' + num(kg) + ' kg', note: 'Considerando ' + num(unit) + ' kg cada' });
+};
 
 // Blocos sem dados ficam de fora.
 export const retrospectiveBlocks = (d, show) => [
@@ -72,9 +114,22 @@ export const retrospectiveBlocks = (d, show) => [
     hint: hm(d.trainMinutes) + ' de treino' + (d.diff === null ? '' : ' • ' + (d.diff > 0 ? '+' : '') + d.diff + ' que no mês anterior')
   },
   show.workouts && d.volumeKg > 0 && { label: 'VOLUME TOTAL', n: d.volumeKg, fmt: (v) => num(v) + ' kg', hint: 'Soma de todos os treinos' },
+  show.weight && weight(d.volumeKg),
+  show.compare && d.previous && d.workouts > 0 && extra('MÊS A MÊS', 'Comparado ao mês anterior', {
+    bars: [['Treinos', d.previous.workouts, d.workouts, ''], ['Volume', d.previous.volumeKg, d.volumeKg, ' kg']], ms: 4000
+  }),
+  show.rhythm && rhythm(d.cal),
+  show.top && d.exercises.length > 0 && extra('EXERCÍCIO DO MÊS', d.exercises[0].name, {
+    big: d.exercises[0].name, sub: 'presente em ' + plural(d.exercises[0].times, 'treino', 'treinos'), note: plural(d.exercises[0].sets, 'série', 'séries') + ' no mês'
+  }),
+  show.podium && d.exercises.length === 3 && extra('SEU PÓDIO', d.exercises.map((e) => e.name).join(', '), { podium: d.exercises, ms: 4000 }),
+  show.routine && d.routine && extra('TREINO FAVORITO', d.routine.name, { big: d.routine.name, sub: 'repetido ' + plural(d.routine.times, 'vez', 'vezes') }),
   show.prs && d.prs > 0 && { label: 'RECORDES', n: d.prs, fmt: (v) => v + (v === 1 ? ' PR' : ' PRs'), hint: 'Marcas superadas no mês' },
   show.sleep && d.sleepNights > 0 && { label: 'SONO MÉDIO', n: d.sleepMinutes, fmt: hm, hint: d.sleepNights + (d.sleepNights === 1 ? ' noite registrada' : ' noites registradas') },
-  show.study && d.studyMinutes > 0 && { label: 'ESTUDOS', n: d.studyMinutes, fmt: hm, hint: 'Tempo de foco no mês' }
+  show.study && d.studyMinutes > 0 && { label: 'ESTUDOS', n: d.studyMinutes, fmt: hm, hint: 'Tempo de foco no mês' },
+  show.closing && d.workouts > 0 && extra('ATÉ O PRÓXIMO MÊS', 'Frase de encerramento', {
+    big: d.previous && d.workouts > d.previous.workouts ? 'Você evoluiu.' : 'Mais um mês na conta.', sub: 'O próximo já começou.', ms: 3000
+  })
 ].filter(Boolean);
 
 const INTRO_MS = 2800;
@@ -93,7 +148,7 @@ const SCENE_MS = 3500;
 const FINAL_MS = 3500;
 // Mesmo relógio da animação de treino (11 unidades em 14 s).
 const UNIT_MS = 14000 / 11;
-const sceneMs = (b) => (b.cal ? (dayAt(trainedDays(b.cal).length - 1) + DAY_HOLD) * 1000 : SCENE_MS);
+const sceneMs = (b) => (b.cal ? (dayAt(trainedDays(b.cal).length - 1) + DAY_HOLD) * 1000 : b.ms || SCENE_MS);
 export const retrospectiveDuration = (blocks) => blocks.reduce((a, b) => a + sceneMs(b), INTRO_MS + FINAL_MS);
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
@@ -110,10 +165,10 @@ export async function createRetrospectivePainter(title, blocks, example) {
   const header = example ? 'RETROSPECTIVA • EXEMPLO' : 'RETROSPECTIVA';
   const calBlock = blocks.find((b) => b.cal);
 
-  const write = (value, x, y, size, weight, color, maxW = 920, align = 'center') => {
+  const write = (value, x, y, size, weight, color, maxW = 920, align = 'center', lines = 1) => {
     ctx.textAlign = align;
     ctx.fillStyle = color;
-    fitText(ctx, value, x, y, maxW, size, weight);
+    fitText(ctx, value, x, y, maxW, size, weight, lines);
   };
   const box = (x, y, w, h) => {
     drawRoundedRectCanvas(ctx, x, y, w, h, 36);
@@ -156,20 +211,25 @@ export async function createRetrospectivePainter(title, blocks, example) {
       if (p > 0) {
         ctx.save();
         ctx.globalAlpha *= p;
-        if (best) {
-          ctx.shadowColor = c.accent(1);
-          ctx.shadowBlur = 45;
-        }
-        ctx.fillStyle = c.accent(best ? 1 : 0.75);
+        ctx.fillStyle = c.accent(best ? 1 : 0.7);
         ctx.fill();
         ctx.restore();
       }
-      if (best) {
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = c.text(p);
-        ctx.stroke();
-      }
       write(String(d), x, y + size / 2 + 11, 30, 800, p > 0.5 ? c.bg() : c.muted());
+      if (best) {
+        ctx.save();
+        ctx.globalAlpha *= p;
+        drawRoundedRectCanvas(ctx, x - 57, y - 5, 114, size + 10, 26);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = c.text();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + 52, y, 19, 0, Math.PI * 2);
+        ctx.fillStyle = c.text();
+        ctx.fill();
+        write('★', x + 52, y + 9, 26, 900, c.bg());
+        ctx.restore();
+      }
     }
     return top + rows * rowH + 90;
   };
@@ -226,9 +286,64 @@ export async function createRetrospectivePainter(title, blocks, example) {
     });
   };
 
+  const textScene = (b, l) => {
+    enter(l, 0, () => write(b.label, 540, 650, 44, 700, c.muted()));
+    enter(l, 0.2, () => write(b.big, 540, 860, 120, 900, c.accent(), 920, 'center', 2));
+    enter(l, 0.5, (p) => rule(1100, p));
+    enter(l, 0.8, () => write(b.sub, 540, 1200, 46, 700, c.text(), 880, 'center', 2));
+    if (b.note) enter(l, 1.2, () => {
+      box(120, 1350, 840, 150);
+      write(b.note, 540, 1440, 38, 700, c.text(), 780);
+    });
+  };
+
+  const podiumScene = (b, l) => {
+    enter(l, 0, () => write('Seu pódio', 540, 420, 80, 900, c.text()));
+    // [exercício, centro x, altura, atraso]: 3º sobe primeiro, o 1º por último.
+    [[1, 230, 420, 0.7], [0, 540, 560, 1.1], [2, 850, 300, 0.3]].forEach(([i, x, h, delay]) => {
+      const p = ease((l - delay) / 0.7);
+      if (p <= 0) return;
+      const top = 1500 - h * p;
+      box(x - 145, top, 290, h * p);
+      ctx.save();
+      ctx.globalAlpha *= p;
+      write((i + 1) + 'º', x, top + 110, 80, 900, c.accent());
+      write(b.podium[i].name, x, top - 110, 38, 800, c.text(), 280, 'center', 2);
+      write(b.podium[i].times + '×', x, top + 180, 40, 700, c.muted());
+      ctx.restore();
+    });
+  };
+
+  const barsScene = (b, l) => {
+    enter(l, 0, () => write('Mês a mês', 540, 430, 80, 900, c.text()));
+    b.bars.forEach(([label, before, now, unit], i) => {
+      const y = 600 + i * 470;
+      const max = Math.max(before, now, 1);
+      enter(l, 0.2 + i * 0.4, () => write(label, 100, y, 46, 800, c.text(), 880, 'left'));
+      [['Anterior', before, c.muted(0.7)], ['Este mês', now, c.accent()]].forEach(([name, value, color], j) => {
+        const by = y + 60 + j * 150;
+        enter(l, 0.4 + i * 0.4 + j * 0.3, (p) => {
+          write(name + ': ' + num(value) + unit, 100, by + 20, 34, 700, c.muted(), 880, 'left');
+          drawRoundedRectCanvas(ctx, 100, by + 45, Math.max(24, 880 * (value / max) * p), 56, 18);
+          ctx.fillStyle = color;
+          ctx.fill();
+        });
+      });
+    });
+  };
+
+  const sceneFor = (b, l) => {
+    if (b.cal) calendarScene(b, l);
+    else if (b.podium) podiumScene(b, l);
+    else if (b.bars) barsScene(b, l);
+    else if (b.big) textScene(b, l);
+    else numberScene(b, l);
+  };
+  const main = blocks.filter((b) => !b.extra);
+
   const summary = (l) => {
     const cal = calBlock?.cal;
-    const rows = Math.ceil(blocks.length / 2);
+    const rows = Math.ceil(main.length / 2);
     const calH = cal ? Math.ceil((cal.first + cal.days) / 7) * 76 + 90 : 0;
     const height = 200 + (cal ? calH + 30 : 0) + rows * 224;
     let y = (1920 - height) / 2;
@@ -241,8 +356,8 @@ export async function createRetrospectivePainter(title, blocks, example) {
       enter(l, 0.15, () => calendar(cal, y, 76, () => 1));
       y += calH + 30;
     }
-    blocks.forEach((b, i) => {
-      const alone = i === blocks.length - 1 && i % 2 === 0;
+    main.forEach((b, i) => {
+      const alone = i === main.length - 1 && i % 2 === 0;
       const x = alone ? 60 : 60 + (i % 2) * 492;
       const w = alone ? 960 : 468;
       const by = y + Math.floor(i / 2) * 224;
@@ -295,7 +410,7 @@ export async function createRetrospectivePainter(title, blocks, example) {
     let start = INTRO_MS;
     for (const b of blocks) {
       if (ms < start + sceneMs(b)) {
-        scene(start, sceneMs(b), (l) => (b.cal ? calendarScene(b, l) : numberScene(b, l)));
+        scene(start, sceneMs(b), (l) => sceneFor(b, l));
         return;
       }
       start += sceneMs(b);
@@ -386,6 +501,15 @@ export async function renderRetrospectiveAudio(blocks) {
         if (d === b.cal.best) [1567.98, 2093, 2637].forEach((h, j) => tone(start + dayAt(i) + 0.05 + j * 0.06, h, 0.7, 6, 0.1));
       });
       plim(start + dayAt(days.length - 1) + 0.3);
+    } else if (b.podium) {
+      [0.3, 0.7, 1.1].forEach((u, i) => tone(start + u * U + LAG, scale[i * 2], 0.4, 12, 0.25, 0.002));
+      plim(start + 1.8 * U);
+    } else if (b.bars) {
+      [0.4, 0.7, 0.8, 1.1].forEach((u, i) => tone(start + u * U + LAG, scale[i], 0.3, 14, 0.2, 0.002));
+    } else if (b.big) {
+      tone(start + 0.2 * U + LAG, 880, 0.5, 8, 0.14);
+      tone(start + 0.8 * U + LAG, 1318.51, 0.4, 10, 0.1);
+      if (b.note) tone(start + 1.2 * U + LAG, 659.25, 0.3, 16, 0.18, 0.002);
     } else {
       const first = start + COUNT_FIRST;
       if (isSmall(b.n)) {
@@ -405,7 +529,7 @@ export async function renderRetrospectiveAudio(blocks) {
 
   // Resumo: um toque por caixa e o acorde final.
   whoosh(start - 0.3, 0.6, 0.28);
-  blocks.forEach((_, i) => tone(start + (0.3 + i * 0.1) * U + LAG, scale[i], 0.3, 16, 0.22, 0.002));
+  blocks.filter((b) => !b.extra).forEach((_, i) => tone(start + (0.3 + i * 0.1) * U + LAG, scale[i], 0.3, 16, 0.22, 0.002));
   const end = start + 0.9 * U + LAG;
   boom(end, 0.4);
   [261.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
