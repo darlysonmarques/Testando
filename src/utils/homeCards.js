@@ -1,5 +1,7 @@
 // Cards da aba Hoje que o usuário pode ocultar e reordenar (salvo em state.homeCards).
 export const HOME_CARDS = [
+  // `first`: para quem já tinha uma ordem salva, o card novo entra no topo.
+  { id: 'retro', label: 'Retrospectiva do mês', first: true },
   { id: 'rings', label: 'Anéis do dia' },
   { id: 'weekly', label: 'Resumo semanal' },
   { id: 'timeline', label: 'Linha do tempo' },
@@ -13,7 +15,11 @@ export const normalizeHomeCards = (raw, defs = HOME_CARDS) => {
   const known = defs.map((c) => c.id);
   const saved = Array.isArray(raw?.order) ? raw.order.filter((id, i, a) => known.includes(id) && a.indexOf(id) === i) : [];
   return {
-    order: [...saved, ...known.filter((id) => !saved.includes(id))],
+    order: [
+      ...defs.filter((c) => c.first && !saved.includes(c.id)).map((c) => c.id),
+      ...saved,
+      ...defs.filter((c) => !c.first && !saved.includes(c.id)).map((c) => c.id)
+    ],
     hidden: Array.isArray(raw?.hidden) ? raw.hidden.filter((id) => known.includes(id)) : []
   };
 };

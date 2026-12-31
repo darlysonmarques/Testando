@@ -26,7 +26,11 @@ const calendarOf = (key, trained) => {
 export function buildRetrospective(state, key) {
   const [y, m] = key.split('-').map(Number);
   const logs = inMonth(state?.workoutLogs, key);
-  const before = inMonth(state?.workoutLogs, monthKey(-1, new Date(y, m - 1, 1)));
+  // Mês em andamento é comparado com o mesmo período do anterior.
+  const now = new Date();
+  const partial = key === monthKey(0, now) && now.getDate() < new Date(y, m, 0).getDate();
+  const before = inMonth(state?.workoutLogs, monthKey(-1, new Date(y, m - 1, 1)))
+    .filter((l) => !partial || Number(String(l.dateKey).slice(8, 10)) <= now.getDate());
   const sleep = inMonth(state?.sleepTracker?.logs, key);
   const studyMinutes = sum(inMonth(state?.studies?.sessions, key), 'minutes') +
     Object.entries(state?.studies?.dailyRollups || {})
@@ -96,8 +100,10 @@ const rhythm = (cal) => {
     run = i && days[i - 1] === d - 1 ? run + 1 : 1;
     best = Math.max(best, run);
   });
-  const day = WEEKDAYS[week.indexOf(Math.max(...week))];
-  return extra('SEU RITMO', day, { big: day, sub: 'foi o dia em que você mais treinou', note: 'Maior sequência: ' + plural(best, 'dia', 'dias') + ' seguidos' });
+  const top = WEEKDAYS.filter((_, i) => week[i] === Math.max(...week));
+  const day = top.length > 2 ? 'Sem dia fixo' : top.join(' e ');
+  const sub = top.length > 2 ? 'seus treinos se espalharam pela semana' : top.length === 2 ? 'foram os dias em que você mais treinou' : 'foi o dia em que você mais treinou';
+  return extra('SEU RITMO', day, { big: day, sub, note: 'Maior sequência: ' + plural(best, 'dia', 'dias seguidos') });
 };
 
 const weight = (kg) => {
@@ -119,7 +125,7 @@ export const retrospectiveBlocks = (d, show) => [
     bars: [['Treinos', d.previous.workouts, d.workouts, ''], ['Volume', d.previous.volumeKg, d.volumeKg, ' kg']], ms: 4000
   }),
   show.rhythm && rhythm(d.cal),
-  show.top && d.exercises.length > 0 && extra('EXERCÍCIO DO MÊS', d.exercises[0].name, {
+  show.top && !(show.podium && d.exercises.length === 3) && d.exercises.length > 0 && extra('EXERCÍCIO DO MÊS', d.exercises[0].name, {
     big: d.exercises[0].name, sub: 'presente em ' + plural(d.exercises[0].times, 'treino', 'treinos'), note: plural(d.exercises[0].sets, 'série', 'séries') + ' no mês'
   }),
   show.podium && d.exercises.length === 3 && extra('SEU PÓDIO', d.exercises.map((e) => e.name).join(', '), { podium: d.exercises, ms: 4000 }),
@@ -128,7 +134,7 @@ export const retrospectiveBlocks = (d, show) => [
   show.sleep && d.sleepNights > 0 && { label: 'SONO MÉDIO', n: d.sleepMinutes, fmt: hm, hint: d.sleepNights + (d.sleepNights === 1 ? ' noite registrada' : ' noites registradas') },
   show.study && d.studyMinutes > 0 && { label: 'ESTUDOS', n: d.studyMinutes, fmt: hm, hint: 'Tempo de foco no mês' },
   show.closing && d.workouts > 0 && extra('ATÉ O PRÓXIMO MÊS', 'Frase de encerramento', {
-    big: d.previous && d.workouts > d.previous.workouts ? 'Você evoluiu.' : 'Mais um mês na conta.', sub: 'O próximo já começou.', ms: 3000
+    big: d.previous && d.workouts > d.previous.workouts && d.volumeKg >= d.previous.volumeKg ? 'Você evoluiu.' : 'Mais um mês na conta.', sub: 'O próximo já começou.', ms: 3000
   })
 ].filter(Boolean);
 
