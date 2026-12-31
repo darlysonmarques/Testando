@@ -157,7 +157,8 @@ export default function WorkoutSharePreviewModal({ ctx }) {
                             <button
                 type="button"
                 onClick={() => setWorkoutSharePreviewLog(null)}
-                className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                disabled={sharingAnimatedVideo || sharingWorkoutId === wLog.id}
+                className="disabled:opacity-50 w-full py-2.5 px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
               >
                 <span>Fechar</span>
               </button>
