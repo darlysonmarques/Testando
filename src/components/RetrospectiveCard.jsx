@@ -5,7 +5,7 @@ import { NativeAlarm } from '../native.js';
 import { encodeMp4 } from '../utils/encodeMp4.js';
 import { SwitchTrack } from './Switch.jsx';
 import { isNativeAndroid } from '../utils/device.js';
-import { EXAMPLE, buildRetrospective, monthKey, monthLabel, createRetrospectivePainter, renderRetrospectiveAudio, retrospectiveBlocks } from '../utils/retrospective.js';
+import { exampleData, buildRetrospective, monthKey, monthLabel, createRetrospectivePainter, renderRetrospectiveAudio, retrospectiveBlocks } from '../utils/retrospective.js';
 
 export default function RetrospectiveCard({ state }) {
   const [open, setOpen] = useState(false);
@@ -21,7 +21,7 @@ export default function RetrospectiveCard({ state }) {
   useBackClose(open && !picking, () => setOpen(false));
 
   const key = monthKey(offset);
-  const data = example ? EXAMPLE : buildRetrospective(state, key);
+  const data = example ? exampleData(key) : buildRetrospective(state, key);
   const blocks = retrospectiveBlocks(data, show);
   // Todos os dados do período, mesmo os desligados, para listar no sheet.
   const available = retrospectiveBlocks(data, { workouts: true, prs: true, sleep: true, study: true });
@@ -102,7 +102,7 @@ export default function RetrospectiveCard({ state }) {
   // Para aparelhos sem o codificador quadro a quadro: grava em tempo real.
   const record = (p) => new Promise((resolve, reject) => {
     const stream = p.canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 5000000 });
     const chunks = [];
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onerror = reject;
@@ -131,7 +131,7 @@ export default function RetrospectiveCard({ state }) {
       } else {
         const p = await createRetrospectivePainter(monthLabel(key), blocks, example);
         const audio = await renderRetrospectiveAudio(blocks).catch(() => null);
-        const blob = await encodeMp4(p.canvas, p.draw, { durationMs: p.duration, audio }).catch(() => null) || await record(p);
+        const blob = await encodeMp4(p.canvas, p.draw, { durationMs: p.duration, audio, bitrate: 5000000 }).catch(() => null) || await record(p);
         if (!blob.size) throw new Error('Vídeo vazio');
         await send(blob, blob.type === 'video/mp4' ? 'mp4' : 'webm');
       }
@@ -170,7 +170,7 @@ export default function RetrospectiveCard({ state }) {
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); setPicking(true); }}
+      <button type="button" onClick={() => { setOpen(true); }}
         className="w-full flex items-center gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/80 p-4 text-left">
         <span className="w-10 h-10 shrink-0 rounded-2xl border bg-emerald-500/15 border-emerald-500/30 flex items-center justify-center"><BarChart2 className="w-5 h-5 text-emerald-400" /></span>
         <span className="flex-1">
@@ -179,7 +179,7 @@ export default function RetrospectiveCard({ state }) {
         </span>
       </button>
       {open && (
-        <div className="fixed inset-0 z-[60] apx-fundo-treino overflow-y-auto p-4">
+        <div className="fixed inset-0 z-[60] bg-zinc-950 overflow-y-auto p-4">
           <div className="min-h-full max-w-sm mx-auto flex flex-col justify-center gap-3">
             {playing ? <div ref={stage} /> : image ? (
               <img src={image} alt={'Retrospectiva de ' + monthLabel(key)} className="mx-auto max-h-[60vh] max-w-full rounded-3xl border border-zinc-700" />
