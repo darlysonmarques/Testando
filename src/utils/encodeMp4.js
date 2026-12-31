@@ -1,4 +1,28 @@
-import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
+import { Muxer, StreamTarget } from 'mp4-muxer';
+
+// Guarda o MP4 em pedaços, sem um bloco único que dobra de tamanho ao crescer.
+const createSink = () => {
+  const parts = [];
+  let size = 0;
+  const write = (data, position) => {
+    if (position >= size) {
+      if (position > size) parts.push(new Uint8Array(position - size));
+      parts.push(data.slice());
+      size = position + data.length;
+      return;
+    }
+    // Reescrita de um trecho já gravado (o muxer volta para ajustar o cabeçalho).
+    let offset = 0;
+    for (const part of parts) {
+      const from = Math.max(position, offset);
+      const to = Math.min(position + data.length, offset + part.length);
+      if (from < to) part.set(data.subarray(from - position, to - position), from - offset);
+      offset += part.length;
+    }
+    if (position + data.length > size) write(data.subarray(size - position), size);
+  };
+  return { write, blob: () => new Blob(parts, { type: 'video/mp4' }) };
+};
 
 const CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
 
@@ -32,11 +56,12 @@ export const encodeMp4 = async (canvas, drawAt, { durationMs, fps = 30, bitrate 
     if (support?.supported) audioConfig = candidate;
   }
 
+  const sink = createSink();
   const muxer = new Muxer({
-    target: new ArrayBufferTarget(),
+    target: new StreamTarget({ onData: sink.write }),
     video: { codec: 'avc', width, height, frameRate: fps },
     ...(audioConfig && { audio: { codec: 'aac', sampleRate: audioConfig.sampleRate, numberOfChannels: 1 } }),
-    fastStart: 'in-memory'
+    fastStart: false
   });
   let failure = null;
   const encoder = new VideoEncoder({
@@ -52,6 +77,8 @@ export const encodeMp4 = async (canvas, drawAt, { durationMs, fps = 30, bitrate 
       const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
       encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
+      // A cada 2 s esvazia o codificador, para ele não reter quadros.
+      if ((i + 1) % (fps * 2) === 0) await encoder.flush();
       // Não acumula quadros na memória e deixa a tela respirar.
       do {
         await new Promise((r) => setTimeout(r, 0));
@@ -86,7 +113,7 @@ export const encodeMp4 = async (canvas, drawAt, { durationMs, fps = 30, bitrate 
     }
     if (failure) throw failure;
     muxer.finalize();
-    return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+    return sink.blob();
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }
